@@ -1,5 +1,7 @@
 <?xml version='1.0' encoding='UTF-8'?>
 <resources>
+  <string name="dialog_announcement_title">Announcement</string>
+  <string name="dialog_announcement_hold_to_confirm">Hold to confirm</string>
   <string name="about_page_github">Github</string>
   <string name="about_page_license">License</string>
   <string name="about_page_system">System</string>

@@ -1,4 +1,4 @@
-# KhatKitHub 后端对接（套餐 / 网关 / 定价 / 发布）
+# KhatKitHub 后端对接（套餐 / 网关 / 定价 / 发布 / 公告）
 
 本文档记录 KhatKit 客户端与 KhatKitHub（`heizige.top`，可自定义）的对接方式。
 客户端在 Hub 不可达时全部优雅降级：**只有服务端明确拒绝才拦截**，网络异常不阻止本地免费卡片运行。
@@ -117,3 +117,30 @@ author/license/changelog/sha256/status/created_at/updated_at`，
 本地验证：服务端 `./kotlin test --include-classes='*Market*Test'`，涵盖六种新
 kind 的发布审核与下载校验、旧卡片回归、审计时效和 SemVer。尚未完成客户端
 六类安装验收、生产 PostgreSQL 验证和部署；本节不表示整个路线已交付。
+
+## 7. 启动公告
+
+KhatKit 复用 KodeHeapServer 现有的公开公告接口和管理接口，不增加数据库表或新的发布后台。
+当前公告为 Hub 共享公告，KodeHeap 与 KhatKit 读取同一份已启用列表。
+
+| 操作 | 接口 |
+| --- | --- |
+| 客户端拉取已启用公告 | `GET /api/app/announcements`，不需要登录 |
+| 管理员列出 / 发布公告 | `GET /admin/app/announcements` / `POST /admin/app/announcements` |
+| 管理员编辑 / 停用 / 删除 | `PUT /admin/app/announcements/{id}` / `DELETE /admin/app/announcements/{id}` |
+
+发布 JSON：`{"title":"公告标题","content":"公告正文","displayMode":"once","enabled":true}`。
+`content` 为纯文本，可用换行。返回字段与服务端 `AppAnnouncementResponse` 一致：
+`id/title/content/displayMode/enabled/createdAt/updatedAt`。
+
+- 每次创建主 Activity 时检查一次；旋转等配置重建沿用 Activity ViewModel，回到前台不重复弹出。
+  启动动画、首次引导和数据库迁移结束后才展示，按发布时间从新到旧逐条确认。
+- `once`：只在 Mochi 长按按钮完成后写本机已读；同一 ID 编辑后仍视为已读，需要重新通知时发布新公告。
+- `always`：本次启动确认后不再出现，下次启动重新展示。
+- 已读记录按 Hub 地址隔离；更换 Hub 后下次启动读取新 Hub 公告，不共享 ID。
+- 点击按钮、提前松手、点击遮罩或系统返回都不会确认公告；标题和正文可滚动，确认按钮固定。
+- 网络失败、8 秒请求超时、旧服务端返回 404 或响应不完整时跳过本次拉取，不阻塞页面，
+  不写已读，下次启动重新检查；不缓存公告正文，避免继续展示已停用内容。
+
+实现集中在 `app/feature/announcements/`，宿主由 `RouteActivity` 在现有主题与导航之外层挂载。
+本地验证与设备验收范围见 `docs/manual-verification.md` 的「启动公告」。
