@@ -1003,6 +1003,13 @@
   <string name="setting_files_page_folder_upload">上传</string>
   <string name="setting_files_page_no_files">无文件</string>
   <string name="setting_files_page_title">文件管理</string>
+  <string name="setting_files_page_summary_title">存储用量</string>
+  <string name="setting_files_page_used_space">已用空间</string>
+  <string name="setting_files_page_file_count">文件数量</string>
+  <string name="setting_files_page_reading">正在读取文件…</string>
+  <string name="setting_files_page_clean_range">清理范围</string>
+  <string name="setting_files_page_delete_confirmation">永久删除“%1$s”？</string>
+  <string name="setting_files_page_file_details">%1$s\n%2$s</string>
   <string name="setting_mcp_page_add_header">添加请求头</string>
   <string name="setting_mcp_page_add_one_to_get_started">添加一个即可开始使用</string>
   <string name="setting_mcp_page_basic_settings">基础设置</string>

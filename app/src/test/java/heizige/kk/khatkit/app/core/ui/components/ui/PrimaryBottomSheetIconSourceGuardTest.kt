@@ -291,7 +291,8 @@ class PrimaryBottomSheetIconSourceGuardTest {
             // 在 SOURCE_ROOTS 覆盖范围内，52 → 53；角色页操作由 AssistantActionSheet 改为行内 Mochi 菜单，53 → 52。
             // 同 suite 的 everyPrimaryBottomSheetCallSite_passesAnIcon 仍全绿。
             // 2026-11-29：角色基本页移除旧头像形状面板，TextArea 编辑层直连 MochiSheet，52 → 50。
-            50,
+            // 存储管理清理面板直连 MochiSheet + MochiSheetContent，50 → 49。
+            49,
             sites.size,
         )
         assertTrue("群配置面板已移除", sites.none { it.file.endsWith("feature/chat/GroupChatPage.kt") })

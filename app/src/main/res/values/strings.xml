@@ -1025,6 +1025,13 @@
   <string name="setting_files_page_folder_upload">Upload</string>
   <string name="setting_files_page_no_files">No Files</string>
   <string name="setting_files_page_title">File Management</string>
+  <string name="setting_files_page_summary_title">Storage usage</string>
+  <string name="setting_files_page_used_space">Used space</string>
+  <string name="setting_files_page_file_count">Files</string>
+  <string name="setting_files_page_reading">Reading files…</string>
+  <string name="setting_files_page_clean_range">Clean up files</string>
+  <string name="setting_files_page_delete_confirmation">Permanently delete “%1$s”?</string>
+  <string name="setting_files_page_file_details">%1$s\n%2$s</string>
   <string name="setting_mcp_page_add_header">Add Header</string>
   <string name="setting_mcp_page_add_one_to_get_started">Add one to get started</string>
   <string name="setting_mcp_page_basic_settings">Basic Settings</string>

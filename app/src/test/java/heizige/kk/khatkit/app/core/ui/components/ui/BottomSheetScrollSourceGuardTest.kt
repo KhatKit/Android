@@ -333,7 +333,8 @@ class BottomSheetScrollSourceGuardTest {
             // 角色页操作由 AssistantActionSheet 改为行内 Mochi 菜单，删除一处调用，53 → 52。
             // 同 suite 的 noCallSite_nestsItsOwnVerticalScrollInsideAScrollableSheet 仍全绿。
             // 2026-11-29：角色基本页移除旧头像形状面板，TextArea 编辑层直连 MochiSheet，52 → 50。
-            50,
+            // 存储管理清理面板直连 MochiSheet + MochiSheetContent，50 → 49。
+            49,
             sites.size,
         )
         val selfScrolling = sites.filter { it.selfScrolls }

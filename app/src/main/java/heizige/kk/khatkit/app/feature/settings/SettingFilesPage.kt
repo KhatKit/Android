@@ -1,230 +1,249 @@
 package heizige.kk.khatkit.app.feature.settings
 
-import heizige.kk.khatkit.app.core.ui.components.ui.kkScrollEdgeFade
-import heizige.kk.khatkit.uikit.mochi.MochiTextButton
-import heizige.kk.khatkit.uikit.mochi.MochiIconButton
-import heizige.kk.khatkit.uikit.mochi.KkCard
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.foundation.layout.calculateEndPadding
-import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.lazy.staggeredgrid.LazyVerticalStaggeredGrid
-import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells
-import androidx.compose.foundation.lazy.staggeredgrid.items
-import androidx.compose.foundation.lazy.staggeredgrid.rememberLazyStaggeredGridState
-import androidx.compose.foundation.rememberScrollState
-import heizige.kk.khatkit.app.core.ui.components.ui.AppDialog
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import heizige.kk.khatkit.app.core.ui.components.ui.mochi.MochiSettingsPageScaffold
-import androidx.compose.material3.IconButtonDefaults
-import androidx.compose.material3.MaterialTheme
-import heizige.kk.khatkit.uikit.mochi.KkAnimatedRadioButton
-import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBarDefaults
-import heizige.kk.khatkit.app.core.ui.components.ui.KkFilterChip
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import ui.feice.mochi.basic.rememberMochiSheetState
-import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
-import kotlinx.coroutines.launch
-import heizige.kk.khatkit.app.core.ui.components.ui.PrimaryBottomSheet // 项目内转发，按风格分流：Miuix 走 MochiPrimaryBottomSheet
-import heizige.kk.khatkit.uikit.mochi.Toast
-import heizige.kk.khatkit.app.core.data.db.entity.ManagedFileEntity
 import heizige.kk.khatkit.app.R
+import heizige.kk.khatkit.app.core.data.db.entity.ManagedFileEntity
 import heizige.kk.khatkit.app.core.data.files.FileFolders
-import heizige.kk.khatkit.app.core.data.files.FilesManager
-import heizige.kk.khatkit.app.core.ui.theme.CustomColors
-import heizige.kk.khatkit.app.core.util.fileSizeToString
 import heizige.kk.khatkit.app.core.di.rememberAppEntryPoint
+import heizige.kk.khatkit.app.core.ui.components.ui.mochi.MochiSettingsPageScaffold
+import heizige.kk.khatkit.app.core.util.fileSizeToString
+import heizige.kk.khatkit.app.core.util.plus
+import heizige.kk.khatkit.uikit.mochi.Toast
+import heizige.kk.khatkit.uikit.mochi.kkBarButtonColors
+import kotlinx.collections.immutable.persistentListOf
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
+import ui.feice.mochi.basic.MochiBarButton
+import ui.feice.mochi.basic.MochiBarIconButton
+import ui.feice.mochi.basic.MochiConfirmationDialogBox
+import ui.feice.mochi.basic.MochiDialogAction
+import ui.feice.mochi.basic.MochiDialogActionRole
+import ui.feice.mochi.basic.MochiEmptyState
+import ui.feice.mochi.basic.MochiSheet
+import ui.feice.mochi.basic.MochiSheetContent
+import ui.feice.mochi.basic.MochiSheetHeader
+import ui.feice.mochi.basic.mochiSheetBackdrop
+import ui.feice.mochi.basic.rememberMochiSheetState
+import ui.feice.mochi.effect.content.MochiCounterText
+import ui.feice.mochi.effect.overscroll.MochiScrollDefaults
+import ui.feice.mochi.icons.MochiIonicon
+import ui.feice.mochi.list.LocalMochiListItemSpacing
+import ui.feice.mochi.list.MochiListDefaults
+import ui.feice.mochi.list.MochiListLeadingStyle
+import ui.feice.mochi.list.MochiListRow
+import ui.feice.mochi.list.MochiListSection
+import ui.feice.mochi.list.mochiListSection
+import ui.feice.mochi.list.rows
+import ui.feice.mochi.navigation.MochiScrollEdgeDefaults
+import ui.feice.mochi.shape.MochiRoundedRectangle
+import ui.feice.mochi.theme.MochiDefaults
+import ui.feice.mochi.theme.MochiTheme
 import java.io.File
 import java.util.concurrent.TimeUnit
-import heizige.kk.khatkit.app.core.ui.icons.utility.cleaningServices
-import heizige.kk.khatkit.app.core.ui.icons.utility.delete
-import heizige.kk.khatkit.app.core.ui.icons.media.image
-import heizige.kk.khatkit.app.core.ui.components.ui.PrimaryBottomSheet
 
-
-
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingFilesPage() {
-    
     val filesManager = rememberAppEntryPoint().filesManager()
-    val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
-    val gridState = rememberLazyStaggeredGridState()
+    val filesFlow = remember(filesManager) { filesManager.observe(FileFolders.UPLOAD) }
+    val observedFiles: List<ManagedFileEntity>? by filesFlow.collectAsStateWithLifecycle(initialValue = null)
+    val files = observedFiles.orEmpty()
+    val totalBytes = remember(files) { files.sumOf { it.sizeBytes.coerceAtLeast(0L) } }
+    val listState = rememberLazyListState()
     val scope = rememberCoroutineScope()
+    val cleanSheet = rememberMochiSheetState()
+    var selectedCleanRange by rememberSaveable { mutableStateOf(CleanRange.DAYS_7) }
+    var busy by remember { mutableStateOf(false) }
 
-    val folders = remember { listOf(FileFolders.UPLOAD) }
-
-    // 预先获取字符串资源
     val deletedToast = stringResource(R.string.setting_files_page_deleted_toast)
     val deleteFailedToast = stringResource(R.string.setting_files_page_delete_failed_toast)
     val cleanedToast = stringResource(R.string.setting_files_page_cleaned_toast)
     val cleanFailedToast = stringResource(R.string.setting_files_page_clean_failed_toast)
+    val uploadTitle = folderDisplayName(FileFolders.UPLOAD)
 
-    var selectedFolder by remember { mutableStateOf(FileFolders.UPLOAD) }
-    var pendingDelete by remember { mutableStateOf<ManagedFileEntity?>(null) }
-    var showCleanSheet by remember { mutableStateOf(false) }
-    var selectedCleanRange by remember { mutableStateOf(CleanRange.DAYS_7) }
-    val files by filesManager.observe(selectedFolder).collectAsState(initial = emptyList())
-
-    if (pendingDelete != null) {
-        val target = pendingDelete!!
-        AppDialog(
-            onDismissRequest = { pendingDelete = null },
-            title = { Text(stringResource(R.string.setting_files_page_delete_file_title)) },
-            text = { Text(target.displayName) },
-            confirmButton = {
-                MochiTextButton(
+    MochiSheet(state = cleanSheet, onDismiss = { cleanSheet.hide() }) {
+        MochiSheetHeader(
+            title = stringResource(R.string.setting_files_page_clean_title),
+            navigationIcon = {
+                MochiBarButton(
+                    text = stringResource(R.string.setting_files_page_cancel_action),
+                    onClick = { cleanSheet.hide() },
+                )
+            },
+            actions = {
+                MochiBarButton(
+                    text = stringResource(R.string.setting_files_page_clean_action),
+                    enabled = !busy && files.isNotEmpty(),
                     onClick = {
+                        if (busy || files.isEmpty()) return@MochiBarButton
+                        val range = selectedCleanRange
+                        busy = true
+                        cleanSheet.hide()
                         scope.launch {
-                            val ok = filesManager.delete(target.id, deleteFromDisk = true)
-                            if (ok) {
-                                Toast.show(deletedToast)
-                            } else {
-                                Toast.show(deleteFailedToast)
+                            try {
+                                val ok = range.days?.let { days ->
+                                    filesManager.deleteOlderThan(
+                                        folder = FileFolders.UPLOAD,
+                                        cutoffMillis = System.currentTimeMillis() - TimeUnit.DAYS.toMillis(days.toLong()),
+                                    )
+                                } ?: filesManager.deleteAll(FileFolders.UPLOAD)
+                                Toast.show(if (ok) cleanedToast else cleanFailedToast, isError = !ok)
+                            } catch (e: CancellationException) {
+                                throw e
+                            } catch (_: Exception) {
+                                Toast.show(cleanFailedToast, isError = true)
+                            } finally {
+                                busy = false
                             }
-                            pendingDelete = null
                         }
                     },
-                    shapes = ButtonDefaults.shapes(),
-                ) {
-                    Text(stringResource(R.string.setting_files_page_delete_action))
-                }
+                )
             },
-            dismissButton = {
-                MochiTextButton(onClick = { pendingDelete = null }, shapes = ButtonDefaults.shapes()) {
-                    Text(stringResource(R.string.setting_files_page_cancel_action))
-                }
-            }
         )
-    }
-
-    // U7b-2b：去门控，显隐走 MochiSheetState（内容只读 selectedCleanRange 等独立状态，无 NPE 风险）。
-    val cleanSheet = rememberMochiSheetState()
-    LaunchedEffect(showCleanSheet) {
-        if (showCleanSheet) cleanSheet.show() else cleanSheet.hide()
-    }
-    PrimaryBottomSheet(
-            state = cleanSheet,
-            title = stringResource(R.string.setting_files_page_clean_title),
-            imageVector = cleaningServices,
-            confirmText = stringResource(R.string.setting_files_page_clean_action),
-            onConfirm = {
-                showCleanSheet = false
-                scope.launch {
-                    val ok = selectedCleanRange.days?.let { days ->
-                        filesManager.deleteOlderThan(
-                            folder = selectedFolder,
-                            cutoffMillis = System.currentTimeMillis() - TimeUnit.DAYS.toMillis(days.toLong()),
-                        )
-                    } ?: filesManager.deleteAll(selectedFolder)
-                    Toast.show(if (ok) cleanedToast else cleanFailedToast)
-                }
-            },
-            onDismiss = { showCleanSheet = false },
-        ) { _ ->
+        MochiSheetContent(modifier = Modifier.weight(1f, fill = false)) {
             CleanFilesSheet(
                 selectedRange = selectedCleanRange,
+                enabled = !busy,
                 onRangeSelected = { selectedCleanRange = it },
             )
         }
+    }
 
     MochiSettingsPageScaffold(
-        // 文件夹切换行固定，文件网格位于它下面。
-        scrollUnderTopBar = false,
-        // 正文里有固定的搜索栏 / 工具条 / 全屏视图，骨架级的交界渐隐会糊到它们
-        edgeFade = false,
-        title = stringResource(R.string.setting_files_page_title),
-        scrollBehavior = scrollBehavior,
+        modifier = Modifier.mochiSheetBackdrop(cleanSheet),
+        title = stringResource(R.string.setting_page_chat_storage),
+        largeTitle = false,
+        scrollEdgeProgress = MochiScrollEdgeDefaults.progress(listState),
         actions = {
-            MochiIconButton(
-                onClick = { showCleanSheet = true },
-                enabled = files.isNotEmpty(),
-                shapes = IconButtonDefaults.shapes(),
+            MochiBarIconButton(
+                onClick = { cleanSheet.show() },
+                enabled = !busy && files.isNotEmpty(),
+                colors = kkBarButtonColors(),
+                navId = "storage.clean",
+                contentKey = "trash-outline",
             ) {
-                Icon(
-                    imageVector = cleaningServices,
+                MochiIonicon(
+                    "trash-outline",
                     contentDescription = stringResource(R.string.setting_files_page_clean_content_description),
                 )
             }
         },
     ) { innerPadding ->
-        val layoutDirection = LocalLayoutDirection.current
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(
-                    top = innerPadding.calculateTopPadding(),
-                    start = innerPadding.calculateStartPadding(layoutDirection),
-                    end = innerPadding.calculateEndPadding(layoutDirection),
-                )
-        ) {
-            FolderRow(
-                folders = folders,
-                selectedFolder = selectedFolder,
-                onFolderSelected = { selectedFolder = it }
-            )
-
-            if (files.isEmpty()) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize(),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(stringResource(R.string.setting_files_page_no_files))
-                }
-            } else {
-                LazyVerticalStaggeredGrid(
-                    // 搜索栏 / 筛选条是固定的，交界渐隐加在它下面的列表上（这一页骨架级的关了）
-                    modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(
-                        start = 16.dp,
-                        top = 16.dp,
-                        end = 16.dp,
-                        bottom = innerPadding.calculateBottomPadding() + 16.dp,
-                    ),
-                    verticalItemSpacing = 8.dp,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    state = gridState,
-                    columns = StaggeredGridCells.Fixed(2)
-                ) {
-                    items(files, key = { it.id }) { file ->
-                        FileItem(
-                            file = file,
-                            fileOnDisk = filesManager.getFile(file),
-                            onDelete = { pendingDelete = file }
-                        )
+        CompositionLocalProvider(LocalMochiListItemSpacing provides MochiListDefaults.SectionSpacing) {
+            LazyColumn(
+                state = listState,
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = innerPadding + PaddingValues(16.dp),
+                verticalArrangement = Arrangement.spacedBy(MochiListDefaults.SectionSpacing),
+                flingBehavior = MochiScrollDefaults.flingBehavior(),
+            ) {
+                if (observedFiles == null) {
+                    item("loading") {
+                        MochiListSection {
+                            MochiListRow(
+                                title = stringResource(R.string.setting_files_page_reading),
+                                loading = true,
+                            )
+                        }
+                    }
+                } else {
+                    item("usage") {
+                        StorageUsage(fileCount = files.size, totalBytes = totalBytes)
+                    }
+                    mochiListSection(
+                        key = "uploads",
+                        header = uploadTitle,
+                    ) {
+                        if (files.isEmpty()) {
+                            row("empty") {
+                                MochiEmptyState(
+                                    title = stringResource(R.string.setting_files_page_no_files),
+                                    icon = { MochiIonicon("folder-open-outline", size = 40.dp) },
+                                )
+                            }
+                        }
+                        rows(files, key = { it.id }) { file ->
+                            FileItem(
+                                file = file,
+                                fileOnDisk = filesManager.getFile(file),
+                                enabled = !busy,
+                                onDelete = {
+                                    if (!busy) {
+                                        busy = true
+                                        scope.launch {
+                                            try {
+                                                val ok = filesManager.delete(file.id, deleteFromDisk = true)
+                                                Toast.show(if (ok) deletedToast else deleteFailedToast, isError = !ok)
+                                            } catch (e: CancellationException) {
+                                                throw e
+                                            } catch (_: Exception) {
+                                                Toast.show(deleteFailedToast, isError = true)
+                                            } finally {
+                                                busy = false
+                                            }
+                                        }
+                                    }
+                                },
+                            )
+                        }
                     }
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun StorageUsage(fileCount: Int, totalBytes: Long) {
+    MochiListSection(header = stringResource(R.string.setting_files_page_summary_title)) {
+        MochiListRow(
+            title = stringResource(R.string.setting_files_page_used_space),
+            leadingStyle = MochiListLeadingStyle.Symbol,
+            leading = { MochiIonicon("server-outline", tint = MochiTheme.colorScheme.onSurfaceVariant) },
+            trailing = {
+                MochiCounterText(
+                    value = totalBytes,
+                    format = { it.fileSizeToString() },
+                    style = MochiTheme.textStyles.body,
+                    color = MochiTheme.colorScheme.onSurfaceVariant,
+                )
+            },
+        )
+        MochiListRow(
+            title = stringResource(R.string.setting_files_page_file_count),
+            leadingStyle = MochiListLeadingStyle.Symbol,
+            leading = { MochiIonicon("documents-outline", tint = MochiTheme.colorScheme.onSurfaceVariant) },
+            trailing = {
+                MochiCounterText(
+                    value = fileCount.toLong(),
+                    style = MochiTheme.textStyles.body,
+                    color = MochiTheme.colorScheme.onSurfaceVariant,
+                )
+            },
+        )
     }
 }
 
@@ -239,63 +258,20 @@ internal enum class CleanRange(val days: Int?) {
 internal fun CleanFilesSheet(
     selectedRange: CleanRange,
     onRangeSelected: (CleanRange) -> Unit,
+    enabled: Boolean = true,
 ) {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .navigationBarsPadding()
-            .padding(horizontal = 24.dp)
-            .padding(bottom = 16.dp),
+    MochiListSection(
+        header = stringResource(R.string.setting_files_page_clean_range),
+        footer = stringResource(R.string.setting_files_page_clean_range_description),
     ) {
-        Text(
-            text = stringResource(R.string.setting_files_page_clean_range_description),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(top = 8.dp, bottom = 12.dp),
-        )
-
         CleanRange.entries.forEach { range ->
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable { onRangeSelected(range) }
-                    .padding(vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                KkAnimatedRadioButton(
-                    selected = selectedRange == range,
-                    onClick = { onRangeSelected(range) },
-                )
-                Text(
-                    text = range.days?.let {
-                        androidx.compose.ui.res.pluralStringResource(R.plurals.setting_files_page_clean_older_than_days, it, it)
-                    } ?: stringResource(R.string.setting_files_page_clean_all),
-                    style = MaterialTheme.typography.bodyMedium,
-                    modifier = Modifier.padding(start = 8.dp),
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun FolderRow(
-    folders: List<String>,
-    selectedFolder: String,
-    onFolderSelected: (String) -> Unit,
-) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 8.dp)
-            .horizontalScroll(rememberScrollState()),
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-        folders.forEach { folder ->
-            KkFilterChip(
-                selected = selectedFolder == folder,
-                onClick = { onFolderSelected(folder) },
-                label = folderDisplayName(folder)
+            MochiListRow(
+                title = range.days?.let {
+                    pluralStringResource(R.plurals.setting_files_page_clean_older_than_days, it, it)
+                } ?: stringResource(R.string.setting_files_page_clean_all),
+                checked = selectedRange == range,
+                enabled = enabled,
+                onClick = { onRangeSelected(range) },
             )
         }
     }
@@ -312,73 +288,69 @@ internal fun FileItem(
     file: ManagedFileEntity,
     fileOnDisk: File,
     onDelete: () -> Unit,
+    enabled: Boolean = true,
 ) {
-    KkCard(
-        modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = CustomColors.listItemColors.containerColor)
+    var confirmDelete by remember(file.id) { mutableStateOf(false) }
+    MochiListRow(
+        title = file.displayName,
+        subtitle = stringResource(
+            R.string.setting_files_page_file_details,
+            file.sizeBytes.fileSizeToString(),
+            file.mimeType,
+        ),
+        leading = { FileThumbnail(file, fileOnDisk) },
+        trailing = {
+            MochiConfirmationDialogBox(
+                expanded = confirmDelete,
+                onExpandedChange = { confirmDelete = it },
+                title = stringResource(R.string.setting_files_page_delete_file_title),
+                message = stringResource(R.string.setting_files_page_delete_confirmation, file.displayName),
+                enabled = enabled,
+                actions = persistentListOf(
+                    MochiDialogAction(
+                        label = stringResource(R.string.setting_files_page_delete_action),
+                        role = MochiDialogActionRole.Destructive,
+                        enabled = enabled,
+                        onClick = onDelete,
+                    ),
+                ),
+                buttonMinHeight = 44.dp,
+                buttonPadding = PaddingValues(10.dp),
+            ) {
+                MochiIonicon(
+                    "trash-outline",
+                    size = 24.dp,
+                    tint = MochiTheme.colorScheme.error,
+                    contentDescription = stringResource(R.string.setting_files_page_delete_content_description),
+                )
+            }
+        },
+    )
+}
+
+@Composable
+private fun FileThumbnail(file: ManagedFileEntity, fileOnDisk: File) {
+    val icon = when {
+        file.mimeType.startsWith("image/") -> "image-outline"
+        file.mimeType.startsWith("video/") -> "videocam-outline"
+        file.mimeType.startsWith("audio/") -> "musical-notes-outline"
+        else -> "document-text-outline"
+    }
+    Box(
+        modifier = Modifier
+            .size(MochiListDefaults.LeadingSize)
+            .clip(MochiRoundedRectangle(MochiListDefaults.LeadingCorner))
+            .background(MochiDefaults.fill()),
+        contentAlignment = Alignment.Center,
     ) {
-        Column {
-            Box(
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                if (file.mimeType.startsWith("image/")) {
-                    AsyncImage(
-                        model = fileOnDisk,
-                        contentDescription = file.displayName,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .aspectRatio(4f / 3f),
-                        contentScale = ContentScale.Crop
-                    )
-                } else {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .aspectRatio(4f / 3f),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            imageVector = image,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                }
-
-                MochiIconButton(
-                    onClick = onDelete,
-                    modifier = Modifier.align(Alignment.TopEnd),
-                    shapes = IconButtonDefaults.shapes(),
-                ) {
-                    Icon(
-                        delete,
-                        contentDescription = stringResource(R.string.setting_files_page_delete_content_description)
-                    )
-                }
-            }
-
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(12.dp)
-            ) {
-                Text(
-                    text = file.displayName,
-                    style = MaterialTheme.typography.titleMedium,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Text(
-                    text = file.mimeType,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                Text(
-                    text = file.sizeBytes.fileSizeToString(),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
+        MochiIonicon(icon, size = 20.dp, tint = MochiTheme.colorScheme.onSurfaceVariant)
+        if (file.mimeType.startsWith("image/")) {
+            AsyncImage(
+                model = fileOnDisk,
+                contentDescription = null,
+                modifier = Modifier.fillMaxSize(),
+                contentScale = ContentScale.Crop,
+            )
         }
     }
 }
