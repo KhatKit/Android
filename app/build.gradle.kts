@@ -259,6 +259,7 @@ dependencies {
     implementation(libs.coil.gif)
     implementation(libs.coil.network.ktor3)
     implementation(libs.coil.svg)
+    implementation(libs.coil.video)
     implementation(libs.coil.cache.control)
 
     // serialization

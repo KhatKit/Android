@@ -2,7 +2,7 @@ package heizige.kk.khatkit.app.core.ui.components.richtext
 
 import heizige.kk.khatkit.app.R
 import androidx.compose.ui.res.stringResource
-import heizige.kk.khatkit.uikit.mochi.KkGrowRiseText
+import heizige.kk.khatkit.uikit.mochi.KkStreamingText
 import heizige.kk.khatkit.uikit.mochi.KkSurface
 import android.content.ClipData
 import android.content.Intent
@@ -244,8 +244,7 @@ private fun parseMarkdown(content: String): MarkdownParseResult {
 }
 
 /**
- * 只给「正在流式输出、且是最后一个段落」的正文打开逐字进场（见 [KkGrowRiseText]）。
- * 默认 false：历史消息、代码块、列表都不走这条渲染路径。
+ * 仅当前生成块允许追加文字进场；已读正文和历史消息保持静止。
  */
 internal val LocalMarkdownRiseTail = staticCompositionLocalOf { false }
 
@@ -255,7 +254,7 @@ fun MarkdownBlock(
     modifier: Modifier = Modifier,
     style: TextStyle = LocalTextStyle.current,
     onClickCitation: (String) -> Unit = {},
-    /** 消息还在生成时传 true：最后一个段落里新长出来的字符从底部升起。 */
+    /** 消息还在生成时传 true：当前正文块新增的字从下方飞入，保留 Markdown 行内样式。 */
     animateStreamingTail: Boolean = false,
 ) {
     // 单独成行的本机图片路径 → Markdown 图片语法，模型回复里的结果图直接渲染
@@ -287,12 +286,11 @@ fun MarkdownBlock(
                 modifier = modifier.padding(horizontal = 4.dp)
             ) {
                 val children = data.astTree.children
-                // 只有结尾那个段落会边生成边变长；其余节点保持原来的渲染路径
-                val riseIndex = if (
-                    animateStreamingTail &&
-                    children.lastOrNull()?.type == MarkdownElementTypes.PARAGRAPH
-                ) {
-                    children.lastIndex
+                // 忽略尾部换行。列表和引用内的段落同样继承进场，代码/公式仍用各自渲染器。
+                val riseIndex = if (animateStreamingTail) {
+                    children.indexOfLast {
+                        it.type != MarkdownTokenTypes.EOL && it.type != MarkdownTokenTypes.WHITE_SPACE
+                    }
                 } else {
                     -1
                 }
@@ -857,14 +855,14 @@ private fun Paragraph(
         val paragraphStyle = LocalTextStyle.current.copy(
             lineHeight = if (hasInlineMath && enableLatexRendering) TextUnit.Unspecified else LocalTextStyle.current.lineHeight
         )
-        // 流式输出里最后一段纯文本：新字符从底部升起；带行内样式（粗体/链接/引用）就退回普通 Text
-        if (riseTail && !hasInlineMath && inlineContents.isEmpty() && annotatedString.spanStyles.isEmpty()) {
-            KkGrowRiseText(
-                text = annotatedString.text,
+        // 同一份 Text 排版负责正文和动画，粗体、链接与跨行字形都不拆成单字 Text。
+        // 停止生成后保留相同组合位置，让最后一批文字的模糊有时间自然落定。
+        if (!hasInlineMath && inlineContents.isEmpty()) {
+            KkStreamingText(
+                text = annotatedString,
                 style = paragraphStyle,
                 color = LocalContentColor.current,
-                // AI 回复从右下方轻轻收束到左上方，横向只偏 8dp，避免晃得太开。
-                driftX = 8.dp,
+                animateNewText = riseTail,
                 modifier = Modifier,
             )
         } else {

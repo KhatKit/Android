@@ -142,4 +142,6 @@ object KkMotionSpecs {
     const val CloseDurationMs: Int = 300
     const val CancelResponse: Float = 0.35f
     const val PushResponse: Float = 0.42f
+    const val MessageEnterDurationMs: Int = 360
+    const val StreamingTextDurationMs: Int = 780
 }

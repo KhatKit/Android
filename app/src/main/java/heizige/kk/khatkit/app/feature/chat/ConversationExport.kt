@@ -18,10 +18,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.HorizontalDivider
@@ -60,10 +58,6 @@ import androidx.navigation3.runtime.NavKey
 import heizige.kk.khatkit.uikit.mochi.Toast as KhromiaToast
 import heizige.kk.khatkit.app.Screen
 import heizige.kk.khatkit.app.core.ui.context.Navigator
-import coil3.compose.AsyncImage
-import coil3.request.ImageRequest
-import coil3.request.allowHardware
-import coil3.request.crossfade
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.contentOrNull
@@ -104,6 +98,7 @@ import heizige.kk.khatkit.app.core.data.model.Conversation
 import heizige.kk.khatkit.app.core.data.model.GroupConfig
 import heizige.kk.khatkit.app.core.ui.components.message.ChatMessageServerToolStep
 import heizige.kk.khatkit.app.core.ui.components.message.MessagePartBlock
+import heizige.kk.khatkit.app.core.ui.components.message.ChatMessageMedia
 import heizige.kk.khatkit.app.core.ui.components.message.ThinkingStep
 import heizige.kk.khatkit.app.core.ui.components.richtext.MarkdownBlock
 import heizige.kk.khatkit.app.core.ui.components.ui.AutoAIIcon
@@ -515,6 +510,10 @@ private fun ExportedChatMessage(
                         spec?.let { ChartCard(spec = it) }
                     }
 
+                    is MessagePartBlock.MediaBlock -> {
+                        ChatMessageMedia(parts = block.parts)
+                    }
+
                     is MessagePartBlock.ContentBlock -> {
                         when (val part = block.part) {
                             is UIMessagePart.Text -> {
@@ -550,20 +549,6 @@ private fun ExportedChatMessage(
                                         }
                                     }
                                 }
-                            }
-
-                            is UIMessagePart.Image -> {
-                                AsyncImage(
-                                    model = ImageRequest.Builder(context)
-                                        .data(part.url)
-                                        .allowHardware(false)
-                                        .crossfade(false)
-                                        .build(),
-                                    contentDescription = "Image",
-                                    modifier = Modifier
-                                        .sizeIn(maxHeight = 300.dp)
-                                        .clip(RoundedCornerShape(12.dp)),
-                                )
                             }
 
                             else -> {

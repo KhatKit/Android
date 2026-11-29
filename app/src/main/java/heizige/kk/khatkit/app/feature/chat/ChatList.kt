@@ -425,6 +425,9 @@ private fun ChatListNormal(
     }
     val groupConfig = conversation.groupConfig
     val lastMessageIndex = conversation.messageNodes.lastIndex
+    val initialMessageIds = remember(conversation.id) {
+        conversation.messageNodes.mapTo(mutableSetOf()) { it.id }
+    }
 
     Box(
         modifier = Modifier
@@ -533,6 +536,7 @@ private fun ChatListNormal(
                         }
                         ChatMessage(
                             node = node,
+                            animateEntry = node.id !in initialMessageIds && currentMessage.role == MessageRole.USER,
                             model = messageModel,
                             assistant = messageAssistant,
                             loading = loading && index == lastMessageIndex,

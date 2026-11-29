@@ -51,12 +51,13 @@ import heizige.kk.khatkit.app.core.ui.icons.files.download
 @Composable
 fun ImagePreviewDialog(
     images: List<String>,
+    initialPage: Int = 0,
     onDismissRequest: () -> Unit,
 ) {
     val context = LocalContext.current
     val resources = LocalResources.current
     val filesManager: FilesManager = rememberAppEntryPoint().filesManager()
-    val state = rememberZoomablePagerState { images.size }
+    val state = rememberZoomablePagerState(initialPage.coerceIn(0, images.lastIndex.coerceAtLeast(0))) { images.size }
     val pageStates = remember(images) { mutableStateMapOf<Int, AsyncImagePainter.State>() }
     val pagePainters = remember(images) { mutableStateMapOf<Int, AsyncImagePainter>() }
 

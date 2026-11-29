@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CardColors
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
@@ -88,7 +87,7 @@ fun <T> ChainOfThought(
     showRowDivider: Boolean = false,
     /**
      * 展开内容的边距。默认左右 16dp（与标题行同宽）；
-     * 聊天页在「整条消息一张卡」的形态里传左右 0，让思考正文和正式回复正文左右对齐、等宽。
+     * 聊天页在「整条消息一张卡」的形态里传四周 12dp，让展开内容保持等距内缩。
      */
     expandedContentPadding: PaddingValues = ExpandedContentPadding,
     content: @Composable ChainOfThoughtScope.(T) -> Unit
@@ -102,11 +101,12 @@ fun <T> ChainOfThought(
 
     KkCard(
         modifier = modifier,
-        colors = cardColors,
+        color = cardColors.containerColor,
+        contentColor = cardColors.contentColor,
         shape = if (sharedCard) {
             ui.feice.mochi.shape.MochiRoundedRectangle(ui.feice.mochi.list.MochiListDefaults.SectionCorner)
         } else {
-            RoundedCornerShape(16.dp)
+            ui.feice.mochi.theme.MochiTheme.shapes.large
         },
         // KkCard 默认 contentPadding/insideMargin = 16dp，链式形态靠它 + 下面
         // 的 12dp 缩进凑出 28dp 左边距；无时间线形态必须归零，否则 item 铺不满宽度。
@@ -135,6 +135,7 @@ fun <T> ChainOfThought(
             if (canCollapse) {
                 MochiOptionItem(
                     onClick = { expanded = !expanded },
+                    contentPadding = ThinkingRowPadding,
                     modifier = if (shouldFillCollapseControlWidth) Modifier.fillMaxWidth() else Modifier,
                     shape = if (sharedCard) {
                         ui.feice.mochi.shape.MochiRoundedRectangle(16.dp)
@@ -354,6 +355,7 @@ interface ChainOfThoughtScope {
 
 /** 展开内容统一边距：左右 16dp、上 4dp、下 8dp（思考正文与询问表单共用同一份）。 */
 internal val ExpandedContentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 8.dp)
+private val ThinkingRowPadding = PaddingValues(ui.feice.mochi.list.MochiListDefaults.TextRowPadding)
 
 /** 选项行标题是否处于「已展开」高亮态：只给标题文字用，图标/副文本不吃。 */
 internal val LocalChainTitleHighlight = androidx.compose.runtime.staticCompositionLocalOf { false }
@@ -571,8 +573,8 @@ private class ChainOfThoughtScopeImpl(
                 Box(modifier = Modifier.width(24.dp))
             }
 
-            // 行内边距回到 Mochi 列表行的默认度量（左右 16 / 上下 8），共享卡里也一样。
-            val rowPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)
+            // 标题行四周共用 16dp；折叠控制条与首个思考项遵循同一规则。
+            val rowPadding = ThinkingRowPadding
             // 只有「能展开且已展开」的行，标题才用主色（图标和其它文字不受影响）
             val titleHighlighted = content != null && contentVisible
             androidx.compose.runtime.CompositionLocalProvider(
@@ -607,7 +609,7 @@ private class ChainOfThoughtScopeImpl(
                     contentVisible = contentVisible,
                     rowContentPadding = rowPadding,
                     // 可展开内容的边距：默认思考正文 / 工具结果 / 询问表单共用一套；
-                    // 聊天页「整条一张卡」时传左右 0，思考正文与正式回复等宽
+                    // 聊天页「整条一张卡」时传四周 12dp
                     contentPadding = expandedContentPadding,
                     expandedContent = content,
                 )

@@ -44,18 +44,21 @@ fun ThinkingStep.usesOptionItemStyle(): Boolean = when (this) {
 sealed interface MessagePartBlock {
     data class ThinkingBlock(val steps: List<ThinkingStep>) : MessagePartBlock
     data class ContentBlock(val part: UIMessagePart, val index: Int) : MessagePartBlock
+    /** 同一次消息里连续的图片与视频共用相册，不跨过文字或工具结果重排。 */
+    data class MediaBlock(val parts: List<UIMessagePart>, val index: Int) : MessagePartBlock
 
     /** 成功执行的 chart_display 工具调用，在正文中以图表卡片展示 */
     data class ChartBlock(val tool: UIMessagePart.Tool, val index: Int) : MessagePartBlock
 }
 
 /**
- * 将 parts 分组成 ThinkingBlock 和 ContentBlock
- * 连续的 Reasoning、客户端 Tool 和 ServerTool 会被分组到一个 ThinkingBlock 中
+ * 按原顺序合并思考步骤与媒体相册，文字、文档和图表仍是各自的内容块。
  */
 fun List<UIMessagePart>.groupMessageParts(): List<MessagePartBlock> {
     val result = mutableListOf<MessagePartBlock>()
     var currentThinkingSteps = mutableListOf<ThinkingStep>()
+    val currentMedia = mutableListOf<UIMessagePart>()
+    var mediaStartIndex = 0
 
     fun flushThinkingSteps() {
         if (currentThinkingSteps.isNotEmpty()) {
@@ -64,7 +67,21 @@ fun List<UIMessagePart>.groupMessageParts(): List<MessagePartBlock> {
         }
     }
 
+    fun flushMedia() {
+        if (currentMedia.isNotEmpty()) {
+            result.add(MessagePartBlock.MediaBlock(currentMedia.toList(), mediaStartIndex))
+            currentMedia.clear()
+        }
+    }
+
     this.fastForEachIndexed { index, part ->
+        if (part is UIMessagePart.Image || part is UIMessagePart.Video) {
+            flushThinkingSteps()
+            if (currentMedia.isEmpty()) mediaStartIndex = index
+            currentMedia.add(part)
+            return@fastForEachIndexed
+        }
+        flushMedia()
         when (part) {
             is UIMessagePart.Reasoning -> {
                 currentThinkingSteps.add(ThinkingStep.ReasoningStep(part))
@@ -91,6 +108,7 @@ fun List<UIMessagePart>.groupMessageParts(): List<MessagePartBlock> {
         }
     }
     flushThinkingSteps()
+    flushMedia()
     return result
 }
 

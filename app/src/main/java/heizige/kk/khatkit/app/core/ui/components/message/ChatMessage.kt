@@ -3,7 +3,6 @@ package heizige.kk.khatkit.app.core.ui.components.message
 import heizige.kk.khatkit.uikit.mochi.MochiTextButton
 import heizige.kk.khatkit.uikit.mochi.rememberKkHaptics
 import heizige.kk.khatkit.uikit.mochi.KkSurface
-import android.content.Intent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -21,16 +20,15 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.PaddingValues
 import ui.feice.mochi.shape.MochiRoundedRectangle
-import ui.feice.mochi.shape.MochiCapsule
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ProvideTextStyle
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import ui.feice.mochi.basic.rememberMochiSheetState
 import androidx.compose.runtime.getValue
@@ -44,12 +42,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.TextStyle
@@ -59,13 +55,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withLink
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.util.fastAll
 import androidx.compose.ui.util.fastForEach
 import androidx.compose.ui.util.fastForEachIndexed
-import androidx.core.content.FileProvider
-import androidx.core.net.toFile
-import androidx.core.net.toUri
 import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.debounce
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
@@ -83,14 +76,12 @@ import heizige.kk.khatkit.app.core.data.model.AssistantAffectScope
 import heizige.kk.khatkit.app.core.data.model.MessageNode
 import heizige.kk.khatkit.app.core.data.model.replaceRegexes
 import heizige.kk.khatkit.app.core.ui.components.richtext.MarkdownBlock
-import heizige.kk.khatkit.app.core.ui.components.richtext.ZoomableAsyncImage
 import heizige.kk.khatkit.app.core.ui.components.richtext.buildMarkdownPreviewHtml
 import heizige.kk.khatkit.app.core.ui.components.webview.WebViewContentCache
 import heizige.kk.khatkit.app.core.ui.components.ui.ChainOfThought
 import heizige.kk.khatkit.app.core.ui.components.ui.ExpandedContentPadding
 import heizige.kk.khatkit.app.core.ui.components.ui.Favicon
 import heizige.kk.khatkit.app.core.ui.context.LocalNavController
-import heizige.kk.khatkit.uikit.mochi.KkSkeletonBlock
 import heizige.kk.khatkit.app.core.ui.context.LocalSettings
 import heizige.kk.khatkit.app.core.ui.theme.LocalChatFontFamily
 import heizige.kk.khatkit.app.core.ui.theme.rememberChatFontFamily
@@ -100,15 +91,14 @@ import heizige.kk.khatkit.app.core.util.openUrl
 import heizige.kk.khatkit.app.core.util.urlDecode
 import java.util.Locale
 import kotlin.time.Duration.Companion.milliseconds
-import heizige.kk.khatkit.app.core.ui.icons.files.insertDriveFile
-import heizige.kk.khatkit.app.core.ui.icons.media.musicNote
-import heizige.kk.khatkit.app.core.ui.icons.media.videocam
 import heizige.kk.khatkit.uikit.mochi.kkAnimateContentSize
-import heizige.kk.khatkit.app.core.ui.components.webview.WebView
+import heizige.kk.khatkit.uikit.mochi.LocalKkContentSizeOwner
+import heizige.kk.khatkit.uikit.mochi.KkMotionSpecs
+import heizige.kk.khatkit.uikit.mochi.rememberKkReduceMotion
+import ui.feice.mochi.effect.content.mochiAnimateHeight
+import ui.feice.mochi.list.MochiListDefaults
 
 
-
-private val EMPTY_BASE64_IMAGE_REGEX = Regex("^data:image/[^;]*;base64,\\s*$")
 
 @Composable
 fun ChatMessage(
@@ -118,6 +108,7 @@ fun ChatMessage(
     model: Model? = null,
     assistant: Assistant? = null,
     lastMessage: Boolean = false,
+    animateEntry: Boolean = false,
     onFork: () -> Unit,
     onRegenerate: () -> Unit,
     /**
@@ -176,6 +167,12 @@ fun ChatMessage(
     val navController = LocalNavController.current
     val context = LocalContext.current
     val colorScheme = MaterialTheme.colorScheme
+    val reduceMotion = rememberKkReduceMotion()
+    val entrance = if (message.role == MessageRole.USER) {
+        outgoingMessageEntrance(message.id, animateEntry)
+    } else {
+        Modifier
+    }
 
     // 身份行。C1 之前这层完全不存在：群聊里 3 个角色 + 议长 + 投票小结 + 错误节点
     // 复用同一个气泡后长得一模一样。现在只剩「说话者名字 / 性质徽章」这一档
@@ -192,17 +189,36 @@ fun ChatMessage(
     // 正文 + 尾部（操作栏 / 编辑文件 / 技术统计）。两侧外壳只剩对齐方向不同，内容只写一遍。
     val messageBody: @Composable () -> Unit = {
         ProvideTextStyle(textStyle) {
-            MessagePartsBlock(
-                assistant = assistant,
-                role = message.role,
-                parts = message.parts,
-                annotations = message.annotations,
-                loading = loading,
-                model = model,
-                onToolApproval = onToolApproval,
-                onToolAnswer = onToolAnswer,
-                onUserMessageClick = if (!groupChat && message.role == MessageRole.USER) onEdit else null,
-            )
+            val partsContent: @Composable () -> Unit = {
+                MessagePartsBlock(
+                    assistant = assistant,
+                    role = message.role,
+                    parts = message.parts,
+                    annotations = message.annotations,
+                    loading = loading,
+                    model = model,
+                    onToolApproval = onToolApproval,
+                    onToolAnswer = onToolAnswer,
+                )
+            }
+            if (message.role == MessageRole.USER) {
+                KkSurface(
+                    modifier = Modifier
+                        .widthIn(max = 520.dp)
+                        .then(entrance)
+                        .mochiAnimateHeight(shape = ChatBubbleShape, enabled = !reduceMotion),
+                    shape = ChatBubbleShape,
+                    color = chatMessageBubbleColor(MessageRole.USER, settings),
+                    onClick = onEdit.takeUnless { groupChat },
+                ) {
+                    CompositionLocalProvider(LocalKkContentSizeOwner provides true) {
+                        // 相册贴近气泡边缘，正文自己补足 14/9dp 的文字内缩。
+                        Column(Modifier.padding(4.dp)) { partsContent() }
+                    }
+                }
+            } else {
+                partsContent()
+            }
 
             message.translation?.let { translation ->
                 CollapsibleTranslationText(
@@ -321,13 +337,20 @@ fun ChatMessage(
             // 整条助手消息共用一张卡：思考链 / 正文 / 询问表单都落在这层背景里。
             // 开启按段落分泡时交给正文块分别绘制；关闭助手气泡时保持裸排版。
             if (settings.showAssistantBubble && !settings.splitAssistantBubbleByParagraph) {
-                androidx.compose.runtime.CompositionLocalProvider(LocalAssistantCard provides true) {
+                CompositionLocalProvider(
+                    LocalAssistantCard provides true,
+                    LocalKkContentSizeOwner provides true,
+                ) {
                     KkSurface(
+                        modifier = Modifier.mochiAnimateHeight(
+                            shape = AssistantMessageShape,
+                            enabled = !reduceMotion,
+                        ),
                         // 整条消息一个大圆角（Mochi 列表卡 26dp），里面所有行都不带圆角
                         shape = AssistantMessageShape,
                         color = chatMessageBubbleColor(MessageRole.ASSISTANT, settings),
                     ) {
-                        Column(modifier = Modifier.padding(ChatBubblePadding)) {
+                        Column(modifier = Modifier.padding(AssistantMessagePadding)) {
                             messageBody()
                         }
                     }
@@ -396,23 +419,25 @@ private fun MessagePartsBlock(
     loading: Boolean,
     onToolApproval: ((toolCallId: String, approved: Boolean, reason: String) -> Unit)? = null,
     onToolAnswer: ((toolCallId: String, answer: String) -> Unit)? = null,
-    onUserMessageClick: (() -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val insideAssistantCard = LocalAssistantCard.current
     val contentColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f)
 
-    // 助手气泡底色。**Miuix 下必须用卡片色**：那边 `surfaceContainerHigh` 只比页面底色亮一档
-    // （深色实测 #1D202B vs 页面 #10131C，Δ13），真机上肉眼就是「没有气泡」；而同一屏的
-    // 思考 / 工具卡片用的是 Miuix 卡片色 `surfaceContainer`（实测 #272A34），所以 Miuix 分支
-    // 直接跟卡片同色。MD3 分支维持原来的 `surfaceContainerHigh`：那边页面底色是
-    // `surfaceContainer`，`surfaceContainerHigh` 本来就比它亮一档，层次是对的，别一起改。
-    val assistantBubbleColor = MaterialTheme.colorScheme.surfaceContainerHigh
-
     // 消息输出HapticFeedback
     val haptics = rememberKkHaptics()
     val settings = LocalSettings.current
     val partsState by rememberUpdatedState(parts)
+    var settlingStream by remember { mutableStateOf(loading) }
+    LaunchedEffect(loading) {
+        if (loading) {
+            settlingStream = true
+        } else if (settlingStream) {
+            // 最后一批字先落定，再注册可选择文本，避免重新挂载打断飞入。
+            delay(KkMotionSpecs.StreamingTextDurationMs * 2L)
+            settlingStream = false
+        }
+    }
 
     val handleClickCitation: (String) -> Unit = remember {
         handler@{ citationId ->
@@ -460,10 +485,9 @@ private fun MessagePartsBlock(
                     // 行自己的底块变透明（optionRowBackground），只靠时间线和行距分层。
                     ChainOfThought(
                         steps = block.steps,
-                        // 整条消息共用一张卡时，思考正文左右各留 12dp 呼吸（比默认 16 略窄，宽度仍接近正文），
-                        // 上下给标题行与正文之间留出间距；不共卡时保留默认左右 16dp，免得正文贴到卡片边缘
+                        // 共享卡里展开内容四周等距，首个思考项与卡片边缘也共用同一内缩。
                         expandedContentPadding = if (insideAssistantCard) {
-                            PaddingValues(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 12.dp)
+                            PaddingValues(12.dp)
                         } else {
                             ExpandedContentPadding
                         },
@@ -512,30 +536,24 @@ private fun MessagePartsBlock(
                 }
             }
 
+            is MessagePartBlock.MediaBlock -> key(block.index) {
+                ChatMessageMedia(parts = block.parts)
+            }
+
             is MessagePartBlock.ContentBlock -> key(block.index) {
                 when (val part = block.part) {
                     is UIMessagePart.Text -> {
                         val textContent = @Composable {
                             if (role == MessageRole.USER) {
-                                // Mochi 聊天气泡：连续曲率圆角（MochiRoundedRectangle）+ 14/9 内边距，
-                                // 与 Mochi 示例的 DemoChatBubble 同一套度量。底色仍用 primaryContainer：
-                                // 正文是 Markdown，链接/行内代码用 primary 着色，实心 primary 底会看不见。
-                                KkSurface(
-                                    modifier = Modifier.kkAnimateContentSize(),
-                                    shape = ChatBubbleShape,
-                                    color = chatMessageBubbleColor(MessageRole.USER, settings.displaySetting),
-                                    onClick = { onUserMessageClick?.invoke() },
-                                ) {
-                                    Column(modifier = Modifier.padding(ChatBubblePadding)) {
-                                        MarkdownBlock(
-                                            content = part.text.replaceRegexes(
-                                                assistant = assistant,
-                                                scope = AssistantAffectScope.USER,
-                                                visual = true,
-                                            ),
-                                            onClickCitation = handleClickCitation
-                                        )
-                                    }
+                                Column(Modifier.padding(horizontal = 10.dp, vertical = 5.dp)) {
+                                    MarkdownBlock(
+                                        content = part.text.replaceRegexes(
+                                            assistant = assistant,
+                                            scope = AssistantAffectScope.USER,
+                                            visual = true,
+                                        ),
+                                        onClickCitation = handleClickCitation,
+                                    )
                                 }
                             } else if (settings.displaySetting.showAssistantBubble && !insideAssistantCard) {
                                 val content = part.text.replaceRegexes(
@@ -558,7 +576,7 @@ private fun MessagePartsBlock(
                                                 MarkdownBlock(
                                                     content = paragraph,
                                                     onClickCitation = handleClickCitation,
-                                                    animateStreamingTail = loading && index == paragraphs.lastIndex,
+                                                    animateStreamingTail = (loading || settlingStream) && index == paragraphs.lastIndex,
                                                 )
                                             }
                                         }
@@ -573,7 +591,7 @@ private fun MessagePartsBlock(
                                     ),
                                     onClickCitation = handleClickCitation,
                                     modifier = Modifier.kkAnimateContentSize(),
-                                    animateStreamingTail = loading,
+                                    animateStreamingTail = loading || settlingStream,
                                 )
                             }
                         }
@@ -582,7 +600,7 @@ private fun MessagePartsBlock(
                         // 内部可选择的 Text 会频繁注册/注销，与 Compose 选择工具栏在绘制阶段
                         // 对 selectable 列表的排序产生并发修改，导致 ConcurrentModificationException。
                         // 生成结束后内容稳定，再启用文本选择。
-                        if (loading) {
+                        if (loading || settlingStream) {
                             textContent()
                         } else {
                             SelectionContainer {
@@ -591,142 +609,20 @@ private fun MessagePartsBlock(
                         }
                     }
 
-                    is UIMessagePart.Video -> {
-                        KkSurface(
-                            tonalElevation = 2.dp,
-                            onClick = {
-                                val intent = Intent(Intent.ACTION_VIEW)
-                                intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                                intent.data = FileProvider.getUriForFile(
-                                    context,
-                                    "${context.packageName}.fileprovider",
-                                    part.url.toUri().toFile()
-                                )
-                                val chooserIndent = Intent.createChooser(intent, null)
-                                context.startActivity(chooserIndent)
-                            },
-                            modifier = Modifier,
-                            shape = MochiRoundedRectangle(8.dp),
-                        ) {
-                            Box(modifier = Modifier.size(72.dp), contentAlignment = Alignment.Center) {
-                                Icon(videocam, null)
-                            }
-                        }
-                    }
-
                     is UIMessagePart.Audio -> {
-                        KkSurface(
-                            tonalElevation = 2.dp,
-                            onClick = {
-                                val intent = Intent(Intent.ACTION_VIEW)
-                                intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                                intent.data = FileProvider.getUriForFile(
-                                    context,
-                                    "${context.packageName}.fileprovider",
-                                    part.url.toUri().toFile()
-                                )
-                                val chooserIndent = Intent.createChooser(intent, null)
-                                context.startActivity(chooserIndent)
-                            },
-                            modifier = Modifier,
-                            shape = MochiCapsule,
-                            color = MaterialTheme.colorScheme.secondaryContainer
-                        ) {
-                            ProvideTextStyle(MaterialTheme.typography.labelSmall) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                ) {
-                                    Icon(
-                                        imageVector = musicNote,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(20.dp)
-                                    )
-                                }
-                            }
-                        }
-                    }
-
-                    is UIMessagePart.Image -> {
-                        val isImageLoading =
-                            part.url.isBlank() || part.url.matches(EMPTY_BASE64_IMAGE_REGEX)
-                        if (isImageLoading) {
-                            KkSkeletonBlock(
-                                modifier = Modifier
-                                    .size(72.dp),
-                                shape = ui.feice.mochi.theme.MochiTheme.shapes.medium,
-                            )
-                        } else {
-                            ZoomableAsyncImage(
-                                model = part.url,
-                                contentDescription = null,
-                                modifier = Modifier
-                                    .clip(MaterialTheme.shapes.medium)
-                                    .height(72.dp)
-                            )
-                        }
+                        ChatMessageAttachment(
+                            title = stringResource(R.string.audio),
+                            icon = "musical-notes",
+                            onClick = { openMessageAttachment(context, part.url, "audio/*") },
+                        )
                     }
 
                     is UIMessagePart.Document -> {
-                        KkSurface(
-                            tonalElevation = 2.dp,
-                            onClick = {
-                                val intent = Intent(Intent.ACTION_VIEW)
-                                intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                                intent.data = FileProvider.getUriForFile(
-                                    context,
-                                    "${context.packageName}.fileprovider",
-                                    part.url.toUri().toFile()
-                                )
-                                val chooserIndent = Intent.createChooser(intent, null)
-                                context.startActivity(chooserIndent)
-                            },
-                            modifier = Modifier,
-                            shape = MochiCapsule,
-                            color = MaterialTheme.colorScheme.tertiaryContainer
-                        ) {
-                            ProvideTextStyle(MaterialTheme.typography.labelSmall) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                ) {
-                                    when (part.mime) {
-                                        "application/vnd.openxmlformats-officedocument.wordprocessingml.document" -> {
-                                            Icon(
-                                                painter = painterResource(R.drawable.docx),
-                                                contentDescription = null,
-                                                modifier = Modifier.size(20.dp)
-                                            )
-                                        }
-
-                                        "application/pdf" -> {
-                                            Icon(
-                                                painter = painterResource(R.drawable.pdf),
-                                                contentDescription = null,
-                                                modifier = Modifier.size(20.dp)
-                                            )
-                                        }
-
-                                        else -> {
-                                            Icon(
-                                                imageVector = insertDriveFile,
-                                                contentDescription = null,
-                                                modifier = Modifier.size(20.dp)
-                                            )
-                                        }
-                                    }
-
-                                    Text(
-                                        text = part.fileName,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                        modifier = Modifier.widthIn(max = 200.dp)
-                                    )
-                                }
-                            }
-                        }
+                        ChatMessageAttachment(
+                            title = part.fileName,
+                            icon = "document-text",
+                            onClick = { openMessageAttachment(context, part.url, part.mime) },
+                        )
                     }
 
                     else -> {
@@ -830,6 +726,7 @@ internal val ChatBubbleShape = MochiRoundedRectangle(18.dp)
 /** 助手整条消息的共享卡：Mochi 列表卡的大圆角，卡里所有行都不再各自做圆角。 */
 internal val AssistantMessageShape = MochiRoundedRectangle(ui.feice.mochi.list.MochiListDefaults.SectionCorner)
 internal val ChatBubblePadding = PaddingValues(horizontal = 14.dp, vertical = 9.dp)
+internal val AssistantMessagePadding = PaddingValues(MochiListDefaults.TextRowPadding)
 
 /** 正常聊天与搜索消息共用字体、字号及行高，避免切换搜索后退回界面默认字体。 */
 @Composable
