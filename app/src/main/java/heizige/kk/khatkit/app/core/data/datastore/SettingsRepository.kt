@@ -46,6 +46,7 @@ import heizige.kk.khatkit.app.core.data.datastore.migration.PreferenceStoreV4Mig
 import heizige.kk.khatkit.app.core.data.datastore.migration.PreferenceStoreV5Migration
 import heizige.kk.khatkit.app.core.data.datastore.migration.PreferenceStoreV6Migration
 import heizige.kk.khatkit.app.core.data.datastore.migration.PreferenceStoreV7Migration
+import heizige.kk.khatkit.app.core.data.datastore.migration.migrateRetiredProviders
 import heizige.kk.khatkit.app.core.data.model.Assistant
 import heizige.kk.khatkit.app.core.data.model.Avatar
 import heizige.kk.khatkit.app.core.data.model.InjectionPosition
@@ -383,7 +384,7 @@ class SettingsRepository @Inject constructor(
             )
         }
         .map {
-            var providers = it.providers.ifEmpty { DEFAULT_PROVIDERS }.toMutableList()
+            var providers = migrateRetiredProviders(it.providers.ifEmpty { DEFAULT_PROVIDERS }).toMutableList()
             DEFAULT_PROVIDERS.forEach { defaultProvider ->
                 if (providers.none { it.id == defaultProvider.id }) {
                     providers.add(defaultProvider.copyProvider())

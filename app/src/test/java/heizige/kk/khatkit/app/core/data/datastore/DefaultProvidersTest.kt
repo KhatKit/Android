@@ -5,8 +5,18 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import kotlin.uuid.Uuid
 
 class DefaultProvidersTest {
+    @Test
+    fun `retired presets are not included for new installations`() {
+        val retiredIds = setOf(
+            Uuid.parse("56a94d29-c88b-41c5-8e09-38a7612d6cf8"),
+            Uuid.parse("3de58b04-7ac6-4f25-8880-2e2638aeb1d6"),
+        )
+        assertTrue(DEFAULT_PROVIDERS.none { it.id in retiredIds })
+    }
+
     @Test
     fun `default providers should include vercel ai gateway with expected balance config`() {
         val vercelProviders = DEFAULT_PROVIDERS

@@ -12,7 +12,6 @@ import heizige.kk.khatkit.ai.provider.BalanceOption
 import heizige.kk.khatkit.ai.provider.Model
 import heizige.kk.khatkit.ai.provider.ProviderSetting
 import heizige.kk.khatkit.app.R
-import heizige.kk.khatkit.app.core.ui.components.richtext.MarkdownBlock
 import kotlin.uuid.Uuid
 
 val DEFAULT_AUTO_MODEL_ID = Uuid.parse("5a86b2d6-9c3c-4c58-9b27-f9295ba39201")
@@ -31,21 +30,6 @@ val DEFAULT_PROVIDERS = listOf(
         apiKey = "",
         enabled = true,
         builtIn = true
-    ),
-    ProviderSetting.OpenAI(
-        id = Uuid.parse("56a94d29-c88b-41c5-8e09-38a7612d6cf8"),
-        name = "硅基流动",
-        baseUrl = "https://api.siliconflow.cn/v1",
-        apiKey = "",
-        builtIn = true,
-        description = {
-            MarkdownBlock(
-                content = """
-                    ${stringResource(R.string.silicon_flow_description)}
-                    ${stringResource(R.string.silicon_flow_website)}
-                """.trimIndent()
-            )
-        },
     ),
     ProviderSetting.OpenAI(
         id = Uuid.parse("f099ad5b-ef03-446d-8e78-7e36787f780b"),
@@ -165,31 +149,6 @@ val DEFAULT_PROVIDERS = listOf(
         enabled = false,
         builtIn = true,
         useResponseApi = true,
-    ),
-    ProviderSetting.OpenAI(
-        id = Uuid.parse("3de58b04-7ac6-4f25-8880-2e2638aeb1d6"),
-        name = "STA1N API🍪",
-        baseUrl = "https://sta1n.ai/v1",
-        apiKey = "",
-        enabled = false,
-        builtIn = true,
-        description = {
-            Text(
-                text = buildAnnotatedString {
-                    append(stringResource(R.string.default_provider_sta1n_desc))
-                    appendLine()
-                    append(stringResource(R.string.default_provider_sta1n_website))
-                    withLink(LinkAnnotation.Url("https://sta1n.ai")) {
-                        withStyle(SpanStyle(MaterialTheme.colorScheme.primary)) {
-                            append("https://sta1n.ai")
-                        }
-                    }
-                }
-            )
-        },
-        shortDescription = {
-            Text(stringResource(R.string.default_provider_sta1n_short))
-        },
     ),
     ProviderSetting.OpenAI(
         id = Uuid.parse("5197b3ae-21fd-4924-abb0-2aa70ff4ac42"),
