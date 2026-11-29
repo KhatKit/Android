@@ -91,6 +91,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import ui.feice.mochi.effect.overscroll.MochiScrollDefaults
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -1704,6 +1705,8 @@ private fun FullScreenEditor(
     }
     val hasContent = richState.annotatedString.text.isNotBlank() || state.messageContent.isNotEmpty()
     var previewMode by remember { mutableStateOf(false) }
+    val editorScrollState = rememberScrollState()
+    val previewScrollState = rememberScrollState()
     var toolbarHeightPx by remember { mutableIntStateOf(0) }
     var overlayBounds by remember { mutableStateOf(Rect.Zero) }
     val latestReveal by androidx.compose.runtime.rememberUpdatedState(revealProgress)
@@ -1874,16 +1877,26 @@ private fun FullScreenEditor(
                         )
                     }
                 }
-                Column(
+                // Keep the transition layers within the viewport; scrolling outside the
+                // crossfade would make those layers grow to the full document height.
+                MochiBlurCrossfade(
+                    targetState = previewMode,
                     modifier = Modifier
                         .weight(1f)
                         .fillMaxWidth()
-                        .mochiBlurReveal({ editorPhase(reveal, 0.38f, 0.84f) }, rise = if (editorMotion) 16.dp else 0.dp)
-                        .verticalScroll(rememberScrollState())
-                        .padding(horizontal = 20.dp)
-                        .padding(top = 8.dp, bottom = toolbarHeight + toolbarMargin * 2),
-                ) {
-                    MochiBlurCrossfade(previewMode) { preview ->
+                        .mochiBlurReveal({ editorPhase(reveal, 0.38f, 0.84f) }, rise = if (editorMotion) 16.dp else 0.dp),
+                    contentAlignment = Alignment.TopStart,
+                ) { preview ->
+                    Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .verticalScroll(
+                                state = if (preview) previewScrollState else editorScrollState,
+                                flingBehavior = MochiScrollDefaults.flingBehavior(),
+                            )
+                            .padding(horizontal = 20.dp)
+                            .padding(top = 8.dp, bottom = toolbarHeight + toolbarMargin * 2),
+                    ) {
                         if (preview) {
                             MarkdownBlock(
                                 content = richState.toMarkdown(),
