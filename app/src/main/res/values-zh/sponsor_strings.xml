@@ -18,17 +18,13 @@
     <string name="sponsor_unavailable">暂未开放</string>
     <string name="sponsor_business">企业赞助与大额支持</string>
     <string name="sponsor_wall_tab">鸣谢榜</string>
-    <string name="sponsor_profile_tab">项目主页</string>
     <string name="sponsor_wall_title">感谢每一份支持</string>
     <string name="sponsor_wall_empty">暂无公开的赞助记录</string>
     <string name="sponsor_wall_empty_hint">感谢每一位支持 KhatKit 的朋友。</string>
     <string name="sponsor_view_wall">查看鸣谢榜</string>
     <string name="sponsor_wall_note">鸣谢榜仅展示赞助者同意公开的信息。</string>
     <string name="sponsor_footer">感谢你支持 KhatKit 的持续开发与维护。</string>
-    <string name="sponsor_project_description">开源的 Android AI 对话客户端，支持工具调用与自动化。</string>
-    <string name="sponsor_project_links">项目链接</string>
     <string name="sponsor_project_source">源代码</string>
-    <string name="sponsor_project_website">项目官网</string>
     <string name="sponsor_project_note_title">关于这份支持</string>
     <string name="sponsor_project_note">赞助用于支持项目的持续开发与维护。你也可以通过反馈问题、贡献代码帮助改进 KhatKit。</string>
     <string name="sponsor_share_text">支持开源 Android AI 客户端 KhatKit。\n%1$s</string>

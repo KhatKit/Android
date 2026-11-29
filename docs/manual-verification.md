@@ -78,6 +78,9 @@
 
 ### 5.1 赞助页头像资源回归（2026-11-29，待手动验收）
 
+> 以下保留头像资源修复时的记录。「项目主页」标签已在后续调整中并入「关于」；
+> 当前版本的入口与验收步骤以 §5.2 为准，头像仍需在「赞助」标签覆盖联网、离线和加载失败。
+
 **改动点**：`app/src/main/java/heizige/kk/khatkit/app/feature/settings/components/donation/DonationCommunityCards.kt:45`，
 头像请求通过 Coil 的 `error(R.mipmap.ic_launcher)` 加载失败占位图，支持自适应启动图标。
 原实现组合时就会用 `painterResource` 解析 `<adaptive-icon>` 并抛异常，与远程头像是否加载成功无关。
@@ -101,6 +104,69 @@
 `:app:compileDebugKotlin` 与 `:app:testDebugUnitTest` 均通过；
 共 1201 个 JVM 用例，1198 个通过、3 个跳过、0 个失败。主工作区同期其他未提交改动存在编译错误，
 本次提交只包含头像资源修复与此验收记录。
+
+### 5.2 提供商图标、默认配置与赞助导航（2026-11-29，待手动验收）
+
+**改动点**：
+
+- `app/src/main/java/heizige/kk/khatkit/app/core/ui/components/ui/AIIcon.kt:68`：
+  品牌图与首字占位共用 `MochiFramedAvatar`，统一圆形轮廓、底色、尺寸与内容色。
+- `app/src/main/java/heizige/kk/khatkit/app/core/data/datastore/DefaultProviders.kt:19`、
+  `app/src/main/java/heizige/kk/khatkit/app/core/data/datastore/migration/RetiredProvidersMigration.kt:25`：
+  不再内置 STA1N API、硅基流动；旧的未配置条目会清理，有自定义内容的条目保留原 ID 并转成普通提供商。
+- `app/src/main/java/heizige/kk/khatkit/app/feature/settings/SettingDonatePage.kt:76`：
+  底栏读取全局标签样式与滚动收起设置，只保留「赞助」「鸣谢榜」；支持说明放回赞助正文。
+- `app/src/main/java/heizige/kk/khatkit/app/feature/settings/SettingAboutPage.kt:116`：
+  项目信息集中在「关于」，源码入口指向 KhatKit/Android，上游 RikkaHub 与 Mochi 入口分别保留。
+
+**复现路径**：
+
+1. 启动 → 设置 → 提供商；比较 OpenAI、Gemini、DeepSeek 和自定义名称提供商的图标。
+2. 分别使用全新设置、含旧预设的备份，以及已填写密钥或模型的旧配置升级，再进入提供商列表。
+3. 设置 → 外观 → 导航栏，依次选择「图标和文字」「仅选中项文字」「仅图标」；
+   分别开关「滚动收起」，再从设置进入赞助页、切换鸣谢榜并上下滚动。
+4. 设置 → 关于 → 源代码 / 官网 / 上游项目；从「赞助作者」进入赞助页，
+   检查二维码放大、关闭、保存、复制和分享。
+
+**预期结果**：
+
+- [ ] 品牌图和自定义名称的首字占位都显示为同尺寸圆形，背景没有方角，加载指示不改变外形。
+- [ ] 全新安装与未配置的旧预设列表中没有 STA1N API、硅基流动，重启后不再自动补回。
+- [ ] 旧预设若有密钥、模型、自定义名称、地址、请求头或其他自定义参数，仍能保留并编辑；
+  原模型选择不丢失。自行新增的同名提供商不受清理影响。
+- [ ] 赞助页只有「赞助」「鸣谢榜」两项，标签显示方式与设置一致；仅图标模式仍有无障碍名称。
+- [ ] 开启滚动收起时底栏会收缩；关闭时始终展开。切回标签保留各自滚动位置，再点当前标签回顶。
+- [ ] 关于页「源代码」打开 KhatKit/Android，「上游项目 RikkaHub」打开 rikkahub/rikkahub，
+  「界面 Mochi Compose」打开 feice11/mochi-compose，不再出现两个都指向上游的源码入口。
+- [ ] 赞助页保留支付方式、鸣谢、支持说明及分享；二维码面板打开时返回先关面板，再返回设置。
+- [ ] 离线或头像 URL 失败时仍能显示本地应用图标并使用二维码，不出现空白页或异常弹窗。
+
+**边界**：浅色 / 深色、Mochi / iOS / Nothing、玻璃开 / 关、减弱动效、系统大字号、
+窄屏 / 宽屏；每种标签样式都覆盖滚动收起开 / 关，检查最后一项没有被底栏遮挡。
+系统返回 / 预测性返回每次只退一层。设备、视觉和交互检查尚未执行，留待主人验收。
+
+**Mochi 接入核对**：
+
+| 要求 | 本次核对 |
+| --- | --- |
+| 根主题与外观 | 已接入：`AIIcon.kt:68`、`SettingDonatePage.kt:135` 沿用根主题和库组件；没有新增主题、外观或玻璃分支。 |
+| 系统栏、安全区、连续圆角 | 已接入：提供商图标共用库的圆形框；赞助页沿用 `MochiTabScaffold` 与标题骨架处理底栏高度、安全区与遮挡。 |
+| 标题结构 | 已接入：赞助与鸣谢继续使用 `MochiLazyCompactTitleScaffold`，保留正文分组标题。 |
+| 导航、来源转场与返回 | 已接入：沿用根导航、`BackButton` 和状态驱动二维码面板；没有新增返回处理器或导航宿主。 |
+| 顶栏 ID、图标 key 与按钮组 | 已接入：`SettingDonatePage.kt:163` 的分享按钮保留稳定 `navId` / `contentKey`，未新增按钮组。 |
+| 标签栏、覆盖与面板返回 | 已接入：`SettingDonatePage.kt:135` 继续使用库的标签状态、覆盖隐藏与回顶，转发标签样式和滚动收起；二维码仍由 `MochiSheet` 管理。 |
+| 分组、状态与高度动画 | 已接入：支持说明复用现有 `MochiListCard`，没有新增状态或第二套高度动画。 |
+| Overscroll、惯性与搜索 | 已接入：保留库的懒加载标题骨架及滚动；本次没有新增刷新或搜索。 |
+| 按压、无障碍、触感与减弱动画 | 已接入：复用库组件；首字占位补充完整名称语义。大字号与设备表现待手动验收。 |
+| 可选能力与废弃 API | 不适用：没有新增 HDR、玻璃配置、共享元素或其他可选能力。 |
+| 文案与图标 | 已接入：复用中英文资源和现有 Ionicons，清理已删除标签的资源，没有新增界面文案。 |
+| 验证边界 | 本地编译与 JVM 单测结果见下；以上设备、视觉、交互项目均未验收。 |
+
+**自动检查**：在 `158f5ef75` 加本次改动的独立工作树中，
+`:app:compileDebugKotlin` 与 `:app:testDebugUnitTest` 均通过；
+171 个测试类、1222 个 JVM 用例，1219 个通过、3 个跳过，0 个失败或错误。
+本次新增 7 个用例，覆盖旧配置反序列化、未配置预设清理、已配置条目的密钥 / 模型 /
+自定义参数保留、手动新增条目不变及迁移重复执行。
 
 ## 6. 聊天与悬浮输入栏
 

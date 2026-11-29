@@ -69,6 +69,7 @@ import ui.feice.mochi.shape.MochiRoundedRectangle
 import ui.feice.mochi.theme.MochiDefaults
 import ui.feice.mochi.theme.MochiTheme
 import heizige.kk.khatkit.app.feature.settings.data.AboutUpdateState
+import heizige.kk.khatkit.app.feature.settings.data.DonationChannels
 
 /**
  * 关于页。
@@ -112,7 +113,8 @@ fun SettingAboutPage() {
     }
 
     val websiteUrl = stringResource(R.string.about_page_url_website)
-    val githubUrl = stringResource(R.string.about_page_url_github)
+    val githubUrl = DonationChannels.projectUrl
+    val upstreamUrl = stringResource(R.string.about_page_url_github)
     val licenseUrl = stringResource(R.string.about_page_url_license)
     val mochiUrl = "https://github.com/feice11/mochi-compose"
 
@@ -194,9 +196,9 @@ fun SettingAboutPage() {
                         item(
                             onClick = { context.openUrl(githubUrl) },
                             leadingContent = { AboutRowIcon(code) },
-                            supportingContent = { Text(stringResource(R.string.setting_about_upstream_url_label)) },
+                            supportingContent = { Text(githubUrl.removePrefix("https://")) },
                             trailingContent = { ExternalLinkIcon() },
-                            headlineContent = { Text(stringResource(R.string.about_page_github)) },
+                            headlineContent = { Text(stringResource(R.string.sponsor_project_source)) },
                         )
                         item(
                             onClick = { context.openUrl(licenseUrl) },
@@ -221,7 +223,7 @@ fun SettingAboutPage() {
                             chevron = true,
                         )
                         item(
-                            onClick = { context.openUrl(githubUrl) },
+                            onClick = { context.openUrl(upstreamUrl) },
                             leadingContent = { AboutRowIcon(rocketLaunch) },
                             supportingContent = { Text(stringResource(R.string.setting_about_upstream_url_label)) },
                             trailingContent = { ExternalLinkIcon() },

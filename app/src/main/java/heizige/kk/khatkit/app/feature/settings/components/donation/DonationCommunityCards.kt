@@ -45,7 +45,6 @@ import ui.feice.mochi.theme.MochiTheme
 
 @Composable
 internal fun DonationIntroduction(
-    profile: Boolean = false,
     remote: DonationProfile? = null,
     loading: Boolean = false,
 ) {
@@ -84,11 +83,11 @@ internal fun DonationIntroduction(
             }
         }
         Text(
-            if (profile) remote?.name ?: stringResource(R.string.app_name) else stringResource(R.string.donate_page_support_title),
+            stringResource(R.string.donate_page_support_title),
             style = MochiTheme.textStyles.titleLarge.copy(textAlign = TextAlign.Center),
         )
         Text(
-            if (profile) remote?.description ?: stringResource(R.string.sponsor_project_description) else stringResource(R.string.donate_page_support_description),
+            stringResource(R.string.donate_page_support_description),
             modifier = Modifier.padding(horizontal = MochiListDefaults.RowPadding),
             style = MochiTheme.textStyles.subhead.copy(textAlign = TextAlign.Center),
             color = MochiTheme.colorScheme.onSurfaceVariant,
@@ -161,36 +160,6 @@ internal fun DonationSupporters(state: DonationUiState, onViewAll: () -> Unit) {
             MochiListRow(title = supporter.name, subtitle = supporter.message, value = supporter.amount)
         }
         MochiListButton(stringResource(R.string.sponsor_view_wall), onClick = onViewAll)
-    }
-}
-
-@Composable
-internal fun DonationProjectLinks(remote: DonationProfile?, loading: Boolean = false) {
-    val context = LocalContext.current
-    if (loading) {
-        KkLoadingSkeleton(rows = 2)
-        return
-    }
-    val profile = remote ?: DonationProfile(
-        name = stringResource(R.string.app_name), projectUrl = DonationChannels.projectUrl, websiteUrl = DonationChannels.websiteUrl,
-    )
-    MochiListSection(header = stringResource(R.string.sponsor_project_links)) {
-        MochiListRow(
-            title = stringResource(R.string.sponsor_project_source),
-            subtitle = profile.projectUrl.removePrefix("https://").removePrefix("http://"),
-            leading = { MochiIonicon("logo-github") },
-            leadingStyle = MochiListLeadingStyle.Symbol,
-            chevron = true,
-            onClick = { context.openUrl(profile.projectUrl) },
-        )
-        MochiListRow(
-            title = stringResource(R.string.sponsor_project_website),
-            subtitle = profile.websiteUrl.removePrefix("https://").removePrefix("http://"),
-            leading = { MochiIonicon("globe-outline") },
-            leadingStyle = MochiListLeadingStyle.Symbol,
-            chevron = true,
-            onClick = { context.openUrl(profile.websiteUrl) },
-        )
     }
 }
 

@@ -18,17 +18,13 @@
     <string name="sponsor_unavailable">Not available yet</string>
     <string name="sponsor_business">Business sponsorship</string>
     <string name="sponsor_wall_tab">Supporters</string>
-    <string name="sponsor_profile_tab">Project</string>
     <string name="sponsor_wall_title">Thank you</string>
     <string name="sponsor_wall_empty">No public acknowledgements yet</string>
     <string name="sponsor_wall_empty_hint">Thank you to everyone who supports KhatKit.</string>
     <string name="sponsor_view_wall">View acknowledgements</string>
     <string name="sponsor_wall_note">Acknowledgements list only information supporters have agreed to make public.</string>
     <string name="sponsor_footer">Thank you for supporting the development and maintenance of KhatKit.</string>
-    <string name="sponsor_project_description">An open-source Android AI chat client with tools and automation.</string>
-    <string name="sponsor_project_links">Project links</string>
     <string name="sponsor_project_source">Source code</string>
-    <string name="sponsor_project_website">Website</string>
     <string name="sponsor_project_note_title">About your support</string>
     <string name="sponsor_project_note">Sponsorship supports ongoing development and maintenance. You can also help by reporting issues or contributing code.</string>
     <string name="sponsor_share_text">Support KhatKit, an open-source Android AI client.\n%1$s</string>

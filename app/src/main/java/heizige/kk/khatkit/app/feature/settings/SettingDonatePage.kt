@@ -21,6 +21,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -34,7 +35,6 @@ import heizige.kk.khatkit.app.core.util.writeClipboardText
 import heizige.kk.khatkit.app.feature.settings.components.donation.DonationIntroduction
 import heizige.kk.khatkit.app.feature.settings.components.donation.DonationPaymentCard
 import heizige.kk.khatkit.app.feature.settings.components.donation.DonationPortals
-import heizige.kk.khatkit.app.feature.settings.components.donation.DonationProjectLinks
 import heizige.kk.khatkit.app.feature.settings.components.donation.DonationProjectNote
 import heizige.kk.khatkit.app.feature.settings.components.donation.DonationQrImage
 import heizige.kk.khatkit.app.feature.settings.components.donation.DonationSupporters
@@ -44,6 +44,8 @@ import heizige.kk.khatkit.app.feature.settings.data.DonationChannel
 import heizige.kk.khatkit.app.feature.settings.data.DonationChannels
 import heizige.kk.khatkit.app.feature.settings.helper.DonationPaymentLinkHelper
 import heizige.kk.khatkit.uikit.mochi.Toast
+import heizige.kk.khatkit.uikit.mochi.LocalKkNavBarStyle
+import heizige.kk.khatkit.uikit.mochi.NavBarLabelStyle
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -55,6 +57,7 @@ import ui.feice.mochi.basic.MochiSheet
 import ui.feice.mochi.basic.MochiSheetContent
 import ui.feice.mochi.basic.MochiSheetHeader
 import ui.feice.mochi.basic.MochiTabItem
+import ui.feice.mochi.basic.MochiTabBarDefaults
 import ui.feice.mochi.basic.Text
 import ui.feice.mochi.basic.rememberMochiSheetState
 import ui.feice.mochi.basic.mochiSheetBackdrop
@@ -70,6 +73,12 @@ fun SettingDonatePage(vm: DonationViewModel = hiltViewModel()) {
     val resources = LocalResources.current
     val scope = rememberCoroutineScope()
     val tabs = rememberMochiTabScaffoldState()
+    val navStyle = LocalKkNavBarStyle.current
+    val tabBehavior = when (navStyle.labelStyle) {
+        NavBarLabelStyle.LABELS -> MochiTabBarDefaults.behavior()
+        NavBarLabelStyle.SELECTED -> MochiTabBarDefaults.iconOnlyBehavior(selectedLabelOnly = true)
+        NavBarLabelStyle.ICONS -> MochiTabBarDefaults.iconOnlyBehavior()
+    }
     val qrSheet = rememberMochiSheetState()
     var paymentIndex by rememberSaveable { mutableIntStateOf(0) }
     var enlargedIndex by rememberSaveable { mutableIntStateOf(0) }
@@ -121,10 +130,16 @@ fun SettingDonatePage(vm: DonationViewModel = hiltViewModel()) {
     val items = persistentListOf(
         MochiTabItem(stringResource(R.string.donate_page_title), selectedIcon = { MochiIonicon("heart", tint = it) }) { MochiIonicon("heart-outline", tint = it) },
         MochiTabItem(stringResource(R.string.sponsor_wall_tab), selectedIcon = { MochiIonicon("medal", tint = it) }) { MochiIonicon("medal-outline", tint = it) },
-        MochiTabItem(stringResource(R.string.sponsor_profile_tab), selectedIcon = { MochiIonicon("person-circle", tint = it) }) { MochiIonicon("person-circle-outline", tint = it) },
     )
     val wallTitle = stringResource(R.string.sponsor_wall_title)
-    MochiTabScaffold(items, state = tabs, modifier = Modifier.mochiSheetBackdrop(qrSheet)) { tab ->
+    MochiTabScaffold(
+        items = items,
+        state = tabs,
+        modifier = Modifier.mochiSheetBackdrop(qrSheet),
+        behavior = tabBehavior,
+        collapseOnScroll = navStyle.collapseOnScroll,
+        colors = MochiTabBarDefaults.colors(shadow = Color.Transparent),
+    ) { tab ->
         LaunchedEffect(tab, sponsors.loading, sponsors.wallLoaded) {
             if (tab == 1 && !sponsors.loading && !sponsors.wallLoaded) vm.loadSupporters()
         }
@@ -171,16 +186,12 @@ fun SettingDonatePage(vm: DonationViewModel = hiltViewModel()) {
                     }
                     item("portals") { DonationPortals(sponsors) }
                     item("supporters") { DonationSupporters(sponsors, onViewAll = { tabs.select(1) }) }
+                    item("support-note") { DonationProjectNote() }
                     item("thanks") { MochiListSectionFooter(stringResource(R.string.sponsor_footer)) }
                 }
                 1 -> {
                     donationSupporterRows(sponsors, wallTitle, onMore = { vm.loadSupporters(retry = true) })
                     item("thanks") { MochiListSectionFooter(stringResource(R.string.sponsor_wall_note)) }
-                }
-                2 -> {
-                    item("project") { DonationIntroduction(profile = true, remote = profile, loading = initialLoad) }
-                    item("project-links") { DonationProjectLinks(profile, loading = initialLoad) }
-                    item("support-note") { DonationProjectNote() }
                 }
             }
         }
