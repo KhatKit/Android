@@ -53,6 +53,7 @@ import heizige.kk.khatkit.app.core.data.datastore.findProvider
 import heizige.kk.khatkit.app.core.data.db.entity.WorkspaceEntity
 import heizige.kk.khatkit.app.core.data.model.Assistant
 import heizige.kk.khatkit.app.core.data.model.Conversation
+import heizige.kk.khatkit.app.core.data.model.GroupChat
 import heizige.kk.khatkit.app.core.data.repository.WorkspaceRepository
 import heizige.kk.khatkit.app.core.ui.components.ui.CardGroup
 import heizige.kk.khatkit.app.core.ui.components.ui.InlineCardGroup
@@ -110,7 +111,7 @@ import heizige.kk.khatkit.app.core.ui.components.ai.McpPickerListItem
  *
  * - 附件：一排（多了就两排）等宽的方块，图标坐在主色淡底的圆里，按下是 Mochi 的按压形变；
  *   相机 / 照片 / 文件常驻，视频和音频只在当前模型是 Gemini 时出现，语音模式在 ASR 支持时出现。
- * - 会话工具：一张分组卡片（和设置页同一套 option item），工作区、工作目录、MCP、扩展、压缩历史，
+ * - 会话工具：一张分组卡片（和设置页同一套 option item），主管、工作区、工作目录、MCP、扩展、压缩历史，
  *   条目按当前条件增减，整组圆角跟着首末行走。
  */
 @Composable
@@ -173,6 +174,24 @@ internal fun FilesPicker(
     val showCwd = boundWorkspace != null && boundWorkspace.shellStatus == WorkspaceShellStatus.READY.name
     val showMcp = settings.mcpServers.isNotEmpty()
     val tools = buildList<@Composable (Shape) -> Unit> {
+        if (conversation.type == GroupChat.TYPE_DIRECT) add { shape ->
+            MochiOptionItem(
+                onClick = {
+                    onDismiss()
+                    navController.navigate(
+                        Screen.RoleChatPanel(
+                            roleId = assistant.id.toString(),
+                            conversationId = conversation.id.toString(),
+                        ),
+                    )
+                },
+                modifier = Modifier.fillMaxWidth(),
+                shape = shape,
+                leadingContent = { MochiIonicon("people", size = 22.dp) },
+                titleContent = { Text(stringResource(R.string.assistant_page_supervisor)) },
+                supportingContent = { Text(stringResource(R.string.conversation_team)) },
+            )
+        }
         if (showWorkspace) add { shape ->
             WorkspacePickerListItem(
                 shape = shape,
