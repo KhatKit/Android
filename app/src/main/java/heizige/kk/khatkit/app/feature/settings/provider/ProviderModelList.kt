@@ -41,7 +41,6 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import heizige.kk.khatkit.app.core.ui.components.ui.AppDialog
@@ -52,7 +51,8 @@ import androidx.compose.material3.HorizontalFloatingToolbar
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.CircularProgressIndicator
+import heizige.kk.khatkit.uikit.mochi.KkProgressIndicator
+import heizige.kk.khatkit.uikit.mochi.KkLoadingSkeleton
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.OutlinedCard
@@ -151,6 +151,10 @@ import heizige.kk.khatkit.app.core.ui.components.ui.mochi.FormRowLabel
 import heizige.kk.khatkit.uikit.mochi.KkFloatingToolbar
 import androidx.compose.foundation.layout.ColumnScope
 import heizige.kk.khatkit.app.core.ui.components.ui.PrimaryBottomSheet
+import kotlinx.coroutines.CancellationException
+import ui.feice.mochi.navigation.rememberMochiNavSettled
+import ui.feice.mochi.effect.overscroll.MochiScrollDefaults
+import ui.feice.mochi.theme.MochiTheme
 
 
 
@@ -163,21 +167,24 @@ internal fun ModelList(
     val providerManager = rememberAppEntryPoint().providerManager()
     data class RemoteModels(
         val models: List<Model> = emptyList(),
-        val loading: Boolean = false,
+        val loading: Boolean = true,
         val error: Throwable? = null,
     )
+    val navSettled by rememberMochiNavSettled()
     var refreshCount by rememberSaveable(providerSetting.id) { mutableIntStateOf(0) }
-    val remoteModels by produceState(RemoteModels(), providerSetting.id, refreshCount) {
+    val remoteModels by produceState(RemoteModels(), providerSetting.id, refreshCount, navSettled) {
+        if (!navSettled) return@produceState
         value = value.copy(loading = true, error = null)
-        runCatching {
-            providerManager.getProviderByType(providerSetting)
+        try {
+            val models = providerManager.getProviderByType(providerSetting)
                 .listModels(providerSetting)
                 .sortedBy { it.modelId }
                 .toList()
-        }.onSuccess {
-            value = RemoteModels(models = it)
-        }.onFailure {
-            value = value.copy(loading = false, error = it)
+            value = RemoteModels(models = models, loading = false)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            value = value.copy(loading = false, error = error)
         }
     }
     val modelList = remoteModels.models
@@ -200,10 +207,15 @@ internal fun ModelList(
             horizontalAlignment = Alignment.CenterHorizontally,
             // 模型行是同一组（圆角按 index/count 算），项间距取全局列表卡片样式
             verticalArrangement = Arrangement.spacedBy(listCardStyle().gap),
-            state = lazyListState
+            state = lazyListState,
+            flingBehavior = MochiScrollDefaults.flingBehavior(),
         ) {
             // 模型列表
-            if (providerSetting.models.isEmpty()) {
+            if (providerSetting.models.isEmpty() && remoteModels.loading) {
+                item(key = "provider-models-loading") {
+                    KkLoadingSkeleton(Modifier.fillMaxWidth(), rows = 4)
+                }
+            } else if (providerSetting.models.isEmpty()) {
                 item {
                     Column(
                         modifier = Modifier
@@ -287,9 +299,8 @@ internal fun ModelList(
                 shapes = IconButtonDefaults.shapes(),
             ) {
                 if (remoteModels.loading) {
-                    CircularProgressIndicator(
+                    KkProgressIndicator(
                         modifier = Modifier.size(18.dp),
-                        strokeWidth = 2.dp,
                     )
                 } else {
                     Icon(
@@ -310,7 +321,10 @@ internal fun ModelList(
                     onUpdateProvider(providerSetting.delModel(it))
                 },
                 parentProvider = providerSetting,
-                onUpdateProvider = onUpdateProvider
+                onUpdateProvider = onUpdateProvider,
+                loading = remoteModels.loading,
+                loadFailed = remoteModels.error != null,
+                onRetry = { refreshCount++ },
             )
         }
     }
@@ -500,7 +514,7 @@ private fun BasicModelCard(
                     }
                 },
                 enabled = !isEdit,
-                shape = RoundedCornerShape(16.dp)
+                shape = MochiTheme.shapes.medium,
             )
 
             Md3OutlinedTextFieldWithSlots(
@@ -520,7 +534,7 @@ private fun BasicModelCard(
                         Text(stringResource(R.string.setting_provider_page_model_display_name_placeholder))
                     }
                 },
-                shape = RoundedCornerShape(16.dp)
+                shape = MochiTheme.shapes.medium,
             )
 
             ModelFormDivider()
@@ -579,7 +593,10 @@ internal fun AddModelButton(
     onAddModel: (Model) -> Unit,
     onRemoveModel: (Model) -> Unit,
     parentProvider: ProviderSetting,
-    onUpdateProvider: (ProviderSetting) -> Unit
+    onUpdateProvider: (ProviderSetting) -> Unit,
+    loading: Boolean = false,
+    loadFailed: Boolean = false,
+    onRetry: () -> Unit = {},
 ) {
     val dialogState = useEditState<Model> {
         onAddModel(it.copy(displayName = it.displayName.trim()))
@@ -590,6 +607,9 @@ internal fun AddModelButton(
         ModelPicker(
             models = models,
             selectedModels = selectedModels,
+            loading = loading,
+            loadFailed = loadFailed,
+            onRetry = onRetry,
             onModelSelected = { model ->
                 val inputModalities = ModelRegistry.MODEL_INPUT_MODALITIES.getData(model.modelId)
                 val outputModalities = ModelRegistry.MODEL_OUTPUT_MODALITIES.getData(model.modelId)

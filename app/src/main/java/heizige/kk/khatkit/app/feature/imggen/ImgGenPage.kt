@@ -1,5 +1,7 @@
 package heizige.kk.khatkit.app.feature.imggen
 
+import heizige.kk.khatkit.uikit.mochi.KkSkeletonBlock
+
 import androidx.compose.ui.platform.LocalResources
 import heizige.kk.khatkit.app.core.ui.components.ui.kkScrollEdgeFade
 import heizige.kk.khatkit.app.LocalPageRoute
@@ -45,8 +47,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import heizige.kk.khatkit.app.core.ui.components.ui.AppDialog
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.CircularWavyProgressIndicator
-import androidx.compose.material3.ContainedLoadingIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.NavigationBar
@@ -313,8 +313,9 @@ private fun ImageGenScreen(
                 }
             }
             if (isGenerating) {
-                ContainedLoadingIndicator(
-                    modifier = Modifier.align(Alignment.Center)
+                KkSkeletonBlock(
+                    Modifier.fillMaxWidth().padding(vertical = 16.dp).aspectRatio(1f),
+                    shape = MochiTheme.shapes.extraLarge,
                 )
             }
         }

@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Icon
@@ -55,6 +56,8 @@ import heizige.kk.khatkit.app.core.ui.icons.media.playArrow
 import heizige.kk.khatkit.app.core.ui.hooks.rememberSearchExpandState
 import heizige.kk.khatkit.bridge.DownloadTaskInfo
 import heizige.kk.khatkit.uikit.mochi.MochiIconButton
+import heizige.kk.khatkit.uikit.mochi.KkActivityIndicator
+import heizige.kk.khatkit.uikit.mochi.KkSkeletonBlock
 import kotlinx.collections.immutable.persistentListOf
 import ui.feice.mochi.basic.MochiDialog
 import ui.feice.mochi.basic.MochiDialogAction
@@ -304,6 +307,7 @@ private fun DownloadTaskRow(
     onCancel: () -> Unit,
     onRemove: () -> Unit,
 ) {
+    val waitingForMetadata = task.isActive && task.total <= 0 && task.bytes <= 0
     val deleteAction = MochiSwipeAction(
         label = stringResource(R.string.delete),
         color = MochiTheme.colorScheme.error,
@@ -347,6 +351,11 @@ private fun DownloadTaskRow(
             title = task.name,
             subtitle = buildSubtitle(androidx.compose.ui.platform.LocalContext.current, task),
             leading = { TaskLeadingIcon(task) },
+            status = if (waitingForMetadata) {
+                {
+                    KkSkeletonBlock(Modifier.width(112.dp).height(12.dp))
+                }
+            } else null,
         )
     }
 }
@@ -355,12 +364,15 @@ private fun DownloadTaskRow(
 private fun TaskLeadingIcon(task: DownloadTaskInfo) {
     when (task.state) {
         "running", "queued" -> {
-            val progress = if (task.total > 0) task.progress else null
-            MochiProgressRing(
-                progress = progress,
-                size = MochiListDefaults.LeadingSize,
-                strokeWidth = 3.dp,
-            )
+            if (task.total > 0) {
+                MochiProgressRing(
+                    progress = task.progress,
+                    size = MochiListDefaults.LeadingSize,
+                    strokeWidth = 3.dp,
+                )
+            } else {
+                KkActivityIndicator(size = MochiListDefaults.LeadingSize)
+            }
         }
         "done" -> {
             Icon(
@@ -413,7 +425,8 @@ private fun buildSubtitle(context: android.content.Context, task: DownloadTaskIn
                 append(formatBytes(task.bytes))
             }
             if (task.speedBps > 0) {
-                append(" · ${formatSpeed(task.speedBps)}")
+                append("\n")
+                append(formatSpeed(task.speedBps))
             }
         }
         "queued" -> append(context.getString(R.string.download_status_queued))

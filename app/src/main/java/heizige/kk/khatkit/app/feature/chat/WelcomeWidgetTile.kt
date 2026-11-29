@@ -46,7 +46,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
-import coil3.compose.AsyncImage
+import heizige.kk.khatkit.app.core.ui.components.ui.SkeletonAsyncImage
+import heizige.kk.khatkit.uikit.mochi.KkLoadingSkeleton
 import heizige.kk.khatkit.app.LocalKkNavController
 import heizige.kk.khatkit.app.R
 import heizige.kk.khatkit.app.Screen
@@ -717,8 +718,10 @@ private fun WidgetBody(
     val context = LocalContext.current
     val root = layout?.root
     if (root == null) {
-        // 还没内容：失败给原因，空给一句说明；加载中只有标题行的转圈。
-        if (widget.loading) return
+        if (widget.loading) {
+            KkLoadingSkeleton(Modifier.fillMaxWidth(), rows = 2, avatar = false, card = false)
+            return
+        }
         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(
                 stringResource(if (widget.error != null) R.string.chat_widget_failed else R.string.chat_widget_empty),
@@ -751,7 +754,7 @@ private fun WidgetBody(
         },
         markdown = { text, modifier -> Box(modifier) { MarkdownBlock(text) } },
         image = { src, description, modifier ->
-            AsyncImage(
+            SkeletonAsyncImage(
                 model = when {
                     src.startsWith("content://") -> android.net.Uri.parse(src)
                     src.startsWith("https://") -> src

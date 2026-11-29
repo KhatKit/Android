@@ -1,6 +1,8 @@
 package heizige.kk.khatkit.app.core.ui.components.richtext
 
 import heizige.kk.khatkit.uikit.mochi.KkSurface
+import heizige.kk.khatkit.uikit.mochi.KkProgressIndicator
+import heizige.kk.khatkit.uikit.mochi.KkProgressIndicatorType
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -729,8 +731,9 @@ private fun HtmlProgress(element: Element) {
         else -> Modifier.fillMaxWidth()
     }
 
-    androidx.compose.material3.LinearProgressIndicator(
-        progress = { progress },
+    KkProgressIndicator(
+        progress = progress,
+        type = KkProgressIndicatorType.Linear,
         modifier = widthModifier.padding(vertical = 4.dp),
     )
 }

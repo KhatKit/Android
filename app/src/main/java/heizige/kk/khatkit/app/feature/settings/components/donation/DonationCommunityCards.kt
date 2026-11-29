@@ -2,12 +2,18 @@ package heizige.kk.khatkit.app.feature.settings.components.donation
 
 import android.net.Uri
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -23,6 +29,8 @@ import heizige.kk.khatkit.app.core.util.openUrl
 import heizige.kk.khatkit.app.feature.settings.data.DonationChannels
 import heizige.kk.khatkit.app.feature.settings.data.DonationProfile
 import heizige.kk.khatkit.app.feature.settings.data.DonationUiState
+import heizige.kk.khatkit.uikit.mochi.KkLoadingSkeleton
+import heizige.kk.khatkit.uikit.mochi.KkSkeletonBlock
 import ui.feice.mochi.basic.MochiEmptyState
 import ui.feice.mochi.basic.Text
 import ui.feice.mochi.icons.MochiIonicon
@@ -36,12 +44,22 @@ import ui.feice.mochi.shape.MochiSuperellipse
 import ui.feice.mochi.theme.MochiTheme
 
 @Composable
-internal fun DonationIntroduction(profile: Boolean = false, remote: DonationProfile? = null) {
+internal fun DonationIntroduction(
+    profile: Boolean = false,
+    remote: DonationProfile? = null,
+    loading: Boolean = false,
+) {
     Column(
         Modifier.fillMaxWidth().padding(vertical = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
+        if (loading) {
+            KkSkeletonBlock(Modifier.size(72.dp), shape = MochiSuperellipse(5f))
+            KkSkeletonBlock(Modifier.fillMaxWidth(0.5f).height(28.dp))
+            KkSkeletonBlock(Modifier.fillMaxWidth(0.8f).height(16.dp))
+            return@Column
+        }
         val context = LocalContext.current
         val avatarUrl = remote?.avatarUrl
         val avatarRequest = remember(context, avatarUrl) {
@@ -51,11 +69,20 @@ internal fun DonationIntroduction(profile: Boolean = false, remote: DonationProf
                 .error(R.mipmap.ic_launcher)
                 .build()
         }
-        AsyncImage(
-            model = avatarRequest,
-            contentDescription = null,
-            modifier = Modifier.size(72.dp).clip(MochiSuperellipse(5f)),
-        )
+        var avatarLoading by remember(avatarUrl) { mutableStateOf(avatarUrl != null) }
+        Box(Modifier.size(72.dp).clip(MochiSuperellipse(5f))) {
+            AsyncImage(
+                model = avatarRequest,
+                contentDescription = null,
+                onLoading = { avatarLoading = true },
+                onSuccess = { avatarLoading = false },
+                onError = { avatarLoading = false },
+                modifier = Modifier.fillMaxSize(),
+            )
+            if (avatarLoading) {
+                KkSkeletonBlock(Modifier.fillMaxSize(), shape = MochiSuperellipse(5f))
+            }
+        }
         Text(
             if (profile) remote?.name ?: stringResource(R.string.app_name) else stringResource(R.string.donate_page_support_title),
             style = MochiTheme.textStyles.titleLarge.copy(textAlign = TextAlign.Center),
@@ -72,6 +99,10 @@ internal fun DonationIntroduction(profile: Boolean = false, remote: DonationProf
 @Composable
 internal fun DonationPortals(state: DonationUiState) {
     val context = LocalContext.current
+    if (state.loading && state.snapshot == null) {
+        KkLoadingSkeleton(rows = DonationChannels.portals.size + 1)
+        return
+    }
     MochiListSection(header = stringResource(R.string.sponsor_other_channels)) {
         DonationChannels.portals.forEach { portal ->
             // A successfully loaded empty list is authoritative; offline first use gets owner-confirmed links.
@@ -110,6 +141,10 @@ internal fun DonationPortals(state: DonationUiState) {
 
 @Composable
 internal fun DonationSupporters(state: DonationUiState, onViewAll: () -> Unit) {
+    if (state.loading && state.snapshot == null) {
+        KkLoadingSkeleton(rows = 3, avatar = false)
+        return
+    }
     MochiListSection(header = stringResource(R.string.sponsor_wall_title)) {
         val supporters = state.snapshot?.acknowledgements.orEmpty()
         if (supporters.isEmpty()) {
@@ -130,8 +165,12 @@ internal fun DonationSupporters(state: DonationUiState, onViewAll: () -> Unit) {
 }
 
 @Composable
-internal fun DonationProjectLinks(remote: DonationProfile?) {
+internal fun DonationProjectLinks(remote: DonationProfile?, loading: Boolean = false) {
     val context = LocalContext.current
+    if (loading) {
+        KkLoadingSkeleton(rows = 2)
+        return
+    }
     val profile = remote ?: DonationProfile(
         name = stringResource(R.string.app_name), projectUrl = DonationChannels.projectUrl, websiteUrl = DonationChannels.websiteUrl,
     )

@@ -1,6 +1,8 @@
 package heizige.kk.khatkit.app.core.ui.components.ui
 
-import heizige.kk.khatkit.uikit.mochi.KkSurface
+import heizige.kk.khatkit.uikit.mochi.KkActivityIndicator
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -8,6 +10,7 @@ import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
@@ -18,9 +21,9 @@ import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
 import heizige.kk.khatkit.app.R
-import heizige.kk.khatkit.app.core.ui.hooks.rememberAvatarShape
 import heizige.kk.khatkit.app.core.ui.theme.LocalDarkMode
 import heizige.kk.khatkit.app.core.util.computeAIIconByName
+import ui.feice.mochi.basic.MochiFramedAvatar
 
 @Composable
 private fun AIIcon(
@@ -48,22 +51,24 @@ private fun AIIcon(
             .data("file:///android_asset/icons/$path")
             .build()
     }
-    KkSurface(
+    BoxWithConstraints(
         modifier = modifier.size(24.dp),
-        shape = rememberAvatarShape(loading),
-        color = background,
-        contentColor = contentColor,
+        contentAlignment = Alignment.Center,
     ) {
-        AsyncImage(
-            model = model,
-            contentDescription = name,
-            // 单色由这一层**结构性**保证，而不是靠「资产本来就是单色」：对每个资产
-            // （SVG 与 PNG 一视同仁）统一 SrcIn 着色 —— 保留形状的 alpha、把全部 RGB 换成
-            // contentColor。资产内部的逐元素 fill、内联 <style> 块、stroke 都无从漏出第二色，
-            // 也不需要再靠 CSS 选择器去覆盖后代（那条路会被内联 style / 文档内 <style> 反超）。
-            colorFilter = ColorFilter.tint(contentColor),
-            modifier = Modifier.padding(4.dp)
-        )
+        MochiFramedAvatar(size = minOf(maxWidth, maxHeight)) {
+            AsyncImage(
+                model = model,
+                contentDescription = name,
+                colorFilter = ColorFilter.tint(contentColor),
+                modifier = Modifier
+                    .matchParentSize()
+                    .background(background)
+                    .padding(3.dp),
+            )
+        }
+        if (loading) {
+            KkActivityIndicator(Modifier.align(Alignment.BottomEnd), size = 12.dp)
+        }
     }
 }
 

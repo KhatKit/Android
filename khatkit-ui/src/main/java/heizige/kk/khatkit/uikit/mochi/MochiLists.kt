@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -44,7 +45,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupProperties
 import ui.feice.mochi.basic.Text
-import ui.feice.mochi.basic.MochiActivityIndicator
+import heizige.kk.khatkit.uikit.mochi.KkActivityIndicator as MochiActivityIndicator
 import ui.feice.mochi.basic.MochiButtonDefaults
 import ui.feice.mochi.basic.MochiButtonStyle
 import ui.feice.mochi.basic.MochiDropdownDefaults
@@ -95,16 +96,18 @@ fun MochiListItem(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        leadingContent?.invoke()
-        Column(
-            modifier = Modifier.weight(1f).kkGroupedTextStart(grouped),
-            verticalArrangement = Arrangement.spacedBy(2.dp),
-        ) {
-            overlineContent?.invoke()
-            headlineContent()
-            supportingContent?.invoke()
+        CompositionLocalProvider(LocalKkContentSizeOwner provides true) {
+            leadingContent?.invoke()
+            Column(
+                modifier = Modifier.weight(1f).kkGroupedTextStart(grouped),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                overlineContent?.invoke()
+                headlineContent()
+                supportingContent?.invoke()
+            }
+            trailingContent?.invoke()
         }
-        trailingContent?.invoke()
     }
 }
 
@@ -436,6 +439,9 @@ fun MochiSnackbarHost(state: MochiSnackbarHostState, modifier: Modifier = Modifi
             Row(
                 modifier = Modifier
                     .padding(16.dp)
+                    // Replacing a visible message or its action changes only this
+                    // capsule's size; entry/exit motion stays on AnimatedVisibility.
+                    .kkAnimateContentSize()
                     .background(MochiTheme.colorScheme.inverseSurface, MochiTheme.shapes.full)
                     .padding(start = 16.dp, end = 8.dp, top = 6.dp, bottom = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,

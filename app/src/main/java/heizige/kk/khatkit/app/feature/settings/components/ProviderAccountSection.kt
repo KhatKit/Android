@@ -10,7 +10,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -34,6 +34,9 @@ import heizige.kk.khatkit.uikit.mochi.MochiButtonVariant
 import heizige.kk.khatkit.uikit.mochi.Toast
 import kotlinx.coroutines.launch
 import ui.feice.mochi.theme.MochiTheme
+import ui.feice.mochi.shape.MochiCapsule
+import heizige.kk.khatkit.uikit.mochi.KkSkeletonBlock
+import heizige.kk.khatkit.uikit.mochi.KkProgressIndicator
 
 /**
  * OA-4：账号类提供商（[ProviderSetting.Account]）的账号区，数据全部来自 [ProviderAccountManager]：
@@ -68,11 +71,15 @@ fun ProviderAccountSection(
                 )
             },
             supportingContent = {
-                Text(
-                    text = accountSupportingText(state),
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
+                if (state.busy && !state.loggedIn && state.verificationUri == null) {
+                    KkSkeletonBlock(Modifier.fillMaxWidth(0.7f).height(16.dp))
+                } else {
+                    Text(
+                        text = accountSupportingText(state),
+                        maxLines = if (state.userCode == null) 2 else 6,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
             },
             trailingContent = {
                 MochiButton(
@@ -89,14 +96,18 @@ fun ProviderAccountSection(
                         }
                     },
                     variant = MochiButtonVariant.Secondary,
-                    enabled = state.userCode == null,
+                    enabled = !state.busy,
                 ) {
-                    Text(
-                        stringResource(
-                            if (state.loggedIn || provider.credential != null) R.string.setting_account_logout
-                            else R.string.setting_account_login
+                    if (state.busy) {
+                        KkProgressIndicator(Modifier.size(18.dp))
+                    } else {
+                        Text(
+                            stringResource(
+                                if (state.loggedIn || provider.credential != null) R.string.setting_account_logout
+                                else R.string.setting_account_login
+                            )
                         )
-                    )
+                    }
                 }
             },
         )
@@ -110,12 +121,14 @@ fun ProviderAccountSection(
     }
 }
 
-/** 账号行的副标题：设备码 > 已登录(email·plan) > 错误 > 未登录。 */
+/** Keep authorization instructions readable while the token request is pending. */
 @Composable
 private fun accountSupportingText(state: ProviderAccountState): String = when {
     state.userCode != null && state.verificationUri != null ->
-        stringResource(R.string.setting_account_device_code, state.userCode, state.verificationUri)
-    state.loggedIn -> listOfNotNull(state.email, state.plan).joinToString(" · ").ifBlank {
+        stringResource(R.string.setting_account_device_code, state.verificationUri, state.userCode)
+    state.busy && state.verificationUri != null ->
+        stringResource(R.string.setting_account_waiting_browser)
+    state.loggedIn -> listOfNotNull(state.email, state.plan).joinToString("\n").ifBlank {
         stringResource(R.string.setting_account_logged_in)
     }
     state.error != null -> state.error
@@ -155,14 +168,14 @@ fun AccountQuotaBar(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(6.dp)
-                .clip(RoundedCornerShape(3.dp))
+                .clip(MochiCapsule)
                 .background(colors.surfaceContainerHighest),
         ) {
             Box(
                 modifier = Modifier
                     .fillMaxWidth(quota.fraction)
                     .fillMaxHeight()
-                    .clip(RoundedCornerShape(3.dp))
+                    .clip(MochiCapsule)
                     .background(colors.primary),
             )
         }

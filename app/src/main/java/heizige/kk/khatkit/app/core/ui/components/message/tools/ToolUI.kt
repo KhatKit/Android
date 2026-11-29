@@ -31,6 +31,7 @@ import heizige.kk.khatkit.app.core.util.JsonInstant
 import heizige.kk.khatkit.app.core.util.JsonInstantPretty
 import heizige.kk.khatkit.app.core.util.jsonPrimitiveOrNull
 import heizige.kk.khatkit.app.core.ui.icons.utility.build
+import heizige.kk.khatkit.uikit.mochi.KkLoadingSkeleton
 
 /**
  * 工具调用的渲染上下文, 预解析好工具入参与输出, 避免各渲染器重复解析
@@ -155,7 +156,13 @@ fun DefaultToolPreview(
                 style = TextStyle(fontSize = 10.sp, lineHeight = 12.sp)
             )
         }
-        if (context.tool.output.isNotEmpty()) {
+        if (context.loading && context.tool.output.isEmpty() && !context.tool.isPending) {
+            FormItem(
+                label = { Text(stringResource(R.string.chat_message_tool_call_result)) },
+            ) {
+                KkLoadingSkeleton(rows = 3, avatar = false, card = false)
+            }
+        } else if (context.tool.output.isNotEmpty()) {
             FormItem(
                 label = {
                     Text(stringResource(R.string.chat_message_tool_call_result))

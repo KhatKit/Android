@@ -1,5 +1,8 @@
 package heizige.kk.khatkit.app.feature.settings
 
+import heizige.kk.khatkit.uikit.mochi.KkLoadingSkeleton
+import kotlinx.coroutines.CancellationException
+
 import heizige.kk.khatkit.uikit.mochi.Md3OutlinedTextFieldWithSlots
 import heizige.kk.khatkit.uikit.mochi.MochiIconButton
 import heizige.kk.khatkit.uikit.mochi.KkCard
@@ -313,12 +316,17 @@ internal fun SearchTestSection(
                             testing = true
                             result = null
                             scope.launch {
-                                val service = SearchRepository.get(options)
-                                val params = JsonObject(
-                                    mapOf("query" to JsonPrimitive(query))
-                                )
-                                result = service.search(params, commonOptions, options)
-                                testing = false
+                                try {
+                                    val service = SearchRepository.get(options)
+                                    val params = JsonObject(mapOf("query" to JsonPrimitive(query)))
+                                    result = service.search(params, commonOptions, options)
+                                } catch (cancelled: CancellationException) {
+                                    throw cancelled
+                                } catch (error: Exception) {
+                                    result = Result.failure(error)
+                                } finally {
+                                    testing = false
+                                }
                             }
                         }
                     },
@@ -339,6 +347,9 @@ internal fun SearchTestSection(
                 }
             }
 
+            if (testing) {
+                KkLoadingSkeleton(Modifier.fillMaxWidth(), rows = 3, avatar = false, card = false)
+            }
             result?.let { res ->
                 res.onSuccess { searchResult ->
                     searchResult.answer?.let { answer ->

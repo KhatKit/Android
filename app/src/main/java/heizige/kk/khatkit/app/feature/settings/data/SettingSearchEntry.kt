@@ -68,7 +68,6 @@ internal object SettingLeafEntries {
         Leaf(R.string.setting_display_page_show_message_jumper_title, null, R.string.setting_display_page_show_message_jumper_title_keywords, Screen.SettingPreferencesGeneral),
         Leaf(R.string.setting_display_page_message_jumper_position_title, null, R.string.setting_display_page_message_jumper_position_title_keywords, Screen.SettingPreferencesGeneral),
         Leaf(R.string.setting_display_page_enable_auto_scroll_title, null, R.string.setting_display_page_enable_auto_scroll_title_keywords, Screen.SettingPreferencesGeneral),
-        Leaf(R.string.setting_display_page_use_app_icon_style_loading_indicator_title, null, R.string.setting_display_page_use_app_icon_style_loading_indicator_title_keywords, Screen.SettingPreferencesGeneral),
         Leaf(R.string.setting_display_page_background_effect_title, null, R.string.setting_display_page_background_effect_title_keywords, Screen.SettingPreferencesGeneral),
         Leaf(R.string.setting_display_page_background_effect_type, null, R.string.setting_display_page_background_effect_type_keywords, Screen.SettingPreferencesGeneral),
         Leaf(R.string.setting_display_page_enable_message_generation_haptic_effect_title, null, R.string.setting_display_page_enable_message_generation_haptic_effect_title_keywords, Screen.SettingPreferencesGeneral),
@@ -120,6 +119,7 @@ internal object SettingLeafEntries {
         Leaf(R.string.setting_display_page_card_corner_large, null, R.string.setting_display_page_card_corner_large_keywords, Screen.SettingThemeListCards),
         Leaf(R.string.setting_display_page_card_corner_small, null, R.string.setting_display_page_card_corner_small_keywords, Screen.SettingThemeListCards),
         Leaf(R.string.setting_display_page_card_gap, null, R.string.setting_display_page_card_gap_keywords, Screen.SettingThemeListCards),
+        Leaf(R.string.setting_theme_sidebar_style, R.string.setting_theme_sidebar_style_desc, R.string.setting_theme_sidebar_floating, Screen.SettingThemeNavBar),
     )
 
     /** 全部选项级条目（中文标题/说明在组合期解析成字符串）。 */

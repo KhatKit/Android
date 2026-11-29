@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -15,7 +16,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -27,6 +27,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import heizige.kk.khatkit.app.R
 import heizige.kk.khatkit.app.core.di.rememberAppEntryPoint
 import heizige.kk.khatkit.app.core.ui.icons.navigation.keyboardArrowDown
@@ -35,7 +36,10 @@ import heizige.kk.khatkit.app.core.ui.icons.utility.visibilityOff
 import heizige.kk.khatkit.asr.ASRProviderSetting
 import heizige.kk.khatkit.asr.sherpa.SherpaModelManager
 import heizige.kk.khatkit.asr.sherpa.SherpaModels
+import heizige.kk.khatkit.uikit.mochi.KkActivityIndicator
+import heizige.kk.khatkit.uikit.mochi.KkSkeletonBlock
 import kotlinx.collections.immutable.toImmutableList
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import ui.feice.mochi.basic.MochiButton
 import ui.feice.mochi.basic.MochiButtonStyle
@@ -662,6 +666,7 @@ private fun SherpaLocalASRConfiguration(
     val resources = LocalResources.current
     val appEntryPoint = rememberAppEntryPoint()
     val downloadProvider = appEntryPoint.khatKitToolProvider()
+    val downloadTasks by downloadProvider.downloadTasks.collectAsStateWithLifecycle()
     val store = remember { SherpaModelManager(context) }
     val scope = rememberCoroutineScope()
     var downloadedIds by remember {
@@ -670,14 +675,34 @@ private fun SherpaLocalASRConfiguration(
         )
     }
     var downloadingId by remember { mutableStateOf<String?>(null) }
-    var progress by remember { mutableFloatStateOf(0f) }
+    var modelInstalling by remember { mutableStateOf(false) }
+    var modelPreviousTaskIds by remember { mutableStateOf<Set<String>>(emptySet()) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
 
     // 引擎（原生库）按需下载
     var engineReady by remember { mutableStateOf(store.isEngineReady()) }
     var engineDownloading by remember { mutableStateOf(false) }
-    var engineProgress by remember { mutableFloatStateOf(0f) }
+    var engineInstalling by remember { mutableStateOf(false) }
+    var enginePreviousTaskIds by remember { mutableStateOf<Set<String>>(emptySet()) }
     var engineError by remember { mutableStateOf<String?>(null) }
+
+    val engineArchiveName = "sherpa-onnx-${SherpaModels.ENGINE_VERSION}.aar"
+    // Exclude tasks that predate this click, so a previous completed download cannot show 100%.
+    val engineTask = downloadTasks.lastOrNull {
+        engineDownloading && it.id !in enginePreviousTaskIds &&
+            it.url == SherpaModels.ENGINE_URL && it.name == engineArchiveName
+    }
+    val engineProgress = engineTask?.takeIf { it.total > 0 }?.progress
+    val engineWaitingForMetadata = engineDownloading && !engineInstalling &&
+        (engineTask == null || (engineTask.isActive && engineTask.total <= 0 && engineTask.bytes <= 0))
+    val modelPreset = SherpaModels.PRESETS.firstOrNull { it.id == downloadingId }
+    val modelTask = downloadTasks.lastOrNull {
+        modelPreset != null && it.id !in modelPreviousTaskIds &&
+            it.url == modelPreset.url && it.name == "${modelPreset.id}.tar.bz2"
+    }
+    val progress = modelTask?.takeIf { it.total > 0 }?.progress
+    val modelWaitingForMetadata = downloadingId != null && !modelInstalling &&
+        (modelTask == null || (modelTask.isActive && modelTask.total <= 0 && modelTask.bytes <= 0))
 
     val engineInstalledText = stringResource(R.string.setting_asr_engine_installed)
     val engineNotInstalledText = stringResource(R.string.setting_asr_engine_not_installed)
@@ -697,10 +722,13 @@ private fun SherpaLocalASRConfiguration(
             subtitle = stringResource(R.string.setting_asr_configure_engine_size, SherpaModels.ENGINE_SIZE_BYTES / 1024 / 1024, if (engineReady) engineInstalledText else engineNotInstalledText),
             trailing = {
                 when {
-                    engineDownloading -> MochiProgressRing(
-                        progress = engineProgress,
-                        size = 24.dp,
-                    )
+                    engineDownloading -> {
+                        if (engineProgress != null) {
+                            MochiProgressRing(progress = engineProgress, size = 24.dp)
+                        } else {
+                            KkActivityIndicator(size = 24.dp)
+                        }
+                    }
 
                     engineReady -> SherpaActionButton(
                         text = stringResource(R.string.common_delete),
@@ -714,22 +742,27 @@ private fun SherpaLocalASRConfiguration(
                     else -> SherpaActionButton(
                         text = stringResource(R.string.setting_asr_download),
                         onClick = {
+                            if (engineDownloading) return@SherpaActionButton
                             engineError = null
+                            enginePreviousTaskIds = downloadProvider.downloadTasks.value.map { it.id }.toSet()
+                            engineDownloading = true
                             scope.launch {
-                                engineDownloading = true
-                                engineProgress = 0f
-                                runCatching {
+                                try {
                                     val archive = downloadProvider.downloadFile(
                                         SherpaModels.ENGINE_URL,
-                                        "sherpa-onnx-${SherpaModels.ENGINE_VERSION}.aar",
+                                        engineArchiveName,
                                     ) ?: error(downloadFailedText)
+                                    engineInstalling = true
                                     store.installEngineArchive(archive).also { archive.delete() }
-                                }.onSuccess {
                                     engineReady = true
-                                }.onFailure {
-                                    engineError = it.message ?: engineDownloadFailedText
+                                } catch (cancelled: CancellationException) {
+                                    throw cancelled
+                                } catch (error: Exception) {
+                                    engineError = error.message ?: engineDownloadFailedText
+                                } finally {
+                                    engineDownloading = false
+                                    engineInstalling = false
                                 }
-                                engineDownloading = false
                             }
                         },
                     )
@@ -737,11 +770,12 @@ private fun SherpaLocalASRConfiguration(
             },
         )
         // 下载进度条与错误信息：卡片内的自定义块
-        if (engineDownloading || engineError != null) {
+        if (engineError != null || (engineDownloading && (engineProgress != null || engineWaitingForMetadata))) {
             SpeechSectionBlock {
                 SherpaStatusContent(
                     progress = if (engineDownloading) engineProgress else null,
                     error = engineError,
+                    waitingForMetadata = engineWaitingForMetadata,
                 )
             }
         }
@@ -758,7 +792,7 @@ private fun SherpaLocalASRConfiguration(
             MochiListRow(
                 title = preset.localizedDisplayName(context),
                 subtitle = resources.getString(R.string.setting_asr_configure_model_meta, preset.sizeBytes / 1024 / 1024, if (preset.streaming) streamingText else offlineText, preset.type) +
-                    if (isDownloaded) " · " + (if (isSelected) inUseText else useText) else "",
+                    if (isDownloaded) "\n" + (if (isSelected) inUseText else useText) else "",
                 onClick = if (isDownloaded) {
                     {
                         onValueChange(
@@ -774,10 +808,13 @@ private fun SherpaLocalASRConfiguration(
                 checked = isSelected,
                 trailing = {
                     when {
-                        downloadingId == preset.id -> MochiProgressRing(
-                            progress = progress,
-                            size = 24.dp,
-                        )
+                        downloadingId == preset.id -> {
+                            if (progress != null) {
+                                MochiProgressRing(progress = progress, size = 24.dp)
+                            } else {
+                                KkActivityIndicator(size = 24.dp)
+                            }
+                        }
 
                         isDownloaded -> SherpaActionButton(
                             text = stringResource(R.string.common_delete),
@@ -793,18 +830,20 @@ private fun SherpaLocalASRConfiguration(
 
                         else -> SherpaActionButton(
                             text = stringResource(R.string.setting_asr_download),
+                            enabled = downloadingId == null,
                             onClick = {
+                                if (downloadingId != null) return@SherpaActionButton
                                 errorMessage = null
+                                modelPreviousTaskIds = downloadProvider.downloadTasks.value.map { it.id }.toSet()
+                                downloadingId = preset.id
                                 scope.launch {
-                                    downloadingId = preset.id
-                                    progress = 0f
-                                    runCatching {
+                                    try {
                                         val archive = downloadProvider.downloadFile(
                                             preset.url,
                                             "${preset.id}.tar.bz2",
                                         ) ?: error(downloadFailedText)
+                                        modelInstalling = true
                                         store.installModelArchive(preset, archive).also { archive.delete() }
-                                    }.onSuccess {
                                         downloadedIds = downloadedIds + preset.id
                                         onValueChange(
                                             setting.copy(
@@ -812,19 +851,27 @@ private fun SherpaLocalASRConfiguration(
                                                 modelType = preset.type,
                                             )
                                         )
-                                    }.onFailure {
-                                        errorMessage = it.message ?: downloadFailedText
+                                    } catch (cancelled: CancellationException) {
+                                        throw cancelled
+                                    } catch (error: Exception) {
+                                        errorMessage = error.message ?: downloadFailedText
+                                    } finally {
+                                        downloadingId = null
+                                        modelInstalling = false
                                     }
-                                    downloadingId = null
                                 }
                             },
                         )
                     }
                 },
             )
-            if (downloadingId == preset.id) {
+            if (downloadingId == preset.id && (progress != null || modelWaitingForMetadata)) {
                 SpeechSectionBlock {
-                    SherpaStatusContent(progress = progress, error = null)
+                    SherpaStatusContent(
+                        progress = progress,
+                        error = null,
+                        waitingForMetadata = modelWaitingForMetadata,
+                    )
                 }
             }
         }
@@ -868,9 +915,11 @@ private fun SherpaActionButton(
     text: String,
     onClick: () -> Unit,
     destructive: Boolean = false,
+    enabled: Boolean = true,
 ) {
     MochiButton(
         onClick = onClick,
+        enabled = enabled,
         style = MochiButtonStyle.Text,
         minHeight = 32.dp,
         contentPadding = PaddingValues(horizontal = 12.dp),
@@ -884,9 +933,15 @@ private fun SherpaActionButton(
 
 /** 下载进度条 + 错误信息，放在 [SpeechSectionBlock] 里。 */
 @Composable
-private fun SherpaStatusContent(progress: Float?, error: String?) {
+private fun SherpaStatusContent(
+    progress: Float?,
+    error: String?,
+    waitingForMetadata: Boolean = false,
+) {
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        if (progress != null) {
+        if (waitingForMetadata) {
+            KkSkeletonBlock(Modifier.fillMaxWidth(0.72f).height(12.dp))
+        } else if (progress != null) {
             MochiProgressBar(progress = progress)
         }
         if (error != null) {

@@ -1,6 +1,8 @@
 package heizige.kk.khatkit.app.core.ui.components.richtext
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -11,6 +13,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.DefaultAlpha
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
 import coil3.request.allowHardware
@@ -19,8 +22,9 @@ import coil3.request.placeholder
 import heizige.kk.khatkit.app.R
 import heizige.kk.khatkit.app.core.ui.components.ui.ImagePreviewDialog
 import heizige.kk.khatkit.app.core.ui.components.ui.LocalExportContext
-import heizige.kk.khatkit.app.core.ui.modifier.shimmer
 import heizige.kk.khatkit.app.core.ui.theme.LocalDarkMode
+import heizige.kk.khatkit.uikit.mochi.KkSkeleton
+import ui.feice.mochi.theme.MochiTheme
 
 @Composable
 fun ZoomableAsyncImage(
@@ -43,13 +47,14 @@ fun ZoomableAsyncImage(
             .allowHardware(!export)
             .build()
     }
-    var loading by remember { mutableStateOf(false) }
-    AsyncImage(
+    var loading by remember(model) { mutableStateOf(!model.isNullOrBlank()) }
+    KkSkeleton(loading = loading, modifier = modifier, shape = MochiTheme.shapes.medium) {
+        AsyncImage(
         model = coilModel,
         contentDescription = contentDescription,
-        modifier = modifier
-            .shimmer(isLoading = loading)
-            .clickable {
+        modifier = Modifier
+            .then(if (loading) Modifier.fillMaxWidth().heightIn(min = 96.dp) else Modifier)
+            .clickable(enabled = !loading) {
                 showImageViewer = true
             },
         contentScale = contentScale,
@@ -64,7 +69,8 @@ fun ZoomableAsyncImage(
         onError = {
             loading = false
         },
-    )
+        )
+    }
     if (showImageViewer) {
         ImagePreviewDialog(images = listOf(model ?: "")) {
             showImageViewer = false

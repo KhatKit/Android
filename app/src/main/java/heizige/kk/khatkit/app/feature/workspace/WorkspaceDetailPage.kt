@@ -51,6 +51,8 @@ import heizige.kk.khatkit.uikit.mochi.MochiMenuRow
 import heizige.kk.khatkit.uikit.mochi.MochiMenuPopup
 import heizige.kk.khatkit.uikit.mochi.KkProgressIndicator
 import heizige.kk.khatkit.uikit.mochi.KkProgressIndicatorType
+import heizige.kk.khatkit.uikit.mochi.KkLoadingSkeleton
+import heizige.kk.khatkit.uikit.mochi.KkSkeletonBlock
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -399,7 +401,11 @@ private fun WorkspaceBasicPage(
         contentPadding = PaddingValues(16.dp) + PaddingValues(bottom = MochiTabScaffoldDefaults.contentBottomPadding()),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        item {
+        item(key = "workspace-info") {
+            if (workspace == null) {
+                KkLoadingSkeleton(rows = 2, avatar = false)
+                return@item
+            }
             CardGroup(
                 title = { Text(stringResource(R.string.workspace_detail_workspace_info)) },
             ) {
@@ -702,7 +708,13 @@ private fun WorkspaceFilesPage(
                     ) { Text(stringResource(R.string.workspace_export_selected, selectedFiles.size)) }
                 }
                 if (state.exporting) {
-                    KkProgressIndicator(type = KkProgressIndicatorType.Linear, modifier = Modifier.fillMaxWidth())
+                    KkProgressIndicator(
+                        type = KkProgressIndicatorType.Linear,
+                        progress = {
+                            (state.exportCompleted.toFloat() / state.exportTotal.coerceAtLeast(1)).coerceIn(0f, 1f)
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                    )
                     Text(stringResource(R.string.workspace_exporting, state.exportCompleted, state.exportTotal))
                 }
             }
@@ -711,6 +723,12 @@ private fun WorkspaceFilesPage(
         state.error?.let { error ->
             item {
                 ErrorCard(error)
+            }
+        }
+
+        if (state.loading) {
+            item(key = "directory-loading") {
+                KkLoadingSkeleton(rows = if (state.entries.isEmpty()) 5 else 1)
             }
         }
 
@@ -809,6 +827,9 @@ private fun WorkspaceFileCard(
 ) {
     var menuExpanded by remember { mutableStateOf(false) }
     val isImage = !entry.isDirectory && entry.detectFileType() == WorkspaceFileType.IMAGE
+    var resolvingImage by remember(area, entry.path, entry.updatedAt, entry.sizeBytes) {
+        mutableStateOf(isImage)
+    }
     val imageFile by produceState<File?>(
         initialValue = null,
         key1 = if (isImage) area else null,
@@ -822,6 +843,8 @@ private fun WorkspaceFileCard(
                 throw error
             } catch (_: Exception) {
                 null
+            } finally {
+                resolvingImage = false
             }
         }
     }
@@ -858,7 +881,7 @@ private fun WorkspaceFileCard(
                 Box(
                     modifier = Modifier
                         .size(40.dp)
-                        .clip(RoundedCornerShape(8.dp))
+                        .clip(MochiTheme.shapes.small)
                         .background(MochiTheme.colorScheme.surfaceContainerHighest),
                     contentAlignment = Alignment.Center,
                 ) {
@@ -875,6 +898,9 @@ private fun WorkspaceFileCard(
                             modifier = Modifier.fillMaxSize(),
                             contentScale = ContentScale.Crop,
                         )
+                    }
+                    if (resolvingImage) {
+                        KkSkeletonBlock(Modifier.fillMaxSize(), shape = MochiTheme.shapes.small)
                     }
                 }
             } else {

@@ -43,6 +43,7 @@ import heizige.kk.khatkit.uikit.LocalKhatKitPageInline
 import heizige.kk.khatkit.uikit.LocalKhatKitPageRegisterScrollProgress
 import heizige.kk.khatkit.uikit.UiIconVectors
 import heizige.kk.khatkit.uikit.mochi.KkProgressIndicator
+import heizige.kk.khatkit.uikit.mochi.KkLoadingSkeleton
 import ui.feice.mochi.basic.MochiBarIconButton
 import ui.feice.mochi.effect.content.MochiBlurCrossfade
 import ui.feice.mochi.theme.MochiTheme
@@ -134,7 +135,7 @@ internal fun CardWidgetPage(name: String, title: String) {
                 Box(Modifier.fillMaxSize().background(MochiTheme.colorScheme.background)) {
                     if (loading) {
                         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                            KkProgressIndicator(Modifier.size(28.dp))
+                            KkLoadingSkeleton(Modifier.padding(16.dp), rows = 5)
                         }
                     } else {
                         Column(
@@ -253,7 +254,7 @@ internal fun CardWidgetPage(name: String, title: String) {
                         )
                     }
                     PageBody.Loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        KkProgressIndicator(Modifier.size(28.dp))
+                        KkLoadingSkeleton(Modifier.padding(16.dp), rows = 5)
                     }
                 }
             }

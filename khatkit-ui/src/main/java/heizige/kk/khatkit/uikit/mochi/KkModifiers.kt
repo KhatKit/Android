@@ -9,6 +9,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.composed
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
@@ -34,10 +35,20 @@ val KkContentSizeSpec = spring<IntSize>(
     visibilityThreshold = IntSize(1, 1),
 )
 
-/** 见 [KkContentSizeSpec]：给任意容器加 Mochi 曲线的尺寸动画。 */
+/** Descendants let the card own its height instead of chasing an already animated size. */
+val LocalKkContentSizeOwner = staticCompositionLocalOf { false }
+
+/** Size transitions for custom content; Mochi cards keep their native height animation. */
 fun Modifier.kkAnimateContentSize(
     alignment: Alignment = Alignment.TopStart,
-): Modifier = animateContentSize(animationSpec = KkContentSizeSpec, alignment = alignment)
+    enabled: Boolean = true,
+): Modifier = composed {
+    if (enabled && !LocalKkContentSizeOwner.current && !rememberKkReduceMotion()) {
+        animateContentSize(animationSpec = KkContentSizeSpec, alignment = alignment)
+    } else {
+        this
+    }
+}
 
 /**
  * U4f1：替代 Khromia 的 `Modifier.fadingEdge`。用 DstIn 的 alpha 渐变把上下边缘擦淡，

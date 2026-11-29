@@ -799,6 +799,8 @@ data class DisplaySetting(
     val navBarLabelStyle: NavBarLabelStyle = NavBarLabelStyle.LABELS,
     /** 内容往下滚时底部导航栏收起成只剩当前图标的小胶囊（Mochi 的 iOS 26 行为，默认开）。 */
     val navBarCollapseOnScroll: Boolean = true,
+    /** 推开保持原有窄屏抽屉/宽屏常驻侧栏；浮动在所有窗口宽度下使用 Mochi 浮动面板。 */
+    val chatSidebarStyle: ChatSidebarStyle = ChatSidebarStyle.PUSH,
     /**
      * 栏玻璃的染色量，0 最透明，1 色调最重。
      */
@@ -828,6 +830,15 @@ data class DisplaySetting(
 
 @Serializable
 enum class MochiAppearance { MOCHI, IOS, NOTHING }
+
+@Serializable
+enum class ChatSidebarStyle {
+    @SerialName("push")
+    PUSH,
+
+    @SerialName("floating")
+    FLOATING,
+}
 
 @Serializable
 data class WebDavConfig(

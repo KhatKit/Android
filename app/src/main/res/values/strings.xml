@@ -3141,4 +3141,12 @@
   <string name="automation_background_stopping">Stopping the separate display session</string>
   <string name="automation_background_status_label">Separate display session status</string>
   <string name="automation_background_package_required">Missing parameter: package_name</string>
+  <string name="setting_theme_sidebar_style">Sidebar style</string>
+  <string name="setting_provider_page_reorder">Reorder provider</string>
+  <string name="setting_provider_page_reorder_hint">Touch and hold a handle to reorder. Filtered providers keep their positions among hidden providers.</string>
+  <string name="setting_theme_sidebar_push">Push</string>
+  <string name="setting_theme_sidebar_floating">Floating panel</string>
+  <string name="setting_theme_sidebar_style_desc">Push moves the conversation aside. Floating opens a panel over the conversation, including on large screens.</string>
+  <string name="image_preview_load_failed">Unable to load the image</string>
+  <string name="image_preview_save">Save image</string>
 </resources>

@@ -48,9 +48,11 @@ import androidx.compose.ui.unit.sp
 import heizige.kk.khatkit.uikit.mochi.MochiHorizontalDivider
 import ui.feice.mochi.list.MochiListDefaults
 import heizige.kk.khatkit.uikit.mochi.KkGroupedColumn
+import heizige.kk.khatkit.uikit.mochi.LocalKkContentSizeOwner
 import heizige.kk.khatkit.uikit.mochi.MochiOptionItem
 import heizige.kk.khatkit.uikit.mochi.KkProgressIndicator
 import heizige.kk.khatkit.uikit.mochi.KkProgressIndicatorType
+import heizige.kk.khatkit.uikit.mochi.kkAnimateContentSize
 import ui.feice.mochi.basic.MochiStepper
 import ui.feice.mochi.basic.MochiSegmentedControl
 import ui.feice.mochi.basic.MochiChip
@@ -232,7 +234,7 @@ internal fun NodeTreeContent(
                     .fillMaxWidth()
                     .padding(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 16.dp + bottomInset),
             ) {
-                root.Render(values, errors, pickerHost, readOnly, submit, markdown, image)
+                root.Render(values, errors, pickerHost, readOnly, submit, markdown, image, animateLayout = false)
                 if (cancelButton) {
                     MochiTextButton(onClick = onDismiss, modifier = Modifier.align(Alignment.End)) {
                         Text(stringResource(R.string.khatkit_form_cancel), style = StyleResolvers.current().textStyle("label"))
@@ -344,6 +346,8 @@ fun UiNode.Render(
     markdown: @Composable (String, Modifier) -> Unit,
     image: @Composable (String, String?, Modifier) -> Unit,
     modifier: Modifier = Modifier,
+    /** The page's root and scroll viewports leave size changes to their independent content blocks. */
+    animateLayout: Boolean = true,
 ) {
     if (ops().lastOrNull { it[0] == "visible" }?.get(1) == false) return
     val m = nodeModifier(modifier)
@@ -352,21 +356,35 @@ fun UiNode.Render(
     fun number(key: String, default: Float = 0f) = (props[key] as? Number)?.toFloat() ?: default
     val h = when (text("hAlign")) { "center" -> Alignment.CenterHorizontally; "end" -> Alignment.End; else -> Alignment.Start }
     val v = when (text("vAlign")) { "center" -> Alignment.CenterVertically; "end" -> Alignment.Bottom; else -> Alignment.Top }
+    // Scripts replace these content blocks after actions or requests. The outermost
+    // block owns the transition; a scrolling or fixed-height viewport stays stable.
+    val ownsLayoutSize = animateLayout &&
+        type in setOf("Column", "Row", "Box", "Section") &&
+        !LocalKkContentSizeOwner.current &&
+        props["scrollable"] != true &&
+        ops().none { it[0] in setOf("scrollable", "fillMaxSize", "fillMaxHeight", "height", "size") }
+    val layoutModifier = m.kkAnimateContentSize(enabled = ownsLayoutSize, alignment = AlignmentBased(h, v))
     when (type) {
-        "Column" -> Column(m, verticalArrangement = Arrangement.spacedBy(number("spacing").dp), horizontalAlignment = h) {
-            children.forEach { child ->
-                child.Render(values, errors, pickerHost, readOnly, onAction, markdown, image,
-                    child.weight()?.let { Modifier.weight(it, fill = false) } ?: Modifier)
+        "Column" -> Column(layoutModifier, verticalArrangement = Arrangement.spacedBy(number("spacing").dp), horizontalAlignment = h) {
+            NodeSizeContent(ownsLayoutSize) {
+                children.forEach { child ->
+                    child.Render(values, errors, pickerHost, readOnly, onAction, markdown, image,
+                        child.weight()?.let { Modifier.weight(it, fill = false) } ?: Modifier)
+                }
             }
         }
-        "Row" -> Row(m, verticalAlignment = v, horizontalArrangement = if (text("vAlign") == "space_between") Arrangement.SpaceBetween else Arrangement.spacedBy(number("spacing").dp)) {
-            children.forEach { child ->
-                child.Render(values, errors, pickerHost, readOnly, onAction, markdown, image,
-                    child.weight()?.let { Modifier.weight(it) } ?: Modifier)
+        "Row" -> Row(layoutModifier, verticalAlignment = v, horizontalArrangement = if (text("vAlign") == "space_between") Arrangement.SpaceBetween else Arrangement.spacedBy(number("spacing").dp)) {
+            NodeSizeContent(ownsLayoutSize) {
+                children.forEach { child ->
+                    child.Render(values, errors, pickerHost, readOnly, onAction, markdown, image,
+                        child.weight()?.let { Modifier.weight(it) } ?: Modifier)
+                }
             }
         }
-        "Box" -> Box(m, contentAlignment = AlignmentBased(h, v)) {
-            children.forEach { it.Render(values, errors, pickerHost, readOnly, onAction, markdown, image) }
+        "Box" -> Box(layoutModifier, contentAlignment = AlignmentBased(h, v)) {
+            NodeSizeContent(ownsLayoutSize) {
+                children.forEach { it.Render(values, errors, pickerHost, readOnly, onAction, markdown, image) }
+            }
         }
         "Section", "Card" -> {
             val content: @Composable () -> Unit = {
@@ -376,15 +394,14 @@ fun UiNode.Render(
                 }
             }
             if (type == "Card") {
-                // Use the same container as settings. Kedge owns both theme branches,
-                // shape and padding; informational groups have no row click feedback.
+                // The shared Mochi row owns this standalone card's size transition.
                 MochiOptionItem(onClick = null, modifier = m, titleContent = content)
-            } else Box(m) { content() }
+            } else Box(layoutModifier) { NodeSizeContent(ownsLayoutSize, content) }
         }
         // 设置页的一张分组卡片：组内行贴在一起，行间由分隔线分开（Mochi inset grouped）。
         "Group" -> KkGroupedColumn(
             modifier = m,
-            shape = androidx.compose.foundation.shape.RoundedCornerShape(20.dp),
+            shape = MochiTheme.shapes.extraLarge,
             containerColor = MochiListDefaults.colors().container,
         ) {
             children.forEach { it.Render(values, errors, pickerHost, readOnly, onAction, markdown, image) }
@@ -545,18 +562,27 @@ fun UiNode.Render(
                     put("filter", if (filter in setOf("image", "video", "audio")) "$filter/*" else "*/*")
                 }
             }
-            Column(m) {
+            Column(m.kkAnimateContentSize()) {
                 CompositionLocalProvider(
+                    LocalKkContentSizeOwner provides true,
                     androidx.compose.material3.LocalTextStyle provides style.textStyle("body"),
                     androidx.compose.material3.LocalContentColor provides style.color("default"),
                 ) {
                     FormWidget(item, values, pickerHost)
+                    if (text("hint").isNotEmpty()) Text(text("hint"), style = style.textStyle("label"), color = style.color("muted"))
+                    errors[text("id")]?.let { Text(it, color = style.color("error"), style = style.textStyle("label")) }
                 }
-                if (text("hint").isNotEmpty()) Text(text("hint"), style = style.textStyle("label"), color = style.color("muted"))
-                errors[text("id")]?.let { Text(it, color = style.color("error"), style = style.textStyle("label")) }
             }
         }
     }
+}
+
+@Composable
+private fun NodeSizeContent(ownsSize: Boolean, content: @Composable () -> Unit) {
+    CompositionLocalProvider(
+        LocalKkContentSizeOwner provides (ownsSize || LocalKkContentSizeOwner.current),
+        content = content,
+    )
 }
 
 /**

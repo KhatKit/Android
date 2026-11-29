@@ -4,6 +4,7 @@ import heizige.kk.khatkit.uikit.mochi.KkCard
 import heizige.kk.khatkit.uikit.mochi.KkAnimatedRow
 import heizige.kk.khatkit.uikit.mochi.KkChevron
 import heizige.kk.khatkit.uikit.mochi.KkGroupedColumn
+import heizige.kk.khatkit.uikit.mochi.LocalKkContentSizeOwner
 import heizige.kk.khatkit.uikit.mochi.kkAnimateContentSize
 import ui.feice.mochi.list.MochiListDefaults
 import ui.feice.mochi.list.MochiListSectionFooter
@@ -128,22 +129,26 @@ private fun CardGroupListItem(
     )
     // onClick 原样传下去（可空）：MochiOptionItem 会按 null 关掉整行的点击与
     // 按压回弹。以前这里兜成空 lambda，纯信息行按下也会缩一下，看着像能点。
-    heizige.kk.khatkit.uikit.mochi.MochiOptionItem(
-        // topGap：分卡排法下的项间距，放在行里而不是外层 spacedBy，跟着显隐动画一起收放
-        modifier = Modifier
-            .padding(top = topGap)
-            .then(item.modifier)
-            .fillMaxWidth()
-            .kkSettingFocusHighlight(focused = focused, color = focusColor, shape = shape),
-        onClick = item.onClick,
-        shape = shape,
-        leadingContent = item.leadingContent,
-        overlineContent = item.overlineContent,
-        titleContent = item.headlineContent,
-        supportingContent = item.supportingContent,
-        trailingContent = item.trailingContent,
-        chevron = item.chevron,
-    )
+    // KkAnimatedRow owns visibility height in both layouts. Its child row and
+    // arbitrary supporting controls must not animate that height a second time.
+    CompositionLocalProvider(LocalKkContentSizeOwner provides true) {
+        heizige.kk.khatkit.uikit.mochi.MochiOptionItem(
+            // topGap：分卡排法下的项间距，放在行里而不是外层 spacedBy，跟着显隐动画一起收放
+            modifier = Modifier
+                .padding(top = topGap)
+                .then(item.modifier)
+                .fillMaxWidth()
+                .kkSettingFocusHighlight(focused = focused, color = focusColor, shape = shape),
+            onClick = item.onClick,
+            shape = shape,
+            leadingContent = item.leadingContent,
+            overlineContent = item.overlineContent,
+            titleContent = item.headlineContent,
+            supportingContent = item.supportingContent,
+            trailingContent = item.trailingContent,
+            chevron = item.chevron,
+        )
+    }
 }
 
 @Composable
@@ -271,8 +276,11 @@ fun InlineCardGroup(
                     .clip(cards.indexedShape(0, 1))
                     .background(inlineGroupContainerColor()),
                 verticalArrangement = Arrangement.spacedBy(cards.gap),
-                content = content,
-            )
+            ) {
+                CompositionLocalProvider(LocalKkContentSizeOwner provides true) {
+                    content()
+                }
+            }
         } else {
             // Mochi 分组：一张卡，行间 0.5dp 分隔线（从行文字起点开始），按下行高亮时分隔线淡出
             KkGroupedColumn(

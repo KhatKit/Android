@@ -9,7 +9,7 @@ import ui.feice.mochi.basic.MochiButton as MochiRealButton
 import ui.feice.mochi.basic.MochiButtonStyle as MochiRealButtonStyle
 import ui.feice.mochi.basic.MochiChip
 import ui.feice.mochi.basic.MochiChipGroup
-import androidx.compose.foundation.shape.RoundedCornerShape
+import ui.feice.mochi.shape.MochiRoundedRectangle
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -59,7 +59,7 @@ import heizige.kk.khatkit.app.core.ui.components.message.tools.ToolUIRegistry
 import heizige.kk.khatkit.app.core.ui.components.richtext.ZoomableAsyncImage
 import heizige.kk.khatkit.app.core.ui.components.ui.ChainOfThoughtScope
 import heizige.kk.khatkit.app.core.ui.components.ui.DotLoading
-import heizige.kk.khatkit.app.core.ui.modifier.shimmer
+import heizige.kk.khatkit.uikit.mochi.KkLoadingSkeleton
 import heizige.kk.khatkit.app.core.util.JsonInstant
 import ui.feice.mochi.basic.MochiDialog
 import ui.feice.mochi.basic.MochiDialogAction
@@ -71,7 +71,6 @@ import heizige.kk.khatkit.app.core.ui.icons.utility.check
 import heizige.kk.khatkit.app.core.ui.icons.navigation.close
 import heizige.kk.khatkit.app.core.ui.icons.chat.questionAnswer
 import heizige.kk.khatkit.uikit.mochi.MochiIconButtonVariant
-import heizige.kk.khatkit.app.core.ui.components.ui.PrimaryBottomSheet
 
 
 
@@ -99,10 +98,14 @@ fun ChainOfThoughtScope.ChatMessageServerToolStep(tool: UIMessagePart.ServerTool
                 text = stringResource(R.string.chat_message_tool_call_generic, tool.toolName),
                 style = MaterialTheme.typography.titleMedium,
                 color = if (LocalChainTitleHighlight.current) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.secondary,
-                modifier = Modifier.shimmer(isLoading = loading),
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
+        },
+        content = if (loading) {
+            { KkLoadingSkeleton(rows = 2, avatar = false, card = false) }
+        } else {
+            null
         },
     )
 }
@@ -166,7 +169,8 @@ fun ChainOfThoughtScope.ChatMessageToolStep(
     val images = tool.output.filterIsInstance<UIMessagePart.Image>()
 
     // 摘要由注册的渲染器决定; 图片输出与拒绝原因为所有工具通用
-    val hasExtraContent = renderer.hasSummary(context) || isDenied || images.isNotEmpty()
+    val awaitingResult = loading && !isPending && !isDenied && context.content == null
+    val hasExtraContent = renderer.hasSummary(context) || isDenied || images.isNotEmpty() || awaitingResult
 
     // 「调用工具」这一行用 MochiOptionItem 的皮（圆角底块 + 左图标），
     // 时间线/展开内容/批准按钮全部原样保留。
@@ -193,7 +197,7 @@ fun ChainOfThoughtScope.ChatMessageToolStep(
                     text = renderer.title(context),
                     style = MaterialTheme.typography.titleMedium,
                     color = if (LocalChainTitleHighlight.current) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.secondary,
-                    modifier = Modifier.shimmer(isLoading = loading).weight(1f, fill = false),
+                    modifier = Modifier.weight(1f, fill = false),
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -247,6 +251,9 @@ fun ChainOfThoughtScope.ChatMessageToolStep(
             {
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     renderer.Summary(context)
+                    if (awaitingResult) {
+                        KkLoadingSkeleton(rows = 2, avatar = false, card = false)
+                    }
                     if (images.isNotEmpty()) {
                         LazyRow(
                             horizontalArrangement = Arrangement.spacedBy(4.dp),
@@ -388,7 +395,6 @@ private fun ChainOfThoughtScope.AskUserToolStep(
                 ),
                 style = MaterialTheme.typography.titleMedium,
                 color = if (LocalChainTitleHighlight.current) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.secondary,
-                modifier = Modifier.shimmer(isLoading = loading),
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -401,6 +407,9 @@ private fun ChainOfThoughtScope.AskUserToolStep(
                 // 边距统一由 ChainOfThought 的展开内容容器给，这里不再自己加
                 modifier = Modifier.fillMaxWidth()
             ) {
+                if (loading && questions.isEmpty()) {
+                    KkLoadingSkeleton(rows = 2, avatar = false, card = false)
+                }
                 questions.forEach { q ->
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Text(
@@ -552,7 +561,7 @@ private fun ToolDenyReasonDialog(
             singleLine = false,
             minLines = 2,
             maxLines = 4,
-            shape = RoundedCornerShape(16.dp)
+            shape = MochiRoundedRectangle(16.dp)
         )
     }
 }

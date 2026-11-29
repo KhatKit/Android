@@ -2,12 +2,6 @@ package heizige.kk.khatkit.app.feature.settings
 
 import heizige.kk.khatkit.app.R
 
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -22,13 +16,11 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.ui.res.stringResource
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.compositeOver
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -39,7 +31,9 @@ import heizige.kk.khatkit.app.core.ui.icons.navigation.refresh
 import heizige.kk.khatkit.app.core.ui.icons.utility.warning
 import heizige.kk.khatkit.app.core.util.UpdateCheckResponse
 import heizige.kk.khatkit.uikit.mochi.kkPressState
-import ui.feice.mochi.basic.MochiProgressRing
+import heizige.kk.khatkit.uikit.mochi.kkAnimateContentSize
+import heizige.kk.khatkit.uikit.mochi.KkActivityIndicator
+import heizige.kk.khatkit.uikit.mochi.KkSkeleton
 import ui.feice.mochi.effect.content.MochiBlurText
 import ui.feice.mochi.effect.content.mochiBounce
 import ui.feice.mochi.shape.MochiRoundedRectangle
@@ -77,14 +71,7 @@ internal fun AboutUpdateCard(
         MochiDefaults.groupedContainer()
     }
 
-    // 检查中图标转圈；出结果时图标弹一下（状态变了才弹，靠 key 变化触发）
-    val spin = rememberInfiniteTransition(label = "aboutUpdateSpin")
-    val angle by spin.animateFloat(
-        initialValue = 0f,
-        targetValue = 360f,
-        animationSpec = infiniteRepeatable(tween(900, easing = LinearEasing), RepeatMode.Restart),
-        label = "aboutUpdateSpinAngle",
-    )
+    // 状态指示由共享 Mochi 组件承担，出结果时图标按状态 key 弹动。
     val bounceKey = when (state) {
         AboutUpdateState.Idle -> "idle"
         AboutUpdateState.Checking -> "checking"
@@ -98,6 +85,7 @@ internal fun AboutUpdateCard(
             .fillMaxWidth()
             .clip(MochiTheme.shapes.extraLarge)
             .background(container)
+            .kkAnimateContentSize()
             .kkPressState(interaction, enabled = !checking, pressedScale = 0.985f)
             .clickable(
                 interactionSource = interaction,
@@ -127,7 +115,6 @@ internal fun AboutUpdateCard(
                     contentDescription = null,
                     modifier = Modifier
                         .size(21.dp)
-                        .graphicsLayer { rotationZ = if (checking) angle else 0f }
                         .mochiBounce(bounceKey, depth = 0.16f),
                     tint = cs.primary,
                 )
@@ -143,20 +130,18 @@ internal fun AboutUpdateCard(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
-                MochiBlurText(
-                    text = supporting(state),
-                    style = MochiTheme.textStyles.footnote,
-                    color = if (state is AboutUpdateState.Failed) cs.error else cs.onSurfaceVariant,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
+                KkSkeleton(loading = checking) {
+                    MochiBlurText(
+                        text = supporting(state),
+                        style = MochiTheme.textStyles.footnote,
+                        color = if (state is AboutUpdateState.Failed) cs.error else cs.onSurfaceVariant,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
             }
             when (state) {
-                AboutUpdateState.Checking -> MochiProgressRing(
-                    progress = null,
-                    size = 22.dp,
-                    strokeWidth = 2.5.dp,
-                )
+                AboutUpdateState.Checking -> KkActivityIndicator(size = 22.dp)
                 AboutUpdateState.UpToDate -> Icon(
                     imageVector = checkCircle,
                     contentDescription = null,

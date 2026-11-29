@@ -6,6 +6,7 @@ import heizige.kk.khatkit.uikit.mochi.KkSurface
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -17,7 +18,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
+import ui.feice.mochi.shape.MochiRoundedRectangle
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
@@ -27,8 +28,11 @@ import androidx.compose.material3.Text
 import heizige.kk.khatkit.uikit.mochi.KkProgressIndicator
 import heizige.kk.khatkit.uikit.mochi.KkProgressIndicatorType
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -63,7 +67,6 @@ import heizige.kk.khatkit.app.core.ui.components.message.CHART_DISPLAY_TOOL_NAME
 import heizige.kk.khatkit.app.core.ui.components.richtext.MarkdownBlock
 import heizige.kk.khatkit.app.core.ui.components.ui.Favicon
 import heizige.kk.khatkit.app.core.ui.components.ui.FaviconRow
-import heizige.kk.khatkit.app.core.ui.modifier.shimmer
 import heizige.kk.khatkit.app.core.util.JsonInstantPretty
 import heizige.kk.khatkit.app.core.util.jsonPrimitiveOrNull
 import heizige.kk.khatkit.app.core.util.openUrl
@@ -89,6 +92,7 @@ import heizige.kk.khatkit.app.core.ui.icons.automation.timer
 import heizige.kk.khatkit.app.core.ui.icons.utility.travelExplore
 import heizige.kk.khatkit.app.core.ui.icons.media.volumeUp
 import heizige.kk.khatkit.uikit.mochi.MochiIconButtonVariant
+import heizige.kk.khatkit.uikit.mochi.KkSkeleton
 
 /**
  * 记忆工具: 按 action 区分标题/图标, 摘要显示记忆内容, 详情附带删除按钮
@@ -127,7 +131,6 @@ object MemoryToolUI : ToolUIRenderer {
                 text = memoryContent,
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onPrimaryContainer,
-                modifier = Modifier.shimmer(isLoading = context.loading),
                 maxLines = 3,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -193,7 +196,6 @@ object SearchWebToolUI : ToolUIRenderer {
                 text = answer,
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onPrimaryContainer,
-                modifier = Modifier.shimmer(isLoading = context.loading),
                 maxLines = 3,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -390,7 +392,6 @@ object RecentChatsToolUI : ToolUIRenderer {
             text = titles.joinToString(", "),
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onPrimaryContainer,
-            modifier = Modifier.shimmer(isLoading = context.loading),
             maxLines = 3,
             overflow = TextOverflow.Ellipsis,
         )
@@ -468,7 +469,6 @@ object GetScreenTimeToolUI : ToolUIRenderer {
             ?.jsonPrimitiveOrNull?.longOrNull ?: 0
         Column(
             verticalArrangement = Arrangement.spacedBy(2.dp),
-            modifier = Modifier.shimmer(isLoading = context.loading),
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -552,7 +552,6 @@ object CalendarQueryToolUI : ToolUIRenderer {
         if (events.isEmpty()) return
         Column(
             verticalArrangement = Arrangement.spacedBy(2.dp),
-            modifier = Modifier.shimmer(isLoading = context.loading),
         ) {
             Text(
                 text = stringResource(R.string.chat_message_tool_search_results_count, events.size),
@@ -749,7 +748,7 @@ private fun SearchWebPreview(
                             else -> value.jsonPrimitiveOrNull?.contentOrNull ?: value.toString()
                         }
                         KkSurface(
-                            shape = RoundedCornerShape(8.dp),
+                            shape = MochiRoundedRectangle(8.dp),
                             color = MaterialTheme.colorScheme.surfaceContainerHigh,
                             contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
                         ) {
@@ -789,16 +788,26 @@ private fun SearchWebPreview(
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     items(images) { imageUrl ->
-                        AsyncImage(
-                            model = imageUrl,
-                            contentDescription = null,
-                            contentScale = ContentScale.Crop,
+                        var imageLoading by remember(imageUrl) { mutableStateOf(true) }
+                        KkSkeleton(
+                            loading = imageLoading,
+                            shape = MochiRoundedRectangle(12.dp),
                             modifier = Modifier
                                 .height(120.dp)
                                 .width(160.dp)
-                                .clip(RoundedCornerShape(12.dp))
-                                .clickable { context.openUrl(imageUrl) },
-                        )
+                                .clip(MochiRoundedRectangle(12.dp))
+                                .clickable(enabled = !imageLoading) { context.openUrl(imageUrl) },
+                        ) {
+                            AsyncImage(
+                                model = imageUrl,
+                                contentDescription = null,
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier.fillMaxSize(),
+                                onLoading = { imageLoading = true },
+                                onSuccess = { imageLoading = false },
+                                onError = { imageLoading = false },
+                            )
+                        }
                     }
                 }
             }

@@ -27,7 +27,7 @@ import heizige.kk.khatkit.app.feature.tools.data.apiHost
 import heizige.kk.khatkit.card.CardStrings
 import java.text.DateFormat
 import java.util.Date
-import ui.feice.mochi.basic.MochiActivityIndicator
+import heizige.kk.khatkit.uikit.mochi.KkLoadingSkeleton
 import ui.feice.mochi.basic.MochiBarIconButton
 import ui.feice.mochi.basic.MochiChip
 import ui.feice.mochi.basic.MochiChipGroup
@@ -87,7 +87,7 @@ internal fun ToolApiHealthPage() {
                     MochiChip(stringResource(R.string.tools_filter_issues), onlyIssues, { onlyIssues = true })
                 }
             }
-            if (cards == null) item { MochiActivityIndicator() }
+            if (cards == null) item { KkLoadingSkeleton() }
             else if (groups.isEmpty()) item {
                 Text(if (onlyIssues) stringResource(R.string.tools_empty_no_issues) else stringResource(R.string.tools_empty_no_network_cards),
                     color = MochiTheme.colorScheme.onSurfaceVariant)

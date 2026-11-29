@@ -1,7 +1,6 @@
 package heizige.kk.khatkit.app.core.ui.components.ui
 
 import heizige.kk.khatkit.uikit.mochi.MochiButton
-import heizige.kk.khatkit.uikit.mochi.KkSurface
 import android.net.Uri
 import android.Manifest
 import android.content.pm.PackageManager
@@ -9,11 +8,13 @@ import heizige.kk.khatkit.uikit.mochi.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -23,34 +24,38 @@ import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
-import androidx.compose.material3.MaterialTheme
-import heizige.kk.khatkit.app.core.ui.components.ui.PrimaryBottomSheet // 项目内转发，按风格分流：Miuix 走 MochiPrimaryBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import java.security.MessageDigest
-import kotlin.math.abs
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
 import androidx.core.net.toUri
 import coil3.compose.AsyncImage
+import coil3.compose.AsyncImagePainter
+import coil3.compose.rememberAsyncImagePainter
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import heizige.kk.khatkit.common.android.appTempFolder
 import heizige.kk.khatkit.app.R
 import heizige.kk.khatkit.app.core.data.files.FilesManager
@@ -58,40 +63,50 @@ import heizige.kk.khatkit.app.core.data.model.Avatar
 import heizige.kk.khatkit.app.core.ui.components.ai.useCropLauncher
 import heizige.kk.khatkit.mediapicker.domain.AllowedMedia
 import heizige.kk.khatkit.mediapicker.ui.KhatKitMediaPicker
-import heizige.kk.khatkit.app.core.ui.hooks.rememberAvatarShape
 import heizige.kk.khatkit.app.core.di.rememberAppEntryPoint
 import java.io.File
 import heizige.kk.khatkit.app.core.ui.icons.utility.editNote
 import heizige.kk.khatkit.app.core.ui.icons.settings.palette
 import heizige.kk.khatkit.app.core.util.computeAIIconByName
-import heizige.kk.khatkit.app.core.util.Emoji
-
-
+import heizige.kk.khatkit.uikit.mochi.KkActivityIndicator
+import heizige.kk.khatkit.uikit.mochi.KkSkeleton
+import ui.feice.mochi.basic.MochiAvatar
+import ui.feice.mochi.basic.MochiAvatarButton
+import ui.feice.mochi.basic.MochiAvatarDefaults
+import ui.feice.mochi.basic.MochiFramedAvatar
+import ui.feice.mochi.theme.MochiTheme
 
 @Composable
 fun TextAvatar(
     text: String,
     modifier: Modifier = Modifier,
     loading: Boolean = false,
-    color: Color = MaterialTheme.colorScheme.secondaryContainer
+    color: Color = MochiTheme.colorScheme.secondaryContainer
 ) {
-    Box(
-        modifier = modifier
-            .then(Modifier.size(32.dp))
-            .clip(shape = rememberAvatarShape(loading))
-            .background(color),
-        contentAlignment = Alignment.Center
+    BoxWithConstraints(
+        modifier = modifier.then(Modifier.size(32.dp)),
+        contentAlignment = Alignment.Center,
     ) {
-        // 字形先渲进位图再贴出来（[LetterGlyphImage]）：度量只发生一次，
-        // 之后换色只换 tint，不再重组一次就重排一次字。
-        LetterGlyphImage(
-            glyph = text.take(1).uppercase(),
-            color = LocalContentColor.current,
-            modifier = Modifier.fillMaxSize(),
-        )
+        val diameter = minOf(maxWidth, maxHeight)
+        MochiFramedAvatar(size = diameter) {
+            MochiAvatar(
+                initials = text.trim().take(1).uppercase().ifBlank { "?" },
+                modifier = Modifier.fillMaxSize(),
+                size = diameter - MochiAvatarDefaults.FrameInset * 2,
+                background = SolidColor(color),
+                contentColor = LocalContentColor.current,
+            )
+        }
+        if (loading) {
+            KkActivityIndicator(
+                modifier = Modifier.align(Alignment.BottomEnd),
+                size = 12.dp,
+            )
+        }
     }
 }
 
+@Suppress("UNUSED_PARAMETER") // Persisted legacy avatar shapes remain readable; Mochi avatars are circular.
 @Composable
 fun UIAvatar(
     name: String,
@@ -110,6 +125,7 @@ fun UIAvatar(
     // 编辑头像的入口开关：内容与转场都在 AvatarEditSheet 里，这里只控制挂载。
     var showEditSheet by remember { mutableStateOf(false) }
     var showEmojiPicker by remember { mutableStateOf(false) }
+    var imageRequestRevision by remember { mutableIntStateOf(0) }
     var preCropTempFile by remember { mutableStateOf<File?>(null) }
     // 拍照的落盘文件：TakePicture 需要一个可写的 FileProvider uri；
     // 拍完把文件移交给 preCropTempFile，裁切结束时由 useCropLauncher 的 onCleanup 删掉。
@@ -226,67 +242,56 @@ fun UIAvatar(
         onDispose { cameraOutputFile?.delete() }
     }
 
-    val shape = remember(loading, avatarShape) {
-        if (loading) null else avatarShape
+    val editable = onUpdate != null
+    val clickable = editable || onClick != null
+    val avatarLabel = name.ifBlank { stringResource(R.string.assistant_page_default_assistant) }
+    val userColor = remember(avatarColor) {
+        avatarColor?.takeIf(String::isNotBlank)?.let { value ->
+            runCatching { Color(android.graphics.Color.parseColor(value)) }.getOrNull()
+        }
     }
-    Box(modifier = modifier.then(Modifier.size(32.dp))) {
-        KkSurface(
-            shape = if (shape == null) rememberAvatarShape(loading) else roleAvatarShape(shape),
-            modifier = Modifier.fillMaxSize(),
-            onClick = {
-                onClick?.invoke()
-                if (onUpdate != null) showEditSheet = true
-            },
-            tonalElevation = 4.dp,
-            color = roleAvatarColor(name, avatarColor),
-        ) {
-            Box(
-                contentAlignment = Alignment.Center,
-                modifier = Modifier.fillMaxSize()
-            ) {
-                when (value) {
-                    is Avatar.Image -> {
-                        AsyncImage(
-                            model = value.url,
-                            contentDescription = null,
-                            modifier = Modifier.fillMaxSize(),
-                            contentScale = ContentScale.Crop,
-                        )
-                    }
-
-                    is Avatar.Emoji -> {
-                        Text(
-                            text = value.content,
-                            autoSize = TextAutoSize.StepBased(
-                                minFontSize = 15.sp,
-                                maxFontSize = 30.sp,
-                            ),
-                            lineHeight = 0.8.em,
-                            textAlign = TextAlign.Center,
-                            modifier = Modifier.padding(5.dp)
-                        )
-                    }
-
-                    is Avatar.Dummy -> {
-                        DefaultRoleAvatar(
-                            name = name,
-                            iconName = defaultIconName,
-                            backgroundColor = roleAvatarColor(name, avatarColor),
-                            modifier = Modifier.fillMaxSize()
-                        )
-                    }
-                }
-            }
+    BoxWithConstraints(
+        modifier = modifier.then(Modifier.size(if (clickable) 44.dp else 32.dp)),
+        contentAlignment = Alignment.Center,
+    ) {
+        val diameter = minOf(maxWidth, maxHeight)
+        val imageSize = (diameter - MochiAvatarDefaults.FrameInset * 2).coerceAtLeast(1.dp)
+        val avatarContent: @Composable BoxScope.() -> Unit = {
+            RoleAvatarContent(
+                name = name,
+                value = value,
+                iconName = defaultIconName,
+                size = imageSize,
+                userColor = userColor,
+                imageRequestRevision = imageRequestRevision,
+            )
+        }
+        if (clickable) {
+            MochiAvatarButton(
+                onClick = {
+                    onClick?.invoke()
+                    if (editable) showEditSheet = true
+                },
+                modifier = Modifier.semantics { contentDescription = avatarLabel },
+                size = diameter,
+                content = avatarContent,
+            )
+        } else {
+            MochiFramedAvatar(
+                modifier = Modifier.semantics { contentDescription = avatarLabel },
+                size = diameter,
+                content = avatarContent,
+            )
         }
 
         // Show edit icon when editable
-        if (onUpdate != null) {
+        if (editable) {
             Box(
                 modifier = Modifier
                     .align(Alignment.BottomEnd)
                     .size(14.dp)
-                    .clip(MaterialTheme.shapes.small)
-                    .background(MaterialTheme.colorScheme.tertiaryContainer),
+                    .clip(MochiTheme.shapes.small)
+                    .background(MochiTheme.colorScheme.tertiaryContainer),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
@@ -295,9 +300,14 @@ fun UIAvatar(
                     modifier = Modifier
                         .size(10.dp)
                         .padding(1.dp),
-                    tint = MaterialTheme.colorScheme.onTertiaryContainer
+                    tint = MochiTheme.colorScheme.onTertiaryContainer
                 )
             }
+        } else if (loading) {
+            KkActivityIndicator(
+                modifier = Modifier.align(Alignment.BottomEnd),
+                size = 14.dp,
+            )
         }
     }
 
@@ -315,7 +325,12 @@ fun UIAvatar(
                     AvatarEditSheetAction.Reset -> onUpdate?.invoke(Avatar.Dummy)
                 }
             },
-            onSubmitUrl = { url -> onUpdate?.invoke(Avatar.Image(url)) },
+            onSubmitUrl = { url ->
+                // StateFlow may suppress an equal Avatar.Image value. A deliberate re-submit
+                // still restarts its existing request without changing the persisted URL.
+                if ((value as? Avatar.Image)?.url == url) imageRequestRevision++
+                onUpdate?.invoke(Avatar.Image(url))
+            },
         )
     }
 
@@ -366,18 +381,80 @@ fun UIAvatar(
 }
 
 @Composable
-private fun DefaultRoleAvatar(
+private fun BoxScope.RoleAvatarContent(
+    name: String,
+    value: Avatar,
+    iconName: String?,
+    size: Dp,
+    userColor: Color?,
+    imageRequestRevision: Int,
+) {
+    when (value) {
+        is Avatar.Image -> {
+            val painter = rememberAsyncImagePainter(value.url)
+            val imageState by painter.state.collectAsStateWithLifecycle()
+            val imageLoading = imageState is AsyncImagePainter.State.Empty ||
+                imageState is AsyncImagePainter.State.Loading
+            val imageFailed = imageState is AsyncImagePainter.State.Error
+            var handledRevision by remember(painter) { mutableIntStateOf(imageRequestRevision) }
+            LaunchedEffect(painter, imageRequestRevision) {
+                if (handledRevision != imageRequestRevision) {
+                    handledRevision = imageRequestRevision
+                    painter.restart()
+                }
+            }
+            Box(Modifier.matchParentSize()) {
+                KkSkeleton(loading = imageLoading, modifier = Modifier.matchParentSize()) {
+                    Image(
+                        painter = painter,
+                        contentDescription = null,
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .graphicsLayer { alpha = if (imageFailed) 0f else 1f },
+                        contentScale = ContentScale.Crop,
+                    )
+                }
+                if (imageFailed) {
+                    DefaultRoleAvatar(name, iconName, size, userColor)
+                }
+            }
+        }
+        is Avatar.Emoji -> {
+            Box(
+                Modifier.matchParentSize().background(userColor ?: MochiTheme.colorScheme.secondaryContainer),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = value.content,
+                    style = MochiTheme.textStyles.body,
+                    autoSize = TextAutoSize.StepBased(
+                        minFontSize = 10.sp,
+                        maxFontSize = (size.value * 0.7f).coerceAtLeast(10f).sp,
+                    ),
+                    lineHeight = 0.8.em,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.padding(3.dp),
+                )
+            }
+        }
+        is Avatar.Dummy -> DefaultRoleAvatar(name, iconName, size, userColor)
+    }
+}
+
+@Composable
+private fun BoxScope.DefaultRoleAvatar(
     name: String,
     iconName: String?,
-    backgroundColor: Color,
-    modifier: Modifier = Modifier,
+    size: Dp,
+    userColor: Color?,
 ) {
     val iconPath = remember(iconName) { iconName?.let(::computeAIIconByName) }
-    Box(
-        modifier = modifier.background(backgroundColor),
-        contentAlignment = Alignment.Center,
-    ) {
-        if (iconPath != null) {
+    if (iconPath != null) {
+        Box(
+            modifier = Modifier.matchParentSize()
+                .background(userColor ?: MochiTheme.colorScheme.secondaryContainer),
+            contentAlignment = Alignment.Center,
+        ) {
             val context = LocalContext.current
             val model = remember(iconPath, context) {
                 coil3.request.ImageRequest.Builder(context)
@@ -389,62 +466,20 @@ private fun DefaultRoleAvatar(
                 contentDescription = null,
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(8.dp),
-                colorFilter = androidx.compose.ui.graphics.ColorFilter.tint(Color.White),
-            )
-        } else {
-            // 与原来 `Text(fontSize = 18.sp)` 视觉字号逐点对齐：显式字号不参与自适应，
-            // 只按位图/盒子的像素比缩放（见 [LetterGlyphImage] 的 `fontSize`）。
-            LetterGlyphImage(
-                glyph = name.trim().take(1).uppercase().ifBlank { "?" },
-                color = Color.White,
-                fontSize = 18.sp,
-                modifier = Modifier.fillMaxSize(),
+                    .padding(size * 0.18f),
+                colorFilter = androidx.compose.ui.graphics.ColorFilter.tint(
+                    if (userColor == null) MochiTheme.colorScheme.onSecondaryContainer else Color.White,
+                ),
             )
         }
-    }
-}
-
-@Composable
-private fun ProceduralAvatar(name: String, modifier: Modifier = Modifier) {
-    val (fromColor, toColor) = remember(name) {
-        vercelAvatarColors(name.ifBlank { "?" })
-    }
-    Canvas(modifier = modifier) {
-        drawRect(
-            brush = Brush.linearGradient(
-                colors = listOf(fromColor, toColor),
-                start = Offset(0f, 0f),
-                end = Offset(size.width, size.height)
-            )
+    } else {
+        MochiAvatar(
+            initials = name.trim().take(1).uppercase().ifBlank { "?" },
+            modifier = Modifier.matchParentSize(),
+            size = size,
+            background = userColor?.let(::SolidColor) ?: MochiAvatarDefaults.Gradient,
         )
     }
-}
-
-private fun vercelAvatarColors(name: String): Pair<Color, Color> {
-    val bytes = MessageDigest.getInstance("SHA-1").digest(name.toByteArray(Charsets.UTF_8))
-    val sum = bytes.fold(0) { acc, b -> acc + (b.toInt() and 0xFF) }
-    val hue = (sum % 360).toFloat()
-    return Pair(
-        hslToColor(hue, 0.65f, 0.55f),
-        hslToColor((hue + 120f) % 360f, 0.65f, 0.55f)
-    )
-}
-
-private fun hslToColor(h: Float, s: Float, l: Float): Color {
-    val c = (1f - abs(2f * l - 1f)) * s
-    val hPrime = h / 60f
-    val x = c * (1f - abs(hPrime % 2f - 1f))
-    val (r1, g1, b1) = when {
-        hPrime < 1f -> Triple(c, x, 0f)
-        hPrime < 2f -> Triple(x, c, 0f)
-        hPrime < 3f -> Triple(0f, c, x)
-        hPrime < 4f -> Triple(0f, x, c)
-        hPrime < 5f -> Triple(x, 0f, c)
-        else        -> Triple(c, 0f, x)
-    }
-    val m = l - c / 2f
-    return Color(r1 + m, g1 + m, b1 + m)
 }
 
 @Preview(showBackground = true)
@@ -473,7 +508,7 @@ private fun PreviewUIAvatar() {
             },
             shapes = ButtonDefaults.shapes(),
         ) {
-            Text("Toggle Loading")
+            Text(stringResource(R.string.workspace_detail_loading))
         }
     }
 }

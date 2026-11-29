@@ -22,11 +22,13 @@ import heizige.kk.khatkit.common.http.okhttp.OkHttpClient
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -48,6 +50,8 @@ data class ProviderAccountState(
     val verificationUri: String? = null,
     /** 上一次登录/续期的失败原因 */
     val error: String? = null,
+    /** An account request is in flight; reset in finally on success, failure and cancellation. */
+    val busy: Boolean = false,
 ) {
     val isExpired: Boolean
         get() = expiresAt > 0L && expiresAt <= System.currentTimeMillis()
@@ -74,6 +78,7 @@ class ProviderAccountManager @Inject constructor(
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     private val _accounts = MutableStateFlow<Map<AccountVendor, ProviderAccountState>>(emptyMap())
+    private val activeRequests = MutableStateFlow<Map<AccountVendor, Int>>(emptyMap())
 
     /** 两家厂商的账号态，UI 直接 collect。 */
     val accounts: StateFlow<Map<AccountVendor, ProviderAccountState>> = _accounts.asStateFlow()
@@ -86,7 +91,7 @@ class ProviderAccountManager @Inject constructor(
         // 启动时把已过期或快过期的账号续期一次，免得第一次请求先吃 401
         scope.launch {
             AccountVendor.entries.forEach { vendor ->
-                runCatching { refreshIfNeeded(vendor) }
+                runCatching { refreshIfNeeded(vendor) }.rethrowCancellation()
             }
         }
     }
@@ -117,14 +122,15 @@ class ProviderAccountManager @Inject constructor(
                 IllegalStateException("请先在提供商里添加 " + vendor.label + " 账号再登录")
             )
         }
-        val result = when (vendor) {
-            AccountVendor.ChatGPT -> session.loginChatGpt()
-            AccountVendor.Grok -> session.loginGrok()
-        }
-        result.mapCatching { credential ->
-            settingsRepository.setAccountCredential(target.id, credential)
-            refreshStates()
-            credential
+        trackRequest(vendor) {
+            val result = when (vendor) {
+                AccountVendor.ChatGPT -> session.loginChatGpt()
+                AccountVendor.Grok -> session.loginGrok()
+            }
+            result.rethrowCancellation().mapCatching { credential ->
+                settingsRepository.setAccountCredential(target.id, credential)
+                credential
+            }.rethrowCancellation()
         }
     }
 
@@ -143,12 +149,12 @@ class ProviderAccountManager @Inject constructor(
                 IllegalStateException("设置里没有 " + vendor.label + " 账号提供商")
             )
         }
-        val result = session.refresh(vendor).mapCatching { credential ->
-            settingsRepository.setAccountCredential(target.id, credential)
-            credential
+        trackRequest(vendor) {
+            session.refresh(vendor).rethrowCancellation().mapCatching { credential ->
+                settingsRepository.setAccountCredential(target.id, credential)
+                credential
+            }.rethrowCancellation()
         }
-        refreshStates()
-        result
     }
 
     /** 快过期（或已过期）才续期；返回 null 表示不需要动。 */
@@ -160,8 +166,27 @@ class ProviderAccountManager @Inject constructor(
         return refresh(vendor)
     }
 
+    @Synchronized
     private fun refreshStates() {
         _accounts.value = AccountVendor.entries.associateWith { vendor -> buildState(vendor) }
+    }
+
+    private suspend fun <T> trackRequest(vendor: AccountVendor, request: suspend () -> T): T {
+        activeRequests.update { it + (vendor to ((it[vendor] ?: 0) + 1)) }
+        refreshStates()
+        return try {
+            request()
+        } finally {
+            activeRequests.update { current ->
+                val remaining = (current[vendor] ?: 1) - 1
+                if (remaining <= 0) current - vendor else current + (vendor to remaining)
+            }
+            refreshStates()
+        }
+    }
+
+    private fun <T> Result<T>.rethrowCancellation(): Result<T> = also {
+        (exceptionOrNull() as? CancellationException)?.let { throw it }
     }
 
     private fun buildState(vendor: AccountVendor): ProviderAccountState {
@@ -175,6 +200,7 @@ class ProviderAccountManager @Inject constructor(
             userCode = (sessionState as? AccountLoginState.Waiting)?.userCode,
             verificationUri = (sessionState as? AccountLoginState.Waiting)?.verificationUri,
             error = (sessionState as? AccountLoginState.Failed)?.message,
+            busy = (activeRequests.value[vendor] ?: 0) > 0,
         )
     }
 

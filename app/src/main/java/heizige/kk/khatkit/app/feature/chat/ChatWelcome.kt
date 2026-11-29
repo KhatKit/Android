@@ -1,5 +1,7 @@
 package heizige.kk.khatkit.app.feature.chat
 
+import heizige.kk.khatkit.uikit.mochi.KkLoadingSkeleton
+
 import heizige.kk.khatkit.app.core.ui.components.ui.InlineCardGroup
 import ui.feice.mochi.theme.MochiTheme
 import heizige.kk.khatkit.uikit.mochi.MochiTooltipIconButton
@@ -226,6 +228,8 @@ private fun ChatWelcome(
                         }
                     }
                 }
+            } else if (tools.loading) {
+                KkLoadingSkeleton(Modifier.padding(horizontal = 16.dp), rows = 2)
             } else if (!tools.loading && tools.error == null) {
                 Text(stringResource(R.string.chat_welcome_no_recommended_cards), Modifier.padding(horizontal = 16.dp), color = MochiTheme.colorScheme.onSurfaceVariant)
             }

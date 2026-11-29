@@ -8,9 +8,9 @@ import heizige.kk.khatkit.uikit.mochi.Md3TextFieldWithState
 import heizige.kk.khatkit.uikit.mochi.MochiTextButton
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
@@ -20,7 +20,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
-import heizige.kk.khatkit.uikit.mochi.KkProgressIndicator
+import heizige.kk.khatkit.uikit.mochi.KkLoadingSkeleton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.platform.LocalContext
@@ -46,6 +46,7 @@ import heizige.kk.khatkit.app.core.ui.theme.JetbrainsMono
 import heizige.kk.khatkit.workspace.WorkspaceStorageArea
 import heizige.kk.khatkit.app.core.di.rememberAppEntryPoint
 import heizige.kk.khatkit.app.core.ui.shell.MochiSettingsPageScaffold
+import ui.feice.mochi.theme.MochiTheme
 
 /**
  * 工作区文本文件编辑/预览页.
@@ -72,8 +73,8 @@ fun WorkspaceFileEditorPage(
     // 不能用 rememberTextFieldState: 它会把全文存进 saved state Bundle, 大文件切后台时触发 TransactionTooLargeException (#1953).
     // 内容本就由下方 LaunchedEffect 从磁盘加载, 无需 saveable.
     val textState = remember(id, area, path) { TextFieldState() }
-    var loading by remember { mutableStateOf(true) }
-    var loadError by remember { mutableStateOf<String?>(null) }
+    var loading by remember(id, area, path) { mutableStateOf(true) }
+    var loadError by remember(id, area, path) { mutableStateOf<String?>(null) }
     var saving by remember { mutableStateOf(false) }
 
     LaunchedEffect(id, area, path) {
@@ -123,20 +124,20 @@ fun WorkspaceFileEditorPage(
                         }
                     },
                 ) {
-                    Text("Save")
+                    Text(stringResource(R.string.common_save))
                 }
             }
         },
     ) { innerPadding ->
         when {
-            loading -> Box(
+            loading -> KkLoadingSkeleton(
                 modifier = Modifier
-                    .fillMaxSize()
-                    .padding(innerPadding),
-                contentAlignment = Alignment.Center,
-            ) {
-                KkProgressIndicator()
-            }
+                    .fillMaxWidth()
+                    .padding(innerPadding)
+                    .padding(16.dp),
+                rows = 6,
+                avatar = false,
+            )
 
             loadError != null -> Box(
                 modifier = Modifier
@@ -170,7 +171,7 @@ fun WorkspaceFileEditorPage(
                     fontSize = 13.sp,
                     lineHeight = 18.sp,
                 ),
-                shape = RoundedCornerShape(16.dp)
+                shape = MochiTheme.shapes.large,
             )
         }
     }

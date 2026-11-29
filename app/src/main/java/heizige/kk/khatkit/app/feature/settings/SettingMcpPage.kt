@@ -4,7 +4,6 @@ import heizige.kk.khatkit.uikit.mochi.MochiButton
 import heizige.kk.khatkit.uikit.mochi.MochiTextButton
 import heizige.kk.khatkit.uikit.mochi.MochiIconButton
 import heizige.kk.khatkit.uikit.mochi.KkCard
-import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -44,7 +43,8 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
-import heizige.kk.khatkit.uikit.mochi.KkProgressIndicator
+import heizige.kk.khatkit.uikit.mochi.KkActivityIndicator
+import heizige.kk.khatkit.uikit.mochi.KkLoadingSkeleton
 import heizige.kk.khatkit.uikit.mochi.MochiIconButtonVariant
 import heizige.kk.khatkit.uikit.mochi.KkSwipeToDismissBox
 import heizige.kk.khatkit.uikit.mochi.rememberKkSwipeToDismissState
@@ -320,21 +320,13 @@ internal fun McpServerItem(
             ) {
                 when (status) {
                     McpStatus.Idle -> Icon(commentsDisabled, null)
-                    McpStatus.Connecting -> KkProgressIndicator(
-                        modifier = Modifier.size(
-                            24.dp
-                        )
-                    )
+                    McpStatus.Connecting -> KkActivityIndicator(size = 24.dp)
 
                     McpStatus.Connected -> Icon(dns, null)
-                    is McpStatus.Reconnecting -> KkProgressIndicator(
-                        modifier = Modifier.size(24.dp)
-                    )
+                    is McpStatus.Reconnecting -> KkActivityIndicator(size = 24.dp)
                     is McpStatus.Error -> Icon(error, null)
                     McpStatus.NeedsAuthorization -> Icon(error, null)
-                    McpStatus.Authorizing -> KkProgressIndicator(
-                        modifier = Modifier.size(24.dp)
-                    )
+                    McpStatus.Authorizing -> KkActivityIndicator(size = 24.dp)
                 }
 
                 Column(
@@ -371,6 +363,12 @@ internal fun McpServerItem(
                                 is McpServerConfig.StreamableHTTPServer -> Text(stringResource(R.string.setting_mcp_http))
                             }
                         }
+                    }
+                    if (
+                        item.commonOptions.tools.isEmpty() &&
+                        (status == McpStatus.Connecting || status is McpStatus.Reconnecting || status == McpStatus.Authorizing)
+                    ) {
+                        KkLoadingSkeleton(rows = 1, avatar = false, card = false)
                     }
                     if (status is McpStatus.Error) {
                         val error = status as McpStatus.Error

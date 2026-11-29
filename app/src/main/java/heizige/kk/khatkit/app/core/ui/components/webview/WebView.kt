@@ -1,6 +1,8 @@
 package heizige.kk.khatkit.app.core.ui.components.webview
 
 import android.annotation.SuppressLint
+import android.net.http.SslError
+import heizige.kk.khatkit.uikit.mochi.KkLoadingSkeleton
 import heizige.kk.khatkit.uikit.mochi.KkProgressIndicator
 import heizige.kk.khatkit.uikit.mochi.KkProgressIndicatorType
 import android.graphics.Bitmap
@@ -9,7 +11,9 @@ import android.view.MotionEvent
 import android.view.ViewConfiguration
 import android.view.ViewGroup.LayoutParams
 import android.webkit.ConsoleMessage
+import android.webkit.SslErrorHandler
 import android.webkit.WebChromeClient
+import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebSettings
@@ -17,6 +21,7 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
@@ -26,11 +31,16 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import heizige.kk.khatkit.uikit.mochi.LocalMochiTitleScroll
 import kotlin.math.abs
 
 private const val TAG = "WebView"
+
+private fun String?.isRemoteDocumentUrl(): Boolean =
+    this?.startsWith("https://", ignoreCase = true) == true ||
+        this?.startsWith("http://", ignoreCase = true) == true
 
 /**
  * 按卡片脚本声明的开关设置网页渲染方式（`web.openLogin` 的 `options`）。
@@ -77,7 +87,7 @@ internal class MyWebChromeClient(private val state: WebViewState) : WebChromeCli
     }
 }
 
-internal class MyWebViewClient(private val state: WebViewState) : WebViewClient() {
+internal class MyWebViewClient(val state: WebViewState) : WebViewClient() {
     override fun shouldInterceptRequest(
         view: WebView,
         request: WebResourceRequest
@@ -89,16 +99,51 @@ internal class MyWebViewClient(private val state: WebViewState) : WebViewClient(
     override fun onPageStarted(view: WebView?, url: String?, favicon: Bitmap?) {
         super.onPageStarted(view, url, favicon)
         state.isLoading = true
+        state.loadingProgress = 0f
         state.currentUrl = url // Update current URL
+    }
+
+    override fun onPageCommitVisible(view: WebView?, url: String?) {
+        super.onPageCommitVisible(view, url)
+        if (url == state.currentUrl && (url != "about:blank" || state.content is WebContent.Data)) {
+            state.hasVisibleDocument = true
+        }
     }
 
     override fun onPageFinished(view: WebView?, url: String?) {
         super.onPageFinished(view, url)
-        state.isLoading = false
-        state.loadingProgress = 0f // Reset progress when finished
-        state.pageTitle = view?.title // Update title
-        state.canGoBack = view?.canGoBack() == true
-        state.canGoForward = view?.canGoForward() == true
+        if (url == state.currentUrl) {
+            state.finishLoading(
+                view,
+                documentVisible = url != "about:blank" || state.content is WebContent.Data,
+            )
+        }
+    }
+
+    override fun onReceivedError(view: WebView?, request: WebResourceRequest?, error: WebResourceError?) {
+        super.onReceivedError(view, request, error)
+        if (request?.isForMainFrame == true) {
+            state.finishLoading(view, documentVisible = true)
+        }
+    }
+
+    override fun onReceivedHttpError(
+        view: WebView?,
+        request: WebResourceRequest?,
+        errorResponse: WebResourceResponse?,
+    ) {
+        super.onReceivedHttpError(view, request, errorResponse)
+        if (request?.isForMainFrame == true) {
+            state.finishLoading(view, documentVisible = true)
+        }
+    }
+
+    override fun onReceivedSslError(view: WebView?, handler: SslErrorHandler?, error: SslError?) {
+        // Preserve WebView's default cancellation; an invalid certificate is never accepted.
+        super.onReceivedSslError(view, handler, error)
+        if (error?.url == state.currentUrl) {
+            state.finishLoading(view, documentVisible = true)
+        }
     }
 }
 
@@ -133,8 +178,8 @@ fun WebView(
     onUpdated: (WebView) -> Unit = {},
 ) {
     // Remember the clients based on the state
-    val webChromeClient = remember { MyWebChromeClient(state) }
-    val webViewClient = remember { MyWebViewClient(state) }
+    val webChromeClient = remember(state) { MyWebChromeClient(state) }
+    val webViewClient = remember(state) { MyWebViewClient(state) }
     val titleScroll by rememberUpdatedState(LocalMochiTitleScroll.current)
 
     Box(
@@ -148,6 +193,10 @@ fun WebView(
                         LayoutParams.MATCH_PARENT
                     )
 
+                    // A new native view starts without a rendered document, even when state survives.
+                    state.lastLoadedUrl = null
+                    state.lastLoadedData = null
+                    state.hasVisibleDocument = false
                     state.webView = this // Assign the WebView instance to the state
 
                     onCreated(this)
@@ -206,25 +255,36 @@ fun WebView(
             },
             modifier = Modifier.fillMaxWidth(), // Make WebView fill the width
             onReset = {
+                if (state.isLoading) {
+                    state.lastLoadedUrl = null
+                    state.lastLoadedData = null
+                }
                 it.resetState(state.interfaces)
+                state.finishLoading(it)
                 Log.d(TAG, "AndroidView: Resetting WebView")
             },
             onRelease = {
                 if (state.webView === it) {
                     state.webView = null
+                    state.finishLoading(it)
                 }
                 it.release(state.interfaces)
                 Log.d(TAG, "AndroidView: Releasing WebView")
             },
             update = { webView ->
+                val previousState = (webView.webViewClient as? MyWebViewClient)?.state
+                if (previousState != null && previousState !== state) {
+                    state.hasVisibleDocument = previousState.hasVisibleDocument
+                    if (previousState.webView === webView) previousState.webView = null
+                }
                 state.webView = webView
                 state.interfaces.forEach { (name, obj) ->
                     webView.addJavascriptInterface(obj, name)
                 }
                 Log.d(TAG, "AndroidView: Updating WebView")
-                // Ensure clients are updated if state changes (though unlikely here)
-                // webView.webChromeClient = webChromeClient
-                // webView.webViewClient = webViewClient
+                // A changed remembered state must receive this view's subsequent load callbacks.
+                webView.webChromeClient = webChromeClient
+                webView.webViewClient = webViewClient
 
                 // Update settings that might change
                 webView.settings.javaScriptEnabled = state.javaScriptEnabled
@@ -232,10 +292,13 @@ fun WebView(
                 when (val content = state.content) {
                     is WebContent.Url -> {
                         val url = content.url
-                        // Only load new URL if it's different from the current one or if the state forces reload
-                        // Also check if the webView's url is null or blank, which might happen initially
-                        val currentWebViewUrl = webView.url
-                        if (url.isNotEmpty() && (currentWebViewUrl.isNullOrBlank() || url != currentWebViewUrl || state.forceReload)) {
+                        // Progress and in-page navigation must not resubmit the original URL.
+                        if (url.isNotEmpty() && (content != state.lastLoadedUrl || state.forceReload)) {
+                            state.lastLoadedUrl = content
+                            state.lastLoadedData = null
+                            state.isLoading = true
+                            state.currentUrl = url
+                            state.loadingProgress = 0f
                             webView.loadUrl(content.url, content.additionalHttpHeaders)
                             state.forceReload = false // Reset force reload flag
                         }
@@ -243,6 +306,7 @@ fun WebView(
 
                     is WebContent.Data -> {
                         if (content != state.lastLoadedData || state.forceReload) {
+                            state.lastLoadedUrl = null
                             webView.loadDataWithBaseURL(
                                 content.baseUrl,
                                 content.data,
@@ -262,6 +326,20 @@ fun WebView(
                 onUpdated(webView)
             }
         )
+
+        if (
+            state.isLoading && !state.hasVisibleDocument &&
+            state.content !is WebContent.Data && state.currentUrl.isRemoteDocumentUrl()
+        ) {
+            // This sibling has no input/focus handlers and only clears its own placeholder semantics.
+            // The native page and the surrounding browser controls remain interactive.
+            KkLoadingSkeleton(
+                modifier = Modifier.fillMaxWidth().padding(16.dp),
+                rows = 5,
+                avatar = false,
+                card = false,
+            )
+        }
 
         // Loading Progress Indicator
         if (state.isLoading) {
@@ -301,18 +379,22 @@ class WebViewState(
     // --- Content State ---
     var content: WebContent by mutableStateOf(initialContent)
     internal var forceReload: Boolean by mutableStateOf(false) // Internal state to force URL reload if needed
+    internal var lastLoadedUrl: WebContent.Url? = null
     internal var lastLoadedData: WebContent.Data? = null
 
     // --- Loading State ---
-    var isLoading: Boolean by mutableStateOf(false)
+    var isLoading: Boolean by mutableStateOf(
+        (initialContent as? WebContent.Url)?.url.isRemoteDocumentUrl(),
+    )
         internal set // Only WebViewClients should modify this
     var loadingProgress: Float by mutableFloatStateOf(0f)
         internal set
+    internal var hasVisibleDocument: Boolean by mutableStateOf(false)
 
     // --- Page Information ---
     var pageTitle: String? by mutableStateOf(null)
         internal set
-    var currentUrl: String? by mutableStateOf(null)
+    var currentUrl: String? by mutableStateOf((initialContent as? WebContent.Url)?.url)
         internal set
 
     // --- Navigation State ---
@@ -365,21 +447,25 @@ class WebViewState(
     }
 
     fun reload() {
-        // Set forceReload flag for URL content type to ensure `update` block reloads
-        forceReload = true
-        // Trigger recomposition/update by changing the content reference slightly,
-        // even if the URL is the same. Assigning the same Url object might not trigger update.
-        // Or simply call webView?.reload() directly.
-        webView?.reload()
-        // If content is Data, reloading might mean re-setting the data.
-        if (content is WebContent.Data) {
-            // Re-assign to trigger update block if necessary
-            content = (content as WebContent.Data).copy()
-        }
+        // Refresh the current browser location after link/back navigation.
+        // Data documents must instead resubmit their original HTML.
+        val currentView = webView
+        if (content is WebContent.Data || currentView == null) forceReload = true
+        else currentView.reload()
     }
 
     fun stopLoading() {
         webView?.stopLoading()
+        finishLoading(webView)
+    }
+
+    internal fun finishLoading(view: WebView?, documentVisible: Boolean = false) {
+        isLoading = false
+        loadingProgress = 0f
+        if (documentVisible) hasVisibleDocument = true
+        pageTitle = view?.title
+        canGoBack = view?.canGoBack() == true
+        canGoForward = view?.canGoForward() == true
     }
 
     fun clearHistory() {

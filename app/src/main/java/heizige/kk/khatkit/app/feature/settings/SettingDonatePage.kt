@@ -80,6 +80,7 @@ fun SettingDonatePage(vm: DonationViewModel = hiltViewModel()) {
     val saving by vm.saving.collectAsStateWithLifecycle()
     val sponsors by vm.sponsors.collectAsStateWithLifecycle()
     val profile = sponsors.snapshot?.profile
+    val initialLoad = sponsors.loading && sponsors.snapshot == null
     LaunchedEffect(vm) { vm.refreshSponsors() }
     val canSave = pendingQr == null && !saving
     val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("image/png")) { vm.exportTo(it) }
@@ -149,12 +150,12 @@ fun SettingDonatePage(vm: DonationViewModel = hiltViewModel()) {
                 ) { MochiIonicon("share-outline") }
             },
         ) {
-            if (sponsors.loading || sponsors.failed) {
+            if (sponsors.failed || (sponsors.loading && sponsors.snapshot != null)) {
                 item("remote-status") { DonationRemoteStatus(sponsors, onRetry = vm::refreshSponsors) }
             }
             when (tab) {
                 0 -> {
-                    item("introduction") { DonationIntroduction(remote = profile) }
+                    item("introduction") { DonationIntroduction(remote = profile, loading = initialLoad) }
                     item("payment") {
                         DonationPaymentCard(
                             channel = channel,
@@ -177,8 +178,8 @@ fun SettingDonatePage(vm: DonationViewModel = hiltViewModel()) {
                     item("thanks") { MochiListSectionFooter(stringResource(R.string.sponsor_wall_note)) }
                 }
                 2 -> {
-                    item("project") { DonationIntroduction(profile = true, remote = profile) }
-                    item("project-links") { DonationProjectLinks(profile) }
+                    item("project") { DonationIntroduction(profile = true, remote = profile, loading = initialLoad) }
+                    item("project-links") { DonationProjectLinks(profile, loading = initialLoad) }
                     item("support-note") { DonationProjectNote() }
                 }
             }

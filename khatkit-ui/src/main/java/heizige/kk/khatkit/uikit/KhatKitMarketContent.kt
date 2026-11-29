@@ -1,5 +1,7 @@
 package heizige.kk.khatkit.uikit
 
+import heizige.kk.khatkit.uikit.mochi.KkLoadingSkeleton
+
 import ui.feice.mochi.basic.MochiChip
 import heizige.kk.khatkit.uikit.mochi.Md3OutlinedTextField
 import heizige.kk.khatkit.uikit.mochi.Md3Checkbox
@@ -42,7 +44,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Card
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -237,14 +238,13 @@ fun KhatKitMarketContent(
             }
         }
 
-        if (loading) {
-            KkProgressIndicator(modifier = Modifier.fillMaxWidth())
-        }
-
         LazyColumn(
             contentPadding = PaddingValues(bottom = 16.dp),
             modifier = Modifier.weight(1f),
         ) {
+            if (loading) {
+                item(key = "market-loading") { KkLoadingSkeleton() }
+            }
             // Hero 轮播区 - 精选卡片
             if (featuredCards.isNotEmpty() && query.isBlank()) {
                 item(key = "hero_section") {

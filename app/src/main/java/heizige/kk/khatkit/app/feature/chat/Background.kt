@@ -10,7 +10,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.layout.ContentScale
-import coil3.compose.AsyncImage
+import heizige.kk.khatkit.app.core.ui.components.ui.SkeletonAsyncImage
 import heizige.kk.khatkit.app.core.data.model.Assistant
 
 /**
@@ -31,7 +31,7 @@ fun AssistantBackground(assistant: Assistant, modifier: Modifier) {
         val backgroundColor = MaterialTheme.colorScheme.background
         val backgroundOpacity = assistant.backgroundOpacity.coerceIn(0f, 1f)
         Box(modifier = modifier) {
-            AsyncImage(
+            SkeletonAsyncImage(
                 model = assistant.background,
                 contentDescription = null,
                 contentScale = ContentScale.Crop,

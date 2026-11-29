@@ -12,15 +12,18 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import heizige.kk.khatkit.app.core.ui.components.ui.PrimaryBottomSheet // 项目内转发，按风格分流：Miuix 走 MochiPrimaryBottomSheet
 import androidx.compose.material3.Text
 import heizige.kk.khatkit.uikit.mochi.MochiBadge
-import heizige.kk.khatkit.uikit.mochi.KkProgressIndicator
+import heizige.kk.khatkit.uikit.mochi.KkActivityIndicator
+import heizige.kk.khatkit.uikit.mochi.KkSkeletonBlock
 import heizige.kk.khatkit.uikit.mochi.MochiOptionItem
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -48,9 +51,7 @@ import heizige.kk.khatkit.app.core.di.rememberAppEntryPoint
 import heizige.kk.khatkit.app.core.ui.icons.utility.dns
 import heizige.kk.khatkit.app.core.ui.icons.automation.power
 import heizige.kk.khatkit.app.core.ui.icons.utility.warning
-import heizige.kk.khatkit.uikit.mochi.KkProgressIndicatorType
 import heizige.kk.khatkit.uikit.mochi.MochiBadgedBox
-import ui.feice.mochi.basic.MochiActivityIndicator
 import ui.feice.mochi.basic.MochiSwitch
 import ui.feice.mochi.list.LocalMochiListItemSpacing
 import ui.feice.mochi.list.MochiListRow
@@ -70,7 +71,7 @@ fun McpPickerButton(
 ) {
     var showMcpPicker by remember { mutableStateOf(false) }
     val status by mcpManager.syncingStatus.collectAsStateWithLifecycle()
-    val loading = status.values.any { it == McpStatus.Connecting }
+    val loading = status.values.any { it.isRequestPending() }
     val enabledServers = servers.fastFilter {
         it.commonOptions.enable && assistant.mcpServers.contains(it.id)
     }
@@ -92,9 +93,7 @@ fun McpPickerButton(
                 contentAlignment = Alignment.Center
             ) {
                 if (loading) {
-                    KkProgressIndicator(
-                        modifier = Modifier.size(20.dp)
-                    )
+                    KkActivityIndicator(size = 20.dp)
                 } else {
                     MochiBadgedBox(
                         badge = {
@@ -135,8 +134,7 @@ fun McpPickerButton(
                         verticalArrangement = Arrangement.spacedBy(4.dp),
                         modifier = Modifier.padding(vertical = 4.dp)
                     ) {
-                        KkProgressIndicator(
-                    type = KkProgressIndicatorType.Linear,)
+                        KkActivityIndicator(size = 18.dp)
                         Text(
                             text = stringResource(id = R.string.mcp_picker_syncing),
                             style = MaterialTheme.typography.bodyMedium
@@ -169,7 +167,7 @@ fun McpPickerListItem(
 ) {
     var showMcpPicker by remember { mutableStateOf(false) }
     val status by mcpManager.syncingStatus.collectAsStateWithLifecycle()
-    val loading = status.values.any { it == McpStatus.Connecting }
+    val loading = status.values.any { it.isRequestPending() }
     val enabledServers = servers.fastFilter {
         it.commonOptions.enable && assistant.mcpServers.contains(it.id)
     }
@@ -185,7 +183,7 @@ fun McpPickerListItem(
         shape = shape ?: cards.indexedShape(index = 0, count = 1),
         leadingContent = {
             if (loading) {
-                KkProgressIndicator(modifier = Modifier.size(24.dp))
+                KkActivityIndicator(size = 24.dp)
             } else {
                 Icon(
                     imageVector = dns,
@@ -247,8 +245,7 @@ private fun McpPickerSheet(
                     verticalArrangement = Arrangement.spacedBy(4.dp),
                     modifier = Modifier.padding(vertical = 4.dp)
                 ) {
-                    KkProgressIndicator(
-                    type = KkProgressIndicatorType.Linear,)
+                    KkActivityIndicator(size = 18.dp)
                     Text(
                         text = stringResource(id = R.string.mcp_picker_syncing),
                         style = MaterialTheme.typography.bodyMedium
@@ -305,8 +302,8 @@ fun McpPicker(
                     MochiListRow(
                         title = server.commonOptions.name,
                         subtitle = mcpStatusLabel(status),
-                        // 工具数量放行尾的值（原来是标题旁的 Tag），只在已连接时显示。
-                        value = if (status == McpStatus.Connected) {
+                        // 工具数量放行尾；重连保留缓存，首次获取前在状态位显示骨架。
+                        value = if (status == McpStatus.Connected || (status.isRequestPending() && tools.isNotEmpty())) {
                             stringResource(
                                 R.string.mcp_picker_tools_count,
                                 tools.fastFilter { it.enable }.size,
@@ -315,6 +312,9 @@ fun McpPicker(
                         } else {
                             null
                         },
+                        status = if (status.isRequestPending() && tools.isEmpty()) {
+                            { KkSkeletonBlock(Modifier.width(84.dp).height(12.dp)) }
+                        } else null,
                         leading = { McpStatusIcon(status) },
                         onClick = { setServerEnabled(server, !checked) },
                         trailing = {
@@ -341,7 +341,7 @@ private fun McpStatusIcon(status: McpStatus) {
         McpStatus.NeedsAuthorization -> McpRowIcon(warning, cs.error)
         McpStatus.Connecting,
         is McpStatus.Reconnecting,
-        McpStatus.Authorizing -> MochiActivityIndicator(size = 20.dp)
+        McpStatus.Authorizing -> KkActivityIndicator(size = 20.dp)
     }
 }
 

@@ -25,6 +25,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.material3.LocalContentColor
 import ui.feice.mochi.theme.MochiTheme
+import ui.feice.mochi.effect.content.mochiAnimateHeight
 
 /**
  * P4a：Kedge 容器族的 Mochi 版。
@@ -79,6 +80,7 @@ fun KkCard(
     onClick: (() -> Unit)? = null,
     colors: Any? = null,
     border: BorderStroke? = null,
+    animateHeight: Boolean = true,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     // U3：回 MD3 Card；配色/圆角来自 U2 Bridge（Mochi token）。
@@ -87,17 +89,28 @@ fun KkCard(
         containerColor = if (color == Color.Unspecified) ui.feice.mochi.theme.MochiDefaults.groupedContainer() else color,
         contentColor = if (contentColor == Color.Unspecified) cs.onSurface else contentColor,
     )
-    val animated = modifier.kkAnimateContentSize()
+    val ownsHeight = animateHeight && !LocalKkContentSizeOwner.current
+    val animated = modifier.mochiAnimateHeight(
+        shape = shape ?: MochiTheme.shapes.large,
+        enabled = ownsHeight && !rememberKkReduceMotion(),
+    )
+    val cardContent: @Composable ColumnScope.() -> Unit = {
+        CompositionLocalProvider(
+            LocalKkContentSizeOwner provides (ownsHeight || LocalKkContentSizeOwner.current),
+        ) {
+            Column(Modifier.padding(contentPadding), content = content)
+        }
+    }
     if (onClick != null) {
         androidx.compose.material3.Card(
             onClick = onClick, modifier = animated, shape = shape ?: MaterialTheme.shapes.large,
             colors = cardColors, border = border,
-        ) { Column(Modifier.padding(contentPadding), content = content) }
+        ) { cardContent() }
     } else {
         androidx.compose.material3.Card(
             modifier = animated, shape = shape ?: MaterialTheme.shapes.large,
             colors = cardColors, border = border,
-        ) { Column(Modifier.padding(contentPadding), content = content) }
+        ) { cardContent() }
     }
 }
 

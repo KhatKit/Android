@@ -24,6 +24,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import heizige.kk.khatkit.app.R
 import heizige.kk.khatkit.app.core.data.datastore.Settings
+import heizige.kk.khatkit.app.core.data.datastore.ChatSidebarStyle
 import heizige.kk.khatkit.app.core.ui.components.ui.CardGroup
 import heizige.kk.khatkit.app.core.ui.components.ui.CardGroupScope
 import heizige.kk.khatkit.app.core.ui.icons.navigation.keyboardArrowDown
@@ -444,6 +445,10 @@ fun SettingThemeNavBarPage(vm: SettingViewModel = hiltViewModel()) {
     val display = settings.displaySetting
     val predictiveBackTitle = stringResource(R.string.setting_preferences_predictive_back_title)
     val predictiveBackDescription = stringResource(R.string.setting_preferences_predictive_back_desc)
+    val sidebarStyleTitle = stringResource(R.string.setting_theme_sidebar_style)
+    val sidebarStyleDescription = stringResource(R.string.setting_theme_sidebar_style_desc)
+    val sidebarPushLabel = stringResource(R.string.setting_theme_sidebar_push)
+    val sidebarFloatingLabel = stringResource(R.string.setting_theme_sidebar_floating)
     val labelStyleLabels = listOf(
         stringResource(R.string.setting_theme_nav_icon_text),
         stringResource(R.string.setting_theme_nav_selected),
@@ -535,6 +540,25 @@ fun SettingThemeNavBarPage(vm: SettingViewModel = hiltViewModel()) {
                         )
                     },
                 )
+            }
+        }
+        item(key = "sidebarStyle") {
+            CardGroup(
+                footer = sidebarStyleDescription,
+            ) {
+                mochiThemePicker(
+                    title = sidebarStyleTitle,
+                    options = listOf(
+                        ChatSidebarStyle.PUSH to sidebarPushLabel,
+                        ChatSidebarStyle.FLOATING to sidebarFloatingLabel,
+                    ),
+                    selected = display.chatSidebarStyle,
+                    anchor = settingAnchor(R.string.setting_theme_sidebar_style),
+                ) { style ->
+                    vm.updateSettings { current ->
+                        current.copy(displaySetting = current.displaySetting.copy(chatSidebarStyle = style))
+                    }
+                }
             }
         }
         if (display.effectsEnabled) item(key = "barGlass") {

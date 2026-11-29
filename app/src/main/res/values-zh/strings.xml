@@ -3125,4 +3125,12 @@
   <string name="automation_background_stopping">正在结束独立屏幕会话</string>
   <string name="automation_background_status_label">独立屏幕会话状态</string>
   <string name="automation_background_package_required">缺少参数：package_name</string>
+  <string name="setting_theme_sidebar_style">侧边栏样式</string>
+  <string name="setting_provider_page_reorder">调整提供商顺序</string>
+  <string name="setting_provider_page_reorder_hint">长按拖动柄调整顺序。搜索时只调整匹配项的顺序，隐藏项保留原位置。</string>
+  <string name="setting_theme_sidebar_push">推开</string>
+  <string name="setting_theme_sidebar_floating">浮动面板</string>
+  <string name="setting_theme_sidebar_style_desc">推开会将对话向右移；浮动面板覆盖在对话上方，大屏也使用浮动面板。</string>
+  <string name="image_preview_load_failed">无法加载图片</string>
+  <string name="image_preview_save">保存图片</string>
 </resources>

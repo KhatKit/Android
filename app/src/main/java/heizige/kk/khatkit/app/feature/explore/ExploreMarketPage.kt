@@ -135,7 +135,7 @@ import heizige.kk.khatkit.app.core.ui.hooks.rememberSearchExpandState
 import heizige.kk.khatkit.app.core.util.toolCategory
 import heizige.kk.khatkit.app.core.util.toolDescription
 import heizige.kk.khatkit.app.core.util.toolTitle
-import ui.feice.mochi.basic.MochiActivityIndicator
+import heizige.kk.khatkit.uikit.mochi.KkActivityIndicator as MochiActivityIndicator
 import ui.feice.mochi.basic.MochiRefreshIndicator
 import ui.feice.mochi.basic.mochiRefreshHold
 import ui.feice.mochi.basic.rememberMochiRefreshState
@@ -168,7 +168,7 @@ import ui.feice.mochi.basic.MochiDialogDefaults
 import ui.feice.mochi.basic.MochiTextField
 import ui.feice.mochi.basic.MochiTextFieldDefaults
 import ui.feice.mochi.basic.MochiSheetHeader
-import ui.feice.mochi.basic.MochiSkeleton
+import heizige.kk.khatkit.uikit.mochi.KkSkeleton as MochiSkeleton
 import ui.feice.mochi.list.MochiListButton
 import ui.feice.mochi.list.MochiListStatusChip
 import ui.feice.mochi.list.LocalMochiListItemSpacing

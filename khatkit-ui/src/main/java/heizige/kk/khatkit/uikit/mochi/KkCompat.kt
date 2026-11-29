@@ -3,6 +3,7 @@ package heizige.kk.khatkit.uikit.mochi
 import ui.feice.mochi.basic.MochiSegmentedControl
 import ui.feice.mochi.basic.MochiChip
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
@@ -14,6 +15,7 @@ import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Dp
@@ -21,6 +23,9 @@ import androidx.compose.ui.unit.dp
 import heizige.kk.khatkit.uikit.mochi.SegmentedItem
 import ui.feice.mochi.basic.MochiProgressBar
 import ui.feice.mochi.basic.MochiProgressRing
+import ui.feice.mochi.basic.MochiActivityIndicator
+import ui.feice.mochi.basic.MochiProgressDefaults
+import ui.feice.mochi.theme.MochiTheme
 
 /**
  * U4c：把最后一批 Kedge 专有组件换成 material3 骨架的本地壳。
@@ -31,6 +36,22 @@ import ui.feice.mochi.basic.MochiProgressRing
 
 enum class KkProgressIndicatorType { Circular, Linear }
 
+/** All indeterminate loading uses Mochi's activity indicator, including legacy call sites. */
+@Composable
+fun KkActivityIndicator(
+    modifier: Modifier = Modifier,
+    size: Dp = 20.dp,
+    color: Color = MochiProgressDefaults.activityColor(),
+) {
+    val reduceMotion = rememberKkReduceMotion()
+    MochiActivityIndicator(
+        modifier = modifier,
+        size = size,
+        color = color,
+        reveal = if (reduceMotion) ({ 1f }) else null,
+    )
+}
+
 @Composable
 fun KkProgressIndicator(
     modifier: Modifier = Modifier,
@@ -40,15 +61,38 @@ fun KkProgressIndicator(
     trackColor: Color? = null,
     strokeWidth: Dp? = null,
 ) {
+    val amount = progress?.takeIf(Float::isFinite)?.coerceIn(0f, 1f)
+    if (amount == null) {
+        if (type == KkProgressIndicatorType.Linear) {
+            Box(modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                KkActivityIndicator(color = color ?: MochiProgressDefaults.activityColor())
+            }
+        } else {
+            KkActivityIndicator(
+                modifier = modifier,
+                size = 28.dp,
+                color = color ?: MochiProgressDefaults.activityColor(),
+            )
+        }
+        return
+    }
+    val progressColor = color ?: MochiTheme.colorScheme.primary
+    val progressTrack = trackColor
+        ?: progressColor.copy(alpha = progressColor.alpha * MochiProgressDefaults.TrackAlpha)
     when (type) {
         KkProgressIndicatorType.Circular -> MochiProgressRing(
-            progress = progress,
+            progress = amount,
             modifier = modifier,
-            strokeWidth = strokeWidth ?: 4.dp,
+            strokeWidth = strokeWidth ?: 3.dp,
+            color = progressColor,
+            trackColor = progressTrack,
         )
         KkProgressIndicatorType.Linear -> MochiProgressBar(
-            progress = progress ?: 0f,
+            progress = amount,
             modifier = modifier,
+            color = progressColor,
+            trackColor = progressTrack,
+            height = strokeWidth ?: 6.dp,
         )
     }
 }

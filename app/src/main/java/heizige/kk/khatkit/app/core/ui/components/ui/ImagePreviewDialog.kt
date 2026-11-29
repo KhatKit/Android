@@ -4,23 +4,41 @@ import androidx.compose.ui.platform.LocalResources
 import heizige.kk.khatkit.uikit.mochi.MochiIconButton
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.progressBarRangeInfo
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.zIndex
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import coil3.compose.rememberAsyncImagePainter
+import coil3.compose.AsyncImagePainter
+import heizige.kk.khatkit.uikit.mochi.KkSkeletonBlock
+import heizige.kk.khatkit.uikit.mochi.KkCard
+import heizige.kk.khatkit.uikit.mochi.MochiButton
+import ui.feice.mochi.theme.MochiTheme
 import com.jvziyaoyao.scale.image.pager.ImagePager
 import com.jvziyaoyao.scale.zoomable.pager.rememberZoomablePagerState
 import kotlinx.coroutines.launch
@@ -39,6 +57,8 @@ fun ImagePreviewDialog(
     val resources = LocalResources.current
     val filesManager: FilesManager = rememberAppEntryPoint().filesManager()
     val state = rememberZoomablePagerState { images.size }
+    val pageStates = remember(images) { mutableStateMapOf<Int, AsyncImagePainter.State>() }
+    val pagePainters = remember(images) { mutableStateMapOf<Int, AsyncImagePainter>() }
 
     val lifecycleOwner = LocalLifecycleOwner.current
     Dialog(
@@ -54,9 +74,42 @@ fun ImagePreviewDialog(
                 pagerState = state,
                 imageLoader = { index ->
                     val painter = rememberAsyncImagePainter(images[index])
+                    val imageState by painter.state.collectAsStateWithLifecycle()
+                    SideEffect {
+                        pageStates[index] = imageState
+                        pagePainters[index] = painter
+                    }
                     return@ImagePager Pair(painter, painter.intrinsicSize)
                 },
             )
+
+            val currentImageState = pageStates[state.currentPage]
+            if (currentImageState is AsyncImagePainter.State.Error) {
+                KkCard(
+                    modifier = Modifier.align(Alignment.Center).padding(24.dp),
+                ) {
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(16.dp),
+                    ) {
+                        Text(stringResource(R.string.image_preview_load_failed))
+                        MochiButton(onClick = { pagePainters[state.currentPage]?.restart() }) {
+                            Text(stringResource(R.string.setting_about_retry_action))
+                        }
+                    }
+                }
+            } else if (currentImageState !is AsyncImagePainter.State.Success) {
+                Box(
+                    Modifier.align(Alignment.Center).semantics {
+                        progressBarRangeInfo = ProgressBarRangeInfo.Indeterminate
+                    },
+                ) {
+                    KkSkeletonBlock(
+                        Modifier.fillMaxWidth(0.85f).aspectRatio(1f),
+                        shape = MochiTheme.shapes.extraLarge,
+                    )
+                }
+            }
 
             Row(
                 modifier = Modifier
@@ -92,7 +145,7 @@ fun ImagePreviewDialog(
                     },
                     shapes = IconButtonDefaults.shapes(),
                 ) {
-                    Icon(download, null, tint = Color.White)
+                    Icon(download, stringResource(R.string.image_preview_save), tint = Color.White)
                 }
             }
         }

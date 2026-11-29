@@ -32,7 +32,7 @@ import heizige.kk.khatkit.app.R
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import heizige.kk.khatkit.app.core.ui.components.ui.mochi.MochiSettingsPageScaffold
-import ui.feice.mochi.basic.MochiActivityIndicator
+import heizige.kk.khatkit.uikit.mochi.KkActivityIndicator as MochiActivityIndicator
 import ui.feice.mochi.basic.MochiButton
 import ui.feice.mochi.basic.MochiButtonStyle
 import ui.feice.mochi.basic.MochiIconButton
@@ -61,7 +61,7 @@ internal fun LanSharePage() {
     val canEditDirectory = !active && !state.isBusy
     MochiSettingsPageScaffold(title = stringResource(R.string.lanshare_page_title)) { padding ->
         Column(
-            Modifier.padding(padding).verticalScroll(rememberScrollState()).padding(16.dp),
+            Modifier.verticalScroll(rememberScrollState()).padding(padding).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             MochiListSection {

@@ -1,5 +1,7 @@
 package heizige.kk.khatkit.app.feature.search
 
+import heizige.kk.khatkit.uikit.mochi.KkLoadingSkeleton
+
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -259,6 +261,9 @@ private fun SearchResultSection(
                     title = vm.searchError.orEmpty(),
                     icon = { MochiIonicon("search", size = 36.dp) },
                 )
+                vm.results.isEmpty() && vm.isLoading -> {
+                    KkLoadingSkeleton(Modifier.fillMaxWidth().padding(horizontal = 16.dp))
+                }
                 vm.results.isEmpty() && !vm.isLoading -> {
                     MochiEmptyState(
                         title = stringResource(R.string.search_page_no_results),

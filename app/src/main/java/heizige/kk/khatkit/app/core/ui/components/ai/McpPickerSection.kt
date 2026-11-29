@@ -1,7 +1,10 @@
 package heizige.kk.khatkit.app.core.ui.components.ai
 
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.fastFilter
@@ -11,7 +14,8 @@ import heizige.kk.khatkit.app.core.data.ai.mcp.McpServerConfig
 import heizige.kk.khatkit.app.core.data.ai.mcp.McpStatus
 import heizige.kk.khatkit.app.core.data.model.Assistant
 import heizige.kk.khatkit.app.core.di.rememberAppEntryPoint
-import ui.feice.mochi.basic.MochiActivityIndicator
+import heizige.kk.khatkit.uikit.mochi.KkActivityIndicator
+import heizige.kk.khatkit.uikit.mochi.KkSkeletonBlock
 import ui.feice.mochi.basic.MochiSwitch
 import ui.feice.mochi.icons.MochiIonicon
 import ui.feice.mochi.list.MochiListRow
@@ -49,12 +53,15 @@ fun McpPickerSection(
             MochiListRow(
                 title = server.commonOptions.name,
                 subtitle = mcpStatusLabel(status),
-                value = if (status == McpStatus.Connected) {
+                value = if (status == McpStatus.Connected || (status.isRequestPending() && tools.isNotEmpty())) {
                     stringResource(
                         R.string.mcp_picker_tools_count,
                         tools.count { it.enable },
                         tools.size,
                     )
+                } else null,
+                status = if (status.isRequestPending() && tools.isEmpty()) {
+                    { KkSkeletonBlock(Modifier.width(84.dp).height(12.dp)) }
                 } else null,
                 leading = { McpSectionStatusIcon(status) },
                 onClick = { setServerEnabled(server, !checked) },
@@ -84,12 +91,15 @@ internal fun mcpStatusLabel(status: McpStatus): String = when (status) {
     McpStatus.Authorizing -> stringResource(R.string.mcp_picker_authorizing)
 }
 
+internal fun McpStatus.isRequestPending(): Boolean =
+    this == McpStatus.Connecting || this is McpStatus.Reconnecting || this == McpStatus.Authorizing
+
 @Composable
 private fun McpSectionStatusIcon(status: McpStatus) {
     when (status) {
         McpStatus.Connecting,
         is McpStatus.Reconnecting,
-        McpStatus.Authorizing -> MochiActivityIndicator(size = 20.dp)
+        McpStatus.Authorizing -> KkActivityIndicator(size = 20.dp)
         else -> MochiIonicon(
             name = when (status) {
                 McpStatus.Idle -> "power"

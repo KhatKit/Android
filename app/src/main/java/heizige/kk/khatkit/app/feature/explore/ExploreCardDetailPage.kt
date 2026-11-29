@@ -1,5 +1,7 @@
 package heizige.kk.khatkit.app.feature.explore
 
+import heizige.kk.khatkit.uikit.mochi.KkLoadingSkeleton
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -72,7 +74,7 @@ import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.launch
 import java.text.NumberFormat
 import kotlin.math.abs
-import ui.feice.mochi.basic.MochiActivityIndicator
+import heizige.kk.khatkit.uikit.mochi.KkActivityIndicator as MochiActivityIndicator
 import ui.feice.mochi.basic.MochiButton
 import ui.feice.mochi.basic.MochiButtonDefaults
 import ui.feice.mochi.basic.MochiButtonStyle
@@ -168,7 +170,7 @@ fun ExploreCardDetailPage(name: String) {
                 contentAlignment = Alignment.Center,
             ) {
                 if (loading || name !in focusCards) {
-                    MochiActivityIndicator()
+                    KkLoadingSkeleton(Modifier.fillMaxWidth().padding(16.dp), rows = 5)
                 } else {
                     MochiEmptyState(
                         title = stringResource(R.string.explore_market_detail_not_found_title),

@@ -1,14 +1,21 @@
 package heizige.kk.khatkit.uikit.mochi
 
 import android.provider.Settings
+import android.database.ContentObserver
+import android.os.Handler
+import android.os.Looper
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
 import androidx.compose.ui.graphics.graphicsLayer
@@ -66,17 +73,31 @@ fun rememberKkHaptics(): KkHaptics {
     return remember(mochi, effectsEnabled) { KkHaptics(mochi, effectsEnabled) }
 }
 
-/**
- * 系统「减弱动效」是否打开（开发者选项的动画时长缩放 = 0，或无障碍里关掉动画）。
- * 与 Mochi 的 MochiPopover.kt:212 同一判定；读 ANIMATOR_DURATION_SCALE 而不是
- * systemAnimatorDurationScale 的 Flow，避免每个组合都起协程。
- */
+/** The application theme observes the platform once and shares it with every control. */
+val LocalKkReduceMotion = staticCompositionLocalOf<Boolean?> { null }
+
+/** Also responds when the system animation scale changes while the app is open. */
 @Composable
 fun rememberKkReduceMotion(): Boolean {
+    LocalKkReduceMotion.current?.let { return it }
     val context = LocalContext.current
-    return remember(context) {
-        Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
+    val resolver = context.contentResolver
+    fun readSetting() = Settings.Global.getFloat(resolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
+    var reduced by remember(resolver) { mutableStateOf(readSetting()) }
+    DisposableEffect(resolver) {
+        val observer = object : ContentObserver(Handler(Looper.getMainLooper())) {
+            override fun onChange(selfChange: Boolean) {
+                reduced = readSetting()
+            }
+        }
+        resolver.registerContentObserver(
+            Settings.Global.getUriFor(Settings.Global.ANIMATOR_DURATION_SCALE),
+            false,
+            observer,
+        )
+        onDispose { resolver.unregisterContentObserver(observer) }
     }
+    return reduced
 }
 
 /**

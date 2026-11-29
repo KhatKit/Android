@@ -3,7 +3,6 @@ package heizige.kk.khatkit.app.core.ui.components.ui
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -17,7 +16,7 @@ import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
-import coil3.compose.AsyncImage
+import ui.feice.mochi.shape.MochiRoundedRectangle
 import heizige.kk.khatkit.common.http.okhttp.toHttpUrlOrNull
 import heizige.kk.khatkit.app.core.ui.icons.utility.link
 
@@ -25,14 +24,14 @@ import heizige.kk.khatkit.app.core.ui.icons.utility.link
 fun Favicon(
     url: String,
     modifier: Modifier = Modifier,
-    shape: Shape = RoundedCornerShape(25),
+    shape: Shape = MochiRoundedRectangle(5.dp),
 ) {
     val faviconUrl = remember(url) {
         url.toHttpUrlOrNull()?.host?.let { host ->
             "https://favicone.com/$host"
         }
     }
-    AsyncImage(
+    SkeletonAsyncImage(
         model = faviconUrl,
         modifier = modifier
             .size(20.dp)
@@ -42,6 +41,7 @@ fun Favicon(
         contentScale = ContentScale.Crop,
         placeholder = rememberVectorPainter(link),
         fallback = rememberVectorPainter(link),
+        shape = shape,
     )
 }
 

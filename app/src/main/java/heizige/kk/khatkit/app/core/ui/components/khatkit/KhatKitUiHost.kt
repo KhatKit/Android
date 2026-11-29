@@ -37,7 +37,7 @@ import heizige.kk.khatkit.uikit.KhatKitForm
 import heizige.kk.khatkit.uikit.NodeTreePage
 import heizige.kk.khatkit.ui.UiNode
 import androidx.compose.runtime.key
-import coil3.compose.AsyncImage
+import heizige.kk.khatkit.app.core.ui.components.ui.SkeletonAsyncImage
 import heizige.kk.khatkit.uikit.KhatKitPage
 import heizige.kk.khatkit.uikit.KhatKitPageAction
 import heizige.kk.khatkit.app.core.data.ai.tools.KhatKitToolProvider
@@ -268,7 +268,7 @@ internal fun TreePage(
                 src.startsWith("https://") -> src
                 else -> java.io.File(src)
             }
-            AsyncImage(model = model, contentDescription = description, modifier = modifier)
+            SkeletonAsyncImage(model = model, contentDescription = description, modifier = modifier)
         },
     )
 }

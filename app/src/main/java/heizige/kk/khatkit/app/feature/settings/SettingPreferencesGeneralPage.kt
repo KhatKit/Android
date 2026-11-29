@@ -127,17 +127,6 @@ fun SettingPreferencesGeneralPage(vm: SettingViewModel = hiltViewModel()) {
                     )
                     settingItem(
                         SwitchSetting(
-                            R.string.setting_display_page_use_app_icon_style_loading_indicator_title,
-                            null,
-                            checked = displaySetting.useAppIconStyleLoadingIndicator,
-                            onCheckedChange = {
-                                updateDisplaySetting(displaySetting.copy(useAppIconStyleLoadingIndicator = it))
-                            },
-                        ),
-                        anchor = settingAnchor(R.string.setting_display_page_use_app_icon_style_loading_indicator_title),
-                    )
-                    settingItem(
-                        SwitchSetting(
                             R.string.setting_display_page_background_effect_title,
                             null,
                             checked = displaySetting.enableBlurEffect,

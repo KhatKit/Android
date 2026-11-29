@@ -1,5 +1,8 @@
 package heizige.kk.khatkit.app.feature.translator
 
+import heizige.kk.khatkit.uikit.mochi.KkLoadingSkeleton
+import heizige.kk.khatkit.uikit.mochi.kkAnimateContentSize
+
 import androidx.compose.ui.platform.LocalResources
 import heizige.kk.khatkit.app.core.ui.components.ui.SelectTextField
 import heizige.kk.khatkit.uikit.mochi.Md3OutlinedTextField
@@ -168,6 +171,9 @@ fun TranslatorPage(vm: TranslatorViewModel = hiltViewModel()) {
             }
 
             // 翻译结果
+            if (translating && translatedText.isBlank()) {
+                KkLoadingSkeleton(Modifier.fillMaxWidth().padding(8.dp), rows = 2, avatar = false)
+            }
             SelectionContainer {
                 Text(
                     text = translatedText.ifEmpty {
@@ -176,6 +182,7 @@ fun TranslatorPage(vm: TranslatorViewModel = hiltViewModel()) {
                     style = MochiTheme.textStyles.headlineMedium,
                     modifier = Modifier
                         .fillMaxWidth()
+                        .kkAnimateContentSize()
                         .padding(8.dp)
                 )
             }

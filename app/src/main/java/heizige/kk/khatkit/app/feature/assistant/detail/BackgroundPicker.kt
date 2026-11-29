@@ -15,7 +15,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import coil3.compose.AsyncImage
+import heizige.kk.khatkit.app.core.ui.components.ui.SkeletonAsyncImage
 import heizige.kk.khatkit.app.R
 import heizige.kk.khatkit.app.core.data.files.FilesManager
 import heizige.kk.khatkit.app.core.di.rememberAppEntryPoint
@@ -68,7 +68,7 @@ fun BackgroundPicker(
                     .fillMaxWidth()
                     .padding(MochiListDefaults.RowPadding),
             ) {
-                AsyncImage(
+                SkeletonAsyncImage(
                     model = background,
                     contentDescription = stringResource(R.string.assistant_page_background_set),
                     modifier = Modifier

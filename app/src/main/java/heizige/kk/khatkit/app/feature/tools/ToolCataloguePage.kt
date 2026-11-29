@@ -73,7 +73,8 @@ import heizige.kk.khatkit.app.core.util.toolTitle
 import heizige.kk.khatkit.app.core.ui.shell.LocalKkBarBackdrop
 import heizige.kk.khatkit.app.core.ui.shell.MochiPageScaffold
 import heizige.kk.khatkit.hub.CardIndexEntry
-import ui.feice.mochi.basic.MochiActivityIndicator
+import heizige.kk.khatkit.uikit.mochi.KkActivityIndicator as MochiActivityIndicator
+import heizige.kk.khatkit.uikit.mochi.KkLoadingSkeleton
 import heizige.kk.khatkit.uikit.mochi.kkBarButtonColors
 import ui.feice.mochi.basic.MochiBarIconButton
 import ui.feice.mochi.basic.MochiButton
@@ -634,7 +635,7 @@ private fun ToolEmptyState(
         contentAlignment = Alignment.Center,
     ) {
         if (state.loading) {
-            MochiActivityIndicator()
+            KkLoadingSkeleton(Modifier.fillMaxWidth())
         } else {
             MochiEmptyState(
                 title = when {

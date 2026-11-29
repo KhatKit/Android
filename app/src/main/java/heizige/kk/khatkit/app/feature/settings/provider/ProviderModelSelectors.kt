@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButtonDefaults
@@ -50,6 +49,12 @@ import heizige.kk.khatkit.uikit.mochi.KkSingleChoiceSegmentedRow
 import heizige.kk.khatkit.uikit.mochi.KkMultiChoiceSegmentedRow
 import heizige.kk.khatkit.uikit.mochi.MochiBadgedBox
 import heizige.kk.khatkit.app.core.ui.components.ui.PrimaryBottomSheet
+import heizige.kk.khatkit.uikit.mochi.KkLoadingSkeleton
+import ui.feice.mochi.list.MochiListDefaults
+import ui.feice.mochi.list.MochiListRow
+import ui.feice.mochi.list.mochiListSection
+import ui.feice.mochi.effect.overscroll.MochiScrollDefaults
+import ui.feice.mochi.theme.MochiTheme
 
 
 
@@ -62,6 +67,9 @@ internal fun ModelPicker(
     onModelDeselected: (Model) -> Unit,
     onAllModelSelected: (List<Model>) -> Unit,
     onAllModelDeselected: (List<Model>) -> Unit,
+    loading: Boolean = false,
+    loadFailed: Boolean = false,
+    onRetry: () -> Unit = {},
     /** 打开可选模型面板的入口；默认是带数量角标的图标按钮。 */
     trigger: @Composable (open: () -> Unit) -> Unit = { open ->
         MochiBadgedBox(
@@ -124,6 +132,7 @@ internal fun ModelPicker(
                                 onAllModelDeselected(filteredModels)
                             }
                         },
+                        enabled = filteredModels.isNotEmpty(),
                         shapes = ButtonDefaults.shapes(),
                     ) {
                         Text(
@@ -139,73 +148,51 @@ internal fun ModelPicker(
                     modifier = Modifier
                         .fillMaxWidth()
                         .weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
                     contentPadding = PaddingValues(vertical = 8.dp),
+                    flingBehavior = MochiScrollDefaults.flingBehavior(),
                 ) {
-                    items(filteredModels) {
-                        KkCard {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(
-                                    8.dp
-                                ),
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(8.dp),
-                            ) {
-                                AutoAIIcon(
-                                    it.modelId,
-                                    Modifier.size(32.dp)
-                                )
-                                Column(
-                                    verticalArrangement = Arrangement.spacedBy(
-                                        4.dp
-                                    ),
-                                    modifier = Modifier.weight(1f),
-                                ) {
-                                    Text(
-                                        text = it.modelId,
-                                        style = MaterialTheme.typography.titleMedium,
-                                    )
-
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(2.dp)
-                                    ) {
-                                        val modelMeta = remember(it) {
-                                            it.copy(
-                                                inputModalities = ModelRegistry.MODEL_INPUT_MODALITIES.getData(it.modelId),
-                                                outputModalities = ModelRegistry.MODEL_OUTPUT_MODALITIES.getData(it.modelId),
-                                                abilities = ModelRegistry.MODEL_ABILITIES.getData(it.modelId),
-                                            )
-                                        }
-                                        ModelModalityTag(
-                                            model = modelMeta,
-                                        )
-                                        ModelAbilityTag(
-                                            model = modelMeta,
-                                        )
-                                    }
-                                }
-                                MochiIconButton(
+                    if (loading && models.isNotEmpty()) {
+                        item(key = "remote-models-refreshing") {
+                            KkLoadingSkeleton(Modifier.fillMaxWidth().padding(bottom = 8.dp), rows = 1)
+                        }
+                    }
+                    if (loading && models.isEmpty()) {
+                        item(key = "remote-models-loading") {
+                            KkLoadingSkeleton(Modifier.fillMaxWidth(), rows = 5)
+                        }
+                    } else {
+                        mochiListSection(key = "remote-models") {
+                            rows(count = filteredModels.size, key = { filteredModels[it].modelId }) { index ->
+                                val model = filteredModels[index]
+                                val selected = selectedModels.firstOrNull { it.modelId == model.modelId }
+                                MochiListRow(
+                                    title = model.displayName.ifBlank { model.modelId },
+                                    subtitle = model.modelId.takeIf { it != model.displayName },
+                                    checked = selected != null,
                                     onClick = {
-                                        if (selectedModels.any { model -> model.modelId == it.modelId }) {
-                                            // 从selectedModels中计算出要删除的model，因为删除需要id匹配，而不是ModelId
-                                            onModelDeselected(selectedModels.firstOrNull { model -> model.modelId == it.modelId }
-                                                ?: it)
-                                        } else {
-                                            onModelSelected(it)
-                                        }
+                                        if (selected != null) onModelDeselected(selected) else onModelSelected(model)
                                     },
-                                    shapes = IconButtonDefaults.shapes(),
-                                ) {
-                                    if (selectedModels.any { model -> model.modelId == it.modelId }) {
-                                        Icon(close, null)
-                                    } else {
-                                        Icon(add, null)
-                                    }
-                                }
+                                    leading = {
+                                        AutoAIIcon(model.modelId, Modifier.size(MochiListDefaults.LeadingSize))
+                                    },
+                                )
                             }
+                        }
+                    }
+                }
+                if (loadFailed) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            stringResource(R.string.setting_provider_page_model_refresh_failed),
+                            modifier = Modifier.weight(1f),
+                            style = MochiTheme.textStyles.footnote,
+                            color = MochiTheme.colorScheme.error,
+                        )
+                        MochiTextButton(onClick = onRetry) {
+                            Text(stringResource(R.string.setting_about_retry_action))
                         }
                     }
                 }
@@ -219,7 +206,7 @@ internal fun ModelPicker(
                     placeholder = {
                         Text(stringResource(R.string.setting_provider_page_filter_example))
                     },
-                    shape = RoundedCornerShape(16.dp)
+                    shape = MochiTheme.shapes.medium,
                 )
             }
         }

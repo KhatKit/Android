@@ -5,7 +5,6 @@ import heizige.kk.khatkit.uikit.mochi.rememberKkHaptics
 import heizige.kk.khatkit.uikit.mochi.KkSurface
 import android.content.Intent
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
@@ -20,9 +19,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.PaddingValues
 import ui.feice.mochi.shape.MochiRoundedRectangle
+import ui.feice.mochi.shape.MochiCapsule
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CardDefaults
@@ -91,7 +90,7 @@ import heizige.kk.khatkit.app.core.ui.components.ui.ChainOfThought
 import heizige.kk.khatkit.app.core.ui.components.ui.ExpandedContentPadding
 import heizige.kk.khatkit.app.core.ui.components.ui.Favicon
 import heizige.kk.khatkit.app.core.ui.context.LocalNavController
-import heizige.kk.khatkit.app.core.ui.modifier.shimmer
+import heizige.kk.khatkit.uikit.mochi.KkSkeletonBlock
 import heizige.kk.khatkit.app.core.ui.context.LocalSettings
 import heizige.kk.khatkit.app.core.ui.theme.LocalChatFontFamily
 import heizige.kk.khatkit.app.core.ui.theme.rememberChatFontFamily
@@ -460,7 +459,6 @@ private fun MessagePartsBlock(
                     // 整条链共用一个背景卡：推理 / 工具调用 / 询问用户都套在这张卡里，
                     // 行自己的底块变透明（optionRowBackground），只靠时间线和行距分层。
                     ChainOfThought(
-                        modifier = Modifier.kkAnimateContentSize(),
                         steps = block.steps,
                         // 整条消息共用一张卡时，思考正文左右各留 12dp 呼吸（比默认 16 略窄，宽度仍接近正文），
                         // 上下给标题行与正文之间留出间距；不共卡时保留默认左右 16dp，免得正文贴到卡片边缘
@@ -608,7 +606,7 @@ private fun MessagePartsBlock(
                                 context.startActivity(chooserIndent)
                             },
                             modifier = Modifier,
-                            shape = RoundedCornerShape(8.dp),
+                            shape = MochiRoundedRectangle(8.dp),
                         ) {
                             Box(modifier = Modifier.size(72.dp), contentAlignment = Alignment.Center) {
                                 Icon(videocam, null)
@@ -631,7 +629,7 @@ private fun MessagePartsBlock(
                                 context.startActivity(chooserIndent)
                             },
                             modifier = Modifier,
-                            shape = RoundedCornerShape(50),
+                            shape = MochiCapsule,
                             color = MaterialTheme.colorScheme.secondaryContainer
                         ) {
                             ProvideTextStyle(MaterialTheme.typography.labelSmall) {
@@ -654,12 +652,10 @@ private fun MessagePartsBlock(
                         val isImageLoading =
                             part.url.isBlank() || part.url.matches(EMPTY_BASE64_IMAGE_REGEX)
                         if (isImageLoading) {
-                            Box(
+                            KkSkeletonBlock(
                                 modifier = Modifier
-                                    .size(72.dp)
-                                    .clip(MaterialTheme.shapes.medium)
-                                    .background(MaterialTheme.colorScheme.surfaceVariant)
-                                    .shimmer(isLoading = true)
+                                    .size(72.dp),
+                                shape = ui.feice.mochi.theme.MochiTheme.shapes.medium,
                             )
                         } else {
                             ZoomableAsyncImage(
@@ -687,7 +683,7 @@ private fun MessagePartsBlock(
                                 context.startActivity(chooserIndent)
                             },
                             modifier = Modifier,
-                            shape = RoundedCornerShape(50),
+                            shape = MochiCapsule,
                             color = MaterialTheme.colorScheme.tertiaryContainer
                         ) {
                             ProvideTextStyle(MaterialTheme.typography.labelSmall) {
@@ -810,7 +806,7 @@ private fun MessagePartsBlock(
 @Composable
 internal fun ChatMessageSpeakerBadge(text: String, isError: Boolean) {
     KkSurface(
-        shape = RoundedCornerShape(6.dp),
+        shape = MochiRoundedRectangle(6.dp),
         color = if (isError) {
             MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.7f)
         } else {

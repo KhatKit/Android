@@ -4,7 +4,8 @@
 
 package heizige.kk.khatkit.mediapicker.ui.components
 
-import androidx.compose.material3.CircularProgressIndicator
+import ui.feice.mochi.basic.MochiActivityIndicator
+import androidx.compose.foundation.layout.Box
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
@@ -13,6 +14,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
@@ -91,10 +93,10 @@ fun Modifier.drawBottomHairline(
     }
 }
 
-/** 重查数据时的波浪进度条。 */
+/** 媒体重查与宿主使用同一 Mochi 加载反馈。 */
 @Composable
 fun WavyPickerProgress(modifier: Modifier = Modifier) {
-    CircularProgressIndicator(
-        modifier = modifier.fillMaxWidth(),
-    )
+    Box(modifier = modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+        MochiActivityIndicator()
+    }
 }

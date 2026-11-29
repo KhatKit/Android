@@ -1,5 +1,7 @@
 package heizige.kk.khatkit.uikit.mochi
 
+import ui.feice.mochi.effect.content.mochiAnimateHeight
+
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.VisibilityThreshold
@@ -120,10 +122,11 @@ fun KkGroupedColumn(
     val state = remember { KkGroupedListState() }
     val arrangement = remember(state) { RecordingArrangement(state) }
     val divider = rememberKkListDividerColor()
+    val ownsHeight = animateHeight && !LocalKkContentSizeOwner.current
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .then(if (animateHeight) Modifier.kkAnimateContentSize() else Modifier)
+            .mochiAnimateHeight(shape = shape, enabled = ownsHeight && !rememberKkReduceMotion())
             .clip(shape)
             .background(containerColor)
             .onPlaced { state.coordinates = it }
@@ -160,7 +163,10 @@ fun KkGroupedColumn(
             },
         verticalArrangement = arrangement,
     ) {
-        CompositionLocalProvider(LocalKkGroupedList provides state) {
+        CompositionLocalProvider(
+            LocalKkGroupedList provides state,
+            LocalKkContentSizeOwner provides (ownsHeight || LocalKkContentSizeOwner.current),
+        ) {
             content()
         }
     }

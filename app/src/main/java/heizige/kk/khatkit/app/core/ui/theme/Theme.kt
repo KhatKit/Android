@@ -46,6 +46,8 @@ import heizige.kk.khatkit.app.core.ui.hooks.rememberCurrentColorMode
 import heizige.kk.khatkit.app.core.ui.hooks.rememberUserSettingsState
 import heizige.kk.khatkit.uikit.mochi.KkNavBarStyle
 import heizige.kk.khatkit.uikit.mochi.LocalKkEffectsEnabled
+import heizige.kk.khatkit.uikit.mochi.LocalKkReduceMotion
+import heizige.kk.khatkit.uikit.mochi.rememberKkReduceMotion
 import heizige.kk.khatkit.uikit.mochi.LocalKkGlassButtons
 import heizige.kk.khatkit.uikit.mochi.LocalKkNavBarStyle
 import heizige.kk.khatkit.uikit.mochi.LocalKkNavigationBarMaterial
@@ -230,6 +232,7 @@ fun KhatKitTheme(
     val overscrollFactory = LocalOverscrollFactory.current
 
     val effectsEnabled = display.effectsEnabled
+    val reduceMotion = rememberKkReduceMotion()
     val glassButtons = effectsEnabled && display.glassButtons
     val glassStyle = display.resolvedMochiGlassStyle
     val mochiMaterials = remember(effectsEnabled, glassStyle, display.glassTint, darkTheme, display.mochiTopBarStyle) {
@@ -278,6 +281,7 @@ fun KhatKitTheme(
             LocalDarkMode provides darkTheme,
             // FX1 总开关：Kk 层按压形变 / 触觉 / 高光都读它（见 uikit/mochi/LocalKkEffects.kt）
             LocalKkEffectsEnabled provides effectsEnabled,
+            LocalKkReduceMotion provides reduceMotion,
             // 设置里「按钮样式」：栏按钮（返回键 / 顶栏图标按钮）玻璃 or 实心，读它
             LocalKkGlassButtons provides glassButtons,
             LocalKkNavigationBarMaterial provides mochiMaterials.bar,

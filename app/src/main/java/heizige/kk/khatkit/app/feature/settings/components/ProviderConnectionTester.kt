@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import heizige.kk.khatkit.app.core.ui.components.ui.AppDialog
@@ -19,6 +20,7 @@ import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -32,6 +34,8 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.CancellationException
 import heizige.kk.khatkit.ai.provider.ModelType
 import heizige.kk.khatkit.ai.provider.ProviderSetting
 import heizige.kk.khatkit.ai.ui.UIMessagePart
@@ -44,8 +48,9 @@ import heizige.kk.khatkit.app.core.ui.components.ui.PrimaryBottomSheet // 项目
 import heizige.kk.khatkit.app.core.di.rememberAppEntryPoint
 import heizige.kk.khatkit.app.core.ui.icons.utility.error
 import heizige.kk.khatkit.app.core.ui.icons.utility.link
-import heizige.kk.khatkit.uikit.mochi.KkProgressIndicator
-import heizige.kk.khatkit.uikit.mochi.KkProgressIndicatorType
+import heizige.kk.khatkit.uikit.mochi.KkSkeletonBlock
+import heizige.kk.khatkit.uikit.mochi.kkAnimateContentSize
+import ui.feice.mochi.icons.MochiIonicon
 
 
 
@@ -77,6 +82,12 @@ fun ProviderConnectionTester(
         var streamingState: UiState<String> by remember { mutableStateOf(UiState.Idle) }
         var toolsState: UiState<String> by remember { mutableStateOf(UiState.Idle) }
         var streamingText by remember { mutableStateOf("") }
+        var testJob by remember { mutableStateOf<Job?>(null) }
+        DisposableEffect(Unit) {
+            onDispose { testJob?.cancel() }
+        }
+        val testing = nonStreamingState is UiState.Loading ||
+            streamingState is UiState.Loading || toolsState is UiState.Loading
 
         fun resetStates() {
             nonStreamingState = UiState.Idle
@@ -128,31 +139,37 @@ fun ProviderConnectionTester(
             confirmButton = {
                 MochiTextButton(
                     onClick = {
-                        if (model == null) return@MochiTextButton
+                        val selectedModel = model ?: return@MochiTextButton
                         val provider = providerManager.getProviderByType(internalProvider)
                         val tester = ProviderConnectionTestHelper(provider)
                         resetStates()
-                        scope.launch {
+                        testJob = scope.launch {
                             launch {
                                 runCatching {
                                     nonStreamingState = UiState.Loading
-                                    val text = tester.nonStreaming(internalProvider, model!!)
+                                    val text = tester.nonStreaming(internalProvider, selectedModel)
                                     nonStreamingState = UiState.Success(text)
-                                }.onFailure { nonStreamingState = UiState.Error(it) }
+                                }.onFailure {
+                                    if (it is CancellationException) throw it
+                                    nonStreamingState = UiState.Error(it)
+                                }
                             }
                             launch {
                                 runCatching {
                                     streamingState = UiState.Loading
-                                    tester.streaming(internalProvider, model!!) { text ->
+                                    tester.streaming(internalProvider, selectedModel) { text ->
                                         streamingText += text
                                     }
                                     streamingState = UiState.Success("")
-                                }.onFailure { streamingState = UiState.Error(it) }
+                                }.onFailure {
+                                    if (it is CancellationException) throw it
+                                    streamingState = UiState.Error(it)
+                                }
                             }
                             launch {
                                 runCatching {
                                     toolsState = UiState.Loading
-                                    val message = tester.tools(internalProvider, model!!)
+                                    val message = tester.tools(internalProvider, selectedModel)
                                     val toolCall = message.parts
                                         .filterIsInstance<UIMessagePart.Tool>()
                                         .firstOrNull()
@@ -165,10 +182,14 @@ fun ProviderConnectionTester(
                                         String.format(settingProviderPageTestToolNotCalled, text)
                                     }
                                     toolsState = UiState.Success(resultText)
-                                }.onFailure { toolsState = UiState.Error(it) }
+                                }.onFailure {
+                                    if (it is CancellationException) throw it
+                                    toolsState = UiState.Error(it)
+                                }
                             }
                         }
                     },
+                    enabled = model != null && !testing,
                     shapes = ButtonDefaults.shapes(),
                 ) {
                     Text(stringResource(R.string.setting_provider_page_test))
@@ -187,7 +208,7 @@ private fun TestResultItem(
     var showErrorSheet by remember { mutableStateOf(false) }
 
     Row(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth().kkAnimateContentSize(),
         verticalAlignment = Alignment.Top,
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
@@ -204,16 +225,32 @@ private fun TestResultItem(
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
-            is UiState.Loading -> KkProgressIndicator(
-                    type = KkProgressIndicatorType.Linear,modifier = Modifier.weight(1f))
+            is UiState.Loading -> {
+                if (resultText.isNotBlank()) {
+                    Text(
+                        text = resultText,
+                        modifier = Modifier.weight(1f),
+                        style = MaterialTheme.typography.bodyMedium,
+                        maxLines = 3,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                } else {
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        KkSkeletonBlock(Modifier.fillMaxWidth().height(16.dp))
+                        KkSkeletonBlock(Modifier.fillMaxWidth(0.7f).height(16.dp))
+                    }
+                }
+            }
             is UiState.Success -> Column(
                 modifier = Modifier.weight(1f),
                 verticalArrangement = Arrangement.spacedBy(2.dp)
             ) {
-                Text(
-                    text = "✓",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.extendColors.green6
+                MochiIonicon(
+                    "checkmark-circle",
+                    tint = MaterialTheme.extendColors.green6,
                 )
                 if (resultText.isNotBlank()) {
                     Text(
@@ -226,7 +263,7 @@ private fun TestResultItem(
                 }
             }
             is UiState.Error -> Text(
-                text = state.error.message ?: "Error",
+                text = state.error.message ?: stringResource(R.string.error_title_operation),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.extendColors.red6,
                 maxLines = 2,

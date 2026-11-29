@@ -24,7 +24,8 @@ import heizige.kk.khatkit.app.core.ui.components.ui.mochi.MochiSettingsPageScaff
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
-import heizige.kk.khatkit.uikit.mochi.KkProgressIndicator
+import heizige.kk.khatkit.uikit.mochi.KkActivityIndicator
+import heizige.kk.khatkit.uikit.mochi.KkSkeleton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -60,6 +61,7 @@ import java.io.IOException
 import java.util.concurrent.TimeUnit
 import heizige.kk.khatkit.app.core.ui.icons.utility.visibility
 import heizige.kk.khatkit.app.core.ui.icons.utility.visibilityOff
+import ui.feice.mochi.theme.MochiTheme
 
 private const val PROXY_TEST_URL = "https://www.google.com/generate_204"
 
@@ -92,6 +94,8 @@ fun SettingPreferencesNetworkPage(vm: SettingViewModel = hiltViewModel()) {
     val resources = LocalResources.current
 
     var proxyTesting by remember { mutableStateOf(false) }
+    var proxyTestResult by remember(proxyUrl, proxyUsername, proxyPassword) { mutableStateOf<String?>(null) }
+    var proxyTestFailed by remember(proxyUrl, proxyUsername, proxyPassword) { mutableStateOf(false) }
 
     fun updateUserAgent(value: String) {
         userAgent = value
@@ -146,16 +150,20 @@ fun SettingPreferencesNetworkPage(vm: SettingViewModel = hiltViewModel()) {
                 }
             }
             result.onSuccess {
+                proxyTestResult = resources.getString(R.string.backup_page_connection_success)
+                proxyTestFailed = false
                 Toast.show(
-                    resources.getString(R.string.backup_page_connection_success),
+                    proxyTestResult.orEmpty(),
                     isError = false,
                 )
             }.onFailure { error ->
+                proxyTestResult = resources.getString(
+                    R.string.backup_page_connection_failed,
+                    error.message.orEmpty(),
+                )
+                proxyTestFailed = true
                 Toast.show(
-                    resources.getString(
-                        R.string.backup_page_connection_failed,
-                        error.message.orEmpty(),
-                    ),
+                    proxyTestResult.orEmpty(),
                     isError = true,
                 )
             }
@@ -382,6 +390,20 @@ fun SettingPreferencesNetworkPage(vm: SettingViewModel = hiltViewModel()) {
                         headlineContent = {
                             Text(stringResource(R.string.setting_provider_page_test_connection))
                         },
+                        supportingContent = if (proxyTesting || proxyTestResult != null) {
+                            {
+                                KkSkeleton(loading = proxyTesting && proxyTestResult == null) {
+                                    Text(
+                                        text = proxyTestResult ?: stringResource(R.string.setting_provider_page_test_connection),
+                                        color = if (proxyTestFailed) {
+                                            MochiTheme.colorScheme.error
+                                        } else {
+                                            MochiTheme.colorScheme.onSurfaceVariant
+                                        },
+                                    )
+                                }
+                            }
+                        } else null,
                         trailingContent = {
                             MochiTextButton(
                                 onClick = ::testProxy,
@@ -389,10 +411,7 @@ fun SettingPreferencesNetworkPage(vm: SettingViewModel = hiltViewModel()) {
                                 shapes = ButtonDefaults.shapes(),
                             ) {
                                 if (proxyTesting) {
-                                    KkProgressIndicator(
-                                        modifier = Modifier.size(18.dp),
-                                        strokeWidth = 2.dp,
-                                    )
+                                    KkActivityIndicator(size = 18.dp)
                                 } else {
                                     Text(stringResource(R.string.setting_provider_page_test))
                                 }

@@ -37,7 +37,6 @@ import heizige.kk.khatkit.app.core.ui.components.richtext.DiffRemovedColor
 import heizige.kk.khatkit.app.core.ui.components.richtext.DiffView
 import heizige.kk.khatkit.app.core.ui.components.richtext.HighlightCodeBlock
 import heizige.kk.khatkit.app.core.ui.components.richtext.parseDiffStats
-import heizige.kk.khatkit.app.core.ui.modifier.shimmer
 import heizige.kk.khatkit.app.core.util.generateUnifiedDiff
 import heizige.kk.khatkit.app.core.util.jsonPrimitiveOrNull
 import heizige.kk.khatkit.app.core.ui.icons.utility.editDocument
@@ -175,7 +174,6 @@ object ReadFileToolUI : ToolUIRenderer {
         FileContentSummary(
             text = text,
             path = context.arguments.getStringContent("path"),
-            loading = context.loading,
         )
     }
 
@@ -215,7 +213,6 @@ object WriteFileToolUI : ToolUIRenderer {
         FileContentSummary(
             text = text,
             path = context.arguments.getStringContent("path"),
-            loading = context.loading,
         )
     }
 
@@ -232,7 +229,7 @@ object WriteFileToolUI : ToolUIRenderer {
 
 /** 内联摘要: 按扩展名语法高亮展示文件内容首部若干行 */
 @Composable
-private fun FileContentSummary(text: String, path: String?, loading: Boolean) {
+private fun FileContentSummary(text: String, path: String?) {
     val preview = remember(text) {
         text.lineSequence().take(FILE_SUMMARY_MAX_LINES).joinToString("\n")
     }
@@ -241,8 +238,7 @@ private fun FileContentSummary(text: String, path: String?, loading: Boolean) {
             .fillMaxWidth()
             .clip(MaterialTheme.shapes.small)
             .background(MaterialTheme.colorScheme.surfaceContainer)
-            .padding(horizontal = 8.dp, vertical = 6.dp)
-            .shimmer(isLoading = loading),
+            .padding(horizontal = 8.dp, vertical = 6.dp),
     ) {
         CodeHighlightText(
             code = preview,
@@ -318,8 +314,7 @@ object ShellToolUI : ToolUIRenderer {
                         .fillMaxWidth()
                         .clip(MaterialTheme.shapes.small)
                         .background(MaterialTheme.colorScheme.surfaceContainer)
-                        .padding(horizontal = 8.dp, vertical = 6.dp)
-                        .shimmer(isLoading = context.loading),
+                        .padding(horizontal = 8.dp, vertical = 6.dp),
                 ) {
                     Text(
                         text = combined.lineSequence().take(SUMMARY_MAX_LINES).joinToString("\n"),

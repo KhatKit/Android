@@ -36,7 +36,8 @@ import androidx.compose.material3.TopAppBarDefaults
 import heizige.kk.khatkit.uikit.mochi.MochiMenuRow
 import heizige.kk.khatkit.uikit.mochi.MochiMenuPopup
 import heizige.kk.khatkit.uikit.mochi.MochiOptionItem
-import heizige.kk.khatkit.uikit.mochi.KkProgressIndicator
+import heizige.kk.khatkit.uikit.mochi.KkActivityIndicator
+import heizige.kk.khatkit.uikit.mochi.KkLoadingSkeleton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -643,12 +644,13 @@ private fun ImportSkillDialog(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        KkProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                        KkActivityIndicator(size = 16.dp)
                         Text(
                             stringResource(R.string.skills_page_downloading),
                             style = MochiTheme.textStyles.body
                         )
                     }
+                    KkLoadingSkeleton(rows = 2, avatar = false, card = false)
                 }
             }
         },

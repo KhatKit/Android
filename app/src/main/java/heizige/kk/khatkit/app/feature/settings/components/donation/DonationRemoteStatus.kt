@@ -1,12 +1,22 @@
 package heizige.kk.khatkit.app.feature.settings.components.donation
 
 import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
 import heizige.kk.khatkit.app.R
 import heizige.kk.khatkit.app.feature.settings.data.DonationUiState
+import heizige.kk.khatkit.uikit.mochi.KkLoadingSkeleton
+import heizige.kk.khatkit.uikit.mochi.KkSkeletonBlock
 import ui.feice.mochi.basic.MochiEmptyState
 import ui.feice.mochi.list.MochiListButton
+import ui.feice.mochi.list.MochiListDefaults
 import ui.feice.mochi.list.MochiListRow
 import ui.feice.mochi.list.MochiListSection
 import ui.feice.mochi.list.MochiListSectionFooter
@@ -29,6 +39,12 @@ internal fun DonationRemoteStatus(state: DonationUiState, onRetry: () -> Unit) {
 }
 
 internal fun LazyListScope.donationSupporterRows(state: DonationUiState, title: String, onMore: () -> Unit) {
+    if (state.supporters.isEmpty() && !state.wallLoaded && (state.loading || state.wallLoading)) {
+        item("supporters-loading") {
+            KkLoadingSkeleton(rows = 5, avatar = false)
+        }
+        return
+    }
     mochiListSection(key = "supporters", header = title) {
         rows(state.supporters, key = { "supporter:${it.id}" }) { supporter ->
             MochiListRow(title = supporter.name, subtitle = supporter.message, value = supporter.amount)
@@ -41,7 +57,13 @@ internal fun LazyListScope.donationSupporterRows(state: DonationUiState, title: 
         if (!state.loading && (!state.wallLoaded || state.nextOffset < state.total)) {
             row("more") {
                 if (state.wallLoading) {
-                    MochiListRow(title = stringResource(R.string.sponsor_loading))
+                    Column(
+                        modifier = Modifier.fillMaxWidth().padding(MochiListDefaults.RowPadding),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        KkSkeletonBlock(Modifier.fillMaxWidth(0.62f).height(16.dp))
+                        KkSkeletonBlock(Modifier.fillMaxWidth(0.9f).height(12.dp))
+                    }
                 } else {
                     MochiListButton(stringResource(if (state.wallFailed) R.string.sponsor_retry else R.string.sponsor_load_more), onClick = onMore)
                 }
@@ -49,8 +71,6 @@ internal fun LazyListScope.donationSupporterRows(state: DonationUiState, title: 
         }
         if (state.wallFailed) {
             row("error") { MochiListRow(title = stringResource(R.string.sponsor_wall_load_failed)) }
-        } else if (!state.wallLoaded && state.loading) {
-            row("loading") { MochiListRow(title = stringResource(R.string.sponsor_loading)) }
         }
     }
 }

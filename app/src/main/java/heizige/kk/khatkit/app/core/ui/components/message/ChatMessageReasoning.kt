@@ -1,11 +1,5 @@
 package heizige.kk.khatkit.app.core.ui.components.message
 
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -50,7 +44,9 @@ import heizige.kk.khatkit.app.core.data.model.replaceRegexes
 import heizige.kk.khatkit.app.core.ui.components.richtext.MarkdownBlock
 import heizige.kk.khatkit.app.core.ui.components.ui.ChainOfThoughtScope
 import heizige.kk.khatkit.app.core.ui.context.LocalSettings
-import heizige.kk.khatkit.app.core.ui.modifier.shimmer
+import heizige.kk.khatkit.uikit.mochi.KkActivityIndicator
+import heizige.kk.khatkit.uikit.mochi.KkLoadingSkeleton
+import ui.feice.mochi.effect.content.MochiBlurText
 import heizige.kk.khatkit.app.core.util.extractThinkingTitle
 import kotlin.time.Clock
 import kotlin.time.Duration
@@ -190,7 +186,11 @@ private fun ReasoningContent(
         // 流式生成期间不启用 SelectionContainer，避免 selectable 列表并发修改导致的
         // ConcurrentModificationException（详见 ChatMessage.kt 文本块同样处理）。
         if (loading) {
-            reasoningContent()
+            if (reasoning.reasoning.isBlank()) {
+                KkLoadingSkeleton(rows = 2, avatar = false, card = false)
+            } else {
+                reasoningContent()
+            }
         } else {
             SelectionContainer {
                 reasoningContent()
@@ -223,12 +223,16 @@ fun ChainOfThoughtScope.ChatMessageReasoningStep(
             // 与工具调用行逐项对齐（ChatMessageTools.kt:78-83 / :149-156）：尺寸 20dp、
             // 着色 `LocalContentColor@0.7`。图标底衬按内容包裹，尺寸或着色任一项不同，
             // 同一块链里就会出现两种大小/两种颜色；标题仍各自用 MaterialTheme.colorScheme.secondary。
-            Icon(
-                imageVector = emojiObjects,
-                contentDescription = null,
-                modifier = Modifier.size(20.dp),
-                tint = LocalContentColor.current.copy(alpha = 0.7f),
-            )
+            if (loading) {
+                KkActivityIndicator(size = 20.dp)
+            } else {
+                Icon(
+                    imageVector = emojiObjects,
+                    contentDescription = null,
+                    modifier = Modifier.size(20.dp),
+                    tint = LocalContentColor.current.copy(alpha = 0.7f),
+                )
+            }
         },
         label = {
             if (showThinkingTitle) {
@@ -241,7 +245,6 @@ fun ChainOfThoughtScope.ChatMessageReasoningStep(
                     ),
                     style = MaterialTheme.typography.titleMedium.copy(fontFamily = chatFontFamily),
                     color = if (LocalChainTitleHighlight.current) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.secondary,
-                    modifier = Modifier.shimmer(isLoading = loading),
                 )
             }
         },
@@ -251,7 +254,6 @@ fun ChainOfThoughtScope.ChatMessageReasoningStep(
                     text = state.duration.toString(DurationUnit.SECONDS, 1),
                     style = MaterialTheme.typography.labelSmall.copy(fontFamily = chatFontFamily),
                     color = MaterialTheme.colorScheme.secondary,
-                    modifier = Modifier.shimmer(isLoading = loading),
                 )
             }
         },
@@ -273,21 +275,10 @@ fun ChainOfThoughtScope.ChatMessageReasoningStep(
 @Composable
 private fun ReasoningTitle(title: String) {
     val chatFontFamily = LocalTextStyle.current.fontFamily
-    AnimatedContent(
-        targetState = title,
-        transitionSpec = {
-            (slideInVertically { height -> height } + fadeIn()).togetherWith(
-                slideOutVertically { height -> -height } + fadeOut()
-            )
-        }
-    ) {
-        Text(
-            text = it,
-            style = MaterialTheme.typography.titleMedium.copy(fontFamily = chatFontFamily),
-            color = MaterialTheme.colorScheme.secondary,
-            modifier = Modifier
-                .padding(horizontal = 4.dp)
-                .shimmer(true),
-        )
-    }
+    MochiBlurText(
+        text = title,
+        style = MaterialTheme.typography.titleMedium.copy(fontFamily = chatFontFamily),
+        color = MaterialTheme.colorScheme.secondary,
+        modifier = Modifier.padding(horizontal = 4.dp),
+    )
 }

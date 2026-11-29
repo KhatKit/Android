@@ -10,6 +10,7 @@ import androidx.compose.runtime.SideEffect
 import ui.feice.mochi.navigation.MochiTitleBarDefaults
 import ui.feice.mochi.basic.MochiBarIconButton
 import ui.feice.mochi.basic.MochiButtonDefaults
+import heizige.kk.khatkit.uikit.mochi.KkSkeleton as MochiSkeleton
 import ui.feice.mochi.effect.content.MochiBlurCrossfade
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.PaddingValues
@@ -33,8 +34,6 @@ import heizige.kk.khatkit.uikit.mochi.kkBarButtonColors
 import android.net.Uri
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
@@ -49,11 +48,15 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.navigationBarsIgnoringVisibility
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import heizige.kk.khatkit.app.core.ui.components.ui.activeNestedScroll
 import ui.feice.mochi.navigation.MochiSidebarLayout
 import ui.feice.mochi.navigation.MochiSidebarState
+import ui.feice.mochi.navigation.MochiSidebarStyle
 import ui.feice.mochi.navigation.rememberMochiSidebarState
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButtonDefaults
@@ -139,7 +142,8 @@ import heizige.kk.khatkit.app.core.ui.context.LocalNavController
 import heizige.kk.khatkit.app.core.ui.context.Navigator
 import heizige.kk.khatkit.app.feature.chat.hooks.ChatInputState
 import heizige.kk.khatkit.app.core.ui.hooks.rememberSearchExpandState
-import heizige.kk.khatkit.app.core.ui.modifier.shimmer
+import heizige.kk.khatkit.app.core.data.datastore.ChatSidebarStyle
+import ui.feice.mochi.shape.MochiCapsule
 import heizige.kk.khatkit.app.core.util.base64Decode
 import heizige.kk.khatkit.app.core.util.navigateToChatPage
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -201,10 +205,13 @@ fun ChatPage(id: Uuid, text: String?, files: List<Uri>, nodeId: Uuid? = null, me
     }
 
     val windowAdaptiveInfo = currentWindowDpSize()
-    // C1 大屏适配：只要窗口宽度 >= 840dp 就走「列表 + 会话」永久双栏（原来要求横屏且 >=1100dp，
-    // 平板竖屏/折叠屏展开态都被漏掉）。宽度不够时走 MochiSidebarLayout 的抽屉侧栏（<600 与 600-840 同款，
-    // 导航轨在 shell 层，见 t162 说明）。
-    val isBigScreen = windowAdaptiveInfo.width >= 840.dp
+    val sidebarStyle = when (setting.displaySetting.chatSidebarStyle) {
+        ChatSidebarStyle.PUSH -> MochiSidebarStyle.Push
+        ChatSidebarStyle.FLOATING -> MochiSidebarStyle.Floating
+    }
+    // 推开样式沿用 >=840dp 的永久双栏；主动选择浮动后让库在所有宽度下管理面板和手势。
+    val isBigScreen = windowAdaptiveInfo.width >= 840.dp &&
+        sidebarStyle == MochiSidebarStyle.Push
 
     // 进入大屏（永久抽屉）模式时重置抽屉状态为关闭，
     // 避免从横屏旋转回竖屏后，模态抽屉残留为打开状态且无法关闭（#1304）
@@ -324,6 +331,7 @@ fun ChatPage(id: Uuid, text: String?, files: List<Uri>, nodeId: Uuid? = null, me
             // 页面里没有任何外观分支。
             MochiSidebarLayout(
                 state = sidebarState,
+                style = sidebarStyle,
                 sidebar = {
                     ChatDrawerContent(
                         navController = navController,
@@ -451,7 +459,10 @@ internal fun ChatScaffold(
                     stringResource(R.string.chat_page_archived_group_banner),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.fillMaxWidth().navigationBarsPadding().padding(16.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .windowInsetsPadding(WindowInsets.navigationBarsIgnoringVisibility)
+                        .padding(16.dp),
                 )
             } else ChatInput(
                 editorRevealState = editorReveal,
@@ -877,26 +888,20 @@ private fun ChatFilesPickerSheet(
  */
 @Composable
 private fun RoleTitlePlaceholder(largeRow: Boolean) {
-    val baseColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f)
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(if (largeRow) 12.dp else 8.dp),
     ) {
-        Box(
-            modifier = Modifier
-                .size(32.dp)
-                .clip(CircleShape)
-                .background(baseColor)
-                .shimmer(isLoading = true),
-        )
-        Box(
-            modifier = Modifier
-                .width(if (largeRow) 128.dp else 88.dp)
-                .height(if (largeRow) 20.dp else 16.dp)
-                .clip(RoundedCornerShape(4.dp))
-                .background(baseColor)
-                .shimmer(isLoading = true),
-        )
+        MochiSkeleton(loading = true, shape = MochiCapsule) {
+            Box(Modifier.size(32.dp))
+        }
+        MochiSkeleton(loading = true, shape = MochiCapsule) {
+            Box(
+                Modifier
+                    .width(if (largeRow) 128.dp else 88.dp)
+                    .height(if (largeRow) 20.dp else 16.dp),
+            )
+        }
     }
 }
 

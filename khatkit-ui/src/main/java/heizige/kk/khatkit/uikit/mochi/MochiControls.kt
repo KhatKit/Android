@@ -8,6 +8,7 @@ import ui.feice.mochi.shape.MochiRoundedRectangle
 import ui.feice.mochi.utils.MochiHapticProfile
 import androidx.compose.ui.draw.clip
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.snap
 import ui.feice.mochi.effect.content.mochiAnimateHeight
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
@@ -42,7 +43,6 @@ import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ProvideTextStyle
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -295,66 +295,68 @@ private fun MochiSlotField(
             .kkAnimateContentSize()
             .graphicsLayer { alpha = if (enabled) 1f else MochiDefaults.DisabledAlpha },
     ) {
-        label?.let { slot ->
-            CompositionLocalProvider(
-                androidx.compose.material3.LocalContentColor provides cs.onSurfaceVariant,
-            ) {
-                ProvideTextStyle(MochiTheme.textStyles.footnote) {
-                    Box(Modifier.padding(bottom = 6.dp)) { slot() }
+        CompositionLocalProvider(LocalKkContentSizeOwner provides true) {
+            label?.let { slot ->
+                CompositionLocalProvider(
+                    androidx.compose.material3.LocalContentColor provides cs.onSurfaceVariant,
+                ) {
+                    ProvideTextStyle(MochiTheme.textStyles.footnote) {
+                        Box(Modifier.padding(bottom = 6.dp)) { slot() }
+                    }
                 }
             }
-        }
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(if (isError) colors.errorContainer else colors.container, fieldShape)
-                .padding(
-                    start = 16.dp,
-                    end = 16.dp,
-                    top = if (singleLine) 0.dp else 12.dp,
-                    bottom = if (singleLine) 0.dp else 12.dp,
-                )
-                .heightIn(min = if (singleLine) MochiTextFieldDefaults.Height else 0.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            leadingIcon?.invoke()
-            BasicTextField(
-                value = value,
-                onValueChange = onValueChange,
-                modifier = Modifier.weight(1f),
-                enabled = enabled,
-                readOnly = readOnly,
-                singleLine = singleLine,
-                minLines = minLines,
-                maxLines = maxLines,
-                cursorBrush = SolidColor(cs.primary),
-                textStyle = (textStyle ?: MochiTheme.textStyles.body).copy(color = cs.onSurface),
-                keyboardOptions = keyboardOptions,
-                keyboardActions = keyboardActions,
-                visualTransformation = visualTransformation,
-                decorationBox = { inner ->
-                    Box {
-                        if (value.isEmpty() && placeholder != null) {
-                            CompositionLocalProvider(
-                                androidx.compose.material3.LocalContentColor provides colors.placeholder,
-                            ) {
-                                ProvideTextStyle(MochiTheme.textStyles.body) { placeholder() }
-                            }
-                        }
-                        inner()
-                    }
-                },
-            )
-            trailingIcon?.invoke()
-        }
-        supportingText?.let { slot ->
-            CompositionLocalProvider(
-                androidx.compose.material3.LocalContentColor provides
-                    if (isError) cs.error else cs.onSurfaceVariant,
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(if (isError) colors.errorContainer else colors.container, fieldShape)
+                    .padding(
+                        start = 16.dp,
+                        end = 16.dp,
+                        top = if (singleLine) 0.dp else 12.dp,
+                        bottom = if (singleLine) 0.dp else 12.dp,
+                    )
+                    .heightIn(min = if (singleLine) MochiTextFieldDefaults.Height else 0.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                ProvideTextStyle(MochiTheme.textStyles.footnote) {
-                    Box(Modifier.padding(top = 6.dp, start = 4.dp)) { slot() }
+                leadingIcon?.invoke()
+                BasicTextField(
+                    value = value,
+                    onValueChange = onValueChange,
+                    modifier = Modifier.weight(1f),
+                    enabled = enabled,
+                    readOnly = readOnly,
+                    singleLine = singleLine,
+                    minLines = minLines,
+                    maxLines = maxLines,
+                    cursorBrush = SolidColor(cs.primary),
+                    textStyle = (textStyle ?: MochiTheme.textStyles.body).copy(color = cs.onSurface),
+                    keyboardOptions = keyboardOptions,
+                    keyboardActions = keyboardActions,
+                    visualTransformation = visualTransformation,
+                    decorationBox = { inner ->
+                        Box {
+                            if (value.isEmpty() && placeholder != null) {
+                                CompositionLocalProvider(
+                                    androidx.compose.material3.LocalContentColor provides colors.placeholder,
+                                ) {
+                                    ProvideTextStyle(MochiTheme.textStyles.body) { placeholder() }
+                                }
+                            }
+                            inner()
+                        }
+                    },
+                )
+                trailingIcon?.invoke()
+            }
+            supportingText?.let { slot ->
+                CompositionLocalProvider(
+                    androidx.compose.material3.LocalContentColor provides
+                        if (isError) cs.error else cs.onSurfaceVariant,
+                ) {
+                    ProvideTextStyle(MochiTheme.textStyles.footnote) {
+                        Box(Modifier.padding(top = 6.dp, start = 4.dp)) { slot() }
+                    }
                 }
             }
         }
@@ -574,7 +576,7 @@ fun KkSlider(
 fun MochiOptionItem(
     onClick: (() -> Unit)?,
     modifier: Modifier = Modifier,
-    shape: Shape = RoundedCornerShape(20.dp),
+    shape: Shape = MochiTheme.shapes.extraLarge,
     backgroundColor: Color = Color.Unspecified,
     leadingContent: (@Composable () -> Unit)? = null,
     overlineContent: (@Composable () -> Unit)? = null,
@@ -619,38 +621,40 @@ fun MochiOptionItem(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        leadingContent?.invoke()
-        Column(
-            modifier = Modifier.weight(1f).kkGroupedTextStart(grouped),
-            // 标题与 supporting（「记忆: 0」chip / 标签）之间给 2dp：原来是 0，chip 直接贴字基线
-            verticalArrangement = Arrangement.spacedBy(2.dp),
-        ) {
-            overlineContent?.invoke()
-            titleContent()
-            supportingContent?.invoke()
-        }
-        if (chevron && trailingContent != null) {
-            // 行尾值/按钮与 › 之间照 Mochi 行尾的 8dp（行内其余间隔是 12dp）
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+        CompositionLocalProvider(LocalKkContentSizeOwner provides true) {
+            leadingContent?.invoke()
+            Column(
+                modifier = Modifier.weight(1f).kkGroupedTextStart(grouped),
+                // 标题与 supporting（「记忆: 0」chip / 标签）之间给 2dp：原来是 0，chip 直接贴字基线
+                verticalArrangement = Arrangement.spacedBy(2.dp),
             ) {
-                trailingContent()
-                KkChevron()
+                overlineContent?.invoke()
+                titleContent()
+                supportingContent?.invoke()
             }
-        } else {
-            trailingContent?.invoke()
-            if (chevron) KkChevron()
-        }
-        // UI-2：选中态用 Mochi 行件同款对勾（行尾、12dp 间隔、主色），不额外加底色。
-        if (selected) {
-            Spacer(Modifier.width(12.dp))
-            Icon(
-                imageVector = Icons.Rounded.Check,
-                contentDescription = null,
-                tint = MochiTheme.colorScheme.primary,
-                modifier = Modifier.size(20.dp),
-            )
+            if (chevron && trailingContent != null) {
+                // 行尾值/按钮与 › 之间照 Mochi 行尾的 8dp（行内其余间隔是 12dp）
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    trailingContent()
+                    KkChevron()
+                }
+            } else {
+                trailingContent?.invoke()
+                if (chevron) KkChevron()
+            }
+            // UI-2：选中态用 Mochi 行件同款对勾（行尾、12dp 间隔、主色），不额外加底色。
+            if (selected) {
+                Spacer(Modifier.width(12.dp))
+                Icon(
+                    imageVector = Icons.Rounded.Check,
+                    contentDescription = null,
+                    tint = MochiTheme.colorScheme.primary,
+                    modifier = Modifier.size(20.dp),
+                )
+            }
         }
     }
 }
@@ -688,7 +692,7 @@ fun MochiExpandableOptionItem(
     expanded: Boolean,
     onExpandedChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
-    shape: Shape = RoundedCornerShape(20.dp),
+    shape: Shape = MochiTheme.shapes.extraLarge,
     backgroundColor: Color = Color.Unspecified,
     onClick: (() -> Unit)? = null,
     leadingContent: (@Composable () -> Unit)? = null,
@@ -713,48 +717,56 @@ fun MochiExpandableOptionItem(
     // 整块（标题行 + 展开内容）裁成同一个圆角：展开后内容的角与行按下的涟漪完全对齐；
     // 高度动画只管高度，不改变外形。
     // 展开箭头：收起时朝右（›），展开时转 90° 朝下，弹性跟 Mochi 列表页的展开一致
-    @Suppress("UNUSED_VARIABLE")
+    val reduceMotion = rememberKkReduceMotion()
+    val ownsHeight = !LocalKkContentSizeOwner.current
     val chevronState = androidx.compose.animation.core.animateFloatAsState(
         targetValue = if (contentVisible) 90f else 0f,
-        animationSpec = ui.feice.mochi.anim.MochiMotions.responseSpring(0.3f, 0.6f),
+        animationSpec = if (reduceMotion) snap() else ui.feice.mochi.anim.MochiMotions.responseSpring(0.3f, 0.6f),
         label = "expand_chevron",
     )
     val chevronRotation = chevronState.value
-    Column(modifier = modifier.fillMaxWidth().clip(shape).mochiAnimateHeight()) {
-        MochiOptionItem(
-            onClick = {
-                onClick?.invoke()
-                onExpandedChange(!expanded)
-            },
-            shape = shape,
-            backgroundColor = backgroundColor,
-            leadingContent = leadingContent,
-            overlineContent = overlineContent,
-            titleContent = titleContent,
-            supportingContent = supportingContent,
-            trailingContent = if (showChevron || trailingContent != null) {
-                {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        trailingContent?.invoke()
-                        if (showChevron) {
-                            Box(Modifier.graphicsLayer { rotationZ = chevronRotation }) {
-                                KkChevron()
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .mochiAnimateHeight(shape = shape, enabled = ownsHeight && !reduceMotion),
+    ) {
+        CompositionLocalProvider(LocalKkContentSizeOwner provides true) {
+            MochiOptionItem(
+                onClick = {
+                    onClick?.invoke()
+                    onExpandedChange(!expanded)
+                },
+                shape = shape,
+                backgroundColor = backgroundColor,
+                leadingContent = leadingContent,
+                overlineContent = overlineContent,
+                titleContent = titleContent,
+                supportingContent = supportingContent,
+                trailingContent = if (showChevron || trailingContent != null) {
+                    {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            trailingContent?.invoke()
+                            if (showChevron) {
+                                Box(Modifier.graphicsLayer { rotationZ = chevronRotation }) {
+                                    KkChevron()
+                                }
                             }
                         }
                     }
+                } else {
+                    null
+                },
+                contentPadding = rowContentPadding,
+            )
+            if (contentVisible) {
+                Box(modifier = Modifier.padding(contentPadding)) {
+                    expandedContent?.invoke()
+                    content?.invoke()
                 }
-            } else {
-                null
-            },
-            contentPadding = rowContentPadding,
-        )
-        if (contentVisible) {
-            Box(modifier = Modifier.padding(contentPadding)) {
-                expandedContent?.invoke()
-                content?.invoke()
             }
         }
     }
