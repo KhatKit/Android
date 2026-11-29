@@ -26,7 +26,7 @@ import heizige.kk.khatkit.app.core.data.ai.prompts.DEFAULT_OCR_PROMPT
 import heizige.kk.khatkit.app.core.data.ai.prompts.DEFAULT_TITLE_PROMPT
 import heizige.kk.khatkit.app.core.data.ai.prompts.DEFAULT_TRANSLATION_PROMPT
 import heizige.kk.khatkit.app.core.data.datastore.Settings
-import heizige.kk.khatkit.app.core.ui.components.ai.ReasoningButton
+import heizige.kk.khatkit.app.core.ui.components.ai.ReasoningSettingRow
 import heizige.kk.khatkit.uikit.mochi.MochiIconButton
 import ui.feice.mochi.basic.MochiTextField
 import ui.feice.mochi.basic.MochiTextFieldDefaults
@@ -121,14 +121,9 @@ private fun PromptSettingItem(
         },
     )
     if (reasoningLevel != null && onUpdateReasoningLevel != null) {
-        MochiListRow(
-            title = stringResource(R.string.assistant_page_thinking_budget),
-            trailing = {
-                ReasoningButton(
-                    reasoningLevel = reasoningLevel,
-                    onUpdateReasoningLevel = onUpdateReasoningLevel,
-                )
-            },
+        ReasoningSettingRow(
+            reasoningLevel = reasoningLevel,
+            onUpdateReasoningLevel = onUpdateReasoningLevel,
         )
     }
 

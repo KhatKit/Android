@@ -3,19 +3,16 @@ package heizige.kk.khatkit.app.feature.settings
 import heizige.kk.khatkit.app.core.ui.components.ui.settingAnchor
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -24,18 +21,25 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import heizige.kk.khatkit.app.R
 import heizige.kk.khatkit.app.core.data.datastore.DisplaySetting
 import heizige.kk.khatkit.app.core.ui.components.ui.CardGroup
+import heizige.kk.khatkit.app.core.ui.components.ui.LocalSettingFocusKey
+import heizige.kk.khatkit.app.core.ui.components.ui.kkSettingFocusHighlight
 import heizige.kk.khatkit.app.core.ui.components.ui.sliderItem
 import heizige.kk.khatkit.app.core.ui.components.ui.mochi.MochiSettingsPageScaffold
 import heizige.kk.khatkit.app.core.ui.components.ui.SwitchSetting
 import heizige.kk.khatkit.app.core.ui.components.ui.settingItem
 import heizige.kk.khatkit.app.core.ui.theme.PageMetrics
 import heizige.kk.khatkit.app.core.util.plus
-import heizige.kk.khatkit.uikit.mochi.KkFancySlider
-import kotlin.math.roundToInt
+import ui.feice.mochi.effect.overscroll.MochiScrollDefaults
+import ui.feice.mochi.basic.MochiSwitch
+import ui.feice.mochi.list.MochiListDefaults
+import ui.feice.mochi.list.MochiListRow
+import ui.feice.mochi.list.MochiListSection
+import ui.feice.mochi.navigation.MochiScrollEdgeDefaults
+import ui.feice.mochi.shape.MochiRoundedRectangle
+import ui.feice.mochi.theme.MochiTheme
 
 @Composable
 fun SettingPreferencesUIMessagePage(vm: SettingViewModel = hiltViewModel()) {
-    
     val settings by vm.settings.collectAsStateWithLifecycle()
     var displaySetting by remember(settings) { mutableStateOf(settings.displaySetting) }
 
@@ -45,13 +49,24 @@ fun SettingPreferencesUIMessagePage(vm: SettingViewModel = hiltViewModel()) {
     }
 
     val percentSuffix = stringResource(R.string.setting_unit_percent)
-    val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
+    val listState = rememberLazyListState()
 
     MochiSettingsPageScaffold(
         title = stringResource(R.string.setting_page_preferences_ui_message),
-        scrollBehavior = scrollBehavior,
+        largeTitle = false,
+        scrollEdgeProgress = MochiScrollEdgeDefaults.progress(listState),
     ) { contentPadding ->
+        val focusKey = LocalSettingFocusKey.current
+        val previewAnchor = settingAnchor(R.string.setting_display_page_show_thinking_content_title)
+        val collapseAnchor = settingAnchor(R.string.setting_display_page_auto_collapse_thinking_title)
+        LaunchedEffect(focusKey) {
+            if (focusKey != null) {
+                listState.scrollToItem(if (focusKey == previewAnchor || focusKey == collapseAnchor) 0 else 1)
+            }
+        }
         LazyColumn(
+            state = listState,
+            flingBehavior = MochiScrollDefaults.flingBehavior(),
             modifier = Modifier.fillMaxSize(),
             contentPadding = contentPadding + PaddingValues(
                 start = 8.dp,
@@ -61,7 +76,47 @@ fun SettingPreferencesUIMessagePage(vm: SettingViewModel = hiltViewModel()) {
             ),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            item {
+            item("thinking-content") {
+                MochiListSection(
+                    modifier = Modifier.padding(horizontal = 8.dp),
+                    header = stringResource(R.string.reasoning_display_section),
+                    footer = stringResource(R.string.reasoning_display_footer),
+                ) {
+                    MochiListRow(
+                        title = stringResource(R.string.setting_display_page_show_thinking_content_title),
+                        subtitle = stringResource(R.string.reasoning_display_preview_desc),
+                        modifier = thinkingSettingFocus(focusKey == previewAnchor),
+                        onClick = {
+                            updateDisplaySetting(displaySetting.copy(showThinkingContent = !displaySetting.showThinkingContent))
+                        },
+                        trailing = {
+                            MochiSwitch(
+                                checked = displaySetting.showThinkingContent,
+                                onCheckedChange = {
+                                    updateDisplaySetting(displaySetting.copy(showThinkingContent = it))
+                                },
+                            )
+                        },
+                    )
+                    MochiListRow(
+                        title = stringResource(R.string.setting_display_page_auto_collapse_thinking_title),
+                        subtitle = stringResource(R.string.reasoning_display_collapse_desc),
+                        modifier = thinkingSettingFocus(focusKey == collapseAnchor),
+                        onClick = {
+                            updateDisplaySetting(displaySetting.copy(autoCloseThinking = !displaySetting.autoCloseThinking))
+                        },
+                        trailing = {
+                            MochiSwitch(
+                                checked = displaySetting.autoCloseThinking,
+                                onCheckedChange = {
+                                    updateDisplaySetting(displaySetting.copy(autoCloseThinking = it))
+                                },
+                            )
+                        },
+                    )
+                }
+            }
+            item("message-appearance") {
                 CardGroup(
                     modifier = Modifier.padding(horizontal = 8.dp),
                 ) {
@@ -135,24 +190,6 @@ fun SettingPreferencesUIMessagePage(vm: SettingViewModel = hiltViewModel()) {
                     )
                     settingItem(
                         SwitchSetting(
-                            R.string.setting_display_page_show_thinking_content_title,
-                            null,
-                            checked = displaySetting.showThinkingContent,
-                            onCheckedChange = { updateDisplaySetting(displaySetting.copy(showThinkingContent = it)) },
-                        ),
-                        anchor = settingAnchor(R.string.setting_display_page_show_thinking_content_title),
-                    )
-                    settingItem(
-                        SwitchSetting(
-                            R.string.setting_display_page_auto_collapse_thinking_title,
-                            null,
-                            checked = displaySetting.autoCloseThinking,
-                            onCheckedChange = { updateDisplaySetting(displaySetting.copy(autoCloseThinking = it)) },
-                        ),
-                        anchor = settingAnchor(R.string.setting_display_page_auto_collapse_thinking_title),
-                    )
-                    settingItem(
-                        SwitchSetting(
                             R.string.setting_display_page_enable_latex_rendering_title,
                             null,
                             checked = displaySetting.enableLatexRendering,
@@ -164,4 +201,15 @@ fun SettingPreferencesUIMessagePage(vm: SettingViewModel = hiltViewModel()) {
             }
         }
     }
+}
+
+@Composable
+private fun thinkingSettingFocus(focused: Boolean): Modifier = if (focused) {
+    Modifier.kkSettingFocusHighlight(
+        focused = true,
+        color = MochiTheme.colorScheme.primary,
+        shape = MochiRoundedRectangle(MochiListDefaults.SectionCorner),
+    )
+} else {
+    Modifier
 }

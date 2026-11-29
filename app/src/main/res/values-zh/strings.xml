@@ -797,6 +797,12 @@
   <string name="reasoning_off_desc">关闭推理功能，模型将直接回答问题。</string>
   <string name="reasoning_picker_hint">并非所有模型都支持深度调整。请参考模型和提供商文档。</string>
   <string name="reasoning_xhigh">超高</string>
+  <string name="reasoning_xhigh_desc">投入更多时间推敲复杂问题。</string>
+  <string name="reasoning_max_desc">使用最高思考程度。回复可能更慢，并消耗更多 Token。</string>
+  <string name="reasoning_display_section">思考内容</string>
+  <string name="reasoning_display_footer">这些选项控制消息中思考内容的显示方式。思考程度在聊天或助手设置中调整。</string>
+  <string name="reasoning_display_preview_desc">生成回复时显示模型的思考内容。</string>
+  <string name="reasoning_display_collapse_desc">回复完成后收起思考内容。</string>
   <string name="regenerate">重新生成</string>
   <string name="regenerate_confirm_message">确定要重新生成此消息吗？此消息下方所有消息会被清理</string>
   <string name="render_with_webview">网页视图渲染</string>
@@ -3044,7 +3050,7 @@
   <string name="filespicker_terminal_plugin">终端插件</string>
   <string name="share_sheet_title">共享你的LLM模型</string>
   <string name="search_picker_search">搜索</string>
-  <string name="reasoning_picker_title">推理</string>
+  <string name="reasoning_picker_title">思考程度</string>
   <string name="permission_clipboard_title">剪贴板读取</string>
   <string name="permission_clipboard_desc">允许卡片和工具读取剪贴板 · 系统只允许前台读取</string>
   <string name="permission_clipboard_disabled">已关闭：卡片读取剪贴板会直接报错</string>

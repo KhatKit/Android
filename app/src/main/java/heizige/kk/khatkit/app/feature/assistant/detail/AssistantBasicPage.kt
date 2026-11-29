@@ -35,8 +35,7 @@ import heizige.kk.khatkit.app.R
 import heizige.kk.khatkit.app.core.data.db.entity.WorkspaceEntity
 import heizige.kk.khatkit.app.core.data.model.Assistant
 import heizige.kk.khatkit.app.core.ui.components.ai.ModelListSheet
-import heizige.kk.khatkit.app.core.ui.components.ai.ReasoningButton
-import heizige.kk.khatkit.app.core.ui.components.ai.ReasoningPicker
+import heizige.kk.khatkit.app.core.ui.components.ai.ReasoningSettingRow
 import heizige.kk.khatkit.app.core.ui.components.ai.rememberModelListState
 import heizige.kk.khatkit.app.core.ui.components.ui.SliderValueEditor
 import heizige.kk.khatkit.app.core.ui.components.ui.SliderValueInputDialog
@@ -105,7 +104,6 @@ internal fun AssistantBasicContent(
         providers = providers,
         type = ModelType.CHAT,
     )
-    var showReasoningPicker by remember { mutableStateOf(false) }
     var showOpacityEditor by remember { mutableStateOf(false) }
     val providerName = providers
         .firstOrNull { provider -> provider.models.any { it.id == assistant.chatModelId } }
@@ -471,18 +469,10 @@ internal fun AssistantBasicContent(
                         )
                     },
                 )
-                // 整行打开推理强度选择；行尾仍是 ReasoningButton 的图标，显示当前档位。
-                MochiListRow(
-                    title = stringResource(R.string.assistant_basic_page_reasoning),
-                    onClick = { showReasoningPicker = true },
-                    trailing = {
-                        ReasoningButton(
-                            onlyIcon = true,
-                            reasoningLevel = assistant.reasoningLevel,
-                            onUpdateReasoningLevel = { level ->
-                                onUpdate(assistant.copy(reasoningLevel = level))
-                            },
-                        )
+                ReasoningSettingRow(
+                    reasoningLevel = assistant.reasoningLevel,
+                    onUpdateReasoningLevel = { level ->
+                        onUpdate(assistant.copy(reasoningLevel = level))
                     },
                 )
             }
@@ -577,16 +567,6 @@ internal fun AssistantBasicContent(
             )
         },
     )
-
-    if (showReasoningPicker) {
-        ReasoningPicker(
-            reasoningLevel = assistant.reasoningLevel,
-            onDismissRequest = { showReasoningPicker = false },
-            onUpdateReasoningLevel = { level ->
-                onUpdate(assistant.copy(reasoningLevel = level))
-            },
-        )
-    }
 
     SliderValueInputDialog(
         visible = showOpacityEditor,

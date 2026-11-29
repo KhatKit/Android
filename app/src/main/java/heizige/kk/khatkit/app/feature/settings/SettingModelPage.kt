@@ -34,7 +34,7 @@ import heizige.kk.khatkit.app.core.data.ocr.OcrPluginRecord
 import heizige.kk.khatkit.app.core.data.ocr.OcrPluginRepository
 import heizige.kk.khatkit.app.core.ui.context.LocalNavController
 import heizige.kk.khatkit.app.core.ui.components.ai.ModelListSheet
-import heizige.kk.khatkit.app.core.ui.components.ai.ReasoningButton
+import heizige.kk.khatkit.app.core.ui.components.ai.ReasoningSettingRow
 import heizige.kk.khatkit.app.core.ui.components.ai.rememberModelListState
 import heizige.kk.khatkit.uikit.mochi.KkSwitch
 import heizige.kk.khatkit.uikit.mochi.MochiIconButton
@@ -230,14 +230,9 @@ private fun ModelSettingItem(
         },
     )
     if (reasoningLevel != null && onUpdateReasoningLevel != null) {
-        MochiListRow(
-            title = stringResource(R.string.assistant_page_thinking_budget),
-            trailing = {
-                ReasoningButton(
-                    reasoningLevel = reasoningLevel,
-                    onUpdateReasoningLevel = onUpdateReasoningLevel,
-                )
-            },
+        ReasoningSettingRow(
+            reasoningLevel = reasoningLevel,
+            onUpdateReasoningLevel = onUpdateReasoningLevel,
         )
     }
 

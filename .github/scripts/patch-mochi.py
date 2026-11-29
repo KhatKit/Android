@@ -382,3 +382,178 @@ patch(
     """    // 收起：小圆统一停靠到导航区域左边缘；附件条（如有）填满右侧空间
     val cLeft = 0f""",
 )
+
+# Keep the largest slider's geometry and reuse the intensity slider's actual
+# shader, stars and burst. Other consumers retain the original appearance.
+for old, new in (
+    ("private fun high(v: Float)", "internal fun high(v: Float)"),
+    ("private fun DrawScope.drawHighField(", "internal fun DrawScope.drawHighField("),
+    ("private class HighEffects {", "internal class HighEffects {"),
+    ("private class HighFieldShader {", "internal class HighFieldShader {"),
+    ("private class FallbackFieldCache {", "internal class FallbackFieldCache {"),
+):
+    patch("MochiIntensitySlider.kt", old, new)
+
+patch(
+    "MochiStepSlider.kt",
+    "import androidx.compose.runtime.mutableStateOf\n",
+    """import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.semantics.disabled
+import kotlinx.coroutines.flow.first
+import ui.feice.mochi.anim.mochiReduceMotion
+import ui.feice.mochi.navigation.LocalMochiNavEntry
+import ui.feice.mochi.navigation.LocalMochiNavigator
+import ui.feice.mochi.theme.MochiGraphics
+""",
+)
+patch(
+    "MochiStepSlider.kt",
+    """    colors: MochiStepSliderColors = MochiStepSliderDefaults.colors(),
+) {""",
+    """    colors: MochiStepSliderColors = MochiStepSliderDefaults.colors(),
+    highValueEffects: Boolean = false,
+    reduceMotion: Boolean = mochiReduceMotion(),
+) {""",
+)
+patch(
+    "MochiStepSlider.kt",
+    """    LaunchedEffect(value, n) {
+        val target = value.coerceIn(0, n - 1).toFloat()
+        if (!dragging && pos.value != target) pos.animateTo(target, SnapSpring)
+    }""",
+    """    val fx = remember(highValueEffects, reduceMotion) { HighEffects() }
+    val effectColors = MochiIntensitySliderDefaults.colors()
+    val shaders = MochiGraphics.shaders
+    val shader = remember(highValueEffects, shaders) {
+        if (highValueEffects && shaders) HighFieldShader() else null
+    }
+    var frame by remember { mutableLongStateOf(0L) }
+    var visibleInWindow by remember { mutableStateOf(true) }
+    val navigator = LocalMochiNavigator.current
+    val navEntry = LocalMochiNavEntry.current
+    val previous = remember { intArrayOf(value) }
+    LaunchedEffect(value, n, reduceMotion, enabled, highValueEffects) {
+        val target = value.coerceIn(0, n - 1)
+        if (highValueEffects && enabled && !reduceMotion) {
+            if (previous[0] < n - 1 && target == n - 1) fx.burstAt = fx.time
+            if (previous[0] / (n - 1f) <= MochiIntensitySliderDefaults.HighFrom &&
+                target / (n - 1f) > MochiIntensitySliderDefaults.HighFrom
+            ) fx.revealAt = fx.time
+        }
+        previous[0] = target
+        if (!dragging) {
+            if (reduceMotion) pos.snapTo(target.toFloat())
+            else pos.animateTo(target.toFloat(), SnapSpring)
+        }
+    }
+    LaunchedEffect(highValueEffects, enabled, reduceMotion, n, fx, navigator, navEntry) {
+        if (!highValueEffects || !enabled || reduceMotion) return@LaunchedEffect
+        fun shouldTick(): Boolean {
+            val p = if (dragPos.isNaN()) pos.value else dragPos
+            return (high(p / (n - 1f)) > 0f || fx.bursting()) && visibleInWindow &&
+                !(navEntry != null && navigator?.isMovingOrCovered(navEntry) == true)
+        }
+        while (true) {
+            snapshotFlow { shouldTick() }.first { it }
+            var previousFrame = 0L
+            while (shouldTick()) {
+                withFrameNanos { now ->
+                    fx.step(if (previousFrame == 0L) 0f else ((now - previousFrame) / 1e9f).coerceAtMost(0.1f))
+                    previousFrame = now
+                    frame = now
+                }
+            }
+        }
+    }
+    val fallbackGradient = remember { FallbackFieldCache() }""",
+)
+patch(
+    "MochiStepSlider.kt",
+    """                progressBarRangeInfo = ProgressBarRangeInfo(value.coerceIn(0, n - 1).toFloat(), 0f..(n - 1).toFloat(), n - 2)
+                if (enabled) {""",
+    """                progressBarRangeInfo = ProgressBarRangeInfo(value.coerceIn(0, n - 1).toFloat(), 0f..(n - 1).toFloat(), n - 2)
+                if (!enabled) disabled()
+                if (enabled) {""",
+)
+patch(
+    "MochiStepSlider.kt",
+    "Modifier.pointerInput(n, rtl) {",
+    "Modifier.pointerInput(n, rtl, reduceMotion) {",
+)
+patch(
+    "MochiStepSlider.kt",
+    "scope.launch { press.animateTo(1f, MochiMotionTokens.PressDown) }",
+    "scope.launch { if (!reduceMotion) press.animateTo(1f, MochiMotionTokens.PressDown) }",
+)
+patch(
+    "MochiStepSlider.kt",
+    "scope.launch { press.animateTo(0f, MochiMotionTokens.PressRelease) }",
+    "scope.launch { if (reduceMotion) press.snapTo(0f) else press.animateTo(0f, MochiMotionTokens.PressRelease) }",
+)
+patch(
+    "MochiStepSlider.kt",
+    "pos.animateTo(current.coerceIn(0, n - 1).toFloat(), SnapSpring)",
+    """if (reduceMotion) pos.snapTo(current.coerceIn(0, n - 1).toFloat())
+                                        else pos.animateTo(current.coerceIn(0, n - 1).toFloat(), SnapSpring)""",
+)
+patch(
+    "MochiStepSlider.kt",
+    """                                    dragPos = Float.NaN
+                                    pos.animateTo(target.toFloat(), SnapSpring)""",
+    """                                    dragPos = Float.NaN
+                                    if (reduceMotion) pos.snapTo(target.toFloat())
+                                    else pos.animateTo(target.toFloat(), SnapSpring)""",
+)
+patch(
+    "MochiStepSlider.kt",
+    """            .height(MochiStepSliderDefaults.Height)
+            .semantics {""",
+    """            .height(MochiStepSliderDefaults.Height)
+            .onGloballyPositioned { coords ->
+                val bounds = coords.boundsInWindow()
+                visibleInWindow = bounds.width > 0f && bounds.height > 0f
+            }
+            .semantics {""",
+)
+patch(
+    "MochiStepSlider.kt",
+    """            .drawBehind {
+                val alpha = if (enabled) 1f else MochiDefaults.DisabledAlpha""",
+    """            .drawBehind {
+                @Suppress("UNUSED_EXPRESSION")
+                frame
+                val alpha = if (enabled) 1f else MochiDefaults.DisabledAlpha""",
+)
+patch(
+    "MochiStepSlider.kt",
+    """                drawPath(fillPath.get(fill, h / 2f, ControlSmoothing), colors.fill, alpha = alpha)
+                // 拇指""",
+    """                val filledPath = fillPath.get(fill, h / 2f, ControlSmoothing)
+                drawPath(filledPath, colors.fill, alpha = alpha)
+                val intensity = if (highValueEffects) high(p / (n - 1f)) else 0f
+                if (intensity > 0f) {
+                    // The original shader fills the same G2 path as the solid track.
+                    drawHighField(shader, fallbackGradient, filledPath, effectColors,
+                        fill.left, fill.top, fill.width, fill.height, intensity * alpha, fx)
+                    clipPath(filledPath) {
+                        fx.drawStars(this, fill.left, fill.top, fill.width, fill.height, intensity * alpha)
+                    }
+                }
+                if (highValueEffects && enabled && !reduceMotion) {
+                    fx.drawBurst(this, thumbX, size.height / 2f, effectColors)
+                }
+                // 拇指""",
+)
+patch(
+    "MochiStepSlider.kt",
+    """if (covered) drawCircle(colors.tickOnFill, dot, Offset(x, size.height / 2f), alpha = alpha)""",
+    """if (covered) {
+                        drawCircle(colors.tickOnFill, dot, Offset(x, size.height / 2f), alpha = alpha * (1f - intensity))
+                    }""",
+)

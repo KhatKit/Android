@@ -6,16 +6,12 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
 import heizige.kk.khatkit.app.core.ui.components.ui.LocalChainTitleHighlight
 import androidx.compose.material3.LocalTextStyle
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -25,12 +21,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawWithCache
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.BlendMode
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
@@ -46,13 +36,18 @@ import heizige.kk.khatkit.app.core.ui.components.ui.ChainOfThoughtScope
 import heizige.kk.khatkit.app.core.ui.context.LocalSettings
 import heizige.kk.khatkit.uikit.mochi.KkActivityIndicator
 import heizige.kk.khatkit.uikit.mochi.KkLoadingSkeleton
+import heizige.kk.khatkit.uikit.mochi.rememberKkReduceMotion
+import ui.feice.mochi.basic.Text
 import ui.feice.mochi.effect.content.MochiBlurText
+import ui.feice.mochi.effect.mask.mochiScrollFadeMask
+import ui.feice.mochi.effect.overscroll.MochiScrollDefaults
+import ui.feice.mochi.icons.MochiIonicon
+import ui.feice.mochi.theme.MochiTheme
 import heizige.kk.khatkit.app.core.util.extractThinkingTitle
 import kotlin.time.Clock
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.DurationUnit
-import heizige.kk.khatkit.app.core.ui.icons.ai.emojiObjects
 
 enum class ReasoningCardState(val expanded: Boolean) {
     Collapsed(false),
@@ -82,6 +77,7 @@ private fun rememberReasoningState(reasoning: UIMessagePart.Reasoning): Pair<Rea
     val settings = LocalSettings.current
     val loading = reasoning.finishedAt == null
     val scrollState = rememberScrollState()
+    val reduceMotion = rememberKkReduceMotion()
 
     val state = remember(reasoning.createdAt) {
         ReasoningState(
@@ -91,11 +87,12 @@ private fun rememberReasoningState(reasoning: UIMessagePart.Reasoning): Pair<Rea
         )
     }
 
-    LaunchedEffect(reasoning.reasoning, loading) {
+    LaunchedEffect(reasoning.reasoning, loading, reduceMotion) {
         if (loading) {
             if (!state.expandState.expanded && settings.displaySetting.showThinkingContent)
                 state.expandState = ReasoningCardState.Preview
-            scrollState.animateScrollTo(scrollState.maxValue)
+            if (reduceMotion) scrollState.scrollTo(scrollState.maxValue)
+            else scrollState.animateScrollTo(scrollState.maxValue)
         } else {
             if (state.expandState.expanded) {
                 state.expandState = if (settings.displaySetting.autoCloseThinking)
@@ -124,13 +121,12 @@ private fun ReasoningContent(
     assistant: Assistant?,
     expandState: ReasoningCardState,
     scrollState: ScrollState,
-    fadeHeight: Float,
     loading: Boolean,
 ) {
     val isPreview = expandState == ReasoningCardState.Preview
     // 思考正文用虚色：它是过程性内容，不该和正式回复抢视觉权重
-    val reasoningColor = MaterialTheme.colorScheme.onSurfaceVariant
-    val reasoningTextStyle = MaterialTheme.typography.bodyMedium.copy(
+    val reasoningColor = MochiTheme.colorScheme.onSurfaceVariant
+    val reasoningTextStyle = MochiTheme.textStyles.bodyMedium.copy(
         fontFamily = LocalTextStyle.current.fontFamily,
         color = reasoningColor,
     )
@@ -140,29 +136,12 @@ private fun ReasoningContent(
             .let { contentModifier ->
                 if (isPreview) {
                     contentModifier
-                        .graphicsLayer { alpha = 0.99f }
-                        .drawWithCache {
-                            val brush = Brush.verticalGradient(
-                                startY = 0f,
-                                endY = size.height,
-                                colorStops = arrayOf(
-                                    0.0f to Color.Transparent,
-                                    (fadeHeight / size.height) to Color.Black,
-                                    (1 - fadeHeight / size.height) to Color.Black,
-                                    1.0f to Color.Transparent
-                                )
-                            )
-                            onDrawWithContent {
-                                drawContent()
-                                drawRect(
-                                    brush = brush,
-                                    size = Size(size.width, size.height),
-                                    blendMode = BlendMode.DstIn,
-                                )
-                            }
-                        }
                         .heightIn(max = 100.dp)
-                        .verticalScroll(scrollState)
+                        .mochiScrollFadeMask(scrollState)
+                        .verticalScroll(
+                            state = scrollState,
+                            flingBehavior = MochiScrollDefaults.flingBehavior(),
+                        )
                 } else {
                     contentModifier
                 }
@@ -204,7 +183,6 @@ fun ChainOfThoughtScope.ChatMessageReasoningStep(
     reasoning: UIMessagePart.Reasoning,
     model: Model?,
     assistant: Assistant?,
-    fadeHeight: Float = 64f,
 ) {
     val (state, loading) = rememberReasoningState(reasoning)
     val thinkingTitle = reasoning.reasoning.extractThinkingTitle()
@@ -220,17 +198,14 @@ fun ChainOfThoughtScope.ChatMessageReasoningStep(
         onExpandedChange = { state.onExpandedChange(it, loading) },
         wrapContent = true,
         icon = {
-            // 与工具调用行逐项对齐（ChatMessageTools.kt:78-83 / :149-156）：尺寸 20dp、
-            // 着色 `LocalContentColor@0.7`。图标底衬按内容包裹，尺寸或着色任一项不同，
-            // 同一块链里就会出现两种大小/两种颜色；标题仍各自用 MaterialTheme.colorScheme.secondary。
             if (loading) {
                 KkActivityIndicator(size = 20.dp)
             } else {
-                Icon(
-                    imageVector = emojiObjects,
+                MochiIonicon(
+                    name = "bulb-outline",
                     contentDescription = null,
-                    modifier = Modifier.size(20.dp),
-                    tint = LocalContentColor.current.copy(alpha = 0.7f),
+                    size = 20.dp,
+                    tint = MochiTheme.colorScheme.onSurfaceVariant,
                 )
             }
         },
@@ -243,8 +218,8 @@ fun ChainOfThoughtScope.ChatMessageReasoningStep(
                         R.string.deep_thinking_seconds,
                         state.duration.toDouble(DurationUnit.SECONDS).toFloat()
                     ),
-                    style = MaterialTheme.typography.titleMedium.copy(fontFamily = chatFontFamily),
-                    color = if (LocalChainTitleHighlight.current) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.secondary,
+                    style = MochiTheme.textStyles.titleMedium.copy(fontFamily = chatFontFamily),
+                    color = if (LocalChainTitleHighlight.current) MochiTheme.colorScheme.primary else MochiTheme.colorScheme.onSurfaceVariant,
                 )
             }
         },
@@ -252,8 +227,8 @@ fun ChainOfThoughtScope.ChatMessageReasoningStep(
             if (showThinkingTitle && state.duration > 0.seconds) {
                 Text(
                     text = state.duration.toString(DurationUnit.SECONDS, 1),
-                    style = MaterialTheme.typography.labelSmall.copy(fontFamily = chatFontFamily),
-                    color = MaterialTheme.colorScheme.secondary,
+                    style = MochiTheme.textStyles.footnote.copy(fontFamily = chatFontFamily),
+                    color = MochiTheme.colorScheme.onSurfaceVariant,
                 )
             }
         },
@@ -264,7 +239,6 @@ fun ChainOfThoughtScope.ChatMessageReasoningStep(
                 assistant = assistant,
                 expandState = state.expandState,
                 scrollState = state.scrollState,
-                fadeHeight = fadeHeight,
                 loading = loading,
             )
         },
@@ -277,8 +251,8 @@ private fun ReasoningTitle(title: String) {
     val chatFontFamily = LocalTextStyle.current.fontFamily
     MochiBlurText(
         text = title,
-        style = MaterialTheme.typography.titleMedium.copy(fontFamily = chatFontFamily),
-        color = MaterialTheme.colorScheme.secondary,
+        style = MochiTheme.textStyles.titleMedium.copy(fontFamily = chatFontFamily),
+        color = if (LocalChainTitleHighlight.current) MochiTheme.colorScheme.primary else MochiTheme.colorScheme.onSurfaceVariant,
         modifier = Modifier.padding(horizontal = 4.dp),
     )
 }
