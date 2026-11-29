@@ -14,6 +14,182 @@ def patch(path, old, new):
     file.write_text(source.replace(old, new), encoding="utf-8")
 
 
+# Role avatars apply their user-selected shape and color to the whole Mochi control.
+# Keep the default button path unchanged; arbitrary avatar outlines do not participate
+# in capsule-only glass deformation or button-group fusion.
+patch(
+    "MochiSelectFrame.kt",
+    "import androidx.compose.ui.semantics.Role\n",
+    "import androidx.compose.ui.semantics.Role\n"
+    "import androidx.compose.ui.semantics.contentDescription\n"
+    "import androidx.compose.ui.semantics.semantics\n",
+)
+patch(
+    "MochiSelectFrame.kt",
+    """    cornerRadius: Dp = MochiSelectFrameDefaults.CornerRadius,
+    content: @Composable () -> Unit,""",
+    """    cornerRadius: Dp = MochiSelectFrameDefaults.CornerRadius,
+    label: String? = null,
+    content: @Composable () -> Unit,""",
+)
+patch(
+    "MochiSelectFrame.kt",
+    "Modifier.matchParentSize().selectable(",
+    """Modifier.matchParentSize().semantics {
+                if (label != null) contentDescription = label
+            }.selectable(""",
+)
+patch(
+    "MochiButton.kt",
+    "import androidx.compose.ui.Modifier\n",
+    "import androidx.compose.ui.Modifier\nimport androidx.compose.ui.graphics.Shape\n",
+)
+patch(
+    "ButtonCore.kt",
+    "import androidx.compose.ui.graphics.Outline\n",
+    "import androidx.compose.ui.graphics.Outline\n"
+    "import androidx.compose.ui.graphics.Shape\n"
+    "import androidx.compose.ui.graphics.drawOutline\n",
+)
+patch(
+    "ButtonCore.kt",
+    "import androidx.compose.ui.draw.drawBehind\n",
+    "import androidx.compose.ui.draw.drawBehind\nimport androidx.compose.ui.draw.clip\n",
+)
+patch(
+    "MochiButton.kt",
+    """    size: Dp = MochiButtonDefaults.IconSize,
+    behavior: MochiButtonBehavior = MochiButtonDefaults.behavior(),
+    content: @Composable () -> Unit,
+) {
+    val spec = bodyGlassSpec(style, colors, enabled)""",
+    """    size: Dp = MochiButtonDefaults.IconSize,
+    behavior: MochiButtonBehavior = MochiButtonDefaults.behavior(),
+    shape: Shape? = null,
+    content: @Composable () -> Unit,
+) {
+    val spec = if (shape == null) bodyGlassSpec(style, colors, enabled) else null""",
+)
+patch(
+    "MochiButton.kt",
+    "ButtonCore(onClick, enabled, colors, cornerRadius, behavior, modifier.size(size), spec)",
+    "ButtonCore(onClick, enabled, colors, cornerRadius, behavior, modifier.size(size), spec, containerShape = shape)",
+)
+patch(
+    "ButtonCore.kt",
+    """    glassSpec: BodyGlassSpec? = null,
+    slide: ButtonSlideHandle? = null,
+    content: @Composable () -> Unit,
+) {
+    val density = LocalDensity.current
+    val group = LocalMochiButtonGroup.current""",
+    """    glassSpec: BodyGlassSpec? = null,
+    slide: ButtonSlideHandle? = null,
+    containerShape: Shape? = null,
+    content: @Composable () -> Unit,
+) {
+    val density = LocalDensity.current
+    val group = LocalMochiButtonGroup.current.takeIf { containerShape == null }""",
+)
+patch(
+    "ButtonCore.kt",
+    "val glass = LocalBarControlGlass.current.takeIf { group == null }",
+    "val glass = LocalBarControlGlass.current.takeIf { group == null && containerShape == null }",
+)
+patch(
+    "ButtonCore.kt",
+    ".then(if (glass == null) Modifier.pressTransformLayer(visual) else Modifier)",
+    """.then(if (glass == null) Modifier.pressTransformLayer(visual) else Modifier)
+            .then(if (containerShape != null) Modifier.clip(containerShape) else Modifier)""",
+)
+patch(
+    "ButtonCore.kt",
+    """                val p = path.get(rect, r, 1f)
+                if (group == null) {
+                    if (container.alpha > 0f) drawPath(p, container)
+                    if (enabled && colors.pressedContainer.alpha > 0f) {
+                        val k = visual.pressAmount
+                        if (k > 0.01f) drawPath(p, colors.pressedContainer, alpha = k)
+                    }
+                    if (colors.outline.alpha > 0f) drawPath(p, colors.outline, style = outlineStroke)
+                    if (glow.intensity > 0.01f) {
+                        drawGlow(glow, Outline.Generic(p), glow.center, base = container)
+                    }
+                } else {
+                    if (colors.outline.alpha > 0f) drawPath(p, colors.outline, style = outlineStroke)
+                }""",
+    """                val outline = containerShape?.createOutline(size, layoutDirection, this)
+                    ?: Outline.Generic(path.get(rect, r, 1f))
+                if (group == null) {
+                    if (container.alpha > 0f) drawOutline(outline, container)
+                    if (enabled && colors.pressedContainer.alpha > 0f) {
+                        val k = visual.pressAmount
+                        if (k > 0.01f) drawOutline(outline, colors.pressedContainer, alpha = k)
+                    }
+                    if (colors.outline.alpha > 0f) drawOutline(outline, colors.outline, style = outlineStroke)
+                    if (glow.intensity > 0.01f) {
+                        drawGlow(glow, outline, glow.center, base = container)
+                    }
+                } else {
+                    if (colors.outline.alpha > 0f) drawOutline(outline, colors.outline, style = outlineStroke)
+                }""",
+)
+patch(
+    "MochiAvatar.kt",
+    "import androidx.compose.ui.graphics.Color\n",
+    "import androidx.compose.ui.graphics.Color\nimport androidx.compose.ui.graphics.Shape\n",
+)
+patch(
+    "MochiAvatar.kt",
+    """public fun MochiAvatar(modifier: Modifier = Modifier, size: Dp = MochiAvatarDefaults.Size, content: @Composable BoxScope.() -> Unit) {
+    Box(modifier.size(size).clip(CircleShape), contentAlignment = Alignment.Center, content = content)
+}""",
+    """public fun MochiAvatar(
+    modifier: Modifier = Modifier,
+    size: Dp = MochiAvatarDefaults.Size,
+    shape: Shape = CircleShape,
+    content: @Composable BoxScope.() -> Unit,
+) {
+    Box(modifier.size(size).clip(shape), contentAlignment = Alignment.Center, content = content)
+}""",
+)
+patch(
+    "MochiAvatar.kt",
+    """    colors: MochiButtonColors = MochiButtonDefaults.barColors(),
+    content: @Composable BoxScope.() -> Unit,
+) {
+    MochiIconButton(onClick, modifier, enabled, colors = colors, size = size) {
+        MochiAvatar(size = size - inset * 2, content = content)
+    }
+}""",
+    """    colors: MochiButtonColors = MochiButtonDefaults.barColors(),
+    shape: Shape? = null,
+    content: @Composable BoxScope.() -> Unit,
+) {
+    MochiIconButton(onClick, modifier, enabled, colors = colors, size = size, shape = shape) {
+        MochiAvatar(size = size - inset * 2, shape = shape ?: CircleShape, content = content)
+    }
+}""",
+)
+patch(
+    "MochiAvatar.kt",
+    """    frameColor: Color = MochiDefaults.fill(),
+    content: @Composable BoxScope.() -> Unit,
+) {
+    Box(modifier.size(size).background(frameColor, CircleShape), contentAlignment = Alignment.Center) {
+        MochiAvatar(size = size - inset * 2, content = content)
+    }
+}""",
+    """    frameColor: Color = MochiDefaults.fill(),
+    shape: Shape = CircleShape,
+    content: @Composable BoxScope.() -> Unit,
+) {
+    Box(modifier.size(size).clip(shape).background(frameColor), contentAlignment = Alignment.Center) {
+        MochiAvatar(size = size - inset * 2, shape = shape, content = content)
+    }
+}""",
+)
+
 patch(
     "../effect/overscroll/cresto/OffsetOverscrollEffect.kt",
     """            val nextViewport = Size(placeable.width.toFloat(), placeable.height.toFloat())

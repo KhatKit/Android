@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.selection.SelectionContainer
@@ -41,18 +40,23 @@ import heizige.kk.khatkit.app.core.ui.components.ui.SliderValueEditor
 import heizige.kk.khatkit.app.core.ui.components.ui.SliderValueInputDialog
 import heizige.kk.khatkit.app.feature.assistant.components.ui.TagsInput
 import heizige.kk.khatkit.app.core.ui.components.ui.UIAvatar
+import heizige.kk.khatkit.app.core.ui.components.ui.RoleAvatar
 import heizige.kk.khatkit.app.core.ui.components.ui.roleAvatarColor
+import heizige.kk.khatkit.app.core.ui.components.ui.roleAvatarShape
+import heizige.kk.khatkit.app.core.ui.components.ui.roleAvatarShapeLabel
 import heizige.kk.khatkit.app.core.ui.components.ui.sliderValueText
 import heizige.kk.khatkit.app.core.ui.hooks.heroAnimation
 import heizige.kk.khatkit.app.core.util.toFixed
 import heizige.kk.khatkit.app.core.ui.components.theme.ThemeCustomColorSheet
 import heizige.kk.khatkit.app.core.ui.components.theme.parseHexColor
+import heizige.kk.khatkit.app.feature.assistant.components.ui.AvatarShapeSheet
 import kotlinx.collections.immutable.toImmutableList
 import ui.feice.mochi.basic.MochiButtonStyle
 import ui.feice.mochi.basic.MochiIconButton
 import ui.feice.mochi.basic.MochiListTextFieldRow
 import ui.feice.mochi.basic.MochiSwitch
 import ui.feice.mochi.basic.MochiTextField
+import ui.feice.mochi.basic.rememberMochiSheetState
 import ui.feice.mochi.list.MochiListDefaults
 import ui.feice.mochi.list.MochiListPickerRow
 import ui.feice.mochi.list.MochiListRow
@@ -97,7 +101,8 @@ internal fun AssistantBasicContent(
     onUpdate: (Assistant) -> Unit,
     vm: AssistantDetailViewModel,
 ) {
-    // Mochi owns avatar geometry; user-defined avatar colors remain editable.
+    val avatarShapeSheet = rememberMochiSheetState()
+    val avatarName = assistant.name.ifBlank { stringResource(R.string.assistant_page_default_assistant) }
     var showAvatarColorSheet by remember { mutableStateOf(false) }
     val chatModelState = rememberModelListState(
         modelId = assistant.chatModelId,
@@ -122,7 +127,7 @@ internal fun AssistantBasicContent(
             ) {
                 UIAvatar(
                     value = assistant.avatar,
-                    name = assistant.name.ifBlank { stringResource(R.string.assistant_page_default_assistant) },
+                    name = avatarName,
                     onUpdate = { avatar ->
                         onUpdate(
                             assistant.copy(
@@ -166,6 +171,22 @@ internal fun AssistantBasicContent(
 
         item("avatarStyle") {
             MochiListSection {
+                MochiListRow(
+                    title = stringResource(R.string.assistant_basic_page_avatar_shape),
+                    subtitle = stringResource(roleAvatarShapeLabel(assistant.avatarShape)),
+                    chevron = true,
+                    onClick = { avatarShapeSheet.show() },
+                    trailing = {
+                        RoleAvatar(
+                            name = assistant.name,
+                            value = assistant.avatar,
+                            avatarShape = assistant.avatarShape,
+                            avatarColor = assistant.avatarColor,
+                            defaultIconName = providerName,
+                            modifier = Modifier.size(32.dp),
+                        )
+                    },
+                )
                 // 整行打开 Mochi 原生选色面板；确认写回 "#AARRGGBB"，重置清回 null。
                 // 非法旧值不会崩 —— 预览与初值都走 parseHexColor，解析失败时退回角色名派生色。
                 MochiListRow(
@@ -178,8 +199,8 @@ internal fun AssistantBasicContent(
                         Box(
                             modifier = Modifier
                                 .size(24.dp)
-                                .clip(CircleShape)
-                                .background(roleAvatarColor(assistant.name, assistant.avatarColor))
+                                .clip(roleAvatarShape(assistant.avatarShape))
+                                .background(roleAvatarColor(avatarName, assistant.avatarColor))
                         )
                     },
                 )
@@ -583,10 +604,17 @@ internal fun AssistantBasicContent(
         onDismiss = { showOpacityEditor = false },
     )
 
+    AvatarShapeSheet(
+        state = avatarShapeSheet,
+        assistant = assistant,
+        defaultIconName = providerName,
+        onSelect = { onUpdate(assistant.copy(avatarShape = it)) },
+    )
+
     ThemeCustomColorSheet(
         visible = showAvatarColorSheet,
         initialColor = parseHexColor(assistant.avatarColor.orEmpty())
-            ?: roleAvatarColor(assistant.name, null),
+            ?: roleAvatarColor(avatarName, null),
         history = emptyList(),
         onDismiss = { showAvatarColorSheet = false },
         onClear = {

@@ -1,5 +1,6 @@
 package heizige.kk.khatkit.app.core.ui.components.ui
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialShapes
@@ -7,6 +8,7 @@ import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import heizige.kk.khatkit.app.R
 import kotlin.math.abs
 
 /** The same stable palette used by market cards, so a role keeps one visual identity everywhere. */
@@ -35,6 +37,45 @@ val roleAvatarShapeNames = listOf(
     "Slanted", "SoftBoom", "SoftBurst", "Square", "Sunny", "Triangle",
     "VerySunny",
 )
+
+@StringRes
+fun roleAvatarShapeLabel(name: String): Int = when (name) {
+    "Arch" -> R.string.avatar_shape_arch
+    "Arrow" -> R.string.avatar_shape_arrow
+    "Boom" -> R.string.avatar_shape_boom
+    "Bun" -> R.string.avatar_shape_bun
+    "Burst" -> R.string.avatar_shape_burst
+    "ClamShell" -> R.string.avatar_shape_clam_shell
+    "Clover4Leaf" -> R.string.avatar_shape_clover_4
+    "Clover8Leaf" -> R.string.avatar_shape_clover_8
+    "Cookie12Sided" -> R.string.avatar_shape_cookie_12
+    "Cookie4Sided" -> R.string.avatar_shape_cookie_4
+    "Cookie6Sided" -> R.string.avatar_shape_cookie_6
+    "Cookie7Sided" -> R.string.avatar_shape_cookie_7
+    "Cookie9Sided" -> R.string.avatar_shape_cookie_9
+    "Diamond" -> R.string.avatar_shape_diamond
+    "Fan" -> R.string.avatar_shape_fan
+    "Flower" -> R.string.avatar_shape_flower
+    "Gem" -> R.string.avatar_shape_gem
+    "Ghostish" -> R.string.avatar_shape_ghost
+    "Heart" -> R.string.avatar_shape_heart
+    "Oval" -> R.string.avatar_shape_oval
+    "Pentagon" -> R.string.avatar_shape_pentagon
+    "Pill" -> R.string.avatar_shape_pill
+    "PixelCircle" -> R.string.avatar_shape_pixel_circle
+    "PixelTriangle" -> R.string.avatar_shape_pixel_triangle
+    "Puffy" -> R.string.avatar_shape_puffy
+    "PuffyDiamond" -> R.string.avatar_shape_puffy_diamond
+    "SemiCircle" -> R.string.avatar_shape_semi_circle
+    "Slanted" -> R.string.avatar_shape_slanted
+    "SoftBoom" -> R.string.avatar_shape_soft_boom
+    "SoftBurst" -> R.string.avatar_shape_soft_burst
+    "Square" -> R.string.avatar_shape_square
+    "Sunny" -> R.string.avatar_shape_sunny
+    "Triangle" -> R.string.avatar_shape_triangle
+    "VerySunny" -> R.string.avatar_shape_very_sunny
+    else -> R.string.avatar_shape_circle
+}
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable

@@ -38,11 +38,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -73,6 +76,7 @@ import heizige.kk.khatkit.uikit.mochi.KkSkeleton
 import ui.feice.mochi.basic.MochiAvatar
 import ui.feice.mochi.basic.MochiAvatarButton
 import ui.feice.mochi.basic.MochiAvatarDefaults
+import ui.feice.mochi.basic.MochiButtonDefaults
 import ui.feice.mochi.basic.MochiFramedAvatar
 import ui.feice.mochi.theme.MochiTheme
 
@@ -106,7 +110,6 @@ fun TextAvatar(
     }
 }
 
-@Suppress("UNUSED_PARAMETER") // Persisted legacy avatar shapes remain readable; Mochi avatars are circular.
 @Composable
 fun UIAvatar(
     name: String,
@@ -244,45 +247,26 @@ fun UIAvatar(
 
     val editable = onUpdate != null
     val clickable = editable || onClick != null
-    val avatarLabel = name.ifBlank { stringResource(R.string.assistant_page_default_assistant) }
-    val userColor = remember(avatarColor) {
-        avatarColor?.takeIf(String::isNotBlank)?.let { value ->
-            runCatching { Color(android.graphics.Color.parseColor(value)) }.getOrNull()
-        }
-    }
     BoxWithConstraints(
         modifier = modifier.then(Modifier.size(if (clickable) 44.dp else 32.dp)),
         contentAlignment = Alignment.Center,
     ) {
         val diameter = minOf(maxWidth, maxHeight)
-        val imageSize = (diameter - MochiAvatarDefaults.FrameInset * 2).coerceAtLeast(1.dp)
-        val avatarContent: @Composable BoxScope.() -> Unit = {
-            RoleAvatarContent(
-                name = name,
-                value = value,
-                iconName = defaultIconName,
-                size = imageSize,
-                userColor = userColor,
-                imageRequestRevision = imageRequestRevision,
-            )
-        }
-        if (clickable) {
-            MochiAvatarButton(
-                onClick = {
+        RoleAvatar(
+            name = name,
+            value = value,
+            modifier = Modifier.size(diameter),
+            avatarShape = avatarShape,
+            defaultIconName = defaultIconName,
+            avatarColor = avatarColor,
+            imageRequestRevision = imageRequestRevision,
+            onClick = if (clickable) {
+                {
                     onClick?.invoke()
                     if (editable) showEditSheet = true
-                },
-                modifier = Modifier.semantics { contentDescription = avatarLabel },
-                size = diameter,
-                content = avatarContent,
-            )
-        } else {
-            MochiFramedAvatar(
-                modifier = Modifier.semantics { contentDescription = avatarLabel },
-                size = diameter,
-                content = avatarContent,
-            )
-        }
+                }
+            } else null,
+        )
 
         // Show edit icon when editable
         if (editable) {
@@ -380,13 +364,76 @@ fun UIAvatar(
     )
 }
 
+/** Shared renderer for live previews and avatars; editing belongs to [UIAvatar]. */
+@Composable
+fun RoleAvatar(
+    name: String,
+    value: Avatar,
+    modifier: Modifier = Modifier,
+    avatarShape: String = "Circle",
+    defaultIconName: String? = null,
+    avatarColor: String? = null,
+    imageRequestRevision: Int = 0,
+    onClick: (() -> Unit)? = null,
+) {
+    val shape = roleAvatarShape(avatarShape)
+    val avatarLabel = name.ifBlank { stringResource(R.string.assistant_page_default_assistant) }
+    val backgroundColor = remember(avatarLabel, avatarColor) { roleAvatarColor(avatarLabel, avatarColor) }
+    val surface = MochiTheme.colorScheme.surface
+    // Contrast is based on the user's color (including alpha), independently of theme mode.
+    val foregroundColor = if (backgroundColor.compositeOver(surface).luminance() > 0.179f) {
+        Color.Black
+    } else {
+        Color.White
+    }
+    BoxWithConstraints(
+        modifier = modifier.then(Modifier.size(if (onClick != null) 44.dp else 32.dp)),
+        contentAlignment = Alignment.Center,
+    ) {
+        val diameter = minOf(maxWidth, maxHeight)
+        val imageSize = (diameter - MochiAvatarDefaults.FrameInset * 2).coerceAtLeast(1.dp)
+        val avatarContent: @Composable BoxScope.() -> Unit = {
+            RoleAvatarContent(
+                name = avatarLabel,
+                value = value,
+                iconName = defaultIconName,
+                size = imageSize,
+                contentColor = foregroundColor,
+                imageRequestRevision = imageRequestRevision,
+            )
+        }
+        val semantics = Modifier.semantics { contentDescription = avatarLabel }
+        if (onClick != null) {
+            MochiAvatarButton(
+                onClick = onClick,
+                modifier = semantics,
+                size = diameter,
+                shape = shape,
+                colors = MochiButtonDefaults.barColors().copy(
+                    container = backgroundColor,
+                    content = foregroundColor,
+                ),
+                content = avatarContent,
+            )
+        } else {
+            MochiFramedAvatar(
+                modifier = semantics,
+                size = diameter,
+                shape = shape,
+                frameColor = backgroundColor,
+                content = avatarContent,
+            )
+        }
+    }
+}
+
 @Composable
 private fun BoxScope.RoleAvatarContent(
     name: String,
     value: Avatar,
     iconName: String?,
     size: Dp,
-    userColor: Color?,
+    contentColor: Color,
     imageRequestRevision: Int,
 ) {
     when (value) {
@@ -415,13 +462,13 @@ private fun BoxScope.RoleAvatarContent(
                     )
                 }
                 if (imageFailed) {
-                    DefaultRoleAvatar(name, iconName, size, userColor)
+                    DefaultRoleAvatar(name, iconName, size, contentColor)
                 }
             }
         }
         is Avatar.Emoji -> {
             Box(
-                Modifier.matchParentSize().background(userColor ?: MochiTheme.colorScheme.secondaryContainer),
+                Modifier.matchParentSize(),
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
@@ -437,7 +484,7 @@ private fun BoxScope.RoleAvatarContent(
                 )
             }
         }
-        is Avatar.Dummy -> DefaultRoleAvatar(name, iconName, size, userColor)
+        is Avatar.Dummy -> DefaultRoleAvatar(name, iconName, size, contentColor)
     }
 }
 
@@ -446,13 +493,12 @@ private fun BoxScope.DefaultRoleAvatar(
     name: String,
     iconName: String?,
     size: Dp,
-    userColor: Color?,
+    contentColor: Color,
 ) {
     val iconPath = remember(iconName) { iconName?.let(::computeAIIconByName) }
     if (iconPath != null) {
         Box(
-            modifier = Modifier.matchParentSize()
-                .background(userColor ?: MochiTheme.colorScheme.secondaryContainer),
+            modifier = Modifier.matchParentSize(),
             contentAlignment = Alignment.Center,
         ) {
             val context = LocalContext.current
@@ -467,17 +513,16 @@ private fun BoxScope.DefaultRoleAvatar(
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(size * 0.18f),
-                colorFilter = androidx.compose.ui.graphics.ColorFilter.tint(
-                    if (userColor == null) MochiTheme.colorScheme.onSecondaryContainer else Color.White,
-                ),
             )
         }
     } else {
-        MochiAvatar(
-            initials = name.trim().take(1).uppercase().ifBlank { "?" },
-            modifier = Modifier.matchParentSize(),
-            size = size,
-            background = userColor?.let(::SolidColor) ?: MochiAvatarDefaults.Gradient,
+        Text(
+            text = name.trim().take(1).uppercase().ifBlank { "?" },
+            style = MochiTheme.textStyles.body,
+            fontSize = (size.value * 0.4f).sp,
+            fontWeight = FontWeight.SemiBold,
+            color = contentColor,
+            maxLines = 1,
         )
     }
 }
