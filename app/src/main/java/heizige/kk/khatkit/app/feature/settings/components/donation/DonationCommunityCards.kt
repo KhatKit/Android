@@ -7,15 +7,17 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
+import coil3.request.ImageRequest
+import coil3.request.error
 import heizige.kk.khatkit.app.R
 import heizige.kk.khatkit.app.core.util.openUrl
 import heizige.kk.khatkit.app.feature.settings.data.DonationChannels
@@ -40,9 +42,17 @@ internal fun DonationIntroduction(profile: Boolean = false, remote: DonationProf
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
+        val context = LocalContext.current
+        val avatarUrl = remote?.avatarUrl
+        val avatarRequest = remember(context, avatarUrl) {
+            ImageRequest.Builder(context)
+                .data(avatarUrl ?: R.mipmap.ic_launcher)
+                // Coil can inflate adaptive launcher drawables; painterResource cannot.
+                .error(R.mipmap.ic_launcher)
+                .build()
+        }
         AsyncImage(
-            model = remote?.avatarUrl ?: R.mipmap.ic_launcher,
-            error = painterResource(R.mipmap.ic_launcher),
+            model = avatarRequest,
             contentDescription = null,
             modifier = Modifier.size(72.dp).clip(MochiSuperellipse(5f)),
         )
