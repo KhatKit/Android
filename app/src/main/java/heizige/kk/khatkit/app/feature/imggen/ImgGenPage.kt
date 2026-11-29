@@ -41,6 +41,8 @@ import heizige.kk.khatkit.app.core.ui.shell.MochiNavPages
 import heizige.kk.khatkit.app.core.ui.shell.MochiNavPagesState
 import heizige.kk.khatkit.app.core.ui.shell.MochiNavPageReselectHandler
 import heizige.kk.khatkit.app.core.ui.shell.rememberMochiNavPagesState
+import heizige.kk.khatkit.app.core.ui.shell.LocalKkPageContentPadding
+import ui.feice.mochi.navigation.MochiScrollEdgeDefaults
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -162,7 +164,9 @@ fun ImageGenPage(
     }
 
     MochiPageScaffold(
-        // 正文里有固定的搜索栏 / 工具条 / 全屏视图，骨架级的交界渐隐会糊到它们
+        scrollUnderTopBar = true,
+        scrollEdgeProgress = navPages::scrollEdgeProgress,
+        // 底部输入栏保持清晰，顶部的渐进模糊由骨架单独处理。
         edgeFade = false,
        topBar = {
             MochiPageTopBar(
@@ -192,7 +196,7 @@ fun ImageGenPage(
         MochiNavPages(
             state = navPages,
             modifier = modifier
-                .padding(innerPadding)
+                .padding(bottom = innerPadding.calculateBottomPadding())
                 .consumeWindowInsets(innerPadding)
         ) { page ->
             when (page) {
@@ -252,7 +256,9 @@ private fun ImageGenScreen(
     vm: ImgGenViewModel,
 ) {
     val scrollState = rememberScrollState()
-    MochiNavPageReselectHandler { scrollState.animateScrollTo(0) }
+    MochiNavPageReselectHandler(MochiScrollEdgeDefaults.progress(scrollState)) {
+        scrollState.animateScrollTo(0)
+    }
     val prompt by vm.prompt.collectAsStateWithLifecycle()
     val numberOfImages by vm.numberOfImages.collectAsStateWithLifecycle()
     val size by vm.size.collectAsStateWithLifecycle()
@@ -276,7 +282,8 @@ private fun ImageGenScreen(
         verticalArrangement = Arrangement.spacedBy(16.dp),
         modifier = Modifier
             .fillMaxSize()
-            .padding(16.dp)
+            .padding(horizontal = 16.dp)
+            .padding(bottom = 16.dp)
             .imePadding()
     ) {
         Box(
@@ -285,7 +292,8 @@ private fun ImageGenScreen(
                 .fillMaxWidth()
                 .weight(1f)
                 .kkScrollEdgeFade(top = 0.dp)
-                .verticalScroll(scrollState),
+                .verticalScroll(scrollState)
+                .padding(top = LocalKkPageContentPadding.current.calculateTopPadding() + 16.dp),
         ) {
             Row(
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -545,7 +553,6 @@ private fun ImageGalleryScreen(
     isActive: Boolean,
 ) {
     val gridState = rememberLazyGridState()
-    MochiNavPageReselectHandler { gridState.animateScrollToItem(0) }
     val generatedImages = vm.generatedImages.collectAsLazyPagingItems()
     val context = LocalContext.current
     val resources = LocalResources.current
@@ -560,6 +567,11 @@ private fun ImageGalleryScreen(
 
     val pullToRefreshState = rememberPullToRefreshState()
     var selectionMode by remember { mutableStateOf(false) }
+    val topInset = LocalKkPageContentPadding.current.calculateTopPadding()
+    val gridProgress = MochiScrollEdgeDefaults.progress(gridState)
+    MochiNavPageReselectHandler({ if (selectionMode) 0f else gridProgress() }) {
+        gridState.animateScrollToItem(0)
+    }
     var selectedImages by remember { mutableStateOf<Map<Int, GeneratedImage>>(emptyMap()) }
     var showDeleteDialog by remember { mutableStateOf(false) }
     var isDeleting by remember { mutableStateOf(false) }
@@ -634,7 +646,8 @@ private fun ImageGalleryScreen(
         )
     }
 
-    Column(modifier = Modifier.fillMaxSize()) {
+    // 多选工具条固定在顶栏下，普通浏览时图片网格滚进顶栏背后。
+    Column(modifier = Modifier.fillMaxSize().padding(top = if (selectionMode) topInset else 0.dp)) {
         if (selectionMode) {
             Row(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
@@ -687,7 +700,10 @@ private fun ImageGalleryScreen(
                 LazyVerticalGrid(
                     state = gridState,
                     columns = GridCells.Fixed(2),
-                    contentPadding = PaddingValues(16.dp),
+                    contentPadding = PaddingValues(
+                        start = 16.dp, end = 16.dp, bottom = 16.dp,
+                        top = if (selectionMode) 16.dp else topInset + 16.dp,
+                    ),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                     modifier = Modifier.fillMaxSize().kkScrollEdgeFade(top = 0.dp),

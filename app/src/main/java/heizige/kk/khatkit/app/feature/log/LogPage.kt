@@ -54,6 +54,7 @@ import heizige.kk.khatkit.app.core.ui.icons.utility.bugReport
 import heizige.kk.khatkit.app.core.ui.icons.utility.contentCopy
 import heizige.kk.khatkit.app.core.ui.icons.utility.delete
 import heizige.kk.khatkit.app.core.ui.components.ui.mochi.MochiSettingsPageScaffold
+import heizige.kk.khatkit.app.core.util.plus
 import heizige.kk.khatkit.app.core.ui.components.ui.mochi.MochiFormDivider
 import ui.feice.mochi.theme.MochiTheme
 import heizige.kk.khatkit.app.core.ui.components.ui.PrimaryBottomSheet
@@ -88,8 +89,8 @@ fun LogPage() {
                 Logging.setRequestLoggingEnabled(it)
             },
             modifier = Modifier
-                .fillMaxSize()
-                .padding(contentPadding)
+                .fillMaxSize(),
+            contentPadding = contentPadding + PaddingValues(16.dp),
         )
     }
 }
@@ -99,7 +100,8 @@ private fun UnifiedLogList(
     logs: List<LogEntry>,
     requestLoggingEnabled: Boolean,
     onRequestLoggingChange: (Boolean) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    contentPadding: PaddingValues = PaddingValues(16.dp),
 ) {
     var selectedLog by remember { mutableStateOf<LogEntry.RequestLog?>(null) }
     val sortedLogs = remember(logs) { logs.sortedByDescending { it.timestamp } }
@@ -107,7 +109,7 @@ private fun UnifiedLogList(
     LazyColumn(
         modifier = modifier,
         verticalArrangement = Arrangement.spacedBy(8.dp),
-        contentPadding = PaddingValues(16.dp)
+        contentPadding = contentPadding,
     ) {
         item {
             RequestLoggingSwitchCard(

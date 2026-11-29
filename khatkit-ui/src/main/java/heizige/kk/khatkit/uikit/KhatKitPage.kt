@@ -39,6 +39,9 @@ import heizige.kk.khatkit.uikit.mochi.rememberMochiTitleScroll
 import ui.feice.mochi.effect.glass.LocalMochiBackdrop
 import ui.feice.mochi.effect.glass.mochiBackdropSource
 import ui.feice.mochi.effect.glass.rememberMochiBackdrop
+import ui.feice.mochi.effect.mask.mochiScrollEdgeBlur
+import ui.feice.mochi.navigation.MochiScrollEdgeDefaults
+import heizige.kk.khatkit.uikit.mochi.LocalMochiScrollEdgeProgress
 
 data class KhatKitPageAction(val event: String, val label: String, val imageVector: ImageVector)
 internal val LocalKhatKitContentBottomInset = compositionLocalOf { 0.dp }
@@ -48,6 +51,8 @@ internal val LocalKhatKitContentTopInset = compositionLocalOf { 0.dp }
 val LocalKhatKitPageBack = staticCompositionLocalOf<(() -> Unit)?> { null }
 /** Inline page content for card routes that already own the outer title bar. */
 val LocalKhatKitPageInline = staticCompositionLocalOf { false }
+/** The outer route supplies its bar height as scrollable content padding. */
+val LocalKhatKitPageTopInset = compositionLocalOf { 0.dp }
 /** Selected card-page navigation event, supplied by the shared page host. */
 internal val LocalKhatKitPageNavigationSelection = staticCompositionLocalOf<String?> { null }
 
@@ -59,6 +64,8 @@ internal val LocalKhatKitPageNavigationSelection = staticCompositionLocalOf<Stri
  * 用「注册读取器」而不是「直接给值」，是因为进度在外层骨架里读、在 [KhatKitPage] 内部算。
  */
 val LocalKhatKitPageRegisterScrollProgress =
+    staticCompositionLocalOf<((State<Float>) -> Unit)?> { null }
+val LocalKhatKitPageRegisterScrollEdgeProgress =
     staticCompositionLocalOf<((State<Float>) -> Unit)?> { null }
 
 /** Legacy sheet options stay parseable, but all card content occupies a page. */
@@ -81,6 +88,7 @@ fun KhatKitPage(
     lazyListState: LazyListState? = null,
     pagerState: PagerState? = null,
     titleProgress: (() -> Float)? = null,
+    scrollEdgeProgress: (() -> Float)? = null,
     content: @Composable (onDismiss: () -> Unit) -> Unit,
 ) {
     val scroll = remember(scrollKey) { ScrollState(0) }
@@ -97,7 +105,11 @@ fun KhatKitPage(
     var navigationPending by remember(contentKey) { mutableStateOf(false) }
     var barHeight by remember { mutableStateOf(0) }
     var bottomHeight by remember { mutableStateOf(0) }
-    val topInset = if (inline || options.hideTopBar) 0.dp else with(density) { barHeight.toDp() }
+    val topInset = when {
+        inline -> LocalKhatKitPageTopInset.current
+        options.hideTopBar -> 0.dp
+        else -> with(density) { barHeight.toDp() }
+    }
     val bottomInset = with(density) { bottomHeight.toDp() }
     val paged = pagerState != null || selectedNavigationItem != null
     val collapsibleTitle = !inline && !options.hideTopBar && options.largeTopBar && !paged
@@ -122,6 +134,18 @@ fun KhatKitPage(
             }
         }
     }
+    val bodyProgress = if (lazyListState != null) {
+        MochiScrollEdgeDefaults.progress(lazyListState)
+    } else {
+        MochiScrollEdgeDefaults.progress(scroll)
+    }
+    val edgeProgress = scrollEdgeProgress ?: bodyProgress
+    val edgeState = remember(edgeProgress) { derivedStateOf { edgeProgress() } }
+    val registerEdge = LocalKhatKitPageRegisterScrollEdgeProgress.current
+    DisposableEffect(registerEdge, edgeState) {
+        registerEdge?.invoke(edgeState)
+        onDispose { }
+    }
 
     LaunchedEffect(options.loadMoreEvent, lazyListState, scroll, contentKey) {
         val event = options.loadMoreEvent ?: return@LaunchedEffect
@@ -145,12 +169,16 @@ fun KhatKitPage(
     // title-bar buttons use GlassRole.Control, and both must sample the same
     // scrolling content instead of falling back to a black disk.
     val barBackdrop = rememberMochiBackdrop(background = MochiDefaults.groupedBackground())
-    CompositionLocalProvider(LocalMochiBackdrop provides barBackdrop) {
+    CompositionLocalProvider(
+        LocalMochiBackdrop provides barBackdrop,
+        LocalMochiScrollEdgeProgress provides edgeProgress,
+    ) {
         Box(Modifier.fillMaxSize().background(MochiDefaults.groupedBackground())) {
         Column(
             Modifier.fillMaxSize()
                 .then(titleGestures)
                 .mochiBackdropSource(barBackdrop)
+                .then(if (inline || options.hideTopBar) Modifier else Modifier.mochiScrollEdgeBlur(topInset, edgeProgress))
                 .then(if (ownsScroll) Modifier.verticalScroll(scroll).padding(top = topInset, bottom = bottomInset) else Modifier),
         ) {
             // 内联到卡片整页时，把正文的滚动进度报给外层骨架：顶栏小标题只在页内
@@ -229,10 +257,10 @@ fun KhatKitPage(
                 } else {
                     MochiTitleBar(
                         title = title,
-                        modifier = Modifier.onSizeChanged { barHeight = it.height }.background(MochiDefaults.groupedBackground()),
+                        modifier = Modifier.onSizeChanged { barHeight = it.height },
                         background = MochiDefaults.groupedBackground(),
                         titleProgress = barTitleProgress,
-                        backgroundProgress = { 0f },
+                        backgroundProgress = edgeProgress,
                         navigationIcon = { MochiBackButton(onClick = back) },
                         actions = content,
                         backdrop = barBackdrop,

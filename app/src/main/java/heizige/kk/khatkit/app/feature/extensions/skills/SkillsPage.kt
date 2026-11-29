@@ -168,6 +168,7 @@ fun SkillsPage() {
     }
 
     MochiSettingsPageScaffold(
+        scrollUnderTopBar = false,
         // 正文里有固定的搜索栏 / 工具条 / 全屏视图，骨架级的交界渐隐会糊到它们
         edgeFade = false,
         title = stringResource(R.string.skills_page_title),

@@ -55,8 +55,8 @@ fun MochiSettingsPageScaffold(
     /**
      * 允许正文滚过顶栏下方。列表将顶部留白作为 contentPadding 使用。
      */
-    scrollUnderTopBar: Boolean = false,
-    /** 栏下渐进模糊的进度；不传时跟随大标题收起进度。 */
+    scrollUnderTopBar: Boolean = true,
+    /** 栏下渐进模糊的进度；默认读取正文滚动，与标题显隐独立。 */
     scrollEdgeProgress: (() -> Float)? = null,
     /**
      * 盖在顶栏上的内容槽（例如聊天页那种「点搜索，标题位置换成输入框」）。

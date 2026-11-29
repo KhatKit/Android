@@ -97,6 +97,8 @@ fun SearchPage(vm: SearchViewModel = hiltViewModel()) {
     }
 
     MochiSettingsPageScaffold(
+        // 搜索与筛选固定在栏下，结果列表不穿过这块表头。
+        scrollUnderTopBar = false,
         // 正文顶上是固定的搜索栏 + 分段选择器，骨架级的交界渐隐会糊到它们
         edgeFade = false,
         title = stringResource(R.string.search_page_title),

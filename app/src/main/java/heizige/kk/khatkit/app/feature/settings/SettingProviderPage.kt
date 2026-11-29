@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
+import ui.feice.mochi.navigation.MochiScrollEdgeDefaults
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.TopAppBarDefaults
@@ -94,6 +95,7 @@ fun SettingProviderPage(vm: SettingViewModel = hiltViewModel()) {
 
     MochiSettingsPageScaffold(
         title = stringResource(R.string.setting_provider_page_title),
+        scrollEdgeProgress = MochiScrollEdgeDefaults.progress(listState),
         scrollBehavior = scrollBehavior,
         actions = {
             AddButton(enabled = !settings.init) { added ->

@@ -71,6 +71,7 @@ fun TerminalPluginPage() {
 
     KhatKitTheme(colorMode = ColorMode.DARK) {
         MochiSettingsPageScaffold(
+            scrollUnderTopBar = false,
             title = TerminalPluginInfo.DISPLAY_NAME,
             actions = {
                 MochiBarIconButton(

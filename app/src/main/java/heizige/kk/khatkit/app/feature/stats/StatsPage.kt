@@ -105,11 +105,12 @@ internal fun StatsPage(vm: StatsViewModel = hiltViewModel()) {
     MochiSettingsPageScaffold(
         title = stringResource(R.string.stats_page_title),
         navigationIcon = { BackButton() },
-    ) {
+    ) { innerPadding ->
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(
                 start = 16.dp, end = 16.dp,
+                top = innerPadding.calculateTopPadding(),
                 bottom = MochiTabScaffoldDefaults.contentBottomPadding(),
             ),
             verticalArrangement = Arrangement.spacedBy(MochiListDefaults.SectionSpacing),

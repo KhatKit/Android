@@ -40,6 +40,8 @@ import heizige.kk.khatkit.ui.UiRequest
 import heizige.kk.khatkit.ui.UiSheetOptions
 import heizige.kk.khatkit.uikit.CardRunResult
 import heizige.kk.khatkit.uikit.LocalKhatKitPageInline
+import heizige.kk.khatkit.uikit.LocalKhatKitPageTopInset
+import heizige.kk.khatkit.uikit.LocalKhatKitPageRegisterScrollEdgeProgress
 import heizige.kk.khatkit.uikit.LocalKhatKitPageRegisterScrollProgress
 import heizige.kk.khatkit.uikit.UiIconVectors
 import heizige.kk.khatkit.uikit.mochi.KkProgressIndicator
@@ -190,6 +192,7 @@ internal fun CardWidgetPage(name: String, title: String) {
         null -> ""
     }.ifBlank { title.ifBlank { name } }
     val screenRequest = owned as? UiRequest.Screen
+    var cardEdgeProgress by remember { mutableStateOf<State<Float>?>(null) }
     MochiSettingsPageScaffold(
         title = requestTitle,
         largeTitle = requestOptions.largeTopBar,
@@ -197,6 +200,7 @@ internal fun CardWidgetPage(name: String, title: String) {
         titleProgress = {
             cardTitleProgress?.value ?: 0f
         },
+        scrollEdgeProgress = { cardEdgeProgress?.value ?: 0f },
         actions = {
             requestOptions.topActions.forEach { action ->
                 val icon = UiIconVectors.vector(action.icon ?: "more_vert")
@@ -216,7 +220,7 @@ internal fun CardWidgetPage(name: String, title: String) {
             }
         },
     ) { padding ->
-        Box(Modifier.fillMaxSize().padding(padding)) {
+        Box(Modifier.fillMaxSize()) {
             MochiBlurCrossfade(
                 targetState = when {
                     body != null -> PageBody.Content
@@ -229,6 +233,10 @@ internal fun CardWidgetPage(name: String, title: String) {
                     PageBody.Content -> if (body != null) {
                         CompositionLocalProvider(
                             LocalKhatKitPageInline provides true,
+                            LocalKhatKitPageTopInset provides padding.calculateTopPadding(),
+                            LocalKhatKitPageRegisterScrollEdgeProgress provides { reader ->
+                                cardEdgeProgress = reader
+                            },
                             LocalKhatKitPageRegisterScrollProgress provides { reader ->
                                 cardTitleProgress = reader
                             },
@@ -237,7 +245,7 @@ internal fun CardWidgetPage(name: String, title: String) {
                         }
                     }
                     PageBody.Failed -> Column(
-                        Modifier.fillMaxSize().padding(32.dp),
+                        Modifier.fillMaxSize().padding(padding).padding(32.dp),
                         verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterVertically),
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
@@ -253,7 +261,7 @@ internal fun CardWidgetPage(name: String, title: String) {
                             textAlign = TextAlign.Center,
                         )
                     }
-                    PageBody.Loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    PageBody.Loading -> Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
                         KkLoadingSkeleton(Modifier.padding(16.dp), rows = 5)
                     }
                 }

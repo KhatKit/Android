@@ -39,11 +39,12 @@ fun SettingPermissionsPage() {
         title = stringResource(R.string.setting_page_permissions),
         navigationIcon = { BackButton() },
         largeTitle = false,
-    ) {
+    ) { innerPadding ->
         LazyColumn(
             Modifier.fillMaxSize(),
             contentPadding = PaddingValues(
                 start = 16.dp, end = 16.dp,
+                top = innerPadding.calculateTopPadding(),
                 bottom = MochiTabScaffoldDefaults.contentBottomPadding(),
             ),
             verticalArrangement = Arrangement.spacedBy(MochiListDefaults.SectionSpacing),

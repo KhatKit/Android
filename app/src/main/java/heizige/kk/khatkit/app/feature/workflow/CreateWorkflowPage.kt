@@ -44,6 +44,7 @@ import heizige.kk.khatkit.app.feature.workflow.helper.toVisualWorkflow
 import heizige.kk.khatkit.app.feature.workflow.data.encode
 import kotlinx.coroutines.launch
 import heizige.kk.khatkit.app.core.ui.components.ui.mochi.MochiSettingsPageScaffold
+import heizige.kk.khatkit.app.core.util.plus
 import heizige.kk.khatkit.app.core.ui.context.LocalNavController
 import heizige.kk.khatkit.uikit.mochi.Toast
 import heizige.kk.khatkit.app.feature.workflow.data.WorkflowDefinition
@@ -120,9 +121,8 @@ fun CreateWorkflowPage(workflowId: String? = null) {
     ) { innerPadding ->
         LazyColumn(
             modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding),
-            contentPadding = PaddingValues(12.dp),
+                .fillMaxSize(),
+            contentPadding = innerPadding + PaddingValues(12.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             item {

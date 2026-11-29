@@ -37,6 +37,7 @@ import ui.feice.mochi.effect.overscroll.MochiScrollDefaults
 import ui.feice.mochi.effect.overscroll.rememberMochiOverscrollEffect
 import ui.feice.mochi.navigation.MochiPeerTransition
 import ui.feice.mochi.navigation.MochiPeerTransitionSpec
+import ui.feice.mochi.navigation.MochiScrollEdgeDefaults
 import ui.feice.mochi.theme.MochiDefaults
 import ui.feice.mochi.theme.MochiTheme
 
@@ -232,6 +233,11 @@ internal fun PagedNodeTreePage(
         contentKey = activePage.root,
         lazyListState = lists.getValue(activeId).takeIf { activePage.root.lazyScreenRoot() },
         titleProgress = titleProgress,
+        scrollEdgeProgress = if (activePage.root.lazyScreenRoot()) {
+            MochiScrollEdgeDefaults.progress(lists.getValue(activeId))
+        } else {
+            MochiScrollEdgeDefaults.progress(scrolls.getValue(activeId))
+        },
     ) {
         MochiPeerTransition(
             targetState = activeId,

@@ -102,6 +102,8 @@ fun WebViewPage(url: String, contentId: String) {
     }
 
     MochiPageScaffold(
+        // 原生 WebView 保留独立视口，不录进 Compose 的模糊图层。
+        scrollUnderTopBar = false,
         // 正文里有固定的搜索栏 / 工具条 / 全屏视图，骨架级的交界渐隐会糊到它们
         edgeFade = false,
        topBar = {

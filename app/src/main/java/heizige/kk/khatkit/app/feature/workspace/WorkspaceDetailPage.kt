@@ -35,6 +35,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import heizige.kk.khatkit.app.core.ui.shell.MochiNavPages
 import heizige.kk.khatkit.app.core.ui.shell.MochiNavPageReselectHandler
 import heizige.kk.khatkit.app.core.ui.shell.rememberMochiNavPagesState
+import ui.feice.mochi.navigation.MochiScrollEdgeDefaults
 import androidx.compose.foundation.shape.RoundedCornerShape
 import heizige.kk.khatkit.app.core.ui.components.ui.AppDialog
 import androidx.compose.material3.ButtonDefaults
@@ -104,6 +105,7 @@ import heizige.kk.khatkit.app.core.ui.icons.utility.terminal
 import heizige.kk.khatkit.app.core.ui.icons.navigation.undo
 import heizige.kk.khatkit.app.core.ui.icons.files.uploadFile
 import heizige.kk.khatkit.app.core.ui.shell.MochiSettingsPageScaffold
+import heizige.kk.khatkit.app.core.ui.shell.LocalKkPageContentPadding
 import heizige.kk.khatkit.app.core.ui.shell.MochiNavBottomBar
 import heizige.kk.khatkit.app.core.ui.shell.MochiNavTab
 import ui.feice.mochi.theme.MochiTheme
@@ -180,6 +182,7 @@ fun WorkspaceDetailPage(id: String) {
 
     MochiSettingsPageScaffold(
         title = state.workspace?.name ?: stringResource(R.string.workspace_detail_title),
+        scrollEdgeProgress = navPages::scrollEdgeProgress,
         actions = {
             if (navPages.currentPage == 1) {
                 MochiIconButton(onClick = { filePicker.launch(arrayOf("*/*")) }) {
@@ -385,7 +388,9 @@ private fun WorkspaceBasicPage(
     onShellCompatibilityModeChange: (Boolean) -> Unit,
 ) {
     val listState = rememberLazyListState()
-    MochiNavPageReselectHandler { listState.animateScrollToItem(0) }
+    MochiNavPageReselectHandler(MochiScrollEdgeDefaults.progress(listState)) {
+        listState.animateScrollToItem(0)
+    }
     val shellStatus = workspace?.shellStatus
     val installing = installProgress != null || shellStatus == WorkspaceShellStatus.INSTALLING.name
     val rootfsReady = shellStatus == WorkspaceShellStatus.READY.name
@@ -398,7 +403,11 @@ private fun WorkspaceBasicPage(
     LazyColumn(
         state = listState,
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(16.dp) + PaddingValues(bottom = MochiTabScaffoldDefaults.contentBottomPadding()),
+        contentPadding = PaddingValues(
+            start = 16.dp, end = 16.dp,
+            top = LocalKkPageContentPadding.current.calculateTopPadding() + 16.dp,
+            bottom = 16.dp + MochiTabScaffoldDefaults.contentBottomPadding(),
+        ),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         item(key = "workspace-info") {
@@ -638,7 +647,9 @@ private fun WorkspaceFilesPage(
     onShare: (WorkspaceFileEntry) -> Unit,
 ) {
     val listState = rememberLazyListState()
-    MochiNavPageReselectHandler { listState.animateScrollToItem(0) }
+    MochiNavPageReselectHandler(MochiScrollEdgeDefaults.progress(listState)) {
+        listState.animateScrollToItem(0)
+    }
     var selecting by remember(state.area, state.path) { mutableStateOf(false) }
     var selectedPaths by remember(state.area, state.path) { mutableStateOf(emptySet<String>()) }
     val files = state.entries.filterNot { it.isDirectory }
@@ -665,7 +676,11 @@ private fun WorkspaceFilesPage(
     LazyColumn(
         state = listState,
         modifier = Modifier.fillMaxSize(),
-        contentPadding = contentPadding + PaddingValues(16.dp),
+        contentPadding = contentPadding + PaddingValues(
+            start = 16.dp, end = 16.dp,
+            top = LocalKkPageContentPadding.current.calculateTopPadding() + 16.dp,
+            bottom = 16.dp,
+        ),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         item {

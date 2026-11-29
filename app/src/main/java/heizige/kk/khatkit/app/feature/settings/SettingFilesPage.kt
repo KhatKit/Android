@@ -157,6 +157,8 @@ fun SettingFilesPage() {
         }
 
     MochiSettingsPageScaffold(
+        // 文件夹切换行固定，文件网格位于它下面。
+        scrollUnderTopBar = false,
         // 正文里有固定的搜索栏 / 工具条 / 全屏视图，骨架级的交界渐隐会糊到它们
         edgeFade = false,
         title = stringResource(R.string.setting_files_page_title),

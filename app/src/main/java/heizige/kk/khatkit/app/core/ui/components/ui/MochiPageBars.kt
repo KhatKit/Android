@@ -14,7 +14,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import heizige.kk.khatkit.app.core.ui.theme.CustomColors
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -35,6 +34,7 @@ import ui.feice.mochi.basic.MochiButtonDefaults
 import heizige.kk.khatkit.app.core.ui.shell.LocalKkBarBackdrop
 import heizige.kk.khatkit.uikit.mochi.KkBarIconScope
 import heizige.kk.khatkit.uikit.mochi.MochiPageTitleBar
+import heizige.kk.khatkit.uikit.mochi.LocalMochiScrollEdgeProgress
 import ui.feice.mochi.effect.glass.MochiBackdrop
 import ui.feice.mochi.navigation.MochiTitleBar
 import ui.feice.mochi.navigation.MochiTitleBarDefaults
@@ -123,14 +123,15 @@ fun MochiPageLargeTopBar(
     val state = scrollBehavior?.state
     val background = CustomColors.pageContainerColor
     val collapsed = { state?.collapsedFraction ?: 0f }
-    Column(modifier = modifier.fillMaxWidth().background(background)) {
+    val backgroundProgress = LocalMochiScrollEdgeProgress.current
+    Column(modifier = modifier.fillMaxWidth()) {
         MochiTitleBar(
             title = title,
             navigationIcon = { KkBarIconScope { navigationIcon() } },
             actions = { KkBarIconScope { actions() } },
             background = background,
             titleProgress = { smoothstep(0.5f, 1f, collapsed()) * alpha },
-            backgroundProgress = { 0f },
+            backgroundProgress = backgroundProgress,
             backdrop = effectiveBackdrop,
         )
         Column(
@@ -228,27 +229,28 @@ fun MochiPageTopBar(
         // 富标题（图标 + 文字等）：MochiTitleBar 只收字符串，这里沿用它的度量自己摆
         Box(
             modifier = modifier
-                .fillMaxWidth()
-                .background(background)
-                .statusBarsPadding()
-                .height(MochiTitleBarDefaults.Height)
-                .padding(horizontal = MochiButtonDefaults.BarHorizontalPadding),
+                .fillMaxWidth(),
         ) {
-            Row(Modifier.align(Alignment.CenterStart), verticalAlignment = Alignment.CenterVertically) { navigationIcon() }
-            Box(Modifier.align(Alignment.Center).padding(horizontal = 64.dp)) {
+            MochiTitleBar(
+                title = "",
+                navigationIcon = { KkBarIconScope { navigationIcon() } },
+                actions = { KkBarIconScope { actions() } },
+                background = background,
+                backgroundProgress = LocalMochiScrollEdgeProgress.current,
+                backdrop = effectiveBackdrop,
+            )
+            Box(
+                Modifier.fillMaxWidth().statusBarsPadding().height(MochiTitleBarDefaults.Height)
+                    .padding(horizontal = 64.dp),
+                contentAlignment = Alignment.Center,
+            ) {
                 ProvideTextStyle(MochiTheme.textStyles.navTitle) { titleContent() }
             }
-            Row(
-                Modifier.align(Alignment.CenterEnd),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                content = actions,
-            )
         }
     } else {
         MochiPageTitleBar(
             title = title,
-            modifier = modifier.background(background),
+            modifier = modifier,
             subtitle = subtitle,
             navigationIcon = { KkBarIconScope { navigationIcon() } },
             actions = { KkBarIconScope { actions() } },

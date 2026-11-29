@@ -31,6 +31,8 @@ fun MochiTabPageScaffold(
     pageContent: @Composable (Modifier) -> Unit,
 ) {
     MochiSettingsPageScaffold(
+        // 标签行固定在顶栏下方，页内滚动不会经过顶栏。
+        scrollUnderTopBar = false,
         title = title,
         modifier = modifier,
         navigationIcon = navigationIcon,

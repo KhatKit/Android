@@ -45,6 +45,9 @@ import ui.feice.mochi.effect.overscroll.MochiScrollDefaults
 import ui.feice.mochi.effect.overscroll.mochiContainedScroll
 import ui.feice.mochi.effect.overscroll.rememberMochiOverscrollEffect
 import ui.feice.mochi.effect.glass.MochiBackdrop
+import ui.feice.mochi.effect.mask.mochiScrollEdgeBlur
+import ui.feice.mochi.navigation.MochiScrollEdgeDefaults
+import androidx.compose.foundation.lazy.grid.LazyGridState
 import ui.feice.mochi.effect.glass.mochiBackdropSource
 import ui.feice.mochi.icons.MochiIonicon
 import androidx.compose.runtime.Composable
@@ -87,9 +90,9 @@ internal fun MediaPickerGrid(
     backdrop: MochiBackdrop? = null,
     /** 网格顶部留白（= 栏高 + 状态栏）；内容可以从它下面滚进栏里。 */
     topContentPadding: Dp = Dp.Unspecified,
+    gridState: LazyGridState = rememberLazyGridState(),
 ) {
     val scope = rememberCoroutineScope()
-    val gridState = rememberLazyGridState()
     val hapticFeedback = LocalHapticFeedback.current
 
     // 只在「换相册 / 数据真的变了」时回顶。直接拿 mappedMedia 当 key 会在每次
@@ -173,7 +176,7 @@ internal fun MediaPickerGrid(
             gridState.firstVisibleItemIndex > 0 || gridState.firstVisibleItemScrollOffset > 0
         }.distinctUntilChanged().collect(onScrolled)
     }
-    // 标题栏底色与滚动内容的渐进模糊共用 Mochi 的进度曲线。
+    val edgeProgress = MochiScrollEdgeDefaults.progress(gridState)
 
     // Mochi 下拉刷新：跟页面同一套 overscroll / 指示器。
     val overscroll = rememberMochiOverscrollEffect()
@@ -188,7 +191,8 @@ internal fun MediaPickerGrid(
                 } else {
                     Modifier
                 },
-            ),
+            )
+            .mochiScrollEdgeBlur(if (topContentPadding == Dp.Unspecified) 0.dp else topContentPadding, edgeProgress),
     ) {
     LazyVerticalGrid(
         state = gridState,

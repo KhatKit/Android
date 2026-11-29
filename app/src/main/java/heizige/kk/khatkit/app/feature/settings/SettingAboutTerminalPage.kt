@@ -78,6 +78,7 @@ fun AboutTerminalPage() {
     var replay by remember { mutableIntStateOf(0) }
 
     MochiSettingsPageScaffold(
+        scrollUnderTopBar = false,
         title = stringResource(R.string.setting_terminal_title),
         actions = {
             MochiIconButton(

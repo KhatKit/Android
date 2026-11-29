@@ -21,6 +21,7 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -63,6 +64,7 @@ import heizige.kk.khatkit.mediapicker.ui.components.MediaPickerGridWithOverlays
 import ui.feice.mochi.basic.MochiBarIconButton
 import ui.feice.mochi.basic.MochiButton
 import ui.feice.mochi.navigation.MochiTitleBar
+import ui.feice.mochi.navigation.MochiScrollEdgeDefaults
 
 /**
  * 全屏媒体选择器。
@@ -174,19 +176,21 @@ internal fun MediaPickerRootContent(
     // Dialog 是独立窗口：只把「网格」录成玻璃取样源（栏与按钮在录制层外面，
     // 否则它们会取样到包含自己的那层，RenderThread 递归建节点直接栈溢出崩溃）。
     val contentBackdrop = rememberMochiBackdrop(background = MaterialTheme.colorScheme.background)
+    val gridState = rememberLazyGridState()
+    val edgeProgress = MochiScrollEdgeDefaults.progress(gridState)
     Scaffold(
         modifier = modifier,
         topBar = {
             val hasAlbums = albumsState.albums.size > 1
             val isRefreshing = mediaState.isLoading && mediaState.media.isNotEmpty()
-            Column(modifier = Modifier.fillMaxWidth().background(MochiTheme.colorScheme.background)) {
+            Column(modifier = Modifier.fillMaxWidth()) {
                 MochiTitleBar(
                     title = title ?: stringResource(
                         if (allowMultiple) R.string.media_picker_pick_multiple
                         else R.string.media_picker_pick_single
                     ),
                     titleProgress = { 1f },
-                    backgroundProgress = { 0f },
+                    backgroundProgress = edgeProgress,
                     background = MochiTheme.colorScheme.background,
                     backdrop = contentBackdrop,
                     navigationIcon = {
@@ -249,6 +253,7 @@ internal fun MediaPickerRootContent(
                     onScrolled = { chipsCollapsed = it },
                     backdrop = contentBackdrop,
                     topContentPadding = contentPadding.calculateTopPadding(),
+                    gridState = gridState,
                     onRefresh = { pickerState.init(allowedMedia) },
                 )
             } else {

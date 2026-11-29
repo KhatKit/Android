@@ -8,6 +8,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.runtime.SideEffect
 import ui.feice.mochi.navigation.MochiTitleBarDefaults
+import ui.feice.mochi.navigation.MochiScrollEdgeDefaults
 import ui.feice.mochi.basic.MochiBarIconButton
 import ui.feice.mochi.basic.MochiButtonDefaults
 import heizige.kk.khatkit.uikit.mochi.KkSkeleton as MochiSkeleton
@@ -600,6 +601,13 @@ internal fun ChatScaffold(
                 } else 0.dp
             },
             scrollUnderTopBar = true,
+            scrollEdgeProgress = MochiScrollEdgeDefaults.progress(
+                when {
+                    previewMode -> previewListState
+                    showWelcome -> welcomeListState
+                    else -> chatListState
+                },
+            ),
             topBar = {
                     TopBar(
                         settings = setting,
@@ -979,13 +987,12 @@ private fun TopBar(
     val roleModelName = topBarModel?.displayName.orEmpty()
 
     // 自定义助手背景透到顶栏。
-    val roleHasCustomBackground = role.background != null
     val cs = MochiTheme.colorScheme
     // 栏按钮配色照 Mochi 实例（demo 的聊天页/目录页）：白胶囊（浅色）/ 深胶囊（深色）+ 深色图标。
     // 按设置里的按钮样式：玻璃或实心，见 uikit 的 kkBarButtonColors。
     val barColors = kkBarButtonColors()
 
-    Box(Modifier.fillMaxWidth().background(if (roleHasCustomBackground) Color.Transparent else CustomColors.pageContainerColor)) {
+    Box(Modifier.fillMaxWidth()) {
         // 标题区的点击（切换角色）与搜索框，放在 MochiTitleBar **下面**画：
         // 栏里的按钮（搜索 / 角色面板）在上面先吃触摸，标题区没有 pointerInput，
         // 点标题才会落到这一层。以前这层画在栏上面，左右各让 64dp 仍压住搜索按钮左半边，
@@ -1044,7 +1051,7 @@ private fun TopBar(
             } else {
                 roleModelName.takeIf { it.isNotBlank() && !settings.init }
             },
-            background = Color.Transparent,
+            background = CustomColors.pageContainerColor,
             // 搜索展开时标题模糊退场，让位给搜索框
             titleProgress = { 1f - searchProgress.value },
             collapsible = true,

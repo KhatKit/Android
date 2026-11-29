@@ -90,6 +90,7 @@ import ui.feice.mochi.list.MochiListDefaults
 import ui.feice.mochi.list.MochiListRow
 import ui.feice.mochi.list.MochiListSection
 import heizige.kk.khatkit.uikit.mochi.MochiPageTitleBar
+import ui.feice.mochi.navigation.MochiScrollEdgeDefaults
 import ui.feice.mochi.shape.MochiRoundedRectangle
 import ui.feice.mochi.theme.MochiDefaults
 import ui.feice.mochi.theme.MochiTheme
@@ -153,6 +154,8 @@ fun ExploreCardDetailPage(name: String) {
     val listState = rememberLazyListState()
 
     MochiPageScaffold(
+        scrollUnderTopBar = true,
+        scrollEdgeProgress = MochiScrollEdgeDefaults.progress(listState),
         topBar = {
             MochiPageTitleBar(
                 title = name,

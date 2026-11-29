@@ -10,6 +10,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -30,8 +33,11 @@ class MochiNavPagesState internal constructor(
     private val scope: CoroutineScope,
 ) {
     val currentPage: Int get() = tabs.selectedIndex.coerceIn(pages.indices)
-    internal val slots = mutableMapOf<Int, NavPageReselectSlot>()
+    internal val slots = mutableStateMapOf<Int, NavPageReselectSlot>()
     private var reselectJob: Job? = null
+
+    /** Retained pages keep independent scroll positions; only the selected page drives the bar. */
+    fun scrollEdgeProgress(): Float = slots[currentPage]?.scrollEdgeProgress?.invoke() ?: 0f
 
     fun select(page: Int) {
         if (page !in pages) return
@@ -92,25 +98,32 @@ fun MochiNavPages(
 internal class NavPageReselectSlot {
     var owner: Any? = null
     var action: (suspend () -> Unit)? = null
+    var scrollEdgeProgress: (() -> Float)? by mutableStateOf(null)
 }
 
 private val LocalNavPageReselectSlot = staticCompositionLocalOf<NavPageReselectSlot?> { null }
 
-/** Register only the root scroller; nested editors and sheets cannot replace its callback. */
+/** Register the root scroller's position and reselect action, excluding nested editors and sheets. */
 @Composable
-fun MochiNavPageReselectHandler(onReselect: suspend () -> Unit) {
+fun MochiNavPageReselectHandler(
+    scrollEdgeProgress: (() -> Float)? = null,
+    onReselect: suspend () -> Unit,
+) {
     val slot = LocalNavPageReselectSlot.current ?: return
     val current by rememberUpdatedState(onReselect)
+    val currentProgress by rememberUpdatedState(scrollEdgeProgress)
     val token = remember { Any() }
     DisposableEffect(slot, token) {
         if (slot.owner == null) {
             slot.owner = token
             slot.action = { current() }
+            slot.scrollEdgeProgress = { currentProgress?.invoke() ?: 0f }
         }
         onDispose {
             if (slot.owner === token) {
                 slot.owner = null
                 slot.action = null
+                slot.scrollEdgeProgress = null
             }
         }
     }

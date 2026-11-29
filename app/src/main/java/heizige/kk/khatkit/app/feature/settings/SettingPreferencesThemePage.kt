@@ -69,6 +69,7 @@ import heizige.kk.khatkit.app.core.ui.theme.PageMetrics
 import heizige.kk.khatkit.app.core.ui.components.ui.mochi.MochiSettingsPageScaffold
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
+import ui.feice.mochi.navigation.MochiScrollEdgeDefaults
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.PaddingValues
 import heizige.kk.khatkit.uikit.mochi.Md3OutlinedTextFieldWithSlots
@@ -136,6 +137,7 @@ fun SettingPreferencesThemePage(vm: SettingViewModel = hiltViewModel()) {
     MochiSettingsPageScaffold(
         title = stringResource(R.string.setting_page_preferences_theme),
         scrollUnderTopBar = true,
+        scrollEdgeProgress = MochiScrollEdgeDefaults.progress(scroll),
     ) { innerPadding ->
         LazyColumn(
             state = scroll,

@@ -125,6 +125,7 @@ import heizige.kk.khatkit.app.core.ui.theme.listCardStyle
 import heizige.kk.khatkit.app.core.ui.theme.extendColors
 import heizige.kk.khatkit.app.core.util.UiState
 import heizige.kk.khatkit.app.core.util.plus
+import heizige.kk.khatkit.app.core.ui.shell.LocalKkPageContentPadding
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import heizige.kk.khatkit.app.core.di.rememberAppEntryPoint
 import sh.calvin.reorderable.ReorderableItem
@@ -200,7 +201,7 @@ internal fun ModelList(
             // 底部留出浮动底栏 + FAB 的高度，最后一项能滚到它们上面
             contentPadding = PaddingValues(
                 start = 16.dp,
-                top = 64.dp,
+                top = LocalKkPageContentPadding.current.calculateTopPadding() + 64.dp,
                 end = 16.dp,
                 bottom = MochiTabScaffoldDefaults.contentBottomPadding() + MochiFabDefaults.stackHeight(smallCount = 1),
             ),
@@ -282,7 +283,7 @@ internal fun ModelList(
         Row(
             modifier = Modifier
                 .align(Alignment.TopEnd)
-                .padding(top = 8.dp, end = 16.dp),
+                .padding(top = LocalKkPageContentPadding.current.calculateTopPadding() + 8.dp, end = 16.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {

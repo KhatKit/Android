@@ -47,6 +47,7 @@ import heizige.kk.khatkit.app.core.ui.icons.ai.neurology
 import ui.feice.mochi.list.MochiListRow
 import ui.feice.mochi.list.MochiListSection
 import ui.feice.mochi.list.MochiListSliderRow
+import ui.feice.mochi.navigation.MochiScrollEdgeDefaults
 
 @Composable
 fun SettingModelPage(vm: SettingViewModel = hiltViewModel()) {
@@ -56,6 +57,7 @@ fun SettingModelPage(vm: SettingViewModel = hiltViewModel()) {
     val promptList = rememberLazyListState()
     MochiSettingsPageScaffold(
         title = stringResource(R.string.setting_model_page_title),
+        scrollEdgeProgress = navPages::scrollEdgeProgress,
         rail = {
             MochiNavBottomBar(listOf(
                 MochiNavTab(neurology, stringResource(R.string.setting_model_page_tab_model), navPages.currentPage == 0) {
@@ -71,7 +73,9 @@ fun SettingModelPage(vm: SettingViewModel = hiltViewModel()) {
             when (page) {
                 0 -> ModelSettingsPage(settings, vm, padding, modelList)
                 1 -> {
-                    MochiNavPageReselectHandler { promptList.animateScrollToItem(0) }
+                    MochiNavPageReselectHandler(MochiScrollEdgeDefaults.progress(promptList)) {
+                        promptList.animateScrollToItem(0)
+                    }
                     PromptSettingsPage(settings, vm, padding, promptList)
                 }
             }
@@ -81,7 +85,9 @@ fun SettingModelPage(vm: SettingViewModel = hiltViewModel()) {
 
 @Composable
 private fun ModelSettingsPage(settings: Settings, vm: SettingViewModel, contentPadding: PaddingValues, listState: LazyListState) {
-    MochiNavPageReselectHandler { listState.animateScrollToItem(0) }
+    MochiNavPageReselectHandler(MochiScrollEdgeDefaults.progress(listState)) {
+        listState.animateScrollToItem(0)
+    }
     LazyColumn(
         state = listState,
         modifier = Modifier.fillMaxSize(),

@@ -153,6 +153,7 @@ import ui.feice.mochi.list.MochiListSection
 import ui.feice.mochi.icons.MochiIonicon
 import ui.feice.mochi.list.MochiListLeadingStyle
 import heizige.kk.khatkit.uikit.mochi.MochiPageTitleBar
+import ui.feice.mochi.navigation.MochiScrollEdgeDefaults
 import kotlin.math.abs
 import ui.feice.mochi.basic.MochiButton
 import ui.feice.mochi.basic.MochiIconButton
@@ -1098,6 +1099,7 @@ fun ExploreMarketPage() {
             // 这才是 Mochi 示例顶栏的「背景模糊」。缺了它骨架走 Column 分支，栏是固定表头，
             // 正文永远滚不到栏下，栏下自然没有模糊。
             scrollUnderTopBar = true,
+            scrollEdgeProgress = MochiScrollEdgeDefaults.progress(marketListState),
         ) { innerPadding ->
             Box(Modifier.fillMaxSize()) {
                 marketList(
@@ -1305,6 +1307,8 @@ fun ExploreCardsPage(initialQuery: String = "") {
 
     Box(modifier = Modifier.fillMaxSize()) {
     MochiPageScaffold(
+        scrollUnderTopBar = true,
+        scrollEdgeProgress = MochiScrollEdgeDefaults.progress(listState),
         topBar = {
             MarketTopBar(
                 title = stringResource(R.string.explore_market_cards_page_title),

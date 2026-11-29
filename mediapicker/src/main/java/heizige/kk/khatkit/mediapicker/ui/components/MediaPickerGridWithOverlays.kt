@@ -5,6 +5,9 @@
 
 package heizige.kk.khatkit.mediapicker.ui.components
 
+import androidx.compose.foundation.lazy.grid.LazyGridState
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+
 import androidx.activity.compose.PredictiveBackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
@@ -98,6 +101,7 @@ internal fun MediaPickerGridWithOverlays(
     backdrop: ui.feice.mochi.effect.glass.MochiBackdrop? = null,
     /** 网格顶部的留白（= 栏高 + 状态栏），让内容能从栏底下面滚过去。 */
     topContentPadding: androidx.compose.ui.unit.Dp = androidx.compose.ui.unit.Dp.Unspecified,
+    gridState: LazyGridState = rememberLazyGridState(),
 ) {
     var searchKeyword by rememberSaveable(isSearching) { mutableStateOf("") }
 
@@ -132,6 +136,7 @@ internal fun MediaPickerGridWithOverlays(
                 onRefresh = onRefresh,
                 backdrop = backdrop,
                 topContentPadding = topContentPadding,
+                gridState = gridState,
             )
 
             // ── 首次加载 / 搜索重算时的遮罩

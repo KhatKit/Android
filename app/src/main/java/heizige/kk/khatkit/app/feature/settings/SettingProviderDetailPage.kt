@@ -25,6 +25,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import heizige.kk.khatkit.app.core.ui.shell.MochiNavPages
 import heizige.kk.khatkit.app.core.ui.shell.MochiNavPageReselectHandler
 import heizige.kk.khatkit.app.core.ui.shell.rememberMochiNavPagesState
+import ui.feice.mochi.navigation.MochiScrollEdgeDefaults
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -119,6 +120,8 @@ import heizige.kk.khatkit.uikit.mochi.SegmentedItem
 import heizige.kk.khatkit.uikit.mochi.KkSingleChoiceSegmentedRow
 import heizige.kk.khatkit.app.feature.settings.provider.ModelList
 import heizige.kk.khatkit.app.core.ui.shell.MochiPageScaffold
+import heizige.kk.khatkit.app.core.ui.shell.LocalKkPageContentPadding
+import heizige.kk.khatkit.app.core.ui.shell.LocalKkBarBackdrop
 import heizige.kk.khatkit.app.core.ui.shell.MochiNavBottomBar
 import heizige.kk.khatkit.app.core.ui.shell.MochiNavTab
 import heizige.kk.khatkit.app.feature.settings.components.ProviderSectionGap
@@ -166,6 +169,8 @@ fun SettingProviderDetailPage(id: Uuid, vm: SettingViewModel = hiltViewModel()) 
     val settingProviderPageSaveSuccess = stringResource(R.string.setting_provider_page_save_success)
 
     MochiPageScaffold(
+        scrollUnderTopBar = true,
+        scrollEdgeProgress = navPages::scrollEdgeProgress,
         edgeFade = false,
         containerColor = CustomColors.pageContainerColor,
         topBar = {
@@ -174,6 +179,7 @@ fun SettingProviderDetailPage(id: Uuid, vm: SettingViewModel = hiltViewModel()) 
                     BackButton()
                 },
                 background = CustomColors.pageContainerColor,
+                backdrop = LocalKkBarBackdrop.current,
                 title = provider.name,
                 expandedTitleLeading = { AutoAIIcon(provider.name, modifier = Modifier.size(22.dp)) },
                 actions = {
@@ -267,13 +273,15 @@ private fun SettingProviderAdvancedPage(
 @Composable
 private fun ProviderPageColumn(content: @Composable ColumnScope.() -> Unit) {
     val scrollState = rememberScrollState()
-    MochiNavPageReselectHandler { scrollState.animateScrollTo(0) }
+    MochiNavPageReselectHandler(MochiScrollEdgeDefaults.progress(scrollState)) {
+        scrollState.animateScrollTo(0)
+    }
     Column(
         modifier = Modifier
             .fillMaxSize()
             .imePadding()
             .verticalScroll(scrollState)
-            .padding(start = 16.dp, top = 16.dp, end = 16.dp)
+            .padding(start = 16.dp, top = LocalKkPageContentPadding.current.calculateTopPadding() + 16.dp, end = 16.dp)
             .padding(bottom = MochiTabScaffoldDefaults.contentBottomPadding()),
         verticalArrangement = Arrangement.spacedBy(ProviderSectionGap),
         content = content,
@@ -438,7 +446,9 @@ internal fun SettingProviderModelPage(
     onEdit: (ProviderSetting) -> Unit
 ) {
     val listState = rememberLazyListState()
-    MochiNavPageReselectHandler { listState.animateScrollToItem(0) }
+    MochiNavPageReselectHandler(MochiScrollEdgeDefaults.progress(listState)) {
+        listState.animateScrollToItem(0)
+    }
     ModelList(
         providerSetting = provider,
         lazyListState = listState,

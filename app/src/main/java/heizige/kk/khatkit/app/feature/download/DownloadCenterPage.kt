@@ -66,6 +66,7 @@ import ui.feice.mochi.basic.MochiButtonDefaults
 import ui.feice.mochi.basic.MochiEmptyState
 import ui.feice.mochi.basic.MochiProgressRing
 import ui.feice.mochi.navigation.MochiTitleBarDefaults
+import ui.feice.mochi.navigation.MochiScrollEdgeDefaults
 import ui.feice.mochi.effect.content.MochiMorphIcon
 import ui.feice.mochi.effect.content.mochiBlurReveal
 import ui.feice.mochi.icons.MochiIonicon
@@ -131,6 +132,7 @@ fun DownloadCenterPage(vm: DownloadCenterViewModel = hiltViewModel()) {
 
     MochiSettingsPageScaffold(
         title = stringResource(R.string.download_center_title),
+        scrollEdgeProgress = MochiScrollEdgeDefaults.progress(listState),
         // 搜索时标题让位给输入框；平时标题常显、底色跟滚动淡入。
         titleProgress = { 1f - searchProgress.value },
         actions = {

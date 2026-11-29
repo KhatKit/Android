@@ -17,6 +17,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import heizige.kk.khatkit.app.core.ui.shell.MochiNavPages
 import heizige.kk.khatkit.app.core.ui.shell.MochiNavPageReselectHandler
 import heizige.kk.khatkit.app.core.ui.shell.rememberMochiNavPagesState
+import ui.feice.mochi.navigation.MochiScrollEdgeDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.TopAppBarDefaults
@@ -42,6 +43,7 @@ import heizige.kk.khatkit.app.core.ui.components.ui.AutoAIIcon
 import heizige.kk.khatkit.app.core.ui.components.ui.PrimaryBottomSheet // 项目内转发，按风格分流：Miuix 走 MochiPrimaryBottomSheet
 import heizige.kk.khatkit.app.core.ui.components.ui.kkScrollEdgeFade
 import heizige.kk.khatkit.app.core.ui.components.ui.mochi.MochiSettingsPageScaffold
+import heizige.kk.khatkit.app.core.ui.shell.LocalKkPageContentPadding
 import heizige.kk.khatkit.app.core.ui.context.LocalTTSState
 import heizige.kk.khatkit.app.core.ui.icons.utility.add
 import heizige.kk.khatkit.app.core.ui.icons.utility.delete
@@ -90,6 +92,7 @@ fun SettingSpeechPage(vm: SettingViewModel = hiltViewModel()) {
         // 两页各自处理列表边缘，骨架不再对整个转场重复渐隐。
         edgeFade = false,
         title = stringResource(R.string.speech_page_title),
+        scrollEdgeProgress = navPages::scrollEdgeProgress,
         scrollBehavior = scrollBehavior,
         actions = {
             if (selectedPage == 0) {
@@ -377,14 +380,16 @@ private fun SpeechProviderListColumn(
     modifier: Modifier = Modifier,
     content: LazyListScope.() -> Unit,
 ) {
-    MochiNavPageReselectHandler { lazyListState.animateScrollToItem(0) }
+    MochiNavPageReselectHandler(MochiScrollEdgeDefaults.progress(lazyListState)) {
+        lazyListState.animateScrollToItem(0)
+    }
     LazyColumn(
         modifier = modifier
             .fillMaxSize()
             .imePadding(),
         contentPadding = PaddingValues(
             start = 16.dp,
-            top = 16.dp,
+            top = LocalKkPageContentPadding.current.calculateTopPadding() + 16.dp,
             end = 16.dp,
             bottom = MochiTabScaffoldDefaults.contentBottomPadding(),
         ),

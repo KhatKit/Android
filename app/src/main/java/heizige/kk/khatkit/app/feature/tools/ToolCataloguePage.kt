@@ -109,6 +109,7 @@ import ui.feice.mochi.list.MochiListStatusChip
 import ui.feice.mochi.list.mochiListSection
 import ui.feice.mochi.list.rows
 import heizige.kk.khatkit.uikit.mochi.MochiPageTitleBar
+import ui.feice.mochi.navigation.MochiScrollEdgeDefaults
 import ui.feice.mochi.navigation.mochiNavSource
 import ui.feice.mochi.theme.MochiDefaults
 import ui.feice.mochi.theme.MochiTheme
@@ -194,6 +195,8 @@ internal fun ToolCataloguePage() {
     MochiPageScaffold(
         containerColor = MochiDefaults.groupedBackground(),
         scrollUnderTopBar = true,
+        scrollEdgeProgress = if (grid) MochiScrollEdgeDefaults.progress(gridState)
+            else MochiScrollEdgeDefaults.progress(listState),
         topBar = {
             MochiPageTitleBar(
                 title = stringResource(R.string.tools_title),

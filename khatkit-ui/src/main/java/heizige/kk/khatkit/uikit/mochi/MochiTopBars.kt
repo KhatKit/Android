@@ -1,6 +1,5 @@
 package heizige.kk.khatkit.uikit.mochi
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -38,7 +37,7 @@ import ui.feice.mochi.theme.MochiTheme
 
 private val BarHeight = 56.dp
 
-/** Shared title for app pages, with a fixed bar background and no scroll-edge fade. */
+/** Shared title; its scroll-edge material follows the body supplied by the page host. */
 @Composable
 fun MochiPageTitleBar(
     title: String,
@@ -53,19 +52,20 @@ fun MochiPageTitleBar(
     backdrop: MochiBackdrop? = null,
     expandedTitleLeading: (@Composable () -> Unit)? = null,
     expandedTitleModifier: Modifier = Modifier,
+    backgroundProgress: () -> Float = LocalMochiScrollEdgeProgress.current,
 ) {
     val scroll = LocalMochiTitleScroll.current.takeIf { collapsible }
     if (scroll == null || title.isBlank()) {
         MochiTitleBar(
             title = title,
-            modifier = modifier.background(background),
+            modifier = modifier,
             subtitle = subtitle,
             navigationIcon = navigationIcon,
             actions = actions,
             background = background,
             barHeight = barHeight,
             titleProgress = titleProgress ?: { 1f },
-            backgroundProgress = { 0f },
+            backgroundProgress = backgroundProgress,
             backdrop = backdrop,
         )
     } else {
@@ -86,6 +86,7 @@ fun MochiPageTitleBar(
             onExpandedTitleHeightChanged = scroll::updateHeight,
             expandedTitleLeading = expandedTitleLeading,
             expandedTitleModifier = expandedTitleModifier,
+            backgroundProgress = backgroundProgress,
         )
     }
 }
@@ -115,13 +116,13 @@ fun MochiLargeTitleTopBar(
     barHeight: androidx.compose.ui.unit.Dp = MochiTitleBarDefaults.Height,
     expandedTitleLeading: (@Composable () -> Unit)? = null,
     expandedTitleModifier: Modifier = Modifier,
+    backgroundProgress: () -> Float = LocalMochiScrollEdgeProgress.current,
 ) {
     val collapsed = titleProgress().coerceIn(0f, 1f)
     val visibility = titleVisibility().coerceIn(0f, 1f)
     val expanded = (1f - collapsed) * visibility
     Column(
-        // 不在这里铺不透明底色：栏底色由 backgroundProgress 随大标题收起淡入，
-        // 否则栏把下面内容盖死，「顶栏样式」的渐进模糊永远看不见
+        // 栏底色与正文渐进模糊共用 backgroundProgress，避免用不透明底色盖住取样。
         modifier = modifier.fillMaxWidth(),
     ) {
         MochiTitleBar(
@@ -132,7 +133,7 @@ fun MochiLargeTitleTopBar(
             background = background,
             barHeight = barHeight,
             titleProgress = { collapsed * visibility },
-            backgroundProgress = { collapsed },
+            backgroundProgress = backgroundProgress,
             backdrop = backdrop,
         )
         Column(

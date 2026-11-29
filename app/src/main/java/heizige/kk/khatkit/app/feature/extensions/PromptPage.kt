@@ -107,6 +107,7 @@ import heizige.kk.khatkit.app.core.ui.icons.social.iosShare
 import heizige.kk.khatkit.app.core.ui.icons.utility.menuBook
 import heizige.kk.khatkit.app.core.ui.icons.files.uploadFile
 import heizige.kk.khatkit.app.core.ui.shell.MochiSettingsPageScaffold
+import heizige.kk.khatkit.app.core.ui.shell.LocalKkPageContentPadding
 import heizige.kk.khatkit.app.feature.extensions.components.ui.MochiSwitchFormRow
 import heizige.kk.khatkit.app.core.ui.shell.MochiNavBottomBar
 import heizige.kk.khatkit.app.core.ui.shell.MochiNavTab
@@ -116,6 +117,7 @@ import heizige.kk.khatkit.app.core.ui.components.ui.MochiFabColumn
 import heizige.kk.khatkit.app.core.ui.components.ui.MochiFabDefaults
 import heizige.kk.khatkit.app.core.ui.components.ui.MochiSmallFab
 import ui.feice.mochi.navigation.MochiTabScaffoldDefaults
+import ui.feice.mochi.navigation.MochiScrollEdgeDefaults
 import heizige.kk.khatkit.uikit.mochi.MochiIconButtonVariant
 import ui.feice.mochi.theme.MochiTheme
 import ui.feice.mochi.theme.MochiDefaults
@@ -130,6 +132,7 @@ fun PromptPage(vm: PromptViewModel = hiltViewModel()) {
         // 正文里有固定的搜索栏 / 工具条 / 全屏视图，骨架级的交界渐隐会糊到它们
         edgeFade = false,
         title = stringResource(R.string.prompt_page_title),
+        scrollEdgeProgress = navPages::scrollEdgeProgress,
         scrollBehavior = scrollBehavior,
         rail = {
             MochiNavBottomBar(
@@ -177,7 +180,9 @@ private fun ModeInjectionTab(
     onUpdate: (List<PromptInjection.ModeInjection>) -> Unit
 ) {
     val lazyListState = rememberLazyListState()
-    MochiNavPageReselectHandler { lazyListState.animateScrollToItem(0) }
+    MochiNavPageReselectHandler(MochiScrollEdgeDefaults.progress(lazyListState)) {
+        lazyListState.animateScrollToItem(0)
+    }
 
     val currentModeInjections by rememberUpdatedState(modeInjections)
     val reorderableState = rememberReorderableLazyListState(lazyListState) { from, to ->
@@ -218,7 +223,7 @@ private fun ModeInjectionTab(
             // 底部留出浮动底栏 + 右下角 FAB 的高度
             contentPadding = PaddingValues(
                 start = 16.dp,
-                top = 16.dp,
+                top = LocalKkPageContentPadding.current.calculateTopPadding() + 16.dp,
                 end = 16.dp,
                 bottom = MochiTabScaffoldDefaults.contentBottomPadding() + MochiFabDefaults.stackHeight(smallCount = 1),
             ),
@@ -553,7 +558,9 @@ private fun LorebookTab(
     onUpdate: (List<Lorebook>) -> Unit
 ) {
     val lazyListState = rememberLazyListState()
-    MochiNavPageReselectHandler { lazyListState.animateScrollToItem(0) }
+    MochiNavPageReselectHandler(MochiScrollEdgeDefaults.progress(lazyListState)) {
+        lazyListState.animateScrollToItem(0)
+    }
 
     val currentLorebooks by rememberUpdatedState(lorebooks)
     val reorderableState = rememberReorderableLazyListState(lazyListState) { from, to ->
@@ -594,7 +601,7 @@ private fun LorebookTab(
             // 底部留出浮动底栏 + 右下角 FAB 的高度
             contentPadding = PaddingValues(
                 start = 16.dp,
-                top = 16.dp,
+                top = LocalKkPageContentPadding.current.calculateTopPadding() + 16.dp,
                 end = 16.dp,
                 bottom = MochiTabScaffoldDefaults.contentBottomPadding() + MochiFabDefaults.stackHeight(smallCount = 1),
             ),

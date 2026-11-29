@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
+import ui.feice.mochi.navigation.MochiScrollEdgeDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -70,6 +71,7 @@ fun HistoryPage(vm: HistoryViewModel = hiltViewModel()) {
     Box {
         MochiSettingsPageScaffold(
             title = stringResource(R.string.history_page_title),
+            scrollEdgeProgress = MochiScrollEdgeDefaults.progress(listState),
             // 正文没有大标题（列表直接从分组卡片开始），栏标题常显；
             // 栏底色仍然跟滚动走：滚动时淡入，停下时透明。
             titleProgress = { 1f },

@@ -135,6 +135,8 @@ fun AssistantPage(vm: AssistantViewModel = hiltViewModel()) {
     }
 
     MochiPageScaffold(
+        // 搜索框固定在栏下，列表只在搜索框下面滚动。
+        scrollUnderTopBar = false,
         // 正文里有固定的搜索栏 / 工具条 / 全屏视图，骨架级的交界渐隐会糊到它们
         edgeFade = false,
         topBar = {

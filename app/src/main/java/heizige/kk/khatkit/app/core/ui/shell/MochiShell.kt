@@ -67,9 +67,11 @@ import ui.feice.mochi.navigation.MochiSidebarItem
 import androidx.compose.material3.TopAppBarScrollBehavior
 import heizige.kk.khatkit.app.core.ui.components.nav.BackButton
 import heizige.kk.khatkit.uikit.mochi.LocalMochiTitleScroll
+import heizige.kk.khatkit.uikit.mochi.LocalMochiScrollEdgeProgress
 import heizige.kk.khatkit.uikit.mochi.MochiPageTitleBar
 import heizige.kk.khatkit.uikit.mochi.mochiTitleScroll
 import heizige.kk.khatkit.uikit.mochi.rememberMochiTitleScroll
+import ui.feice.mochi.navigation.MochiScrollEdgeDefaults
 
 /**
  * P3a 外壳层：把原来走 Kedge 的「页面骨架 + 底部导航栏」换成 Mochi 实现。
@@ -224,6 +226,8 @@ fun MochiNavBottomBar(
  * 不要再让每个页面各自 remember 一份。
  */
 internal val LocalKkBarBackdrop = staticCompositionLocalOf<MochiBackdrop?> { null }
+/** Insets for retained tab pages whose scroll container is implemented in a child component. */
+internal val LocalKkPageContentPadding = staticCompositionLocalOf { PaddingValues.Zero }
 
 /**
  * Compact Mochi settings page shell used by extension/workspace pages.
@@ -244,6 +248,8 @@ fun MochiSettingsPageScaffold(
     @Suppress("UNUSED_PARAMETER") largeTitle: Boolean = true,
     @Suppress("UNUSED_PARAMETER") scrollBehavior: TopAppBarScrollBehavior? = null,
     edgeFade: Boolean = true,
+    scrollUnderTopBar: Boolean = true,
+    scrollEdgeProgress: (() -> Float)? = null,
     content: @Composable (PaddingValues) -> Unit,
 ) {
     MochiPageScaffold(
@@ -264,6 +270,8 @@ fun MochiSettingsPageScaffold(
         floatingActionButtonPosition = floatingActionButtonPosition,
         containerColor = MochiDefaults.groupedBackground(),
         edgeFade = edgeFade,
+        scrollUnderTopBar = scrollUnderTopBar,
+        scrollEdgeProgress = scrollEdgeProgress,
     ) { innerPadding -> content(innerPadding) }
 }
 
@@ -354,16 +362,27 @@ fun MochiPageScaffold(
     edgeFade: Boolean = true,
     /** Opt in only if the scroll container consumes top padding as contentPadding, not outer padding. */
     scrollUnderTopBar: Boolean = false,
-    /** 栏下渐进模糊的进度（0 = 不模糊，1 = 最强）；不传时跟随大标题收起进度。 */
+    /** 栏下渐进模糊的进度；默认跟随正文实际消费的滚动距离，与标题显隐无关。 */
     scrollEdgeProgress: (() -> Float)? = null,
     /** Other floating surfaces on this page can sample the body even with solid bar buttons. */
     captureBodyBackdrop: Boolean = false,
     content: @Composable (PaddingValues) -> Unit,
 ) {
     if (title != null) {
+        val bodyScroll = rememberScrollState()
         MochiPageScaffold(
             modifier = modifier,
             containerColor = containerColor,
+            barBackdropColor = barBackdropColor,
+            bottomBar = bottomBar,
+            rail = rail,
+            snackbarHost = snackbarHost,
+            floatingActionButton = floatingActionButton,
+            floatingActionButtonPosition = floatingActionButtonPosition,
+            edgeFade = edgeFade,
+            scrollUnderTopBar = true,
+            scrollEdgeProgress = scrollEdgeProgress ?: MochiScrollEdgeDefaults.progress(bodyScroll),
+            captureBodyBackdrop = captureBodyBackdrop,
             topBar = {
                 MochiPageTitleBar(
                     title = title,
@@ -375,9 +394,10 @@ fun MochiPageScaffold(
                     collapsible = largeTitle,
                 )
             },
-        ) {
+        ) { innerPadding ->
             Column(
-                Modifier.fillMaxSize().verticalScroll(rememberScrollState())
+                Modifier.fillMaxSize().verticalScroll(bodyScroll)
+                    .padding(innerPadding)
                     .padding(horizontal = 16.dp)
                     .padding(bottom = MochiTabScaffoldDefaults.contentBottomPadding()),
                 verticalArrangement = Arrangement.spacedBy(ui.feice.mochi.list.MochiListDefaults.SectionSpacing),
@@ -393,13 +413,24 @@ fun MochiPageScaffold(
         rememberMochiBarBackdrop(background = barBackdropColor)
     }
     val titleScroll = rememberMochiTitleScroll()
-    // 栏下渐进模糊的进度：页面没传就跟着大标题收起走
-    val edgeProgress: () -> Float = scrollEdgeProgress ?: { titleScroll.progress }
+    val edgeExtent = with(LocalDensity.current) { MochiScrollEdgeDefaults.Extent.toPx() }
+    val edgeProgress: () -> Float = if (scrollUnderTopBar) {
+        scrollEdgeProgress ?: { titleScroll.scrollEdgeProgress(edgeExtent) }
+    } else {
+        { 0f }
+    }
     val pageTopBar: @Composable () -> Unit = {
-        CompositionLocalProvider(LocalMochiTitleScroll provides titleScroll, content = topBar)
+        CompositionLocalProvider(
+            LocalMochiTitleScroll provides titleScroll,
+            LocalMochiScrollEdgeProgress provides edgeProgress,
+            content = topBar,
+        )
     }
     val pageContent: @Composable (PaddingValues) -> Unit = { padding ->
-        CompositionLocalProvider(LocalMochiTitleScroll provides titleScroll) { content(padding) }
+        CompositionLocalProvider(
+            LocalMochiTitleScroll provides titleScroll,
+            LocalKkPageContentPadding provides padding,
+        ) { content(padding) }
     }
     val titleGestures = Modifier.mochiTitleScroll(titleScroll)
     // 栏量出来高度为 0 = 这一页没有那条栏，那一边就没有交界、不遮
