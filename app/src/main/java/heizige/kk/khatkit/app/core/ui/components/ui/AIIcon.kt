@@ -4,6 +4,7 @@ import heizige.kk.khatkit.uikit.mochi.KkActivityIndicator
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.LocalContentColor
@@ -14,20 +15,25 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.takeOrElse
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
 import heizige.kk.khatkit.app.R
 import heizige.kk.khatkit.app.core.ui.theme.LocalDarkMode
 import heizige.kk.khatkit.app.core.util.computeAIIconByName
+import ui.feice.mochi.basic.MochiAvatar
+import ui.feice.mochi.basic.MochiAvatarDefaults
 import ui.feice.mochi.basic.MochiFramedAvatar
 
 @Composable
 private fun AIIcon(
-    path: String,
+    path: String?,
     name: String,
     modifier: Modifier = Modifier,
     loading: Boolean = false,
@@ -47,24 +53,38 @@ private fun AIIcon(
     }
     val context = LocalContext.current
     val model = remember(path, context) {
-        ImageRequest.Builder(context)
-            .data("file:///android_asset/icons/$path")
-            .build()
+        path?.let {
+            ImageRequest.Builder(context)
+                .data("file:///android_asset/icons/$it")
+                .build()
+        }
     }
     BoxWithConstraints(
         modifier = modifier.size(24.dp),
         contentAlignment = Alignment.Center,
     ) {
-        MochiFramedAvatar(size = minOf(maxWidth, maxHeight)) {
-            AsyncImage(
-                model = model,
-                contentDescription = name,
-                colorFilter = ColorFilter.tint(contentColor),
-                modifier = Modifier
-                    .matchParentSize()
-                    .background(background)
-                    .padding(3.dp),
-            )
+        val diameter = minOf(maxWidth, maxHeight)
+        // Brand images and initials share the same frame, background and circular clip.
+        MochiFramedAvatar(size = diameter, frameColor = background) {
+            if (model == null) {
+                MochiAvatar(
+                    initials = name.trim().take(1).uppercase().ifBlank { "?" },
+                    modifier = Modifier.fillMaxSize().semantics { contentDescription = name },
+                    size = diameter - MochiAvatarDefaults.FrameInset * 2,
+                    background = SolidColor(background),
+                    contentColor = contentColor,
+                )
+            } else {
+                AsyncImage(
+                    model = model,
+                    contentDescription = name,
+                    colorFilter = ColorFilter.tint(contentColor),
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(background)
+                        .padding(3.dp),
+                )
+            }
         }
         if (loading) {
             KkActivityIndicator(Modifier.align(Alignment.BottomEnd), size = 12.dp)
@@ -78,20 +98,11 @@ fun AutoAIIcon(
     modifier: Modifier = Modifier,
     loading: Boolean = false,
     /**
-     * 底色，语义同 [AIIcon]：缺省主题 `secondaryContainer`；匹配不到图标时退回字母头像
-     * （[TextAvatar]，底色同样回退 `secondaryContainer`）。
+     * 底色，语义同 [AIIcon]：缺省主题 `secondaryContainer`；匹配不到图标时在同一个圆形框内显示首字。
      */
     color: Color = Color.Unspecified,
 ) {
-    val path = remember(name) { computeAIIconByName(name) } ?: run {
-        TextAvatar(
-            text = name,
-            modifier = modifier,
-            loading = loading,
-            color = color.takeOrElse { MaterialTheme.colorScheme.secondaryContainer },
-        )
-        return
-    }
+    val path = remember(name) { computeAIIconByName(name) }
     AIIcon(
         path = path,
         name = name,
