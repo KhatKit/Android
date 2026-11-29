@@ -1,5 +1,6 @@
 package heizige.kk.khatkit.app.feature.assistant.detail
 
+import android.content.Context
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -9,13 +10,10 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.text.input.rememberTextFieldState
-import androidx.compose.material3.Icon
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -45,6 +43,7 @@ import heizige.kk.khatkit.ai.ui.UIMessage
 import heizige.kk.khatkit.ai.ui.UIMessagePart
 import heizige.kk.khatkit.app.R
 import heizige.kk.khatkit.app.core.data.ai.transformers.DefaultPlaceholderProvider
+import heizige.kk.khatkit.app.core.data.ai.transformers.TemplateTransformer
 import heizige.kk.khatkit.app.core.data.ai.transformers.TransformerContext
 import heizige.kk.khatkit.app.core.data.datastore.Settings
 import heizige.kk.khatkit.app.core.data.model.Assistant
@@ -53,18 +52,15 @@ import heizige.kk.khatkit.app.core.data.model.AssistantRegex
 import heizige.kk.khatkit.app.core.data.model.toMessageNode
 import heizige.kk.khatkit.app.core.di.rememberAppEntryPoint
 import heizige.kk.khatkit.app.core.ui.components.message.ChatMessage
-import heizige.kk.khatkit.app.feature.assistant.components.ui.TextArea
-import heizige.kk.khatkit.app.core.ui.components.ui.mochi.MochiSettingsPageScaffold
-import heizige.kk.khatkit.app.core.ui.icons.utility.dragHandle
-import heizige.kk.khatkit.app.core.ui.icons.utility.sync
+import heizige.kk.khatkit.app.core.ui.context.LocalNavController
 import heizige.kk.khatkit.app.core.ui.theme.ChatFontProvider
 import heizige.kk.khatkit.app.core.ui.theme.JetbrainsMono
-import heizige.kk.khatkit.app.core.ui.theme.PageMetrics
 import heizige.kk.khatkit.app.core.util.UiState
 import heizige.kk.khatkit.app.core.util.insertAtCursor
 import heizige.kk.khatkit.app.core.util.onError
 import heizige.kk.khatkit.app.core.util.onSuccess
-import heizige.kk.khatkit.app.core.util.plus
+import heizige.kk.khatkit.app.feature.assistant.components.ui.TextArea
+import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.toImmutableList
 import sh.calvin.reorderable.ReorderableColumn
 import ui.feice.mochi.basic.MochiChip
@@ -83,6 +79,9 @@ import ui.feice.mochi.list.MochiListSection
 import ui.feice.mochi.list.MochiListSectionHeader
 import ui.feice.mochi.list.mochiListDivider
 import ui.feice.mochi.list.mochiListSection
+import ui.feice.mochi.icons.MochiIonicon
+import ui.feice.mochi.navigation.MochiBackButton
+import ui.feice.mochi.navigation.MochiLazyCompactTitleScaffold
 import ui.feice.mochi.theme.MochiTheme
 import kotlin.uuid.Uuid
 
@@ -100,52 +99,47 @@ fun AssistantPromptPage(id: String) {
     val vm: AssistantDetailViewModel = hiltViewModel<AssistantDetailViewModel, AssistantDetailViewModel.Factory>(creationCallback = { it.create(id) })
     val assistant by vm.assistant.collectAsStateWithLifecycle()
     val settings by vm.settings.collectAsStateWithLifecycle()
-    val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
-
-    MochiSettingsPageScaffold(
-        title = stringResource(R.string.assistant_page_tab_prompt),
-        scrollBehavior = scrollBehavior,
-    ) { innerPadding ->
-        AssistantPromptContent(
-            // 必须把 MochiSettingsPageScaffold 给的 innerPadding 透传下去。
-            innerPadding = innerPadding,
-            assistant = assistant,
-            settings = settings,
-            onUpdate = { vm.update(it) },
-        )
-    }
-}
-
-@Composable
-private fun AssistantPromptContent(
-    innerPadding: PaddingValues,
-    assistant: Assistant,
-    settings: Settings,
-    onUpdate: (Assistant) -> Unit
-) {
+    val navController = LocalNavController.current
     val context = LocalContext.current
     val templateTransformer = rememberAppEntryPoint().templateTransformer()
-
-    // mochiListSection 的小标题 / 说明在非 Composable 的 LazyListScope 里用，先取出来
     val presetMessagesHeader = stringResource(R.string.assistant_page_preset_messages)
     val presetMessagesFooter = stringResource(R.string.assistant_page_preset_messages_desc)
     val roleOptions = remember { PresetRoles.map { it.toString() }.toImmutableList() }
 
     CompositionLocalProvider(LocalMochiListItemSpacing provides SectionSpacing) {
-        LazyColumn(
-            modifier = Modifier
-                .fillMaxSize()
-                .imePadding(),
-            contentPadding = innerPadding + PaddingValues(
-                start = 16.dp,
-                top = PageMetrics.TopContentPadding,
-                end = 16.dp,
-                bottom = 8.dp + PageMetrics.BottomContentPadding,
-            ),
-            verticalArrangement = Arrangement.spacedBy(SectionSpacing),
+        MochiLazyCompactTitleScaffold(
+            title = stringResource(R.string.assistant_page_tab_prompt),
+            contentSpacing = SectionSpacing,
+            navigationIcon = {
+                MochiBackButton(onClick = { navController.popBackStack() })
+            },
         ) {
-            // 系统提示词：标题头由 TextArea 自己画（同排还有全屏/导入按钮），下面一段是可插入的变量
-            item("systemPrompt") {
+            AssistantPromptItems(
+                assistant = assistant,
+                settings = settings,
+                context = context,
+                templateTransformer = templateTransformer,
+                presetMessagesHeader = presetMessagesHeader,
+                presetMessagesFooter = presetMessagesFooter,
+                roleOptions = roleOptions,
+                onUpdate = { vm.update(it) },
+            )
+        }
+    }
+}
+
+private fun LazyListScope.AssistantPromptItems(
+    assistant: Assistant,
+    settings: Settings,
+    context: Context,
+    templateTransformer: TemplateTransformer,
+    presetMessagesHeader: String,
+    presetMessagesFooter: String,
+    roleOptions: ImmutableList<String>,
+    onUpdate: (Assistant) -> Unit,
+) {
+    // 系统提示词、模板、预设消息与正则规则分别使用 Mochi 分组；长列表由 Mochi scaffold 懒加载。
+    item("systemPrompt") {
                 val systemPromptValue = rememberTextFieldState(
                     initialText = assistant.systemPrompt,
                 )
@@ -194,9 +188,9 @@ private fun AssistantPromptContent(
                         }
                     }
                 }
-            }
+    }
 
-            item("conversationOverrides") {
+    item("conversationOverrides") {
                 MochiListSection {
                     MochiListRow(
                         title = stringResource(R.string.assistant_page_allow_conversation_system_prompt),
@@ -237,9 +231,9 @@ private fun AssistantPromptContent(
                         },
                     )
                 }
-            }
+    }
 
-            item("messageTemplate") {
+    item("messageTemplate") {
                 val missingMessage = "{{ message }}" !in assistant.messageTemplate
                 val footer = stringResource(R.string.assistant_page_message_template_desc) + "\n" +
                     stringResource(R.string.assistant_page_template_variables_label) + " " +
@@ -288,18 +282,13 @@ private fun AssistantPromptContent(
                         },
                         enabled = assistant.messageTemplate != "{{ message }}",
                         leading = {
-                            Icon(
-                                imageVector = sync,
-                                contentDescription = null,
-                                modifier = Modifier.size(20.dp),
-                                tint = MochiTheme.colorScheme.primary,
-                            )
+                            MochiIonicon("refresh", size = 20.dp, tint = MochiTheme.colorScheme.primary)
                         },
                     )
                 }
-            }
+    }
 
-            item("templatePreview") {
+    item("templatePreview") {
                 val rawMessages = listOf(
                     UIMessage.user(stringResource(R.string.assistant_prompt_page_preview_user)),
                     UIMessage.assistant(stringResource(R.string.assistant_prompt_page_preview_assistant)),
@@ -358,15 +347,15 @@ private fun AssistantPromptContent(
                         }
                     }
                 }
-            }
+    }
 
-            // 预设消息：一条消息一项（角色 + 内容 + 删除），末尾一行「添加」，整组是同一张卡片
-            val presetMessages = assistant.presetMessages
-            mochiListSection(
-                key = "presetMessages",
-                header = presetMessagesHeader,
-                footer = presetMessagesFooter,
-            ) {
+    // 预设消息：一条消息一项（角色 + 内容 + 删除），末尾一行「添加」，整组是同一张卡片。
+    val presetMessages = assistant.presetMessages
+    mochiListSection(
+        key = "presetMessages",
+        header = presetMessagesHeader,
+        footer = presetMessagesFooter,
+    ) {
                 rows(count = presetMessages.size) { index ->
                     val presetMessage = presetMessages[index]
                     MochiListPickerRow(
@@ -441,10 +430,10 @@ private fun AssistantPromptContent(
                         },
                     )
                 }
-            }
+    }
 
-            // 正则：每条一张卡片（可长按把手拖动排序），最后一张卡片是「添加」+ 说明
-            item("regexes") {
+    // 正则：每条一张卡片（可长按把手拖动排序），最后一张卡片是「添加」+ 说明。
+    item("regexes") {
                 val haptic = LocalHapticFeedback.current
                 Column(Modifier.fillMaxWidth()) {
                     MochiListSectionHeader(stringResource(R.string.assistant_page_regex_title))
@@ -505,8 +494,6 @@ private fun AssistantPromptContent(
                         )
                     }
                 }
-            }
-        }
     }
 }
 
@@ -571,10 +558,7 @@ private fun AssistantRegexCard(
                     modifier = dragHandleModifier,
                     contentAlignment = Alignment.Center,
                 ) {
-                    Icon(
-                        imageVector = dragHandle,
-                        contentDescription = null,
-                    )
+                    MochiIonicon("reorder-two", size = 20.dp)
                 }
             },
             trailing = {
@@ -608,7 +592,7 @@ private fun AssistantRegexCard(
                     onValueChange = { findRegex -> updateRegex { it.copy(findRegex = findRegex.trim()) } },
                     modifier = Modifier.fillMaxWidth(),
                     placeholder = stringResource(R.string.assistant_page_regex_find_regex),
-                    supportingText = "e.g., \\b\\w+@\\w+\\.\\w+\\b",
+                    supportingText = stringResource(R.string.assistant_prompt_page_regex_example_find),
                 )
                 MochiTextField(
                     value = regex.replaceString,

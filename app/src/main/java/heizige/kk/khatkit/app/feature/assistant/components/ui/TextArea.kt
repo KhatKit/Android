@@ -1,30 +1,18 @@
 package heizige.kk.khatkit.app.feature.assistant.components.ui
 
-import heizige.kk.khatkit.uikit.mochi.Md3TextFieldWithSlots
-import heizige.kk.khatkit.uikit.mochi.Md3TextFieldWithState
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import ui.feice.mochi.basic.MochiSheetDetent
-import ui.feice.mochi.basic.rememberMochiSheetState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -32,7 +20,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -41,10 +28,20 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import heizige.kk.khatkit.uikit.mochi.Toast
 import heizige.kk.khatkit.app.R
-import heizige.kk.khatkit.app.core.ui.components.ui.PrimaryBottomSheet
-import heizige.kk.khatkit.app.core.ui.modifier.onClick
-import heizige.kk.khatkit.app.core.ui.icons.media.fullscreen
-import heizige.kk.khatkit.app.core.ui.icons.files.uploadFile
+import heizige.kk.khatkit.app.core.util.toDp
+import ui.feice.mochi.basic.MochiBarButton
+import ui.feice.mochi.basic.MochiIconButton
+import ui.feice.mochi.basic.MochiSheet
+import ui.feice.mochi.basic.MochiSheetContent
+import ui.feice.mochi.basic.MochiSheetDetent
+import ui.feice.mochi.basic.MochiSheetHeader
+import ui.feice.mochi.basic.MochiTextField
+import ui.feice.mochi.basic.MochiTextFieldDefaults
+import ui.feice.mochi.basic.MochiButtonStyle
+import ui.feice.mochi.basic.Text
+import ui.feice.mochi.basic.rememberMochiSheetState
+import ui.feice.mochi.icons.MochiIonicon
+import ui.feice.mochi.theme.MochiTheme
 
 /**
  * A multi-line text input component with a header and file import functionality.
@@ -80,13 +77,18 @@ fun TextArea(
     val textAreaImportSuccess = stringResource(R.string.text_area_import_success)
     val textAreaImportFailed = stringResource(R.string.text_area_import_failed)
     val scope = rememberCoroutineScope()
+    val editable = enabled && !readOnly
 
     var isFullScreen by remember { mutableStateOf(false) }
+    val minimumHeight = maxOf(
+        MochiTextFieldDefaults.Height,
+        MochiTheme.textStyles.body.lineHeight.toDp() * minLines + 16.dp,
+    )
 
     val filePickerLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument()
     ) { uri: Uri? ->
-        uri?.let {
+        uri?.takeIf { editable }?.let {
             scope.launch {
                 try {
                     val content = withContext(Dispatchers.IO) {
@@ -108,121 +110,140 @@ fun TextArea(
         }
     }
 
-
     Column(
         modifier = modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(4.dp)
     ) {
-        // Header with label, fullscreen and import button
-        if (label.isNotEmpty()) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
+        // Mochi controls keep the label, file import and full-screen editor in one
+        // coherent row while preserving the original TextFieldState contract.
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (label.isNotEmpty()) {
                 Text(
                     text = label,
-                    style = MaterialTheme.typography.bodyMedium
+                    style = MochiTheme.textStyles.body,
                 )
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.End),
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.weight(1f)
-                ) {
-                    if (enableFullscreen) {
-                        Icon(
-                            imageVector = fullscreen,
+            }
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.End),
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.weight(1f),
+            ) {
+                if (enableFullscreen) {
+                    MochiIconButton(
+                        onClick = { isFullScreen = true },
+                        enabled = editable,
+                        style = MochiButtonStyle.Text,
+                        size = MochiTextFieldDefaults.Height,
+                    ) {
+                        MochiIonicon(
+                            "expand",
+                            size = 20.dp,
                             contentDescription = stringResource(R.string.text_area_fullscreen_edit),
-                            modifier = Modifier
-                                .onClick(onClick = {
-                                    isFullScreen = true
-                                })
-                                .size(24.dp)
                         )
                     }
-
-                    Icon(
-                        imageVector = uploadFile,
+                }
+                MochiIconButton(
+                    onClick = { filePickerLauncher.launch(supportedFileTypes) },
+                    enabled = editable,
+                    style = MochiButtonStyle.Text,
+                    size = MochiTextFieldDefaults.Height,
+                ) {
+                    MochiIonicon(
+                        "document-attach",
+                        size = 20.dp,
                         contentDescription = stringResource(R.string.text_area_import_from_file),
-                        modifier = Modifier
-                            .onClick(onClick = {
-                                filePickerLauncher.launch(supportedFileTypes)
-                            })
-                            .size(24.dp)
                     )
                 }
             }
-
-            // Multi-line text input
-            Md3TextFieldWithState(
-                state = state,
-                modifier = Modifier
-                    .fillMaxWidth(),
-                placeholder = placeholder.ifEmpty { null },
-                lineLimits = TextFieldLineLimits.MultiLine(
-                    minHeightInLines = minLines,
-                    maxHeightInLines = maxLines
-                ),
-                enabled = enabled,
-                readOnly = readOnly,
-                shape = RoundedCornerShape(16.dp)
-            )
         }
-    }
 
-    // Fullscreen editor dialog
-    if (isFullScreen) {
-        FullScreenTextEditor(
-            state = state,
-            label = label,
+        MochiTextField(
+            value = state.text.toString(),
+            onValueChange = { if (editable) state.setTextAndPlaceCursorAtEnd(it) },
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = minimumHeight),
             placeholder = placeholder,
-            onDismiss = { isFullScreen = false }
+            singleLine = false,
+            maxLines = maxLines,
+            enabled = editable,
+            clearButton = false,
         )
     }
+
+    // Keep the sheet composed while it settles; MochiSheet owns the show/hide animation.
+    FullScreenTextEditor(
+        visible = isFullScreen && editable,
+        editable = editable,
+        state = state,
+        label = label,
+        placeholder = placeholder,
+        onDismiss = { isFullScreen = false },
+    )
 }
 
 @Composable
 private fun FullScreenTextEditor(
+    visible: Boolean,
+    editable: Boolean,
     state: TextFieldState,
     label: String,
     placeholder: String,
     onDismiss: () -> Unit
 ) {
-    var editingText by remember(state.text.toString()) {
+    var editingText by remember(state) {
         mutableStateOf(state.text.toString())
     }
 
     val sheet = rememberMochiSheetState(detents = listOf(MochiSheetDetent.Large))
-    LaunchedEffect(Unit) { sheet.show() }
-    PrimaryBottomSheet(
+    LaunchedEffect(visible, state) {
+        if (visible) {
+            editingText = state.text.toString()
+            sheet.show()
+        } else {
+            sheet.hide()
+        }
+    }
+    MochiSheet(
         state = sheet,
-        title = label,
-        imageVector = fullscreen,
-        confirmText = stringResource(R.string.text_area_save),
-        onConfirm = {
-            state.setTextAndPlaceCursorAtEnd(editingText)
-            onDismiss()
-        },
         onDismiss = onDismiss,
-        scrollable = false,
-    ) { _ ->
-        Md3TextFieldWithSlots(
-            value = editingText,
-            onValueChange = { editingText = it },
-            modifier = Modifier.fillMaxSize(),
-            shape = RoundedCornerShape(16.dp),
-            placeholder = if (placeholder.isNotEmpty()) {
-                { Text(placeholder) }
-            } else if (label.isNotEmpty()) {
-                { Text(label) }
-            } else null,
-            colors = TextFieldDefaults.colors().copy(
-                unfocusedIndicatorColor = Color.Transparent,
-                focusedIndicatorColor = Color.Transparent,
-                focusedContainerColor = Color.Transparent,
-                unfocusedContainerColor = Color.Transparent,
-            ),
+    ) {
+        MochiSheetHeader(
+            title = label.ifBlank { stringResource(R.string.text_area_fullscreen_edit) },
+            navigationIcon = {
+                MochiBarButton(
+                    text = stringResource(R.string.cancel),
+                    onClick = onDismiss,
+                )
+            },
+            actions = {
+                MochiBarButton(
+                    text = stringResource(R.string.text_area_save),
+                    enabled = editable,
+                    onClick = {
+                        state.setTextAndPlaceCursorAtEnd(editingText)
+                        onDismiss()
+                    },
+                )
+            },
         )
+        MochiSheetContent {
+            MochiTextField(
+                value = editingText,
+                onValueChange = { editingText = it },
+                modifier = Modifier.fillMaxWidth(),
+                placeholder = placeholder.ifBlank {
+                    label.ifBlank { stringResource(R.string.text_area_fullscreen_edit) }
+                },
+                singleLine = false,
+                maxLines = 30,
+                clearButton = false,
+            )
+        }
     }
 }

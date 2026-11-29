@@ -2,9 +2,10 @@ package heizige.kk.khatkit.app.feature.assistant.detail
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -12,122 +13,107 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import heizige.kk.khatkit.app.R
 import heizige.kk.khatkit.app.Screen
 import heizige.kk.khatkit.app.core.data.model.Assistant
-import heizige.kk.khatkit.app.core.ui.components.nav.BackButton
 import heizige.kk.khatkit.app.core.ui.components.ui.UIAvatar
 import heizige.kk.khatkit.app.core.ui.context.LocalNavController
-import heizige.kk.khatkit.app.core.ui.hooks.heroAnimation
-import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
-import heizige.kk.khatkit.app.core.ui.icons.utility.code
-import heizige.kk.khatkit.app.core.ui.icons.utility.construction
-import heizige.kk.khatkit.app.core.ui.icons.utility.extension
-import heizige.kk.khatkit.app.core.ui.icons.utility.menuBook
-import heizige.kk.khatkit.app.core.ui.icons.ai.psychology
-import heizige.kk.khatkit.app.core.ui.icons.settings.settings
-import heizige.kk.khatkit.app.core.ui.icons.chat.sms
 import ui.feice.mochi.basic.Text
+import ui.feice.mochi.icons.MochiIonicon
+import ui.feice.mochi.list.MochiListCard
 import ui.feice.mochi.list.MochiListRow
-import ui.feice.mochi.list.MochiListSection
-import heizige.kk.khatkit.app.core.ui.shell.MochiPageScaffold
-import ui.feice.mochi.theme.MochiDefaults
+import ui.feice.mochi.navigation.MochiBackButton
+import ui.feice.mochi.navigation.MochiLazyLargeTitleScaffold
 import ui.feice.mochi.theme.MochiTheme
-import heizige.kk.khatkit.app.core.data.model.AssistantMemory
-
-
 
 /**
- * 角色详情：头像 + 名字 + 人格摘要，下面一整张 Mochi 分组卡片列出七个子页入口。
- *
- * 每行是 [MochiListRow]（图标 + 标题 + 副标题 + ›），
- * 点进去分别是基本 / 提示词 / 扩展 / 记忆 / 请求参数 / MCP / 本地工具。
+ * 角色设置目录。简介与设置入口使用 Mochi 的分组列表，详情页由统一导航宿主承载。
  */
 @Composable
 fun AssistantDetailPage(id: String) {
-    val vm: AssistantDetailViewModel = hiltViewModel<AssistantDetailViewModel, AssistantDetailViewModel.Factory>(
-        key = "assistant-$id",
-        creationCallback = { it.create(id) },
-    )
+    val vm: AssistantDetailViewModel =
+        hiltViewModel<AssistantDetailViewModel, AssistantDetailViewModel.Factory>(
+            key = "assistant-$id",
+            creationCallback = { it.create(id) },
+        )
     val assistant by vm.assistant.collectAsStateWithLifecycle()
     val providers by vm.providers.collectAsStateWithLifecycle()
     val navController = LocalNavController.current
+    val title = assistant.name.ifBlank {
+        stringResource(R.string.assistant_page_default_assistant)
+    }
+    val providerName = providers
+        .firstOrNull { provider -> provider.models.any { it.id == assistant.chatModelId } }
+        ?.name
 
-    MochiPageScaffold(
-        title = assistant.name.ifBlank {
-            stringResource(R.string.assistant_page_default_assistant)
+    MochiLazyLargeTitleScaffold(
+        title = title,
+        navigationIcon = {
+            MochiBackButton(onClick = { navController.popBackStack() })
         },
-        navigationIcon = { BackButton() },
-        containerColor = MochiDefaults.groupedBackground(),
     ) {
-        AssistantHeader(
-            assistant = assistant,
-            providerName = providers
-                .firstOrNull { provider -> provider.models.any { it.id == assistant.chatModelId } }
-                ?.name,
-        )
+        item(key = "assistant_profile") {
+            AssistantProfileCard(
+                assistant = assistant,
+                providerName = providerName,
+                title = title,
+            )
+        }
 
-        MochiListSection {
-            AssistantDetailEntry(
-                icon = { EntryIcon(settings) },
-                title = stringResource(R.string.assistant_page_tab_basic),
-                subtitle = stringResource(R.string.assistant_detail_basic_desc),
-                onClick = { navController.navigate(Screen.AssistantBasic(id)) },
-            )
-            AssistantDetailEntry(
-                icon = { EntryIcon(sms) },
-                title = stringResource(R.string.assistant_page_tab_prompt),
-                subtitle = stringResource(R.string.assistant_detail_prompt_desc),
-                onClick = { navController.navigate(Screen.AssistantPrompt(id)) },
-            )
-            AssistantDetailEntry(
-                icon = { EntryIcon(extension) },
-                title = stringResource(R.string.assistant_page_tab_extensions),
-                subtitle = stringResource(R.string.assistant_detail_extensions_desc),
-                onClick = { navController.navigate(Screen.AssistantInjections(id)) },
-            )
-            AssistantDetailEntry(
-                icon = { EntryIcon(psychology) },
-                title = stringResource(R.string.assistant_page_tab_memory),
-                subtitle = stringResource(R.string.assistant_detail_memory_desc),
-                onClick = { navController.navigate(Screen.AssistantMemory(id)) },
-            )
-            AssistantDetailEntry(
-                icon = { EntryIcon(code) },
-                title = stringResource(R.string.assistant_page_tab_request),
-                subtitle = stringResource(R.string.assistant_detail_request_desc),
-                onClick = { navController.navigate(Screen.AssistantRequest(id)) },
-            )
-            AssistantDetailEntry(
-                icon = { EntryIcon(construction) },
-                title = stringResource(R.string.assistant_page_tab_mcp),
-                subtitle = stringResource(R.string.assistant_detail_mcp_desc),
-                onClick = { navController.navigate(Screen.AssistantMcp(id)) },
-            )
-            AssistantDetailEntry(
-                icon = { EntryIcon(menuBook) },
-                title = stringResource(R.string.assistant_page_tab_local_tools),
-                subtitle = stringResource(R.string.assistant_detail_local_tools_desc),
-                onClick = { navController.navigate(Screen.AssistantLocalTool(id)) },
-            )
+        item(key = "assistant_settings") {
+            MochiListCard {
+                AssistantDetailEntry(
+                    icon = "settings-outline",
+                    title = stringResource(R.string.assistant_page_tab_basic),
+                    subtitle = stringResource(R.string.assistant_detail_basic_desc),
+                    onClick = { navController.navigate(Screen.AssistantBasic(id)) },
+                )
+                AssistantDetailEntry(
+                    icon = "chatbubble-ellipses-outline",
+                    title = stringResource(R.string.assistant_page_tab_prompt),
+                    subtitle = stringResource(R.string.assistant_detail_prompt_desc),
+                    onClick = { navController.navigate(Screen.AssistantPrompt(id)) },
+                )
+                AssistantDetailEntry(
+                    icon = "extension-puzzle-outline",
+                    title = stringResource(R.string.assistant_page_tab_extensions),
+                    subtitle = stringResource(R.string.assistant_detail_extensions_desc),
+                    onClick = { navController.navigate(Screen.AssistantInjections(id)) },
+                )
+                AssistantDetailEntry(
+                    icon = "bulb-outline",
+                    title = stringResource(R.string.assistant_page_tab_memory),
+                    subtitle = stringResource(R.string.assistant_detail_memory_desc),
+                    onClick = { navController.navigate(Screen.AssistantMemory(id)) },
+                )
+                AssistantDetailEntry(
+                    icon = "code-slash-outline",
+                    title = stringResource(R.string.assistant_page_tab_request),
+                    subtitle = stringResource(R.string.assistant_detail_request_desc),
+                    onClick = { navController.navigate(Screen.AssistantRequest(id)) },
+                )
+                AssistantDetailEntry(
+                    icon = "server-outline",
+                    title = stringResource(R.string.assistant_page_tab_mcp),
+                    subtitle = stringResource(R.string.assistant_detail_mcp_desc),
+                    onClick = { navController.navigate(Screen.AssistantMcp(id)) },
+                )
+                AssistantDetailEntry(
+                    icon = "construct-outline",
+                    title = stringResource(R.string.assistant_page_tab_local_tools),
+                    subtitle = stringResource(R.string.assistant_detail_local_tools_desc),
+                    onClick = { navController.navigate(Screen.AssistantLocalTool(id)) },
+                )
+            }
         }
     }
 }
 
 @Composable
-private fun EntryIcon(icon: androidx.compose.ui.graphics.vector.ImageVector) {
-    Icon(
-        imageVector = icon,
-        contentDescription = null,
-        modifier = Modifier.size(20.dp),
-        tint = MochiTheme.colorScheme.primary,
-    )
-}
-
-@Composable
 private fun AssistantDetailEntry(
-    icon: @Composable () -> Unit,
+    icon: String,
     title: String,
     subtitle: String,
     onClick: () -> Unit,
@@ -135,51 +121,67 @@ private fun AssistantDetailEntry(
     MochiListRow(
         title = title,
         subtitle = subtitle,
-        leading = icon,
+        leading = { MochiIonicon(icon) },
         chevron = true,
         onClick = onClick,
     )
 }
 
 @Composable
-private fun AssistantHeader(
+private fun AssistantProfileCard(
     assistant: Assistant,
     providerName: String?,
+    title: String,
 ) {
-    val cs = MochiTheme.colorScheme
-    Column(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        UIAvatar(
-            value = assistant.avatar,
-            name = assistant.name.ifBlank { stringResource(R.string.assistant_page_default_assistant) },
-            onUpdate = null,
-            avatarShape = assistant.avatarShape,
-            defaultIconName = providerName,
-            avatarColor = assistant.avatarColor,
+    val summary = assistant.description.ifBlank { assistant.systemPrompt }
+
+    MochiListCard {
+        Row(
             modifier = Modifier
-                .size(100.dp)
-                .heroAnimation("assistant_${assistant.id}"),
-        )
-
-        Text(
-            text = assistant.name.ifBlank { stringResource(R.string.assistant_page_default_assistant) },
-            style = MochiTheme.textStyles.titleLarge,
-            color = cs.onSurface,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-
-        if (assistant.systemPrompt.isNotBlank()) {
-            Text(
-                text = assistant.systemPrompt.take(100) + if (assistant.systemPrompt.length > 100) "..." else "",
-                style = MochiTheme.textStyles.subhead,
-                color = cs.onSurfaceVariant,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
+                .fillMaxWidth()
+                .padding(horizontal = 18.dp, vertical = 18.dp),
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            UIAvatar(
+                value = assistant.avatar,
+                name = title,
+                onUpdate = null,
+                avatarShape = assistant.avatarShape,
+                defaultIconName = providerName,
+                avatarColor = assistant.avatarColor,
+                modifier = Modifier.size(64.dp),
             )
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(5.dp),
+            ) {
+                Text(
+                    text = title,
+                    style = MochiTheme.textStyles.titleLarge,
+                    color = MochiTheme.colorScheme.onSurface,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                if (!providerName.isNullOrBlank()) {
+                    Text(
+                        text = providerName,
+                        style = MochiTheme.textStyles.footnote,
+                        color = MochiTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                if (summary.isNotBlank()) {
+                    Text(
+                        text = summary,
+                        style = MochiTheme.textStyles.body,
+                        color = MochiTheme.colorScheme.onSurface,
+                        maxLines = 3,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
         }
     }
 }

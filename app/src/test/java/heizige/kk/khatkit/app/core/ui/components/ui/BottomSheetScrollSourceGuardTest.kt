@@ -332,7 +332,8 @@ class BottomSheetScrollSourceGuardTest {
             // PrimaryBottomSheet 调用点（WIP 安全模式批量选择助手），在 SOURCE_ROOTS 覆盖范围内，52 → 53；
             // 角色页操作由 AssistantActionSheet 改为行内 Mochi 菜单，删除一处调用，53 → 52。
             // 同 suite 的 noCallSite_nestsItsOwnVerticalScrollInsideAScrollableSheet 仍全绿。
-            52,
+            // 2026-11-29：角色基本页移除旧头像形状面板，TextArea 编辑层直连 MochiSheet，52 → 50。
+            50,
             sites.size,
         )
         val selfScrolling = sites.filter { it.selfScrolls }

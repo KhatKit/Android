@@ -2,19 +2,10 @@ package heizige.kk.khatkit.app.feature.assistant.detail
 
 import android.Manifest
 import androidx.annotation.StringRes
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import heizige.kk.khatkit.uikit.mochi.Toast
 import heizige.kk.khatkit.app.R
@@ -26,10 +17,11 @@ import heizige.kk.khatkit.app.core.ui.components.ui.permission.rememberPermissio
 import heizige.kk.khatkit.app.core.util.hasUsageStatsPermission
 import heizige.kk.khatkit.app.core.util.openUsageAccessSettings
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
-import heizige.kk.khatkit.app.core.ui.components.ui.mochi.MochiSettingsPageScaffold
-import heizige.kk.khatkit.app.core.ui.theme.PageMetrics
-import heizige.kk.khatkit.app.core.util.plus
+import heizige.kk.khatkit.app.core.ui.context.LocalNavController
+import ui.feice.mochi.navigation.MochiBackButton
+import ui.feice.mochi.navigation.MochiLazyCompactTitleScaffold
 import ui.feice.mochi.basic.MochiSwitch
+import ui.feice.mochi.basic.Text
 import ui.feice.mochi.list.MochiListRow
 import ui.feice.mochi.list.MochiListSection
 
@@ -37,24 +29,23 @@ import ui.feice.mochi.list.MochiListSection
 fun AssistantLocalToolPage(id: String) {
     val vm: AssistantDetailViewModel = hiltViewModel<AssistantDetailViewModel, AssistantDetailViewModel.Factory>(creationCallback = { it.create(id) })
     val assistant by vm.assistant.collectAsStateWithLifecycle()
-    val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
+    val navController = LocalNavController.current
 
-    MochiSettingsPageScaffold(
+    MochiLazyCompactTitleScaffold(
         title = stringResource(R.string.assistant_page_tab_local_tools),
-        scrollBehavior = scrollBehavior,
-    ) { innerPadding ->
-        AssistantLocalToolContent(
-            // 必须把 MochiSettingsPageScaffold 给的 innerPadding 透传下去。
-            innerPadding = innerPadding,
-            assistant = assistant,
-            onUpdate = { vm.update(it) },
-        )
+        navigationIcon = { MochiBackButton(onClick = { navController.popBackStack() }) },
+    ) {
+        item(key = "local_tools") {
+            AssistantLocalToolContent(
+                assistant = assistant,
+                onUpdate = { vm.update(it) },
+            )
+        }
     }
 }
 
 @Composable
 private fun AssistantLocalToolContent(
-    innerPadding: PaddingValues,
     assistant: Assistant,
     onUpdate: (Assistant) -> Unit
 ) {
@@ -98,36 +89,21 @@ private fun AssistantLocalToolContent(
         onUpdate(assistant.copy(localTools = newLocalTools))
     }
 
-    LazyColumn(
-        modifier = Modifier
-            .fillMaxSize()
-            .imePadding(),
-        contentPadding = innerPadding + PaddingValues(
-            start = 16.dp,
-            top = PageMetrics.TopContentPadding,
-            end = 16.dp,
-            bottom = 8.dp + PageMetrics.BottomContentPadding,
-        ),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
-    ) {
-        // 八个本地工具同属一组 ⇒ 一张 Mochi 分组卡片；整行可点切换，行尾开关同样可拨。
-        item(key = "local_tools") {
-            MochiListSection {
-                LocalToolRows.forEach { row ->
-                    val checked = assistant.localTools.contains(row.option)
-                    MochiListRow(
-                        title = stringResource(row.title),
-                        subtitle = stringResource(row.desc),
-                        onClick = { toggleLocalTool(row.option, !checked) },
-                        trailing = {
-                            MochiSwitch(
-                                checked = checked,
-                                onCheckedChange = { toggleLocalTool(row.option, it) },
-                            )
-                        },
+    // 八个本地工具同属一组，使用 Mochi 列表行的原生选择反馈。
+    MochiListSection {
+        LocalToolRows.forEach { row ->
+            val checked = assistant.localTools.contains(row.option)
+            MochiListRow(
+                title = stringResource(row.title),
+                subtitle = stringResource(row.desc),
+                onClick = { toggleLocalTool(row.option, !checked) },
+                trailing = {
+                    MochiSwitch(
+                        checked = checked,
+                        onCheckedChange = { toggleLocalTool(row.option, it) },
                     )
-                }
-            }
+                },
+            )
         }
     }
 }

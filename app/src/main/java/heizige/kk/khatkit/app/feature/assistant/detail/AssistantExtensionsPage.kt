@@ -1,15 +1,17 @@
 package heizige.kk.khatkit.app.feature.assistant.detail
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
-import heizige.kk.khatkit.app.core.ui.components.ui.mochi.MochiTabPageScaffold
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -21,16 +23,22 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import heizige.kk.khatkit.app.R
 import kotlinx.coroutines.launch
 import heizige.kk.khatkit.app.Screen
+import heizige.kk.khatkit.app.core.ui.context.LocalNavController
+import heizige.kk.khatkit.app.core.ui.theme.PageMetrics
 import heizige.kk.khatkit.app.feature.assistant.components.ai.ExtensionEmptyState
 import heizige.kk.khatkit.app.feature.assistant.components.ai.extensionActionSection
 import heizige.kk.khatkit.app.feature.assistant.components.ai.lorebooksSection
 import heizige.kk.khatkit.app.feature.assistant.components.ai.modeInjectionsSection
 import heizige.kk.khatkit.app.feature.assistant.components.ai.quickMessagesSection
 import heizige.kk.khatkit.app.feature.assistant.components.ai.skillsSection
-import heizige.kk.khatkit.app.core.ui.context.LocalNavController
-import heizige.kk.khatkit.app.core.ui.theme.PageMetrics
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import ui.feice.mochi.basic.MochiChip
+import ui.feice.mochi.basic.MochiChipGroup
+import ui.feice.mochi.effect.overscroll.MochiScrollDefaults
 import ui.feice.mochi.list.LocalMochiListItemSpacing
+import ui.feice.mochi.navigation.MochiBackButton
+import ui.feice.mochi.navigation.MochiTitleBar
+import ui.feice.mochi.theme.MochiDefaults
 
 /** 分组之间的间距；mochiListSection 的行要跨过这段间距连成一张卡片，同值提供给 LocalMochiListItemSpacing */
 private val ExtensionsSectionSpacing = 16.dp
@@ -42,30 +50,54 @@ fun AssistantExtensionsPage(id: String) {
     val settings by vm.settings.collectAsStateWithLifecycle()
     val skills by vm.skills.collectAsStateWithLifecycle()
     val navController = LocalNavController.current
-    val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     val scope = rememberCoroutineScope()
     val pagerState = rememberPagerState { 4 }
+    val tabTitles = listOf(
+        stringResource(R.string.assistant_extensions_page_tab_quick_messages),
+        stringResource(R.string.assistant_extensions_page_tab_mode_injections),
+        stringResource(R.string.assistant_extensions_page_tab_lorebooks),
+        stringResource(R.string.assistant_extensions_page_tab_skills),
+    )
     val gotoExtensions = stringResource(R.string.assistant_extensions_page_goto_extensions)
     val gotoPrompts = stringResource(R.string.assistant_extensions_page_goto_prompts)
 
-    // Tab 页统一骨架：顶栏 + MochiTabRow；每个标签页是一个 LazyColumn，
-    // 列表是一张 Mochi 分组卡片（行尾开关，点整行也切换），下面单独一组放跳转操作。
-    MochiTabPageScaffold(
-        title = stringResource(R.string.assistant_extensions_page_title),
-        titles = listOf(
-            stringResource(R.string.assistant_extensions_page_tab_quick_messages),
-            stringResource(R.string.assistant_extensions_page_tab_mode_injections),
-            stringResource(R.string.assistant_extensions_page_tab_lorebooks),
-            stringResource(R.string.assistant_extensions_page_tab_skills),
-        ),
-        selectedTabIndex = pagerState.currentPage,
-        onTabSelected = { scope.launch { pagerState.animateScrollToPage(it) } },
-        scrollBehavior = scrollBehavior,
-    ) { pagerModifier ->
-
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(MochiDefaults.groupedBackground()),
+    ) {
+        MochiTitleBar(
+            title = stringResource(R.string.assistant_extensions_page_title),
+            navigationIcon = {
+                MochiBackButton(onClick = { navController.popBackStack() })
+            },
+            backgroundProgress = { 0f },
+        )
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .navigationBarsPadding()
+                .padding(horizontal = 16.dp),
+        ) {
+            MochiChipGroup(
+                modifier = Modifier.fillMaxWidth(),
+                contentPadding = PaddingValues(0.dp),
+                bleed = 16.dp,
+            ) {
+                tabTitles.forEachIndexed { index, title ->
+                    MochiChip(
+                        label = title,
+                        selected = pagerState.currentPage == index,
+                        onClick = { scope.launch { pagerState.animateScrollToPage(index) } },
+                    )
+                }
+            }
+            // The pager receives the remaining viewport; each tab owns its vertical list.
             HorizontalPager(
                 state = pagerState,
-                modifier = pagerModifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f),
             ) { page ->
                 when (page) {
                     0 -> {
@@ -169,22 +201,22 @@ fun AssistantExtensionsPage(id: String) {
                     }
                 }
             }
+        }
     }
 }
 
-/** 一个标签页的列表：留白口径和设置页一致（左右 16、上下 PageMetrics），分组之间 16dp */
+/** 标签页内部列表与父页面的内容边缘对齐，分组间距保持 Mochi 列表规则。 */
 @Composable
 private fun ExtensionTabList(content: LazyListScope.() -> Unit) {
     CompositionLocalProvider(LocalMochiListItemSpacing provides ExtensionsSectionSpacing) {
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(
-                start = 16.dp,
                 top = PageMetrics.TopContentPadding,
-                end = 16.dp,
-                bottom = 8.dp + PageMetrics.BottomContentPadding,
+                bottom = PageMetrics.BottomContentPadding,
             ),
             verticalArrangement = Arrangement.spacedBy(ExtensionsSectionSpacing),
+            flingBehavior = MochiScrollDefaults.flingBehavior(),
             content = content,
         )
     }

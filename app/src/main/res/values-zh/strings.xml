@@ -360,6 +360,7 @@
   <string name="assistant_page_tags">标签</string>
   <string name="assistant_page_temperature">温度</string>
   <string name="assistant_page_temperature_warning">通常为 1。对于推理模型不建议修改。</string>
+  <string name="assistant_page_temperature_range">取值范围：0 到 2。</string>
   <string name="assistant_page_template_preview">预览:</string>
   <string name="assistant_page_template_variable_date">日期</string>
   <string name="assistant_page_template_variable_message">内容</string>
@@ -372,6 +373,7 @@
   <string name="assistant_page_title">角色</string>
   <string name="assistant_page_top_p">Top P</string>
   <string name="assistant_page_top_p_value">Top P: %s</string>
+  <string name="assistant_page_top_p_range">取值范围：0 到 1。</string>
   <string name="assistant_page_top_p_warning">请不要修改此值, 除非你知道自己在做什么</string>
   <string name="assistant_page_use_assistant_avatar">使用角色身份</string>
   <string name="assistant_page_use_assistant_avatar_desc">在聊天中显示角色的头像和名称</string>
@@ -658,6 +660,10 @@
   <string name="language_traditional_chinese">🇨🇳 繁體中文</string>
   <string name="mcp_picker_syncing">正在同步MCP服务器...</string>
   <string name="mcp_picker_title">MCP服务器</string>
+  <string name="mcp_picker_reconnecting">正在重连（%1$d/%2$d）</string>
+  <string name="mcp_picker_error_detail">错误：%1$s</string>
+  <string name="mcp_picker_authorizing">正在授权</string>
+  <string name="mcp_picker_tools_count">%1$d/%2$d 个工具</string>
   <string name="menu">菜单</string>
   <string name="menu_page_afternoon_greeting">下午好\uD83D\uDC4B</string>
   <string name="menu_page_evening_greeting">晚上好\uD83D\uDC4B</string>

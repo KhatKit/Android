@@ -4,19 +4,15 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.selection.SelectionContainer
-import androidx.compose.material3.Icon
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -42,33 +38,22 @@ import heizige.kk.khatkit.app.core.ui.components.ai.ModelListSheet
 import heizige.kk.khatkit.app.core.ui.components.ai.ReasoningButton
 import heizige.kk.khatkit.app.core.ui.components.ai.ReasoningPicker
 import heizige.kk.khatkit.app.core.ui.components.ai.rememberModelListState
-import heizige.kk.khatkit.app.core.ui.components.ui.PrimaryBottomSheet
 import heizige.kk.khatkit.app.core.ui.components.ui.SliderValueEditor
 import heizige.kk.khatkit.app.core.ui.components.ui.SliderValueInputDialog
 import heizige.kk.khatkit.app.feature.assistant.components.ui.TagsInput
 import heizige.kk.khatkit.app.core.ui.components.ui.UIAvatar
-import heizige.kk.khatkit.app.core.ui.components.ui.mochi.MochiSettingsPageScaffold
 import heizige.kk.khatkit.app.core.ui.components.ui.roleAvatarColor
-import heizige.kk.khatkit.app.core.ui.components.ui.roleAvatarShape
-import heizige.kk.khatkit.app.core.ui.components.ui.roleAvatarShapeNames
 import heizige.kk.khatkit.app.core.ui.components.ui.sliderValueText
 import heizige.kk.khatkit.app.core.ui.hooks.heroAnimation
-import heizige.kk.khatkit.app.core.ui.icons.utility.edit
-import heizige.kk.khatkit.app.core.ui.icons.settings.palette
-import heizige.kk.khatkit.app.core.ui.theme.PageMetrics
-import heizige.kk.khatkit.app.core.util.plus
 import heizige.kk.khatkit.app.core.util.toFixed
 import heizige.kk.khatkit.app.core.ui.components.theme.ThemeCustomColorSheet
 import heizige.kk.khatkit.app.core.ui.components.theme.parseHexColor
-import heizige.kk.khatkit.uikit.mochi.ShapeSelectionGrid
-import heizige.kk.khatkit.uikit.mochi.ShapeSelectionOption
 import kotlinx.collections.immutable.toImmutableList
 import ui.feice.mochi.basic.MochiButtonStyle
 import ui.feice.mochi.basic.MochiIconButton
 import ui.feice.mochi.basic.MochiListTextFieldRow
 import ui.feice.mochi.basic.MochiSwitch
 import ui.feice.mochi.basic.MochiTextField
-import ui.feice.mochi.basic.rememberMochiSheetState
 import ui.feice.mochi.list.MochiListDefaults
 import ui.feice.mochi.list.MochiListPickerRow
 import ui.feice.mochi.list.MochiListRow
@@ -76,6 +61,9 @@ import ui.feice.mochi.list.MochiListSection
 import ui.feice.mochi.list.MochiListSectionFooter
 import ui.feice.mochi.list.MochiListSliderRow
 import ui.feice.mochi.list.mochiListDivider
+import ui.feice.mochi.navigation.MochiBackButton
+import ui.feice.mochi.navigation.MochiLazyCompactTitleScaffold
+import ui.feice.mochi.icons.MochiIonicon
 import ui.feice.mochi.theme.MochiTheme
 import kotlin.uuid.Uuid
 import heizige.kk.khatkit.app.core.data.model.Tag as DataTag
@@ -87,77 +75,52 @@ fun AssistantBasicPage(id: String) {
     val providers by vm.providers.collectAsStateWithLifecycle()
     val tags by vm.tags.collectAsStateWithLifecycle()
     val workspaces by vm.workspaces.collectAsStateWithLifecycle()
-    val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
-
-    MochiSettingsPageScaffold(
-        title = stringResource(R.string.assistant_page_tab_basic),
-        scrollBehavior = scrollBehavior,
-    ) { innerPadding ->
-        AssistantBasicContent(
-            // 必须把 MochiSettingsPageScaffold 给的 innerPadding 透传下去。
-            innerPadding = innerPadding,
-            assistant = assistant,
-            providers = providers,
-            tags = tags,
-            workspaces = workspaces,
-            onUpdate = { vm.update(it) },
-            vm = vm,
-        )
-    }
+    AssistantBasicContent(
+        assistant = assistant,
+        providers = providers,
+        tags = tags,
+        workspaces = workspaces,
+        onUpdate = { vm.update(it) },
+        vm = vm,
+    )
 }
 
 /**
- * 角色「基本」页：与设置页同一套骨架（LazyColumn，一组一个 item），每组是一张 Mochi 分组卡片。
- *
- * 分组：名称/UID/职责/主管权限 → 头像 → 标签 → 工作区 → 模型 → 采样参数（温度/Top P）
- * → 上下文消息限制 → 输出（流式/推理）→ 最大 Token → 聊天背景（含透明度滑块）。
- * 带开关的行整行可点（点行 = 拨开关）。
+ * 基本设置是一张长表单：紧凑顶栏固定，正文按 Mochi 分组卡片懒加载。
+ * 标题与分组标题保持各自层级，不重复显示一份大标题。
  */
 @Composable
 internal fun AssistantBasicContent(
-    innerPadding: PaddingValues,
     assistant: Assistant,
     providers: List<heizige.kk.khatkit.ai.provider.ProviderSetting>,
     tags: List<DataTag>,
     workspaces: List<WorkspaceEntity>,
     onUpdate: (Assistant) -> Unit,
-    vm: AssistantDetailViewModel
+    vm: AssistantDetailViewModel,
 ) {
-    // U7b-2：头像形状弹层走 MochiSheetState。
-    val shapeSheet = rememberMochiSheetState()
-    // 头像底色用 MochiColorPickerSheet；保留草稿确认与重置。
+    // Mochi owns avatar geometry; user-defined avatar colors remain editable.
     var showAvatarColorSheet by remember { mutableStateOf(false) }
-    // 模型选择：整行可点打开与 ModelSelector 同一个 ModelListSheet。
     val chatModelState = rememberModelListState(
         modelId = assistant.chatModelId,
         providers = providers,
         type = ModelType.CHAT,
     )
     var showReasoningPicker by remember { mutableStateOf(false) }
-    // 背景透明度：点行尾编辑键 = 原 sliderItem 的「点数值直接输入 / 恢复默认」弹窗。
     var showOpacityEditor by remember { mutableStateOf(false) }
     val providerName = providers
         .firstOrNull { provider -> provider.models.any { it.id == assistant.chatModelId } }
         ?.name
 
-    LazyColumn(
-        modifier = Modifier
-            .fillMaxSize()
-            .imePadding(),
-        contentPadding = innerPadding + PaddingValues(
-            start = 16.dp,
-            top = PageMetrics.TopContentPadding,
-            end = 16.dp,
-            bottom = 8.dp + PageMetrics.BottomContentPadding,
-        ),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
+    MochiLazyCompactTitleScaffold(
+        title = stringResource(R.string.assistant_page_tab_basic),
+        navigationIcon = { MochiBackButton() },
     ) {
         item("avatar") {
-            Column(
+            Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(16.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
+                contentAlignment = Alignment.Center,
             ) {
                 UIAvatar(
                     value = assistant.avatar,
@@ -205,12 +168,6 @@ internal fun AssistantBasicContent(
 
         item("avatarStyle") {
             MochiListSection {
-                MochiListRow(
-                    title = stringResource(R.string.assistant_basic_page_avatar_shape),
-                    value = assistant.avatarShape,
-                    chevron = true,
-                    onClick = { shapeSheet.show() },
-                )
                 // 整行打开 Mochi 原生选色面板；确认写回 "#AARRGGBB"，重置清回 null。
                 // 非法旧值不会崩 —— 预览与初值都走 parseHexColor，解析失败时退回角色名派生色。
                 MochiListRow(
@@ -352,8 +309,12 @@ internal fun AssistantBasicContent(
                             modifier = Modifier.fillMaxWidth(),
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                             singleLine = true,
-                            error = if (temperatureValue == null || temperatureValue !in 0f..2f) "0 - 2" else null,
-                            supportingText = "0 - 2",
+                            error = if (temperatureValue == null || temperatureValue !in 0f..2f) {
+                                stringResource(R.string.assistant_page_temperature_range)
+                            } else {
+                                null
+                            },
+                            supportingText = stringResource(R.string.assistant_page_temperature_range),
                         )
                     }
                 }
@@ -401,8 +362,12 @@ internal fun AssistantBasicContent(
                             modifier = Modifier.fillMaxWidth(),
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                             singleLine = true,
-                            error = if (topPValue == null || topPValue !in 0f..1f) "0 - 1" else null,
-                            supportingText = "0 - 1",
+                            error = if (topPValue == null || topPValue !in 0f..1f) {
+                                stringResource(R.string.assistant_page_top_p_range)
+                            } else {
+                                null
+                            },
+                            supportingText = stringResource(R.string.assistant_page_top_p_range),
                         )
                     }
                 }
@@ -587,10 +552,10 @@ internal fun AssistantBasicContent(
                                     style = MochiButtonStyle.Text,
                                     size = 32.dp,
                                 ) {
-                                    Icon(
-                                        imageVector = edit,
+                                    MochiIonicon(
+                                        name = "create",
                                         contentDescription = stringResource(R.string.assistant_page_background_opacity),
-                                        modifier = Modifier.size(18.dp),
+                                        size = 18.dp,
                                         tint = MochiTheme.colorScheme.onSurfaceVariant,
                                     )
                                 }
@@ -637,34 +602,6 @@ internal fun AssistantBasicContent(
         ),
         onDismiss = { showOpacityEditor = false },
     )
-
-    PrimaryBottomSheet(
-        state = shapeSheet,
-        title = stringResource(R.string.assistant_basic_page_avatar_shape),
-        imageVector = palette,
-        onDismiss = { shapeSheet.hide() },
-    ) { dismiss ->
-        ShapeSelectionGrid(
-            options = roleAvatarShapeNames.map { key ->
-                ShapeSelectionOption(key = key, shape = roleAvatarShape(key))
-            },
-            selectedKey = assistant.avatarShape,
-            onSelected = { key ->
-                onUpdate(assistant.copy(avatarShape = key))
-                dismiss()
-            },
-            previewContent = { option ->
-                UIAvatar(
-                    name = assistant.name,
-                    value = assistant.avatar,
-                    avatarShape = option.key,
-                    defaultIconName = providerName,
-                    avatarColor = assistant.avatarColor,
-                    modifier = Modifier.size(56.dp),
-                )
-            },
-        )
-    }
 
     ThemeCustomColorSheet(
         visible = showAvatarColorSheet,

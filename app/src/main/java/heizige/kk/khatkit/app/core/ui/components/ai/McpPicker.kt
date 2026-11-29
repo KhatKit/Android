@@ -304,18 +304,14 @@ fun McpPicker(
                     val tools = server.commonOptions.tools
                     MochiListRow(
                         title = server.commonOptions.name,
-                        subtitle = when (val s = status) {
-                            is McpStatus.Idle -> "Idle"
-                            is McpStatus.Connecting -> "Connecting"
-                            is McpStatus.Connected -> "Connected"
-                            is McpStatus.Reconnecting -> "Reconnecting (${s.attempt}/${s.maxAttempts})"
-                            is McpStatus.Error -> "Error: ${s.message}"
-                            is McpStatus.NeedsAuthorization -> "Needs authorization"
-                            is McpStatus.Authorizing -> "Authorizing"
-                        },
+                        subtitle = mcpStatusLabel(status),
                         // 工具数量放行尾的值（原来是标题旁的 Tag），只在已连接时显示。
                         value = if (status == McpStatus.Connected) {
-                            "${tools.fastFilter { it.enable }.size}/${tools.size} tools"
+                            stringResource(
+                                R.string.mcp_picker_tools_count,
+                                tools.fastFilter { it.enable }.size,
+                                tools.size,
+                            )
                         } else {
                             null
                         },
