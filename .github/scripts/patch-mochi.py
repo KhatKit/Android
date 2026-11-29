@@ -372,3 +372,13 @@ patch(
             }""",
     """            layer.record { this@draw.drawContent() }""",
 )
+
+# Both solid and glass tab bars use this frame. Collapsing must dock at the
+# navigation viewport's left edge, even when the expanded capsule is narrower.
+patch(
+    "MochiTabBar.kt",
+    """    // 收起：有附件条时小圆贴左、搜索贴右、附件条填满中间；没有附件条时小圆留在原来的左端
+    val cLeft = if (hasAccessory) 0f else left""",
+    """    // 收起：小圆统一停靠到导航区域左边缘；附件条（如有）填满右侧空间
+    val cLeft = 0f""",
+)
