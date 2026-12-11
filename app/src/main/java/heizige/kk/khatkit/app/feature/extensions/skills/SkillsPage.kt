@@ -8,7 +8,8 @@ import ui.feice.mochi.basic.MochiSheetState
 import ui.feice.mochi.basic.rememberMochiSheetState
 import heizige.kk.khatkit.uikit.mochi.kkBarButtonColors
 import heizige.kk.khatkit.uikit.mochi.Md3OutlinedTextFieldWithSlots
-import ui.feice.mochi.basic.MochiSearchBar
+import heizige.kk.khatkit.app.core.ui.components.ui.KkSearchBar
+import heizige.kk.khatkit.app.core.ui.components.ui.KkSearchHost
 import heizige.kk.khatkit.uikit.mochi.MochiTextButton
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -21,6 +22,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.weight
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed as lazyItemsIndexed
 import androidx.compose.foundation.text.KeyboardOptions
@@ -162,6 +164,12 @@ fun SkillsPage() {
         }
     }
 
+    KkSearchHost(
+        query = searchQuery,
+        onQueryChange = { searchQuery = it },
+        placeholder = stringResource(R.string.skills_page_search_placeholder),
+        searchResults = { skillsList(Modifier.weight(1f)) },
+    ) { openSearch, searching ->
     MochiSettingsPageScaffold(
         scrollUnderTopBar = false,
         // 正文里有固定的搜索栏 / 工具条 / 全屏视图，骨架级的交界渐隐会糊到它们
@@ -191,10 +199,12 @@ fun SkillsPage() {
                 .fillMaxSize()
                 .padding(innerPadding),
         ) {
-            MochiSearchBar(
+            KkSearchBar(
                 query = searchQuery,
                 onQueryChange = { searchQuery = it },
                 placeholder = stringResource(R.string.skills_page_search_placeholder),
+                enabled = !searching,
+                onFocusChange = { if (it.isFocused) openSearch() },
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp, vertical = 8.dp),
@@ -206,6 +216,7 @@ fun SkillsPage() {
                     .then(listPadding),
             )
         }
+    }
     }
 
     SkillImportSheet(importSheet) { source ->

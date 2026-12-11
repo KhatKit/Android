@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.weight
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -32,8 +33,8 @@ import heizige.kk.khatkit.app.R
 import heizige.kk.khatkit.app.Screen
 import heizige.kk.khatkit.app.core.data.datastore.getCurrentChatModel
 import heizige.kk.khatkit.app.core.ui.components.ui.KkSearchBar
+import heizige.kk.khatkit.app.core.ui.components.ui.KkSearchHost
 import heizige.kk.khatkit.app.core.ui.components.ui.PrimaryBottomSheet
-import heizige.kk.khatkit.app.core.ui.components.ui.SettingFocusController
 import heizige.kk.khatkit.app.core.ui.components.ui.rememberKkSearchBarState
 import heizige.kk.khatkit.app.core.ui.components.ui.mochi.MochiSettingsPageScaffold
 import heizige.kk.khatkit.app.core.ui.context.LocalNavController
@@ -45,7 +46,6 @@ import heizige.kk.khatkit.app.core.util.plus
 import heizige.kk.khatkit.app.core.util.writeClipboardText
 import heizige.kk.khatkit.app.feature.settings.data.SettingLeafEntries
 import heizige.kk.khatkit.app.feature.settings.data.settingNavigationGroups
-import heizige.kk.khatkit.app.navigation.ScreenRoutes
 import heizige.kk.khatkit.uikit.mochi.MochiIconButton
 import heizige.kk.khatkit.uikit.mochi.Toast
 import ui.feice.mochi.basic.MochiSheetState
@@ -68,6 +68,12 @@ fun SettingPage(vm: SettingViewModel = hiltViewModel()) {
     val results = remember(query, pages, leaves) { filteredSettingResults(query, pages, leaves) }
     val community = rememberMochiSheetState()
 
+    KkSearchHost(
+        query = query,
+        onQueryChange = { query = it },
+        placeholder = stringResource(R.string.search_picker_title),
+        searchResults = { SettingSearchResults(results, Modifier.weight(1f)) },
+    ) { openSearch, searching ->
     MochiSettingsPageScaffold(
         title = stringResource(R.string.settings),
         titleProgress = { 1f },
@@ -80,29 +86,12 @@ fun SettingPage(vm: SettingViewModel = hiltViewModel()) {
                     query = query,
                     onQueryChange = { query = it },
                     state = searchState,
+                    enabled = !searching,
+                    onFocusChange = { if (it.isFocused) openSearch() },
                     placeholder = stringResource(R.string.search_picker_title),
                     modifier = Modifier.padding(horizontal = 8.dp),
                 )
             }
-            if (query.isNotBlank()) {
-                item("searchResults", span = { GridItemSpan(maxLineSpan) }) {
-                    MochiListSection(Modifier.padding(horizontal = 8.dp)) {
-                        results.forEach { entry ->
-                            MochiListRow(
-                                title = entry.title,
-                                subtitle = entry.supportingLine(),
-                                chevron = true,
-                                onClick = {
-                                    entry.anchor?.let {
-                                        SettingFocusController.request(ScreenRoutes.routeOf(entry.destination), it)
-                                    }
-                                    nav.navigate(entry.destination)
-                                },
-                            )
-                        }
-                    }
-                }
-            } else {
                 if (settings.getCurrentChatModel() == null) {
                     item("connectModel", span = { GridItemSpan(maxLineSpan) }) {
                         MochiListSection(
@@ -140,8 +129,8 @@ fun SettingPage(vm: SettingViewModel = hiltViewModel()) {
                         }
                     }
                 }
-            }
         }
+    }
     }
     QQGroupBottomSheet(community) { community.hide() }
 }

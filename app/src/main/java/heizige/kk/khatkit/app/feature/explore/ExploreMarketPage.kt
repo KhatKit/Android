@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.weight
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyItemScope
 import androidx.compose.foundation.lazy.LazyListState
@@ -132,7 +133,8 @@ import ui.feice.mochi.basic.rememberMochiRefreshState
 import ui.feice.mochi.basic.MochiCarousel
 import ui.feice.mochi.basic.MochiChip
 import ui.feice.mochi.basic.MochiEmptyState
-import ui.feice.mochi.basic.MochiSearchBar
+import heizige.kk.khatkit.app.core.ui.components.ui.KkSearchBar
+import heizige.kk.khatkit.app.core.ui.components.ui.KkSearchHost
 import ui.feice.mochi.basic.MochiChipGroup
 import ui.feice.mochi.basic.MochiSheet
 import ui.feice.mochi.basic.rememberMochiSheetState
@@ -327,8 +329,6 @@ fun ExploreMarketPage() {
     val extensionItems by vm.extensionItems.collectAsStateWithLifecycle()
 
     var query by rememberSaveable { mutableStateOf("") }
-    // 搜索展开态：入口是顶栏右上角的搜索图标（不再常驻搜索药丸）。
-    var searchExpanded by remember { mutableStateOf(false) }
     var filter by rememberSaveable { mutableStateOf(ExploreFilter.ALL.name) }
     var cardFilter by rememberSaveable { mutableStateOf(CardFilter.ALL.name) }
     val selectedFilter = remember(filter) { ExploreFilter.valueOf(filter) }
@@ -348,6 +348,8 @@ fun ExploreMarketPage() {
     }
     // 列表滚动状态：顶栏标题的渐显读它。
     val marketListState = rememberLazyListState()
+    val searchListState = rememberLazyListState()
+    val searchOverscroll = rememberMochiOverscrollEffect()
     // 下拉刷新（Mochi 示例的 UIRefreshControl 样式）：越界位移驱动，辐条随下拉逐根显形，
     // 拉过阈值轻震一下开始刷新；刷新中内容停在转圈下方，结束后弹簧收回。
     val marketOverscroll = rememberMochiOverscrollEffect()
@@ -455,7 +457,8 @@ fun ExploreMarketPage() {
     //
     // 本机内容（本机卡片 / 本地工具 / 已装技能与 MCP）不再平铺在这一页：这一页只负责
     // **发现与下载**，本机有什么去「本地」二级页看。
-    val marketList: @Composable (Modifier, PaddingValues, MochiOverscrollEffect) -> Unit = { listModifier, listPadding, overscroll ->
+    val marketList: @Composable (Modifier, PaddingValues, MochiOverscrollEffect, LazyListState, Boolean, () -> Unit, Boolean) -> Unit =
+        { listModifier, listPadding, overscroll, currentListState, showSearchBar, openSearch, searchEnabled ->
         // 左右内边距**统一由列表的 contentPadding 给**（和工具台的列表同一个做法）：
         // 懒加载分组（mochiListSection）的行是 LazyColumn 的直接子项，拿不到逐项 Modifier，
         // 若还像以前那样逐项塞 sectionPad，分组卡片会从屏幕左边缘铺到右边缘、和其它分区不对齐。
@@ -489,7 +492,7 @@ fun ExploreMarketPage() {
         // 所以把同一个间距提供进去（Mochi 的懒加载骨架自己会提供；这里是自己写的 LazyColumn）。
         CompositionLocalProvider(LocalMochiListItemSpacing provides MochiListDefaults.SectionSpacing) {
         LazyColumn(
-            state = marketListState,
+            state = currentListState,
             modifier = listModifier,
             // 回弹和下拉刷新共用同一个 effect，刷新状态才读得到手指的越界位移。
             overscrollEffect = overscroll,
@@ -499,21 +502,19 @@ fun ExploreMarketPage() {
             contentPadding = listPadding + PaddingValues(horizontal = 16.dp),
             verticalArrangement = Arrangement.spacedBy(MochiListDefaults.SectionSpacing),
         ) {
-            item(key = "page_search") {
+            if (showSearchBar) item(key = "page_search") {
                 Column(
                     modifier = sectionPad,
                 ) {
-                    MochiSearchBar(
+                    KkSearchBar(
                         query = query,
                         onQueryChange = { new ->
                             if (query.isNotBlank() && new.isEmpty()) vm.refresh("")
                             query = new
                         },
                         onSearch = { vm.refresh(it) },
-                        onCancel = {
-                            query = ""
-                            vm.refresh("")
-                        },
+                        enabled = searchEnabled,
+                        onFocusChange = { if (it.isFocused) openSearch() },
                         placeholder = stringResource(R.string.explore_market_search),
                     )
                 }
@@ -989,6 +990,22 @@ fun ExploreMarketPage() {
 
     // 外层 Box：整页（Scaffold + 所有浮层）收进同一个容器里。资源详情走 MochiSheet，遮罩由面板自己给。
     Box(modifier = Modifier.fillMaxSize()) {
+        KkSearchHost(
+            query = query,
+            onQueryChange = { new ->
+                if (query.isNotBlank() && new.isEmpty()) vm.refresh("")
+                query = new
+            },
+            placeholder = stringResource(R.string.explore_market_search),
+            backdropColor = MochiDefaults.groupedBackground(),
+            onSearch = { vm.refresh(it) },
+            searchResults = {
+                marketList(
+                    Modifier.weight(1f), PaddingValues(bottom = 16.dp),
+                    searchOverscroll, searchListState, false, {},
+                )
+            },
+        ) { openSearch, searching ->
         MochiPageScaffold(
             topBar = {
                 // 「本地」入口：一级页唯一一条本机内容入口（图标按钮 + 本机卡片数角标）。
@@ -1030,6 +1047,10 @@ fun ExploreMarketPage() {
                     Modifier.fillMaxSize().mochiRefreshHold(marketRefresh),
                     innerPadding + PaddingValues(top = 8.dp, bottom = 32.dp),
                     marketOverscroll,
+                    marketListState,
+                    true,
+                    openSearch,
+                    !searching,
                 )
                 // 列表用 contentPadding 让内容压在顶栏下面，转圈按顶栏高度下移，
                 // 才正好停在被拉下来的内容和栏底之间。
@@ -1040,6 +1061,7 @@ fun ExploreMarketPage() {
                         .padding(top = innerPadding.calculateTopPadding()),
                 )
             }
+        }
         }
 
     // 资源合集详情：先看清里面有什么（技能名 / MCP 端点），再决定装不装。
