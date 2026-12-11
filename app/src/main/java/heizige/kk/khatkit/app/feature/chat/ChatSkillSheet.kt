@@ -1,7 +1,6 @@
 package heizige.kk.khatkit.app.feature.chat
 
 import androidx.compose.ui.platform.LocalResources
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.runtime.Composable
@@ -14,7 +13,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
 import heizige.kk.khatkit.app.R
 import heizige.kk.khatkit.app.core.data.files.SkillMetadata
 import heizige.kk.khatkit.app.core.di.rememberAppEntryPoint
@@ -57,7 +55,6 @@ internal fun ChatSkillSheet(state: MochiSheetState, onLoad: (String) -> Unit) {
         LazyColumn(
             modifier = Modifier.fillMaxWidth(),
             flingBehavior = MochiScrollDefaults.flingBehavior(),
-            verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             mochiListSection("installed-skills") {
                 val available = skills
