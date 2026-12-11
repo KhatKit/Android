@@ -8,6 +8,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusState
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.unit.dp
 import heizige.kk.khatkit.app.core.ui.hooks.SearchBackInterceptor
@@ -45,6 +46,7 @@ fun KkSearchBar(
     enabled: Boolean = true,
     onSearch: (String) -> Unit = {},
     state: KkSearchBarState = rememberKkSearchBarState(query, onQueryChange, enabled),
+    onFocusChange: (FocusState) -> Unit = {},
 ) {
     DisposableEffect(state) {
         onDispose { state.focused = false }
@@ -56,7 +58,10 @@ fun KkSearchBar(
         modifier = modifier,
         enabled = enabled,
         height = 44.dp,
-        onFocusChange = { state.focused = it.isFocused },
+        onFocusChange = {
+            state.focused = it.isFocused
+            onFocusChange(it)
+        },
         onSearch = onSearch,
     )
 }

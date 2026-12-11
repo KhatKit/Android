@@ -46,6 +46,7 @@ import ui.feice.mochi.basic.MochiDropdownDefaults
 import ui.feice.mochi.basic.MochiEmptyState
 import ui.feice.mochi.basic.MochiItem
 import heizige.kk.khatkit.app.core.ui.components.ui.KkSearchBar
+import heizige.kk.khatkit.app.core.ui.components.ui.KkSearchHost
 import ui.feice.mochi.basic.MochiSegmentedControl
 import ui.feice.mochi.icons.MochiIonicon
 import ui.feice.mochi.list.LocalMochiListItemSpacing
@@ -96,6 +97,18 @@ fun SearchPage(vm: SearchViewModel = hiltViewModel()) {
         )
     }
 
+    val placeholder = when (vm.mode) {
+        MessageSearchMode.KEYWORDS -> stringResource(R.string.search_page_placeholder)
+        MessageSearchMode.REGEX -> stringResource(R.string.search_page_mode_regex_placeholder)
+        MessageSearchMode.ANY_TEXT -> stringResource(R.string.search_page_mode_any_text_placeholder)
+    }
+    KkSearchHost(
+        query = vm.searchQuery,
+        onQueryChange = vm::onQueryChange,
+        placeholder = placeholder,
+        onSearch = { vm.search() },
+        searchResults = { MessageSearchContent(vm, onOpenResult) },
+    ) { openSearch ->
     MochiSettingsPageScaffold(
         // 搜索与筛选固定在栏下，结果列表不穿过这块表头。
         scrollUnderTopBar = false,
@@ -125,28 +138,33 @@ fun SearchPage(vm: SearchViewModel = hiltViewModel()) {
             KkSearchBar(
                 query = vm.searchQuery,
                 onQueryChange = { vm.onQueryChange(it) },
-                placeholder = when (vm.mode) {
-                    MessageSearchMode.KEYWORDS -> stringResource(R.string.search_page_placeholder)
-                    MessageSearchMode.REGEX -> stringResource(R.string.search_page_mode_regex_placeholder)
-                    MessageSearchMode.ANY_TEXT -> stringResource(R.string.search_page_mode_any_text_placeholder)
-                },
+                placeholder = placeholder,
+                onFocusChange = { if (it.isFocused) openSearch() },
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp),
                 onSearch = { vm.search() },
             )
-            MochiSegmentedControl(
-                selectedIndex = vm.mode.ordinal,
-                onSelect = { MessageSearchMode.entries.getOrNull(it)?.let(vm::onModeChange) },
-                items = persistentListOf(
-                    stringResource(R.string.search_page_mode_keywords),
-                    stringResource(R.string.search_page_mode_regex),
-                    stringResource(R.string.search_page_mode_multi),
-                ),
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
-            )
-            SearchResultSection(vm = vm, onOpen = onOpenResult)
+            MessageSearchContent(vm, onOpenResult)
         }
+    }
+    }
+}
+
+@Composable
+private fun MessageSearchContent(vm: SearchViewModel, onOpen: (MessageSearchResult) -> Unit) {
+    Column(Modifier.fillMaxSize()) {
+        MochiSegmentedControl(
+            selectedIndex = vm.mode.ordinal,
+            onSelect = { MessageSearchMode.entries.getOrNull(it)?.let(vm::onModeChange) },
+            items = persistentListOf(
+                stringResource(R.string.search_page_mode_keywords),
+                stringResource(R.string.search_page_mode_regex),
+                stringResource(R.string.search_page_mode_multi),
+            ),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+        )
+        SearchResultSection(vm = vm, onOpen = onOpen)
     }
 }
 
