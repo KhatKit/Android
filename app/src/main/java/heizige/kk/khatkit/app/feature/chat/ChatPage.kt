@@ -228,10 +228,11 @@ fun ChatPage(id: Uuid, text: String?, files: List<Uri>, nodeId: Uuid? = null, me
 
     // 初始化输入状态（处理传入的 files 和 text 参数）
     LaunchedEffect(files, text) {
+        if (!vm.incomingDraftGate.claim(text, files.map { it.toString() })) return@LaunchedEffect
         if (files.isNotEmpty()) {
             // 分享进来的附件复制与 MIME 查询都是磁盘 IO，不能在主线程做
             val (localFiles, contentTypes) = withContext(Dispatchers.IO) {
-                filesManager.createChatFilesByContents(files) to files.mapNotNull { file ->
+                filesManager.createChatFilesByContents(files) to files.map { file ->
                     filesManager.getFileMimeType(file)
                 }
             }
@@ -244,6 +245,8 @@ fun ChatPage(id: Uuid, text: String?, files: List<Uri>, nodeId: Uuid? = null, me
                         add(UIMessagePart.Video(url = file.toString()))
                     } else if (type?.startsWith("audio/") == true) {
                         add(UIMessagePart.Audio(url = file.toString()))
+                    } else {
+                        add(UIMessagePart.Document(url = file.toString(), fileName = file.lastPathSegment.orEmpty(), mime = type ?: "application/octet-stream"))
                     }
                 }
             }

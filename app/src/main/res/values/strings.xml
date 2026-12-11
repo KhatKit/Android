@@ -1729,7 +1729,7 @@
   <string name="workspace_detail_settings_save_failed">Failed to save settings</string>
   <!-- Greeting / onboarding -->
   <string name="greeting_welcome_title">Welcome to %1$s</string>
-  <string name="greeting_welcome_desc">Your AI assistant on Android.\nTake a minute to get set up.</string>
+  <string name="greeting_welcome_desc">Your AI assistant on Android.\nAfter accepting the agreement, start a draft or connect a model from chat.</string>
   <string name="greeting_agreement_subtitle">Read it through, then accept to continue</string>
   <string name="greeting_title_agreement">User Agreement</string>
   <string name="greeting_title_settings">Setup</string>

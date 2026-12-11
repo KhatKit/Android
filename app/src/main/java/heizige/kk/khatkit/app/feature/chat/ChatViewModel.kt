@@ -232,6 +232,7 @@ class ChatViewModel @AssistedInject constructor(
 
     // 聊天输入状态 - 保存在 ViewModel 中避免 TransactionTooLargeException
     val inputState = ChatInputState()
+    internal val incomingDraftGate = heizige.kk.khatkit.app.feature.chat.helper.IncomingDraftGate()
 
     val voiceSession = VoiceSessionManager(viewModelScope, context::getString) {
         chatService.enqueueVoiceMessage(_conversationId, it)

@@ -1698,7 +1698,7 @@
   <string name="workspace_detail_settings_save_failed">保存设置失败</string>
   <!-- Greeting / onboarding -->
   <string name="greeting_welcome_title">欢迎使用 %1$s</string>
-  <string name="greeting_welcome_desc">你的 Android AI 助手。\n花一分钟，完成初始设置。</string>
+  <string name="greeting_welcome_desc">你的 Android AI 助手。\n同意协议后即可进入对话，先写草稿或按需连接模型。</string>
   <string name="greeting_agreement_subtitle">读完并同意后继续</string>
   <string name="greeting_title_agreement">用户协议</string>
   <string name="greeting_title_settings">初始化设置</string>
