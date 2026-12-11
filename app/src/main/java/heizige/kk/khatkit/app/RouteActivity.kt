@@ -34,6 +34,7 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.getValue
@@ -46,12 +47,15 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
+import androidx.core.content.IntentCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation3.runtime.NavKey
 import heizige.kk.khatkit.app.navigation.KkDeepLinkRoutes
 import heizige.kk.khatkit.app.navigation.KkNavController
 import heizige.kk.khatkit.app.navigation.ReplaceableNavigationRoot
 import heizige.kk.khatkit.app.navigation.ScreenRoutes
+import heizige.kk.khatkit.app.navigation.StartupAction
+import heizige.kk.khatkit.app.navigation.startupAction
 import kotlin.coroutines.cancellation.CancellationException
 import ui.feice.mochi.navigation.MochiNavHost
 import ui.feice.mochi.navigation.MochiNavigator
@@ -235,6 +239,8 @@ class RouteActivity : ComponentActivity() {
         }
         if (savedInstanceState == null) {
             handleIntent(intent)
+        } else {
+            pendingScreenRoute.value = savedInstanceState.getString("pending_screen_route")
         }
         // 只在从桌面冷启动时播品牌动画；分享 / 翻译 / 深链等入口直接进页面，重建也不再播。
         val splashIntro = SplashIntroState(
@@ -289,6 +295,11 @@ class RouteActivity : ComponentActivity() {
         super.onPause()
     }
 
+    override fun onSaveInstanceState(outState: Bundle) {
+        outState.putString("pending_screen_route", pendingScreenRoute.value)
+        super.onSaveInstanceState(outState)
+    }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
@@ -310,7 +321,10 @@ class RouteActivity : ComponentActivity() {
                 Intent.ACTION_PROCESS_TEXT -> intent.getCharSequenceExtra(Intent.EXTRA_PROCESS_TEXT)?.toString()
                 else -> null
             },
-            streamUri = if (action == Intent.ACTION_SEND) intent.getStringExtra(Intent.EXTRA_STREAM) else null,
+            streamUri = if (action == Intent.ACTION_SEND) {
+                IntentCompat.getParcelableExtra(intent, Intent.EXTRA_STREAM, android.net.Uri::class.java)?.toString()
+                    ?: intent.getStringExtra(Intent.EXTRA_STREAM) // Existing internal camera shortcut.
+            } else null,
         ) ?: return
         pendingScreenRoute.value = route
     }
@@ -356,21 +370,25 @@ class RouteActivity : ComponentActivity() {
         // 引导页不做根：MochiNavigator 没有 replaceRoot，根固定是会话页，没走过引导页时
         // 把 Greeting 压在上面，完成时 pop 回会话页（进程重建靠 rememberSaveable 恢复整条栈）。
         val kkNav = remember(mochiNavigator) { KkNavController(mochiNavigator) }
-        LaunchedEffect(mochiNavigator, settings.init) {
-            // Replay is a launch preference; wait for persisted settings, then evaluate once.
-            if (settings.init) return@LaunchedEffect
-            // rememberMochiNavigator 自己会从 rememberSaveable 恢复；恢复过就别再压引导页。
-            if (mochiNavigator.backStack.size > 1) return@LaunchedEffect
-            if (!readBooleanPreference("greeting_completed", false) || settings.displaySetting.mochiReplayOnboarding) {
-                kkNav.navigate(Screen.Greeting)
-            }
-        }
-        // 深链 / ACTION_SEND 等 Intent：KkDeepLinkRoutes 只产出 route（单测覆盖），这里解码成 Screen 压栈。
+        val consentCompleted by rememberSharedPreferenceBoolean("greeting_completed", false)
+        var greetingHandled by rememberSaveable { mutableStateOf(false) }
         val pendingRoute = pendingScreenRoute.value
-        LaunchedEffect(pendingRoute) {
-            if (pendingRoute != null) {
-                pendingScreenRoute.value = null
-                ScreenRoutes.screenOf(pendingRoute)?.let { kkNav.navigate(it) }
+        val startup = startupAction(
+            loading = settings.init,
+            consentCompleted = consentCompleted || greetingHandled,
+            replayRequested = settings.displaySetting.mochiReplayOnboarding,
+            greetingHandled = greetingHandled,
+            greetingVisible = kkNav.current == Screen.Greeting,
+            hasPending = pendingRoute != null,
+        )
+        LaunchedEffect(startup, pendingRoute) {
+            when (startup) {
+                StartupAction.SHOW_GREETING -> kkNav.navigate(Screen.Greeting)
+                StartupAction.DELIVER_PENDING -> {
+                    pendingScreenRoute.value = null
+                    pendingRoute?.let(ScreenRoutes::screenOf)?.let { kkNav.navigate(it) }
+                }
+                StartupAction.WAIT -> Unit
             }
         }
         val mochiBackedNavigator = remember(kkNav, replaceRoot) {
@@ -438,8 +456,10 @@ class RouteActivity : ComponentActivity() {
                             is Screen.Greeting -> GreetingPage(
                                 onFinish = {
                                     writeBooleanPreference("greeting_completed", true)
+                                    greetingHandled = true
                                     if (!kkNav.popBackStack()) finish()
-                                }
+                                },
+                                onExit = { finish() },
                             )
                             is Screen.Chat -> ChatPage(
                                     id = Uuid.parse(screen.id),
@@ -501,7 +521,8 @@ class RouteActivity : ComponentActivity() {
                             is Screen.SettingSpeech -> SettingSpeechPage()
                             is Screen.SettingMcp -> SettingMcpPage()
                             is Screen.ExploreMarket -> ExploreMarketPage()
-                            is Screen.ToolCatalogue -> heizige.kk.khatkit.app.feature.tools.ToolCataloguePage()
+                            is Screen.ToolCatalogue -> heizige.kk.khatkit.app.feature.extensions.ToolMigrationPage()
+                            is Screen.ToolMigration -> heizige.kk.khatkit.app.feature.extensions.ToolMigrationPage(screen.name)
                             Screen.LanShare -> heizige.kk.khatkit.app.feature.lanshare.LanSharePage()
                             Screen.ToolApiHealth -> heizige.kk.khatkit.app.feature.tools.ToolApiHealthPage()
                             is Screen.ExploreCards -> ExploreCardsPage(initialQuery = screen.initialQuery)
@@ -836,6 +857,9 @@ sealed interface Screen : NavKey {
 
     @Serializable
     data object ToolCatalogue : Screen
+
+    @Serializable
+    data class ToolMigration(val name: String = "") : Screen
 
     @Serializable
     data object LanShare : Screen

@@ -9,6 +9,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 fun AssistantMemoryPage(id: String) {
     val vm: AssistantDetailViewModel =
         hiltViewModel<AssistantDetailViewModel, AssistantDetailViewModel.Factory>(
+            key = "assistant-$id",
             creationCallback = { it.create(id) },
         )
     val assistant by vm.assistant.collectAsStateWithLifecycle()

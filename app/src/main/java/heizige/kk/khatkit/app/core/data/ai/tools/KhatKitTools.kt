@@ -71,7 +71,6 @@ import heizige.kk.khatkit.localization.localizedMessage
 import heizige.kk.khatkit.exec.CardApprovalMode
 import heizige.kk.khatkit.exec.CardExecutionOptions
 import heizige.kk.khatkit.ui.LateUiAnswer
-import heizige.kk.khatkit.ui.ReplayUiBridge
 import heizige.kk.khatkit.ui.UiMode
 import heizige.kk.khatkit.ui.UiRequest
 import heizige.kk.khatkit.exec.CardRunManager
@@ -249,16 +248,27 @@ class KhatKitToolProvider(
     )
 
     /**
-     * 交互式运行（AI / 用户）的「谁在等用户」登记：卡片名 → 本次参数与会话。
-     *
-     * 卡片弹层等用户等到超时后脚本会带着 `nil` 继续跑；用户之后才提交的值不能丢，
-     * [UiBridgeHost.onLateAnswer] 按卡片名找回来，重跑一次卡片（HEADLESS）并把结果
-     * 作为新消息补发回原会话，让 AI 接着往下走。
+     * 交互 id → 原会话。等待超时后只补发状态，不重放可能已产生副作用的脚本。
      */
     private val pendingInteractions = ConcurrentHashMap<String, PendingInteraction>()
 
     init {
         uiHost.onLateAnswer = ::onLateUiAnswer
+        scope.launch {
+            var previous: String? = null
+            uiHost.request.collect { request ->
+                val current = request?.let(uiHost::interactionOf)
+                if (previous != current) {
+                    previous?.let {
+                        cardRunDao.updateActiveStatus(it, CardRunEntity.RUNNING, System.currentTimeMillis())
+                    }
+                    current?.let {
+                        cardRunDao.updateActiveStatus(it, CardRunEntity.WAITING_USER, System.currentTimeMillis())
+                    }
+                    previous = current
+                }
+            }
+        }
     }
 
     fun onUiHostAttached() = uiHost.onHostAttached()
@@ -671,77 +681,49 @@ class KhatKitToolProvider(
     /** 触发来源 → 默认 UI 策略（见 `docs/lua-card-development.md` §3.5）。 */
     internal fun defaultUiMode(trigger: String): UiMode = defaultUiModeForTrigger(trigger)
 
-    /** 一次「有人在等用户」的运行上下文：迟到提交按卡片名找回来续跑。 */
+    /** No script/arguments are retained for replay after a timed-out interaction. */
     private data class PendingInteraction(
         val cardName: String,
-        val args: Map<String, Any?>,
         val conversationId: kotlin.uuid.Uuid?,
         val createdAt: Long,
     )
 
     /**
-     * 逾期运行的收尾提示：这次弹层没等到用户，但用户之后提交的值会自动续跑。
-     *
-     * 加在返回值里而不是写“取消”，避免 AI 把「超时」当成「用户拒绝」而重跑一遍。
+     * An expired wait cannot safely resume the script. Explicitly prevent an automatic retry.
      */
     private fun annotateUiPending(result: EngineResult): EngineResult = when (result) {
         is EngineResult.Ok -> EngineResult.Ok(
             result.value + mapOf(
-                "ui_pending" to "用户在卡片弹层里操作超过等待上限；用户之后提交的值会自动重新运行本卡片，" +
-                    "结果会作为新消息补发到本会话，不要再重复调用。",
+                "ui_pending" to appContext.getString(R.string.card_run_interaction_expired),
             ),
         )
         is EngineResult.Err -> result
     }
 
     /**
-     * 迟到的用户提交（脚本早已按超时返回）：重跑一次卡片并把结果补发回原会话。
-     *
-     * `values == null` 表示用户关掉了弹层，只补发一条「取消」说明，不触发再生成。
+     * Late answers report back to the source conversation without executing a second run.
      */
     private fun onLateUiAnswer(interactionId: String, answer: LateUiAnswer) {
         val pending = pendingInteractions.remove(interactionId) ?: return
         val cardName = pending.cardName
         if (System.currentTimeMillis() - pending.createdAt > PENDING_INTERACTION_TTL_MS) return
         scope.launch {
-            if (answer.cancelled) {
-                deliverToConversation(
-                    pending.conversationId,
-                    "【卡片：$cardName】用户关闭了参数/操作弹层，本次交互取消。",
-                    answer = false,
-                )
-                return@launch
-            }
-            val card = runCatching { resolveCardByName(cardName) }.getOrNull()
-            if (card == null) {
-                deliverToConversation(
-                    pending.conversationId,
-                    "【卡片：$cardName】用户补齐了参数，但卡片当前不可用，未能继续运行。",
-                    answer = false,
-                )
-                return@launch
-            }
-            // 续跑 = 重新执行脚本；ReplayUiBridge 让脚本下一次 ui.form/screen/sheet/confirm
-            // 直接拿到用户之前提交的值，而不是再弹一次（HEADLESS 会返回 nil，值就白丢了）。
-            val result = runCardWithStatus(
-                card = card,
-                args = pending.args + (answer.values ?: emptyMap()),
-                trigger = "用户",
-                options = CardExecutionOptions(ui = ReplayUiBridge(answer)),
-                conversationId = pending.conversationId,
+            val now = System.currentTimeMillis()
+            cardRunDao.finish(
+                interactionId,
+                if (answer.cancelled) CardRunEntity.CANCELLED else CardRunEntity.INTERRUPTED,
+                now, now, "", "UI_CONTEXT_EXPIRED",
+                appContext.getString(R.string.card_run_interaction_expired),
             )
-            deliverToConversation(pending.conversationId, describeLateResult(cardName, result), answer = true)
+            deliverToConversation(
+                pending.conversationId,
+                appContext.getString(
+                    if (answer.cancelled) R.string.card_run_late_cancelled else R.string.card_run_late_answer,
+                    cardName,
+                ),
+                answer = false,
+            )
         }
-    }
-
-    private fun describeLateResult(cardName: String, result: EngineResult): String = when (result) {
-        is EngineResult.Ok -> appContext.getString(R.string.khatkit_tool_late_result_ok, cardName, encode(result.value))
-        is EngineResult.Err -> appContext.getString(
-            R.string.khatkit_tool_late_result_err,
-            cardName,
-            result.code,
-            result.localizedMessage(appContext),
-        )
     }
 
     /**
@@ -787,13 +769,14 @@ class KhatKitToolProvider(
                     updatedAt = queuedAt,
                     argsSummary = argsSummary,
                     argsTemplate = "{}",
+                    conversationId = conversationId?.toString(),
                 ),
             )
         }
         // §8 P0-6：缺必填 UI 参数时先用宿主 schema 表单补齐，再走下面同一条执行/审批/计量链路。
         // HEADLESS 运行连这个表单也不弹：AI 明确「只要结果」时不该被弹层拦住，脚本按缺参降级即可。
         val arguments = try {
-            if (uiMode == UiMode.INTERACTIVE) fillCardArgs(card, args, trigger, uiSchema) else args
+            if (uiMode == UiMode.INTERACTIVE) fillCardArgs(card, args, trigger, uiSchema, runId) else args
         } catch (e: Exception) {
             recordCardRunException(runId, e)
             throw e
@@ -805,7 +788,7 @@ class KhatKitToolProvider(
         runCatching { cardRunDao.updateStatus(runId, CardRunEntity.PREPARING, System.currentTimeMillis()) }
         // 交互式运行登记续跑上下文：用户迟到的提交靠它找回来（无人值守不需要）
         if (uiMode == UiMode.INTERACTIVE && (trigger == "AI" || trigger == "用户")) {
-            pendingInteractions[runId] = PendingInteraction(card.manifest.name, args, conversationId, System.currentTimeMillis())
+            pendingInteractions[runId] = PendingInteraction(card.manifest.name, conversationId, System.currentTimeMillis())
         }
         val automation = showsAutomationStatus(card.manifest, trigger)
         if (automation && AutomationManager.isCancelRequested()) {
@@ -902,7 +885,14 @@ class KhatKitToolProvider(
             }
             val uiTimedOut = uiHost.hasPendingInteraction(runId)
             if (!uiTimedOut) pendingInteractions.remove(runId)
-            recordCardRunFinished(runId, result)
+            if (uiTimedOut) {
+                val now = System.currentTimeMillis()
+                cardRunDao.finish(
+                    runId, CardRunEntity.INTERRUPTED, now, now, "", "UI_CONTEXT_EXPIRED",
+                    appContext.getString(R.string.card_run_interaction_expired),
+                )
+                persistCardArtifacts(runId, result, now)
+            } else recordCardRunFinished(runId, result)
             if (!hubToken.isNullOrBlank()) {
                 reportToolCallAsync(hubToken, manifest, price, trigger, startedAt, result)
             }
@@ -1047,6 +1037,7 @@ class KhatKitToolProvider(
         args: Map<String, Any?>,
         trigger: String,
         uiSchema: JsonObject?,
+        runId: String,
     ): Map<String, Any?> {
         if (trigger != "AI" && trigger != "用户") return args
         val manifest = card.manifest
@@ -1062,6 +1053,7 @@ class KhatKitToolProvider(
             )
         }.getOrNull() ?: return args
         return fillSchemaArgs(plan, args) { items, _ ->
+            cardRunDao.updateActiveStatus(runId, CardRunEntity.WAITING_USER, System.currentTimeMillis())
             // uiHost 阻塞等宿主 Compose 层回传，必须在 IO 线程上等（与脚本 ui.form 同一机制）
             val run = CardRunContext(currentCoroutineContext()[Job]!!)
             withContext(Dispatchers.IO + CardRunContext.current.asContextElement(run)) {

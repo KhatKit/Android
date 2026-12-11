@@ -15,6 +15,12 @@ interface CardRunDAO {
     @Query("UPDATE card_runs SET status = :status, updated_at = :updatedAt WHERE id = :id")
     suspend fun updateStatus(id: String, status: String, updatedAt: Long)
 
+    @Query("""
+        UPDATE card_runs SET status = :status, updated_at = :updatedAt
+        WHERE id = :id AND status IN ('queued', 'preparing', 'running', 'waiting_user')
+    """)
+    suspend fun updateActiveStatus(id: String, status: String, updatedAt: Long)
+
     @Query("UPDATE card_runs SET args_template = :template WHERE id = :id")
     suspend fun updateArgsTemplate(id: String, template: String)
 
@@ -50,6 +56,9 @@ interface CardRunDAO {
 
     @Query("SELECT * FROM card_runs ORDER BY started_at DESC LIMIT :limit")
     fun observeRecent(limit: Int): Flow<List<CardRunEntity>>
+
+    @Query("SELECT * FROM card_runs WHERE conversation_id = :conversationId ORDER BY started_at DESC, id DESC LIMIT :limit")
+    fun observeForConversation(conversationId: String, limit: Int): Flow<List<CardRunEntity>>
 
     @Query("SELECT * FROM card_runs ORDER BY started_at DESC LIMIT :limit")
     suspend fun recent(limit: Int): List<CardRunEntity>

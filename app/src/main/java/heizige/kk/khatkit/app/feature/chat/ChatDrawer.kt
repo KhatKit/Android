@@ -287,19 +287,13 @@ fun ChatDrawerContent(
                                 // 照 Mochi 侧栏示例：功能入口作为列表顶部的普通行（胶囊高亮），
                                 // 不再挤在底栏一排图标里
                                 MochiSidebarItem(
-                                    title = stringResource(R.string.explore_market_title),
+                                    title = stringResource(R.string.card_runs_title),
                                     onClick = {
                                         sidebarState?.close()
-                                        navController.navigate(Screen.ExploreMarket)
+                                        navController.navigate(Screen.CardRuns)
                                     },
                                     leading = { DrawerRowIcon(extension) },
-                                    modifier = Modifier.testTag("drawer_explore_market"),
-                                )
-                                MochiSidebarItem(
-                                    title = stringResource(R.string.chat_drawer_download_center),
-                                    onClick = { navController.navigate(Screen.DownloadCenter) },
-                                    leading = { DrawerRowIcon(download) },
-                                    modifier = Modifier.testTag("drawer_download_center"),
+                                    modifier = Modifier.testTag("drawer_card_runs"),
                                 )
                                 MochiSidebarItem(
                                     title = stringResource(R.string.history_page_title),

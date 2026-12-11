@@ -107,6 +107,21 @@ internal fun filteredSettingResults(
 /** 切词用的空白集合：半角空格 + 全角空格 + 制表符。 */
 private val WHITESPACE = Regex("[\\s\\u3000]+")
 
+@Composable
+internal fun Screen.settingSearchPath(): String {
+    val group = heizige.kk.khatkit.app.feature.settings.data.settingNavigationGroups.firstOrNull { group ->
+        group.entries.any { it.screen == this }
+    }?.title ?: when (this) {
+        Screen.SettingPreferencesUIMessage, Screen.SettingPreferencesUIFont,
+        Screen.SettingPreferencesUICode, Screen.SettingPreferencesTheme,
+        Screen.SettingThemeColors, Screen.SettingThemeMaterials, Screen.SettingThemeListCards,
+        Screen.SettingThemeNavBar -> R.string.setting_group_interface
+        else -> null
+    }
+    return listOfNotNull(group?.let { stringResource(it) }, pageTitle().takeIf { it.isNotBlank() })
+        .joinToString(" → ")
+}
+
 /**
  * 结果行的第二行文案。
  *

@@ -23,6 +23,7 @@ class CardRunsViewModel @Inject constructor(
     private val artifactDao: CardArtifactDAO,
     private val provider: KhatKitToolProvider,
     private val appScope: AppScope,
+    private val conversationDao: heizige.kk.khatkit.app.core.data.db.dao.ConversationDAO,
 ) : ViewModel() {
     val runs: StateFlow<List<CardRunEntity>> = dao.observeRecent(100)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
@@ -31,6 +32,11 @@ class CardRunsViewModel @Inject constructor(
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     fun observeInputHistory(cardName: String) = dao.observeInputHistory(cardName, CardRunEntity.USER_TRIGGER, 30)
+
+    suspend fun sourceConversation(run: CardRunEntity): kotlin.uuid.Uuid? {
+        val id = run.conversationId?.let { runCatching { kotlin.uuid.Uuid.parse(it) }.getOrNull() } ?: return null
+        return id.takeIf { conversationDao.existsById(it.toString()) }
+    }
 
     fun rerun(run: CardRunEntity, onResult: (CardRunResult) -> Unit = {}) {
         if (!run.canRerun()) return

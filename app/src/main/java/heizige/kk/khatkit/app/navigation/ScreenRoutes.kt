@@ -37,7 +37,7 @@ object ScreenRoutes {
         "setting-preferences-network", "setting-provider", "setting-provider-detail",
         "setting-models", "setting-about", "about-terminal", "setting-search", "setting-feature-search", "setting-search-detail",
         "setting-speech", "setting-mcp", "explore-market", "explore-cards", "explore-local", "explore-card-detail", "card-widget", "card-interaction",
-        "tool-catalogue", "lan-share", "tool-api-health", "card-runs", "setting-donate", "setting-files", "setting-memory", "setting-web",
+        "tool-catalogue", "tool-migration", "lan-share", "tool-api-health", "card-runs", "setting-donate", "setting-files", "setting-memory", "setting-web",
         "setting-triggers", "create-workflow", "debug", "log", "extensions",
         "plugin",
         "quick-messages", "prompts", "skills", "workspaces", "workspace-detail",
@@ -106,6 +106,7 @@ object ScreenRoutes {
         Screen.SettingMcp -> "setting-mcp"
         Screen.ExploreMarket -> "explore-market"
         Screen.ToolCatalogue -> "tool-catalogue"
+        is Screen.ToolMigration -> Route("tool-migration").str("name", screen.name).build()
         Screen.LanShare -> "lan-share"
         Screen.ToolApiHealth -> "tool-api-health"
         is Screen.ExploreCards -> Route("explore-cards").str("initialQuery", screen.initialQuery).build()
@@ -207,6 +208,7 @@ object ScreenRoutes {
             "setting-mcp" -> Screen.SettingMcp
             "explore-market" -> Screen.ExploreMarket
             "tool-catalogue" -> Screen.ToolCatalogue
+            "tool-migration" -> Screen.ToolMigration(params.str("name") ?: "")
             "lan-share" -> Screen.LanShare
             "tool-api-health" -> Screen.ToolApiHealth
             "explore-cards" -> Screen.ExploreCards(initialQuery = params.str("initialQuery") ?: return null)

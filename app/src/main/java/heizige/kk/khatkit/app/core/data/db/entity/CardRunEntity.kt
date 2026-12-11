@@ -18,6 +18,7 @@ import androidx.room.PrimaryKey
         Index(value = ["started_at"]),
         Index(value = ["card_name", "started_at"]),
         Index(value = ["status"]),
+        Index(value = ["conversation_id", "started_at"]),
     ],
 )
 data class CardRunEntity(
@@ -49,6 +50,8 @@ data class CardRunEntity(
     val errorCode: String? = null,
     @ColumnInfo(name = "error_message")
     val errorMessage: String? = null,
+    @ColumnInfo(name = "conversation_id")
+    val conversationId: String? = null,
 ) {
     fun canRerun(): Boolean = trigger == USER_TRIGGER && when (status) {
         SUCCEEDED, FAILED, CANCELLED, INTERRUPTED -> true

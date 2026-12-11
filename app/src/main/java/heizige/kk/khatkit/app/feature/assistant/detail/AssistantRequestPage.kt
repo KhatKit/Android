@@ -18,6 +18,7 @@ import ui.feice.mochi.navigation.MochiLazyCompactTitleScaffold
 fun AssistantRequestPage(id: String) {
     val vm: AssistantDetailViewModel =
         hiltViewModel<AssistantDetailViewModel, AssistantDetailViewModel.Factory>(
+            key = "assistant-$id",
             creationCallback = { it.create(id) },
         )
     val assistant by vm.assistant.collectAsStateWithLifecycle()

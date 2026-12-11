@@ -12,6 +12,9 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -35,6 +38,11 @@ import heizige.kk.khatkit.card.CardStrings
 import heizige.kk.khatkit.app.core.util.plus
 import heizige.kk.khatkit.app.core.ui.shell.MochiSettingsPageScaffold
 import heizige.kk.khatkit.ssh.api.SshPluginInfo
+import heizige.kk.khatkit.hub.LoadedCard
+import kotlinx.collections.immutable.persistentListOf
+import ui.feice.mochi.basic.MochiDialog
+import ui.feice.mochi.basic.MochiDialogAction
+import ui.feice.mochi.basic.MochiDialogActionRole
 
 @Composable
 fun ExtensionsPage(vm: ExtensionsViewModel = hiltViewModel()) {
@@ -42,7 +50,7 @@ fun ExtensionsPage(vm: ExtensionsViewModel = hiltViewModel()) {
     val sshPlugin by vm.sshPlugin.collectAsStateWithLifecycle()
     val terminalPlugin by vm.terminalPlugin.collectAsStateWithLifecycle()
     val cards by vm.cards.collectAsStateWithLifecycle()
-    val terminalShortcutEnabled by vm.terminalShortcutEnabled.collectAsStateWithLifecycle()
+    var selectedCard by remember { mutableStateOf<LoadedCard?>(null) }
     val busy by vm.busy.collectAsStateWithLifecycle()
     val message by vm.message.collectAsStateWithLifecycle()
 
@@ -66,6 +74,12 @@ fun ExtensionsPage(vm: ExtensionsViewModel = hiltViewModel()) {
                     modifier = Modifier.padding(horizontal = 8.dp),
                     title = { Text(stringResource(R.string.extensions_page_section_extensions)) },
                 ) {
+                    item(
+                        onClick = { navController.navigate(Screen.ExploreMarket) },
+                        chevron = true,
+                        leadingContent = { Icon(extension, null) },
+                        headlineContent = { Text(stringResource(R.string.ai_extensions_add)) },
+                    )
                     item(
                         onClick = { navController.navigate(Screen.QuickMessages) },
                         trailingContent = {
@@ -135,20 +149,6 @@ fun ExtensionsPage(vm: ExtensionsViewModel = hiltViewModel()) {
                             Text(if (terminalPlugin != null) stringResource(R.string.extensions_installed_version_desc, terminalPlugin?.version ?: "", stringResource(R.string.extensions_terminal_description)) else stringResource(R.string.extensions_install_from_server_desc, stringResource(R.string.extensions_terminal_description)))
                         },
                     )
-                    if (terminalPlugin != null) {
-                        item(
-                            onClick = null,
-                            leadingContent = { Icon(terminal, null) },
-                            headlineContent = { Text(stringResource(R.string.extensions_welcome_shortcut)) },
-                            supportingContent = { Text(stringResource(R.string.extensions_welcome_shortcut_desc)) },
-                            trailingContent = {
-                                KkSwitch(
-                                    checked = terminalShortcutEnabled,
-                                    onCheckedChange = vm::setTerminalShortcutEnabled,
-                                )
-                            },
-                        )
-                    }
                     val installedVersion = sshPlugin?.version
                     item(
                         onClick = {
@@ -191,18 +191,21 @@ fun ExtensionsPage(vm: ExtensionsViewModel = hiltViewModel()) {
                             val title = strings.name
                                 .ifBlank { card.manifest.name }
                             item(
-                                onClick = { vm.runCard(card.manifest.name) },
+                                onClick = { selectedCard = card },
                                 trailingContent = {
                                     ExtensionEditButton(stringResource(R.string.extensions_edit_named, title)) {
-                                        navController.navigate(Screen.ExploreCardDetail(card.manifest.name))
+                                        selectedCard = card
                                     }
                                 },
                                 leadingContent = { Icon(extension, null) },
                                 headlineContent = { Text(title) },
                                 supportingContent = {
                                     Text(
-                                        strings.description.ifBlank { stringResource(R.string.extensions_run_installed_card) },
-                                        maxLines = 1,
+                                        stringResource(
+                                            if (card.manifest.supportsAi()) R.string.extensions_installed_ai_card
+                                            else R.string.extensions_installed_manual_card,
+                                            card.manifest.version,
+                                        ),
                                     )
                                 },
                                 chevron = true,
@@ -222,6 +225,23 @@ fun ExtensionsPage(vm: ExtensionsViewModel = hiltViewModel()) {
                 }
             }
         }
+    }
+    selectedCard?.let { card ->
+        MochiDialog(
+            visible = true,
+            onDismissRequest = { selectedCard = null },
+            title = CardStrings(card.manifest, listOf("zh-CN", "en")).name.ifBlank { card.manifest.name },
+            message = CardStrings(card.manifest, listOf("zh-CN", "en")).description + "\n" +
+                stringResource(R.string.explore_market_uninstall_message, card.manifest.name, card.manifest.version),
+            actions = persistentListOf(
+                MochiDialogAction(label = stringResource(R.string.explore_market_cancel), role = MochiDialogActionRole.Cancel),
+                MochiDialogAction(
+                    label = stringResource(R.string.explore_market_uninstall),
+                    role = MochiDialogActionRole.Destructive,
+                    onClick = { selectedCard = null; vm.uninstallCard(card.manifest.name) },
+                ),
+            ),
+        )
     }
 }
 

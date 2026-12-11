@@ -19,6 +19,7 @@ import heizige.kk.khatkit.hub.HubClient
 import heizige.kk.khatkit.localization.localizedMessage
 import heizige.kk.khatkit.hub.HubResourceEntry
 import heizige.kk.khatkit.hub.CardIndexEntry
+import heizige.kk.khatkit.card.CardManifest
 import heizige.kk.khatkit.uikit.CardRunResult
 import heizige.kk.khatkit.app.core.data.ocr.OcrPluginInstaller
 import heizige.kk.khatkit.app.core.data.ocr.OcrPluginLoader
@@ -231,7 +232,8 @@ class ExploreMarketViewModel @Inject constructor(
             _loading.value = true
             withContext(Dispatchers.IO) {
                 _skills.value = runCatching { skillManager.listSkills() }.getOrDefault(emptyList())
-                _cards.value = runCatching { provider.searchCards(query, limit = 50) }.getOrDefault(emptyList())
+                _cards.value = runCatching { provider.searchCards(query, limit = 50) }
+                    .getOrDefault(emptyList()).filter { CardManifest.TRIGGER_AI in it.triggers }
                 reloadInstalled()
                 reloadDependencies()
                 runCatching { provider.hubMarketCards() }
