@@ -11,6 +11,7 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -92,6 +93,15 @@ import heizige.kk.khatkit.app.core.util.recommendedTools
 import heizige.kk.khatkit.hub.CardIndexEntry
 import heizige.kk.khatkit.app.feature.chat.helper.ChatWelcomeManager
 import heizige.kk.khatkit.app.feature.chat.data.ChatWelcomeState
+import heizige.kk.khatkit.uikit.mochi.LocalKkEffectsEnabled
+import heizige.kk.khatkit.uikit.mochi.rememberKkReduceMotion
+import ui.feice.mochi.effect.content.MochiBlurCrossfade
+import ui.feice.mochi.effect.content.MochiBlurTransition
+import ui.feice.mochi.effect.content.MochiBlurTransitions
+import ui.feice.mochi.effect.elastic.mochiPressDeform
+import ui.feice.mochi.list.MochiListCard
+import ui.feice.mochi.list.MochiListLeadingStyle
+import ui.feice.mochi.list.MochiListRow
 
 
 
@@ -215,26 +225,43 @@ private fun ChatWelcome(
                         else -> catalogue.refresh()
                     }
                 },
-                loading = tools.loading && recommendations.isEmpty(),
+                loading = tools.loading,
             )
         }
         item(key = "recommendations", contentType = "recommendation") {
-            if (recommendations.isNotEmpty()) {
-                WelcomeRecommendedTools(recommendations, locales, tools.opening, headerIcons, 1 + widgets.size) { entry ->
-                    val sourcePage = nav?.current as? Screen.Chat ?: return@WelcomeRecommendedTools
-                    catalogue.open(entry) {
-                        if (nav.current == sourcePage) {
-                            nav.navigate(Screen.CardWidget(entry.name, entry.toolTitle(locales)))
+            val content = WelcomeRecommendations(
+                recommendations,
+                loading = tools.loading && recommendations.isEmpty(),
+                error = tools.error,
+            )
+            MochiBlurCrossfade(
+                targetState = content,
+                modifier = Modifier.fillMaxWidth(),
+                transition = welcomeContentTransition(),
+                contentAlignment = Alignment.TopStart,
+            ) { displayed ->
+                Column(Modifier.fillMaxWidth()) {
+                    if (displayed.entries.isNotEmpty()) {
+                        WelcomeRecommendedTools(
+                            displayed.entries, locales, tools.opening, headerIcons,
+                            interactive = displayed == content,
+                        ) { entry ->
+                            val sourcePage = nav?.current as? Screen.Chat ?: return@WelcomeRecommendedTools
+                            catalogue.open(entry) {
+                                if (nav.current == sourcePage) {
+                                    nav.navigate(Screen.CardWidget(entry.name, entry.toolTitle(locales)))
+                                }
+                            }
                         }
+                    } else if (displayed.loading) {
+                        KkLoadingSkeleton(Modifier.padding(horizontal = 16.dp), rows = 2)
+                    } else if (displayed.error == null) {
+                        Text(stringResource(R.string.chat_welcome_no_recommended_cards), Modifier.padding(horizontal = 16.dp), color = MochiTheme.colorScheme.onSurfaceVariant)
+                    }
+                    displayed.error?.let { error ->
+                        Text(error, Modifier.padding(horizontal = 16.dp, vertical = 4.dp), color = MochiTheme.colorScheme.error)
                     }
                 }
-            } else if (tools.loading) {
-                KkLoadingSkeleton(Modifier.padding(horizontal = 16.dp), rows = 2)
-            } else if (!tools.loading && tools.error == null) {
-                Text(stringResource(R.string.chat_welcome_no_recommended_cards), Modifier.padding(horizontal = 16.dp), color = MochiTheme.colorScheme.onSurfaceVariant)
-            }
-            tools.error?.let { error ->
-                Text(error, Modifier.padding(horizontal = 16.dp, vertical = 4.dp), color = MochiTheme.colorScheme.error)
             }
         }
     }
@@ -324,7 +351,7 @@ private fun ChatWelcome(
  * 标题字号刻意抬到 OptionItem 的标题档（`title()` + Medium + onSurface）：
  * 以前用小字号的 footnote + onSurfaceVariant，和下面整组选项行不像同一套东西。
  *
- * 保留 24dp 标题布局高度；[loading] 只替换图标，不移动锚点。
+ * 操作按钮保留 44dp 触摸区域；[loading] 只替换图标，不移动锚点。
  */
 @Composable
 private fun WelcomeSection(
@@ -347,7 +374,7 @@ private fun WelcomeSection(
             style = MochiTheme.textStyles.titleMedium.copy(fontWeight = FontWeight.Medium),
             color = MochiTheme.colorScheme.onSurface,
         )
-        WelcomeRefreshButton(action, icon, loading, onClick, Modifier.size(24.dp))
+        WelcomeRefreshButton(action, icon, loading, onClick, Modifier.size(44.dp))
     }
 }
 
@@ -360,14 +387,35 @@ internal fun WelcomeRefreshButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val reduceMotion = rememberKkReduceMotion()
     MochiTooltipIconButton(label, onClick = onClick, modifier = modifier, enabled = !loading) {
-        if (loading) {
-            KkProgressIndicator(modifier = Modifier.size(20.dp))
-        } else {
-            MochiMorphIcon(icon, tint = MochiTheme.colorScheme.onSurfaceVariant, size = 20.dp)
+        MochiBlurCrossfade(targetState = loading, transition = welcomeContentTransition()) { busy ->
+            if (busy) {
+                KkProgressIndicator(modifier = Modifier.size(20.dp))
+            } else if (reduceMotion) {
+                Icon(icon, null, Modifier.size(20.dp), tint = MochiTheme.colorScheme.onSurfaceVariant)
+            } else {
+                MochiMorphIcon(icon, tint = MochiTheme.colorScheme.onSurfaceVariant, size = 20.dp)
+            }
         }
     }
 }
+
+@Composable
+private fun welcomeContentTransition(): MochiBlurTransition {
+    val reduceMotion = rememberKkReduceMotion()
+    return if (reduceMotion || !LocalKkEffectsEnabled.current) {
+        MochiBlurTransitions.Replace.copy(enter = snap(), exit = snap())
+    } else {
+        MochiBlurTransitions.Replace
+    }
+}
+
+private data class WelcomeRecommendations(
+    val entries: List<CardIndexEntry>,
+    val loading: Boolean,
+    val error: String?,
+)
 
 /**
  * 小组件全部关掉时的占位入口：一整行「添加小组件」，点开管理 sheet。
@@ -403,32 +451,27 @@ private fun WelcomeRecommendedTools(
     locales: List<String>,
     opening: String?,
     headerIcons: Map<String, String>,
-    baseOrder: Int,
+    interactive: Boolean,
     onOpen: (CardIndexEntry) -> Unit,
 ) {
-    val cards = listCardStyle()
-    InlineCardGroup(Modifier.fillMaxWidth()) {
-        entries.forEachIndexed { index, entry ->
-            MochiOptionItem(
-                onClick = { if (opening == null) onOpen(entry) },
-                modifier = Modifier.fillMaxWidth().welcomeReveal(baseOrder + index),
-                shape = cards.indexedShape(index, entries.size),
-                leadingContent = {
+    val reduceMotion = rememberKkReduceMotion()
+    val motion = !reduceMotion && LocalKkEffectsEnabled.current
+    // The crossfade owns changing height; rows share Mochi's real list interaction.
+    MochiListCard(animateHeight = false) {
+        entries.forEach { entry ->
+            val clickable = interactive && opening == null
+            MochiListRow(
+                title = entry.toolTitle(locales),
+                subtitle = entry.toolDescription(locales).ifBlank { entry.toolCategory().title },
+                onClick = if (clickable) ({ onOpen(entry) }) else null,
+                enabled = opening == null,
+                modifier = if (clickable && motion) Modifier.mochiPressDeform() else Modifier,
+                leading = {
                     ToolEntryIcon(entry, headerIcons[entry.name], 24.dp, MochiTheme.colorScheme.onSurfaceVariant)
                 },
-                titleContent = {
-                    Text(entry.toolTitle(locales), style = MochiTheme.textStyles.titleMedium,
-                        fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                },
-                supportingContent = {
-                    Text(entry.toolDescription(locales).ifBlank { entry.toolCategory().title },
-                        style = MochiTheme.textStyles.body, color = MochiTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1, overflow = TextOverflow.Ellipsis)
-                },
-                trailingContent = {
-                    if (opening == entry.name) KkProgressIndicator(Modifier.size(18.dp))
-                    else Icon(chevronRight, null, Modifier.size(18.dp), tint = MochiTheme.colorScheme.onSurfaceVariant)
-                },
+                leadingStyle = MochiListLeadingStyle.Symbol,
+                loading = opening == entry.name,
+                chevron = opening != entry.name,
             )
         }
     }
