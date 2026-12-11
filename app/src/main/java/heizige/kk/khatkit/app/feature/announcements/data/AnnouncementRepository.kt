@@ -51,11 +51,11 @@ internal class AnnouncementDataSource(
     private val json = Json { ignoreUnknownKeys = true }
 
     suspend fun pending(base: String): List<AppAnnouncement> {
-        val normalizedBase = base.trim().trimEnd('/')
+        val endpoint = endpoint(base)
         val announcements = json.decodeFromString<List<AppAnnouncement>>(
-            fetch("$normalizedBase/api/app/announcements"),
+            fetch(endpoint),
         )
-        val seen = readSeen(normalizedBase)
+        val seen = readSeen(endpoint)
         return announcements
             .filter {
                 it.enabled && it.title.isNotBlank() && it.content.isNotBlank() &&
@@ -67,7 +67,11 @@ internal class AnnouncementDataSource(
 
     fun confirm(base: String, announcement: AppAnnouncement) {
         if (announcement.displayMode != "once") return
-        val normalizedBase = base.trim().trimEnd('/')
-        writeSeen(normalizedBase, readSeen(normalizedBase) + announcement.id.toString())
+        val endpoint = endpoint(base)
+        writeSeen(endpoint, readSeen(endpoint) + announcement.id.toString())
     }
+
+    // Include the product path so legacy community receipts cannot hide KhatKit notices.
+    private fun endpoint(base: String): String =
+        "${base.trim().trimEnd('/')}/api/khatkit/app/announcements"
 }
