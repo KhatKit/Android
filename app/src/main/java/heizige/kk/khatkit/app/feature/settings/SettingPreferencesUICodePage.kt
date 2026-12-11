@@ -1,5 +1,6 @@
 package heizige.kk.khatkit.app.feature.settings
 
+import ui.feice.mochi.effect.overscroll.MochiScrollDefaults
 import heizige.kk.khatkit.app.core.ui.components.ui.settingAnchor
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
@@ -28,7 +29,7 @@ import heizige.kk.khatkit.app.core.util.plus
 
 @Composable
 fun SettingPreferencesUICodePage(vm: SettingViewModel = hiltViewModel()) {
-    
+
     val settings by vm.settings.collectAsStateWithLifecycle()
     var displaySetting by remember(settings) { mutableStateOf(settings.displaySetting) }
 
@@ -51,7 +52,8 @@ fun SettingPreferencesUICodePage(vm: SettingViewModel = hiltViewModel()) {
                 end = 8.dp,
                 bottom = 8.dp + PageMetrics.BottomContentPadding,
             ),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+            flingBehavior = MochiScrollDefaults.flingBehavior(),
         ) {
             item {
                 CardGroup(

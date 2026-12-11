@@ -10,6 +10,7 @@
 
 package heizige.kk.khatkit.mediapicker.ui.components
 
+import ui.feice.mochi.theme.MochiTheme
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -59,7 +60,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalHapticFeedback
+import ui.feice.mochi.utils.rememberMochiHaptics
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -93,7 +94,7 @@ internal fun MediaPickerGrid(
     gridState: LazyGridState = rememberLazyGridState(),
 ) {
     val scope = rememberCoroutineScope()
-    val hapticFeedback = LocalHapticFeedback.current
+    val haptics = rememberMochiHaptics()
 
     // 只在「换相册 / 数据真的变了」时回顶。直接拿 mappedMedia 当 key 会在每次
     // MediaStore 变更（哪怕只是新拍了一张别的图）和每次改排序选项时把用户拽回第 0 项。
@@ -280,7 +281,7 @@ internal fun MediaPickerGrid(
                         isChecked = isChecked.value,
                         onChecked = if (allowMultiple && (!isGalleryMode || selectedMedia.isNotEmpty())) {
                             {
-                                hapticFeedback.longPress()
+                                haptics.confirm()
                                 scope.launch {
                                     isChecked.value = !isChecked.value
                                     if (isChecked.value) {
@@ -314,7 +315,6 @@ internal fun MediaPickerGrid(
                             if (isGalleryMode && selectedMedia.isEmpty()) {
                                 onPreview(it.uri)
                             } else {
-                                hapticFeedback.longPress()
                                 onMediaClick(it)
                             }
                         },
@@ -360,7 +360,7 @@ private fun CameraTile(onClick: () -> Unit) {
         modifier = Modifier
             .fillMaxSize()
             .aspectRatio(1f)
-            .clip(androidx.compose.foundation.shape.RoundedCornerShape(12.dp))
+            .clip(MochiTheme.shapes.medium)
             .background(MaterialTheme.colorScheme.surfaceContainer)
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center,

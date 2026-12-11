@@ -1,5 +1,7 @@
 package heizige.kk.khatkit.app.core.ui.components.richtext
 
+import ui.feice.mochi.theme.MochiTheme
+import ui.feice.mochi.shape.MochiRoundedRectangle
 import heizige.kk.khatkit.uikit.mochi.KkSurface
 import heizige.kk.khatkit.uikit.mochi.KkProgressIndicator
 import heizige.kk.khatkit.uikit.mochi.KkProgressIndicatorType
@@ -19,7 +21,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.InlineTextContent
 import androidx.compose.foundation.text.appendInlineContent
 import androidx.compose.material3.HorizontalDivider
@@ -302,7 +303,7 @@ private fun HtmlBlockElement(
                         model = src,
                         contentDescription = alt.takeIf { it.isNotEmpty() },
                         modifier = Modifier
-                            .clip(RoundedCornerShape(8.dp))
+                            .clip(MochiTheme.shapes.small)
                             .widthIn(min = 120.dp)
                             .heightIn(min = 120.dp),
                     )
@@ -499,7 +500,7 @@ private fun HtmlListItem(
                 if (isTaskItem && checkboxInput != null) {
                     // Checkbox indicator
                     KkSurface(
-                        shape = RoundedCornerShape(2.dp),
+                        shape = MochiRoundedRectangle(2.dp),
                         color = MaterialTheme.colorScheme.primary.copy(alpha = 0.1f),
                         modifier = Modifier.padding(end = 4.dp, top = 2.dp),
                     ) {
@@ -808,7 +809,7 @@ private fun HtmlInlineAsComposable(node: Node, onClickCitation: (String) -> Unit
                             model = src,
                             contentDescription = alt.takeIf { it.isNotEmpty() },
                             modifier = Modifier
-                                .clip(RoundedCornerShape(8.dp))
+                                .clip(MochiTheme.shapes.small)
                                 .widthIn(min = 120.dp)
                                 .heightIn(min = 120.dp),
                         )
@@ -977,8 +978,8 @@ private fun AnnotatedString.Builder.appendHtmlInlineElement(
                                             text = domain,
                                             modifier = Modifier.wrapContentSize(),
                                             style = TextStyle(
-                                                fontSize = 10.sp,
-                                                lineHeight = 10.sp,
+                                                fontSize = MochiTheme.textStyles.labelSmall.fontSize,
+                                                lineHeight = MochiTheme.textStyles.labelSmall.lineHeight,
                                                 fontFamily = JetbrainsMono,
                                                 color = colorScheme.onTertiaryContainer,
                                                 fontWeight = FontWeight.Thin,

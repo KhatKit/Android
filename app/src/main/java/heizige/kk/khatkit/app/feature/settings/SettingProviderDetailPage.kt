@@ -1,5 +1,6 @@
 package heizige.kk.khatkit.app.feature.settings
 
+import ui.feice.mochi.effect.overscroll.MochiScrollDefaults
 import heizige.kk.khatkit.uikit.mochi.MochiTextButton
 import heizige.kk.khatkit.uikit.mochi.MochiIconButton
 import androidx.compose.animation.AnimatedVisibility
@@ -27,7 +28,6 @@ import heizige.kk.khatkit.app.core.ui.shell.MochiNavPageReselectHandler
 import heizige.kk.khatkit.app.core.ui.shell.rememberMochiNavPagesState
 import ui.feice.mochi.navigation.MochiScrollEdgeDefaults
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import heizige.kk.khatkit.app.core.ui.components.ui.AppDialog
@@ -160,7 +160,7 @@ fun SettingProviderDetailPage(id: Uuid, vm: SettingViewModel = hiltViewModel()) 
         navController.popBackStack()
     }
 
-    
+
 
     val navPages = rememberMochiNavPagesState(3)
 
@@ -280,7 +280,7 @@ private fun ProviderPageColumn(content: @Composable ColumnScope.() -> Unit) {
         modifier = Modifier
             .fillMaxSize()
             .imePadding()
-            .verticalScroll(scrollState)
+            .verticalScroll(scrollState, flingBehavior = MochiScrollDefaults.flingBehavior())
             .padding(start = 16.dp, top = LocalKkPageContentPadding.current.calculateTopPadding() + 16.dp, end = 16.dp)
             .padding(bottom = MochiTabScaffoldDefaults.contentBottomPadding()),
         verticalArrangement = Arrangement.spacedBy(ProviderSectionGap),

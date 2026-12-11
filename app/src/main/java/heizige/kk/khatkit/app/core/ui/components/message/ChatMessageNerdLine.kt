@@ -2,6 +2,10 @@
 
 package heizige.kk.khatkit.app.core.ui.components.message
 
+import ui.feice.mochi.theme.MochiTheme
+import ui.feice.mochi.shape.drawG2RoundRect
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.Path
 import heizige.kk.khatkit.app.R
 import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.Canvas
@@ -17,7 +21,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
@@ -77,7 +80,7 @@ fun ChatMessageNerdLine(
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                 itemVerticalAlignment = Alignment.CenterVertically,
                 modifier = modifier
-                    .clip(RoundedCornerShape(8.dp))
+                    .clip(MochiTheme.shapes.small)
                     .clickable { showDetails = true }
                     .padding(horizontal = 4.dp, vertical = 2.dp),
             ) {
@@ -141,6 +144,7 @@ private fun UsageDetails(stats: NerdStats) {
 @Composable
 private fun ContextUsageBar(usage: TokenUsage, modifier: Modifier = Modifier) {
     val colorScheme = MaterialTheme.colorScheme
+    val scratch = remember { Path() }
     data class Segment(val label: String, val tokens: Int, val color: Color)
     val segments = listOf(
         Segment(stringResource(R.string.stats_cache), usage.cachedTokens, colorScheme.primary),
@@ -162,26 +166,26 @@ private fun ContextUsageBar(usage: TokenUsage, modifier: Modifier = Modifier) {
         }
         Canvas(modifier = Modifier.fillMaxWidth().height(8.dp)) {
             val gap = 2.dp.toPx()
-            val radius = CornerRadius(size.height / 2)
+            val radius = size.height / 2
             val available = size.width - gap * (segments.size - 1).coerceAtLeast(0)
             var x = 0f
             segments.forEach { segment ->
                 if (x >= size.width) return@forEach
                 val width = (segment.tokens.toFloat() / capacity * available).coerceAtLeast(size.height)
-                drawRoundRect(
+                drawG2RoundRect(
+                    scratch = scratch,
+                    rect = Rect(Offset(x, 0f), Size(width.coerceAtMost(size.width - x), size.height)),
+                    radius = radius,
                     color = segment.color,
-                    topLeft = Offset(x, 0f),
-                    size = Size(width.coerceAtMost(size.width - x), size.height),
-                    cornerRadius = radius,
                 )
                 x += width + gap
             }
             if (x < size.width) {
-                drawRoundRect(
+                drawG2RoundRect(
+                    scratch = scratch,
+                    rect = Rect(Offset(x, 0f), Size(size.width - x, size.height)),
+                    radius = radius,
                     color = trackColor,
-                    topLeft = Offset(x, 0f),
-                    size = Size(size.width - x, size.height),
-                    cornerRadius = radius,
                 )
             }
         }

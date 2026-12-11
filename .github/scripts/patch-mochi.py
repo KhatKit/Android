@@ -943,5 +943,54 @@ patch(
     '    <string name="mochi_collapse">收起</string>',
 )
 
+# Consumers must be able to use the same G2 drawing primitive as library controls.
+patch(
+    "../shape/G2Shape.kt",
+    """internal fun DrawScope.drawG2RoundRect(
+    scratch: Path,
+    rect: Rect,
+    radius: Float,""",
+    """public fun DrawScope.drawG2RoundRect(
+    scratch: Path,
+    rect: Rect,
+    radius: Float,""",
+)
+patch(
+    "../shape/G2Shape.kt",
+    """internal fun DrawScope.drawG2RoundRect(
+    scratch: Path,
+    rect: Rect,
+    topLeft: Float,""",
+    """public fun DrawScope.drawG2RoundRect(
+    scratch: Path,
+    rect: Rect,
+    topLeft: Float,""",
+)
+patch(
+    "../shape/MochiContinuity.kt",
+    "public fun MochiRoundedRectangle(radius: Dp): ContinuousRoundedRectangle = ContinuousRoundedRectangle(radius, MochiContinuity)",
+    """public fun MochiRoundedRectangle(radius: Dp): ContinuousRoundedRectangle = ContinuousRoundedRectangle(radius, MochiContinuity)
+
+/** Independent logical corners, preserving G2 continuity and RTL corner mapping. */
+@Stable
+public fun MochiRoundedRectangle(
+    topStart: Dp,
+    topEnd: Dp,
+    bottomEnd: Dp,
+    bottomStart: Dp,
+): ContinuousRoundedRectangle = ContinuousRoundedRectangle(
+    topStart = topStart,
+    topEnd = topEnd,
+    bottomEnd = bottomEnd,
+    bottomStart = bottomStart,
+    continuity = MochiContinuity,
+)
+
+/** Percentage corners for content whose shape changes with its measured bounds. */
+@Stable
+public fun MochiRoundedRectangle(percent: Int): ContinuousRoundedRectangle =
+    ContinuousRoundedRectangle(percent, MochiContinuity)""",
+)
+
 for file, source in pending.items():
     file.write_text(source, encoding="utf-8")

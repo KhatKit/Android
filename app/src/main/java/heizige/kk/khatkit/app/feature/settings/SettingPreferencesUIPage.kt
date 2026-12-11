@@ -1,5 +1,6 @@
 package heizige.kk.khatkit.app.feature.settings
 
+import ui.feice.mochi.effect.overscroll.MochiScrollDefaults
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
@@ -30,7 +31,7 @@ import ui.feice.mochi.icons.MochiIonicon
  */
 @Composable
 fun SettingPreferencesUIPage() {
-    
+
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     val navController = LocalNavController.current
 
@@ -47,6 +48,7 @@ fun SettingPreferencesUIPage() {
                 bottom = 8.dp + PageMetrics.BottomContentPadding,
             ),
             verticalArrangement = Arrangement.spacedBy(16.dp),
+            flingBehavior = MochiScrollDefaults.flingBehavior(),
         ) {
             item("uiPreferences") {
                 CardGroup(

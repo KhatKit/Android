@@ -1,7 +1,8 @@
 package heizige.kk.khatkit.search
 
+import ui.feice.mochi.basic.MochiButtonStyle
+import ui.feice.mochi.basic.MochiButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
@@ -33,7 +34,7 @@ object FirecrawlSearchRepository : SearchRepository<SearchOptions.FirecrawlOptio
     @Composable
     override fun Description() {
         val urlHandler = LocalUriHandler.current
-        TextButton(
+        MochiButton(style = MochiButtonStyle.Text,
             onClick = {
                 urlHandler.openUri("https://docs.firecrawl.dev/features/search")
             }
@@ -246,6 +247,3 @@ data class FirecrawlSearchResultData(
     val web: List<FirecrawlSearchResultWebItem>? = emptyList(),
     val news: List<FirecrawlSearchResultNewsItem>? = emptyList(),
 )
-
-
-

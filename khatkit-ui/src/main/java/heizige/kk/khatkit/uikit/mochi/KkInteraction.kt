@@ -4,10 +4,7 @@ import android.provider.Settings
 import android.database.ContentObserver
 import android.os.Handler
 import android.os.Looper
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.snap
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Stable
@@ -18,9 +15,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
-import ui.feice.mochi.anim.MochiMotions
+import ui.feice.mochi.effect.elastic.mochiPressDeform
 import ui.feice.mochi.utils.MochiHaptics
 import ui.feice.mochi.utils.rememberMochiHaptics
 
@@ -101,8 +97,8 @@ fun rememberKkReduceMotion(): Boolean {
 
 /**
  * MD3 可点区（Card / ListItem / TextField 尾部图标 / Surface(onClick)）的按压形变：
- * 按下时缩到 [pressedScale]，与 Mochi 的 `Modifier.mochiPressDeform` 观感一致（只缩放、不画第二层水波）。
- * 减弱动效打开时直接切到终态（snap），不跑弹簧；点击功能不依赖动画完成，所以不影响可用性。
+ * 委托 `Modifier.mochiPressDeform` 缩到 [pressedScale]，由库处理滚动让行与取消。
+ * 减弱动效或效果总开关关闭时不添加形变；点击功能由原控件处理。
  *
  * 用法（配 Mochi 默认的 0.97 缩放、不覆盖形状）：
  * ```
@@ -111,23 +107,15 @@ fun rememberKkReduceMotion(): Boolean {
  * ```
  */
 fun Modifier.kkPressState(
-    interactionSource: MutableInteractionSource,
+    @Suppress("UNUSED_PARAMETER") interactionSource: MutableInteractionSource,
     enabled: Boolean = true,
     pressedScale: Float = 0.97f,
 ): Modifier = composed {
     val reduceMotion = rememberKkReduceMotion()
     // FX1：总开关关掉时不做按压形变（交互仍然可用，只是没有缩放）
     val effectsEnabled = LocalKkEffectsEnabled.current
-    val pressed by interactionSource.collectIsPressedAsState()
-    val scale by animateFloatAsState(
-        targetValue = if (pressed && enabled && effectsEnabled) pressedScale else 1f,
-        animationSpec = if (reduceMotion) snap() else MochiMotions.responseSpring(0.2f, 1f),
-        label = "kk_press_scale",
-    )
-    graphicsLayer {
-        scaleX = scale
-        scaleY = scale
-    }
+    if (enabled && effectsEnabled && !reduceMotion) mochiPressDeform(scale = pressedScale)
+    else this
 }
 
 /**

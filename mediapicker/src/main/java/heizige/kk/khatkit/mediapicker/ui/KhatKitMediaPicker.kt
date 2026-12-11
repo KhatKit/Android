@@ -9,9 +9,7 @@
 package heizige.kk.khatkit.mediapicker.ui
 
 import ui.feice.mochi.icons.rememberMochiLucideIcon
-
 import androidx.compose.foundation.background
-
 import androidx.compose.material3.Scaffold
 import android.net.Uri
 import androidx.activity.compose.PredictiveBackHandler
@@ -20,7 +18,6 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
@@ -50,10 +47,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.LayoutDirection
-import androidx.compose.ui.unit.sp
 import androidx.core.net.toUri
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-
 import heizige.kk.khatkit.mediapicker.R
 import heizige.kk.khatkit.mediapicker.domain.ALL_ALBUM_ID
 import heizige.kk.khatkit.mediapicker.domain.AllowedMedia
@@ -301,7 +296,7 @@ private fun PermissionRationale(
         Text(
             text = stringResource(R.string.media_picker_no_permissions),
             fontWeight = FontWeight.SemiBold,
-            fontSize = 16.sp,
+            fontSize = MochiTheme.textStyles.bodyLarge.fontSize,
             textAlign = TextAlign.Center,
             modifier = Modifier
                 .fillMaxWidth()

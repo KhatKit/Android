@@ -1,5 +1,8 @@
 package heizige.kk.khatkit.app.feature.debug
 
+import ui.feice.mochi.shape.mochiBorder
+import ui.feice.mochi.theme.MochiTheme
+import ui.feice.mochi.effect.overscroll.MochiScrollDefaults
 import androidx.compose.ui.platform.LocalResources
 import heizige.kk.khatkit.uikit.mochi.Md3OutlinedTextField
 import heizige.kk.khatkit.uikit.mochi.Md3OutlinedTextFieldWithSlots
@@ -21,7 +24,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
@@ -115,7 +117,7 @@ private fun RecoveryPage(vm: DebugViewModel) {
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .verticalScroll(rememberScrollState())
+            .verticalScroll(rememberScrollState(), flingBehavior = MochiScrollDefaults.flingBehavior())
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
@@ -147,7 +149,7 @@ private fun MainPage(vm: DebugViewModel) {
     Column(
         modifier = Modifier
             .padding(8.dp)
-            .verticalScroll(rememberScrollState())
+            .verticalScroll(rememberScrollState(), flingBehavior = MochiScrollDefaults.flingBehavior())
             .imePadding(),
         verticalArrangement = Arrangement.spacedBy(4.dp)
     ) {
@@ -269,7 +271,7 @@ private fun MainPage(vm: DebugViewModel) {
                 label = { Text(stringResource(R.string.debug_page_launch_count_label, settings.launchCount)) },
                 modifier = Modifier.weight(1f),
                 singleLine = true,
-                shape = RoundedCornerShape(16.dp)
+                shape = MochiTheme.shapes.large
             )
             MochiButton(onClick = {
                 launchCountInput.toIntOrNull()?.let {
@@ -288,7 +290,7 @@ private fun MainPage(vm: DebugViewModel) {
             value = markdown,
             onValueChange = { markdown = it },
             modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(16.dp)
+            shape = MochiTheme.shapes.large
         )
     }
 }
@@ -358,6 +360,7 @@ private fun ColorsPage() {
     LazyColumn(
         contentPadding = PaddingValues(8.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
+        flingBehavior = MochiScrollDefaults.flingBehavior(),
     ) {
         items(colorTokens, key = { it.first }) { (name, color) ->
             ColorTokenItem(name, color)
@@ -367,11 +370,11 @@ private fun ColorsPage() {
 
 @Composable
 private fun ColorTokenItem(name: String, color: Color) {
-    val shape = RoundedCornerShape(8.dp)
+    val shape = MochiTheme.shapes.small
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, shape)
+            .mochiBorder(1.dp, MaterialTheme.colorScheme.outlineVariant, shape)
             .clip(shape)
             .padding(8.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -381,9 +384,9 @@ private fun ColorTokenItem(name: String, color: Color) {
             modifier = Modifier
                 .height(40.dp)
                 .weight(1f)
-                .clip(RoundedCornerShape(4.dp))
+                .clip(MochiTheme.shapes.extraSmall)
                 .background(color)
-                .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(4.dp))
+                .mochiBorder(1.dp, MaterialTheme.colorScheme.outlineVariant, MochiTheme.shapes.extraSmall)
         )
         Column(modifier = Modifier.weight(2f)) {
             Text(name, style = MaterialTheme.typography.bodyMedium)

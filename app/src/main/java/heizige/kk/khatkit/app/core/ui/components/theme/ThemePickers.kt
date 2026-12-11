@@ -1,9 +1,11 @@
 package heizige.kk.khatkit.app.core.ui.components.theme
 
+import ui.feice.mochi.anim.MochiSprings
+import androidx.compose.animation.core.snap
+import heizige.kk.khatkit.uikit.mochi.rememberKkReduceMotion
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -67,24 +69,19 @@ fun MorphThemeModeSelector(
     onSelect: (ColorMode) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val reduceMotion = rememberKkReduceMotion()
     Row(modifier = modifier.fillMaxWidth()) {
         listOf(ColorMode.SYSTEM, ColorMode.DARK, ColorMode.LIGHT).forEach { mode ->
             val isSelected = selected == mode
             val morph = remember { Morph(MaterialShapes.Square, MaterialShapes.Sunny) }
             val progress by animateFloatAsState(
                 targetValue = if (isSelected) 1f else 0f,
-                animationSpec = spring(
-                    dampingRatio = Spring.DampingRatioMediumBouncy,
-                    stiffness = Spring.StiffnessLow,
-                ),
+                animationSpec = if (reduceMotion) snap() else MochiSprings.snappy(300),
                 label = "morphProgress",
             )
             val animatedScale by animateFloatAsState(
                 targetValue = if (isSelected) 1.3f else 1f,
-                animationSpec = spring(
-                    dampingRatio = Spring.DampingRatioMediumBouncy,
-                    stiffness = Spring.StiffnessLow,
-                ),
+                animationSpec = if (reduceMotion) snap() else MochiSprings.snappy(300),
                 label = "iconScale",
             )
 

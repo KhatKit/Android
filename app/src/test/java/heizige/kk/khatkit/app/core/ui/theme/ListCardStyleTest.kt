@@ -1,9 +1,9 @@
 package heizige.kk.khatkit.app.core.ui.theme
 
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.unit.dp
 import org.junit.Assert.assertEquals
 import org.junit.Test
+import ui.feice.mochi.shape.MochiRoundedRectangle
 
 /**
  * 列表卡片的**软件圆角**口径：一组卡片拼成一张卡 —— 首项大上圆角、末项大下圆角、
@@ -18,26 +18,26 @@ class ListCardStyleTest {
 
     @Test
     fun singleItemIsFullyRounded() {
-        assertEquals(RoundedCornerShape(20.dp), style.indexedShape(0, 1))
+        assertEquals(MochiRoundedRectangle(20.dp), style.indexedShape(0, 1))
     }
 
     @Test
     fun firstItemRoundsTopOnly() {
         assertEquals(
-            RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp, bottomStart = 4.dp, bottomEnd = 4.dp),
+            MochiRoundedRectangle(topStart = 20.dp, topEnd = 20.dp, bottomStart = 4.dp, bottomEnd = 4.dp),
             style.indexedShape(0, 3),
         )
     }
 
     @Test
     fun middleItemKeepsSmallCornersOnly() {
-        assertEquals(RoundedCornerShape(4.dp), style.indexedShape(1, 3))
+        assertEquals(MochiRoundedRectangle(4.dp), style.indexedShape(1, 3))
     }
 
     @Test
     fun lastItemRoundsBottomOnly() {
         assertEquals(
-            RoundedCornerShape(topStart = 4.dp, topEnd = 4.dp, bottomStart = 20.dp, bottomEnd = 20.dp),
+            MochiRoundedRectangle(topStart = 4.dp, topEnd = 4.dp, bottomStart = 20.dp, bottomEnd = 20.dp),
             style.indexedShape(2, 3),
         )
     }
@@ -45,9 +45,9 @@ class ListCardStyleTest {
     @Test
     fun miuixGroupHasNoGapAndSquareInnerCorners() {
         assertEquals(0.dp, MiuixListCardStyle.gap)
-        assertEquals(RoundedCornerShape(0.dp), MiuixListCardStyle.indexedShape(1, 3))
+        assertEquals(MochiRoundedRectangle(0.dp), MiuixListCardStyle.indexedShape(1, 3))
         assertEquals(
-            RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp, bottomStart = 0.dp, bottomEnd = 0.dp),
+            MochiRoundedRectangle(topStart = 20.dp, topEnd = 20.dp, bottomStart = 0.dp, bottomEnd = 0.dp),
             MiuixListCardStyle.indexedShape(0, 3),
         )
     }
@@ -55,8 +55,8 @@ class ListCardStyleTest {
     @Test
     fun independentItemsModeKeepsEveryCardFullyRounded() {
         val independent = style.copy(independentItems = true)
-        assertEquals(RoundedCornerShape(20.dp), independent.indexedShape(0, 3))
-        assertEquals(RoundedCornerShape(20.dp), independent.indexedShape(1, 3))
-        assertEquals(RoundedCornerShape(20.dp), independent.indexedShape(2, 3))
+        assertEquals(MochiRoundedRectangle(20.dp), independent.indexedShape(0, 3))
+        assertEquals(MochiRoundedRectangle(20.dp), independent.indexedShape(1, 3))
+        assertEquals(MochiRoundedRectangle(20.dp), independent.indexedShape(2, 3))
     }
 }

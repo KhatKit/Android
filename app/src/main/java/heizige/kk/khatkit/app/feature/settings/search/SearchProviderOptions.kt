@@ -1,4 +1,6 @@
 package heizige.kk.khatkit.app.feature.settings.search
+
+import ui.feice.mochi.theme.MochiTheme
 import heizige.kk.khatkit.uikit.mochi.Md3TextField
 import heizige.kk.khatkit.uikit.mochi.Md3OutlinedTextField
 import heizige.kk.khatkit.uikit.mochi.Md3OutlinedTextFieldWithSlots
@@ -12,7 +14,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
@@ -78,7 +79,7 @@ internal fun TavilyOptions(
                 onUpdateOptions(options.copy(apiKey = it))
             },
             modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(16.dp)
+            shape = MochiTheme.shapes.large
         )
     }
 
@@ -121,7 +122,7 @@ internal fun ExaOptions(
                 onUpdateOptions(options.copy(apiKey = it))
             },
             modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(16.dp)
+            shape = MochiTheme.shapes.large
         )
     }
 }
@@ -142,7 +143,7 @@ internal fun ZhipuOptions(
                 onUpdateOptions(options.copy(apiKey = it))
             },
             modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(16.dp)
+            shape = MochiTheme.shapes.large
         )
     }
 }
@@ -157,7 +158,7 @@ internal fun DeepSeekOptions(
             value = options.apiKey,
             onValueChange = { onUpdateOptions(options.copy(apiKey = it)) },
             modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(16.dp),
+            shape = MochiTheme.shapes.large,
         )
     }
 }
@@ -172,7 +173,7 @@ internal fun DoubaoOptions(
             value = options.apiKey,
             onValueChange = { onUpdateOptions(options.copy(apiKey = it)) },
             modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(16.dp)
+            shape = MochiTheme.shapes.large
         )
     }
 
@@ -209,7 +210,7 @@ internal fun SearXNGOptions(
                 onUpdateOptions(options.copy(url = it))
             },
             modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(16.dp)
+            shape = MochiTheme.shapes.large
         )
     }
 
@@ -224,7 +225,7 @@ internal fun SearXNGOptions(
                 onUpdateOptions(options.copy(engines = it))
             },
             modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(16.dp)
+            shape = MochiTheme.shapes.large
         )
     }
 
@@ -239,7 +240,7 @@ internal fun SearXNGOptions(
                 onUpdateOptions(options.copy(language = it))
             },
             modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(16.dp)
+            shape = MochiTheme.shapes.large
         )
     }
 
@@ -254,7 +255,7 @@ internal fun SearXNGOptions(
                 onUpdateOptions(options.copy(username = it))
             },
             modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(16.dp)
+            shape = MochiTheme.shapes.large
         )
     }
 
@@ -269,7 +270,7 @@ internal fun SearXNGOptions(
                 onUpdateOptions(options.copy(password = it))
             },
             modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(16.dp)
+            shape = MochiTheme.shapes.large
         )
     }
 }
@@ -290,7 +291,7 @@ internal fun SearchLinkUpOptions(
                 onUpdateOptions(options.copy(apiKey = it))
             },
             modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(16.dp)
+            shape = MochiTheme.shapes.large
         )
     }
 
@@ -333,7 +334,7 @@ internal fun BraveOptions(
                 onUpdateOptions(options.copy(apiKey = it))
             },
             modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(16.dp)
+            shape = MochiTheme.shapes.large
         )
     }
 }
@@ -354,7 +355,7 @@ internal fun SerperOptions(
                 onUpdateOptions(options.copy(apiKey = it))
             },
             modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(16.dp)
+            shape = MochiTheme.shapes.large
         )
     }
 }
@@ -375,7 +376,7 @@ internal fun MetasoOptions(
                 onUpdateOptions(options.copy(apiKey = it))
             },
             modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(16.dp)
+            shape = MochiTheme.shapes.large
         )
     }
 }
@@ -396,7 +397,7 @@ internal fun OllamaOptions(
                 onUpdateOptions(options.copy(apiKey = it))
             },
             modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(16.dp)
+            shape = MochiTheme.shapes.large
         )
     }
 }
@@ -417,7 +418,7 @@ internal fun PerplexityOptions(
                 onUpdateOptions(options.copy(apiKey = it))
             },
             modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(16.dp)
+            shape = MochiTheme.shapes.large
         )
     }
 
@@ -433,7 +434,7 @@ internal fun PerplexityOptions(
             },
             modifier = Modifier.fillMaxWidth(),
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-            shape = RoundedCornerShape(16.dp)
+            shape = MochiTheme.shapes.large
         )
     }
 
@@ -449,7 +450,7 @@ internal fun PerplexityOptions(
             },
             modifier = Modifier.fillMaxWidth(),
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-            shape = RoundedCornerShape(16.dp)
+            shape = MochiTheme.shapes.large
         )
     }
 }
@@ -470,7 +471,7 @@ internal fun FirecrawlOptions(
                 onUpdateOptions(options.copy(apiKey = it))
             },
             modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(16.dp)
+            shape = MochiTheme.shapes.large
         )
     }
 }
@@ -491,7 +492,7 @@ internal fun JinaOptions(
                 onUpdateOptions(options.copy(apiKey = it))
             },
             modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(16.dp)
+            shape = MochiTheme.shapes.large
         )
     }
 
@@ -507,7 +508,7 @@ internal fun JinaOptions(
             },
             modifier = Modifier.fillMaxWidth(),
             placeholder = stringResource(R.string.setting_search_jina_search_example),
-            shape = RoundedCornerShape(16.dp)
+            shape = MochiTheme.shapes.large
         )
     }
 
@@ -523,7 +524,7 @@ internal fun JinaOptions(
             },
             modifier = Modifier.fillMaxWidth(),
             placeholder = stringResource(R.string.setting_search_jina_reader_example),
-            shape = RoundedCornerShape(16.dp)
+            shape = MochiTheme.shapes.large
         )
     }
 }
@@ -544,7 +545,7 @@ internal fun BochaOptions(
                 onUpdateOptions(options.copy(apiKey = it))
             },
             modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(16.dp)
+            shape = MochiTheme.shapes.large
         )
     }
 
@@ -578,7 +579,7 @@ internal fun KhatKitOptions(
                 onUpdateOptions(options.copy(apiKey = it))
             },
             modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(16.dp)
+            shape = MochiTheme.shapes.large
         )
     }
 
@@ -621,7 +622,7 @@ internal fun TinyfishOptions(
                 onUpdateOptions(options.copy(apiKey = it))
             },
             modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(16.dp)
+            shape = MochiTheme.shapes.large
         )
     }
 }
@@ -642,7 +643,7 @@ internal fun GrokOptions(
                 onUpdateOptions(options.copy(apiKey = it))
             },
             modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(16.dp)
+            shape = MochiTheme.shapes.large
         )
     }
 
@@ -657,7 +658,7 @@ internal fun GrokOptions(
                 onUpdateOptions(options.copy(model = it))
             },
             modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(16.dp)
+            shape = MochiTheme.shapes.large
         )
     }
 
@@ -672,7 +673,7 @@ internal fun GrokOptions(
                 onUpdateOptions(options.copy(customUrl = it))
             },
             modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(16.dp)
+            shape = MochiTheme.shapes.large
         )
     }
 
@@ -688,7 +689,7 @@ internal fun GrokOptions(
             },
             minLines = 3,
             modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(16.dp)
+            shape = MochiTheme.shapes.large
         )
     }
 }
@@ -710,7 +711,7 @@ internal fun CustomJsOptions(
             },
             modifier = Modifier.fillMaxWidth(),
             placeholder = stringResource(R.string.search_detail_custom_search_placeholder),
-            shape = RoundedCornerShape(16.dp)
+            shape = MochiTheme.shapes.large
         )
     }
 
@@ -736,7 +737,7 @@ internal fun CustomJsOptions(
                 darkMode = darkMode
             ),
             textStyle = MaterialTheme.typography.bodyMedium.merge(fontFamily = JetbrainsMono),
-            shape = RoundedCornerShape(16.dp)
+            shape = MochiTheme.shapes.large
         )
     }
 
@@ -769,7 +770,7 @@ internal fun CustomJsOptions(
                 darkMode = darkMode
             ),
             textStyle = MaterialTheme.typography.bodyMedium.merge(fontFamily = JetbrainsMono),
-            shape = RoundedCornerShape(16.dp)
+            shape = MochiTheme.shapes.large
         )
     }
 }

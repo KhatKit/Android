@@ -1,5 +1,6 @@
 package heizige.kk.khatkit.app.feature.settings
 
+import ui.feice.mochi.effect.overscroll.MochiScrollDefaults
 import heizige.kk.khatkit.app.core.ui.components.ui.settingAnchor
 import android.os.Build
 import androidx.compose.foundation.layout.Arrangement
@@ -192,6 +193,7 @@ fun SettingThemeColorsPage(vm: SettingViewModel = hiltViewModel()) {
                 bottom = 16.dp + PageMetrics.BottomContentPadding,
             ),
             verticalArrangement = Arrangement.spacedBy(MochiListDefaults.SectionSpacing),
+            flingBehavior = MochiScrollDefaults.flingBehavior(),
         ) {
         item(key = "mode") {
             CardGroup(
@@ -312,6 +314,7 @@ fun SettingThemeMaterialsPage(vm: SettingViewModel = hiltViewModel()) {
                 bottom = 16.dp + PageMetrics.BottomContentPadding,
             ),
             verticalArrangement = Arrangement.spacedBy(MochiListDefaults.SectionSpacing),
+            flingBehavior = MochiScrollDefaults.flingBehavior(),
         ) {
         item(key = "mochiToolbar") { MochiToolbarSettings(settings, vm::updateSettings) }
         item(key = "materials") {
@@ -395,6 +398,7 @@ fun SettingThemeListCardsPage(vm: SettingViewModel = hiltViewModel()) {
                 bottom = 16.dp + PageMetrics.BottomContentPadding,
             ),
             verticalArrangement = Arrangement.spacedBy(MochiListDefaults.SectionSpacing),
+            flingBehavior = MochiScrollDefaults.flingBehavior(),
         ) {
         item(key = "listCards") {
             val dpSuffix = stringResource(R.string.setting_unit_dp)
@@ -481,6 +485,7 @@ fun SettingThemeNavBarPage(vm: SettingViewModel = hiltViewModel()) {
                 bottom = 16.dp + PageMetrics.BottomContentPadding,
             ),
             verticalArrangement = Arrangement.spacedBy(MochiListDefaults.SectionSpacing),
+            flingBehavior = MochiScrollDefaults.flingBehavior(),
         ) {
         item(key = "gestures") {
             CardGroup(title = { Text(stringResource(R.string.setting_preferences_navigation_gestures)) }) {

@@ -1,5 +1,6 @@
 package heizige.kk.khatkit.uikit.mochi
 
+import ui.feice.mochi.shape.MochiRoundedRectangle
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -9,7 +10,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Shape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.unit.dp
 import ui.feice.mochi.basic.MochiBarButton
 import ui.feice.mochi.basic.MochiSheet
@@ -25,7 +25,7 @@ val LocalOptionSwitchExpressiveEnabled = compositionLocalOf { false }
 fun Modifier.pressBounce(@Suppress("UNUSED_PARAMETER") source: Any? = null): Modifier = this
 
 /** 旧 Khromia AutoCornersShape：统一圆角（G2 半径由 U2 Bridge 提供）。 */
-fun AutoCornersShape(radius: androidx.compose.ui.unit.Dp = 16.dp): Shape = RoundedCornerShape(radius)
+fun AutoCornersShape(radius: androidx.compose.ui.unit.Dp = 16.dp): Shape = MochiRoundedRectangle(radius)
 
 /** 旧 Khromia BasicBottomSheet：U7b-4 起走 Mochi 的底部面板（参数面按旧调用点放宽）。 */
 @Composable

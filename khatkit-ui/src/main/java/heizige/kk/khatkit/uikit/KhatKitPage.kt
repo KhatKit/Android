@@ -1,7 +1,7 @@
 package heizige.kk.khatkit.uikit
 
+import ui.feice.mochi.effect.overscroll.MochiScrollDefaults
 import heizige.kk.khatkit.uikit.mochi.rememberKkIcon
-
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -179,7 +179,7 @@ fun KhatKitPage(
                 .then(titleGestures)
                 .mochiBackdropSource(barBackdrop)
                 .then(if (inline || options.hideTopBar) Modifier else Modifier.mochiScrollEdgeBlur(topInset, edgeProgress))
-                .then(if (ownsScroll) Modifier.verticalScroll(scroll).padding(top = topInset, bottom = bottomInset) else Modifier),
+                .then(if (ownsScroll) Modifier.verticalScroll(scroll, flingBehavior = MochiScrollDefaults.flingBehavior()).padding(top = topInset, bottom = bottomInset) else Modifier),
         ) {
             // 内联到卡片整页时，把正文的滚动进度报给外层骨架：顶栏小标题只在页内
             // 大标题滚走之后才淡入（分页路径各自按列表算，不进这里）。

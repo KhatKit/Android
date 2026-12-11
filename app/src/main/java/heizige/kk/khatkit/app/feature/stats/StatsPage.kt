@@ -1,5 +1,7 @@
 package heizige.kk.khatkit.app.feature.stats
 
+import ui.feice.mochi.effect.mask.mochiScrollFadeMask
+import ui.feice.mochi.effect.overscroll.MochiScrollDefaults
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
@@ -114,6 +116,7 @@ internal fun StatsPage(vm: StatsViewModel = hiltViewModel()) {
                 bottom = MochiTabScaffoldDefaults.contentBottomPadding(),
             ),
             verticalArrangement = Arrangement.spacedBy(MochiListDefaults.SectionSpacing),
+            flingBehavior = MochiScrollDefaults.flingBehavior(),
         ) {
             item(key = "overview") {
                 if (stats.isLoading) StatsSkeleton() else OverviewCard(stats = stats)
@@ -380,7 +383,7 @@ private fun ChatHeatmap(conversationsPerDay: Map<LocalDate, Int>) {
         }
 
         Column(
-            modifier = Modifier.horizontalScroll(scrollState),
+            modifier = Modifier.mochiScrollFadeMask(scrollState, vertical = false).horizontalScroll(scrollState, flingBehavior = MochiScrollDefaults.flingBehavior()),
             verticalArrangement = Arrangement.spacedBy(cellSpacing),
         ) {
             Row(horizontalArrangement = Arrangement.spacedBy(cellSpacing)) {
@@ -834,7 +837,7 @@ private fun UsageSkeleton() {
             modifier = Modifier
                 .fillMaxWidth(0.55f)
                 .height(30.dp)
-                .clip(MochiRoundedRectangle(8.dp))
+                .clip(MochiTheme.shapes.small)
                 .background(color.copy(alpha = 0.05f + 0.04f * pulse)),
         )
         Box(

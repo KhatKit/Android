@@ -1,5 +1,6 @@
 package heizige.kk.khatkit.app.feature.automation
 
+import ui.feice.mochi.effect.overscroll.MochiScrollDefaults
 import heizige.kk.khatkit.app.R
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -59,6 +60,7 @@ fun TraceAuditPage() {
                 bottom = padding.calculateBottomPadding() + 16.dp,
             ),
             verticalArrangement = Arrangement.spacedBy(8.dp),
+            flingBehavior = MochiScrollDefaults.flingBehavior(),
         ) {
             if (traces.isEmpty()) {
                 item { Text(stringResource(R.string.trace_audit_empty)) }

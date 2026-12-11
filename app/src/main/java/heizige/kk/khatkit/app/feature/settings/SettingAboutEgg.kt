@@ -1,5 +1,6 @@
 package heizige.kk.khatkit.app.feature.settings
 
+import ui.feice.mochi.shape.MochiRoundedRectangle
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
@@ -22,7 +23,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -334,7 +334,7 @@ internal fun AboutHero(
                     contentScale = ContentScale.Fit,
                     modifier = Modifier
                         .size(AboutIconSize)
-                        .clip(RoundedCornerShape(percent = 12 + (state.circleMorph.value * 38f).toInt()))
+                        .clip(MochiRoundedRectangle(percent = 12 + (state.circleMorph.value * 38f).toInt()))
                         .onGloballyPositioned { coordinates -> state.iconCoords = coordinates }
                         .kkPressState(interaction, pressedScale = 0.94f)
                         .mochiBounce(state.tick, depth = 0.12f)

@@ -1,5 +1,9 @@
 package heizige.kk.khatkit.app.core.ui.components.ai
 
+import ui.feice.mochi.anim.MochiSprings
+import androidx.compose.animation.core.snap
+import heizige.kk.khatkit.uikit.mochi.rememberKkReduceMotion
+import ui.feice.mochi.shape.MochiRoundedRectangle
 import heizige.kk.khatkit.uikit.mochi.KkSurface
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.SizeTransform
@@ -10,7 +14,6 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -26,7 +29,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
@@ -176,6 +178,7 @@ private fun AudioLevelDots(
     modifier: Modifier = Modifier,
 ) {
     val recent = amplitudes.takeLast(3)
+    val reduceMotion = rememberKkReduceMotion()
     val values = when {
         recent.size >= 3 -> recent
         recent.size == 2 -> listOf(recent[0] * 0.6f, recent[1], recent[1] * 0.8f)
@@ -195,10 +198,7 @@ private fun AudioLevelDots(
         values.forEachIndexed { index, amp ->
             val animatedAmp by animateFloatAsState(
                 targetValue = amp.coerceIn(0f, 1f),
-                animationSpec = spring(
-                    dampingRatio = 0.6f,
-                    stiffness = 400f,
-                ),
+                animationSpec = if (reduceMotion) snap() else MochiSprings.smooth(300),
                 label = "bar_$index"
             )
             val barHeight = minHeight + (maxHeight - minHeight) * animatedAmp
@@ -206,7 +206,7 @@ private fun AudioLevelDots(
                 modifier = Modifier
                     .width(barWidth)
                     .height(barHeight)
-                    .clip(RoundedCornerShape(barWidth / 2))
+                    .clip(MochiRoundedRectangle(barWidth / 2))
                     .background(color)
             )
         }

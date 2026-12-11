@@ -1,7 +1,10 @@
 package heizige.kk.khatkit.uikit
 
+import ui.feice.mochi.theme.MochiTheme
+import androidx.compose.foundation.lazy.rememberLazyListState
+import ui.feice.mochi.effect.mask.mochiScrollFadeMask
+import ui.feice.mochi.effect.overscroll.MochiScrollDefaults
 import heizige.kk.khatkit.uikit.mochi.KkLoadingSkeleton
-
 import ui.feice.mochi.basic.MochiChip
 import heizige.kk.khatkit.uikit.mochi.Md3OutlinedTextField
 import heizige.kk.khatkit.uikit.mochi.Md3Checkbox
@@ -39,7 +42,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Card
 import androidx.compose.material3.Icon
@@ -75,8 +77,6 @@ import heizige.kk.khatkit.uikit.mochi.MochiDialog
 import heizige.kk.khatkit.uikit.mochi.KkProgressIndicator
 import heizige.kk.khatkit.uikit.mochi.KkProgressIndicatorType
 import kotlinx.coroutines.launch
-import androidx.compose.material3.FilterChip
-import heizige.kk.khatkit.uikit.mochi.KkProgressIndicator
 
 /**
  * KhatKit 卡片市场 - 现代探索页面风格
@@ -241,6 +241,7 @@ fun KhatKitMarketContent(
         LazyColumn(
             contentPadding = PaddingValues(bottom = 16.dp),
             modifier = Modifier.weight(1f),
+            flingBehavior = MochiScrollDefaults.flingBehavior(),
         ) {
             if (loading) {
                 item(key = "market-loading") { KkLoadingSkeleton() }
@@ -300,10 +301,13 @@ fun KhatKitMarketContent(
 
             // 分类筛选标签
             item(key = "filter_chips") {
+                val horizontalListState = rememberLazyListState()
                 LazyRow(
+                    state = horizontalListState,
                     contentPadding = PaddingValues(horizontal = 16.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier.padding(vertical = 12.dp)
+                    modifier = Modifier.padding(vertical = 12.dp).mochiScrollFadeMask(horizontalListState, vertical = false),
+                    flingBehavior = MochiScrollDefaults.flingBehavior(),
                 ) {
                     items(filterOptions) { (key, label) ->
                         MochiChip(
@@ -424,18 +428,10 @@ private fun FeaturedCard(
             .height(180.dp),
     ) {
         Box(modifier = Modifier.fillMaxSize()) {
-            // 渐变背景
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(
-                        Brush.verticalGradient(
-                            colors = listOf(
-                                MaterialTheme.colorScheme.primaryContainer,
-                                MaterialTheme.colorScheme.secondaryContainer
-                            )
-                        )
-                    )
+                    .background(MaterialTheme.colorScheme.primaryContainer)
             )
 
             Column(
@@ -456,7 +452,7 @@ private fun FeaturedCard(
                         )
                         if (installedVersion != null) {
                             Surface(
-                                shape = RoundedCornerShape(12.dp),
+                                shape = MochiTheme.shapes.medium,
                                 color = MaterialTheme.colorScheme.primary,
                                 modifier = Modifier.padding(start = 8.dp)
                             ) {
@@ -642,7 +638,7 @@ private fun LocalOnlyCompactCard(
 @Composable
 private fun SmallBadge(text: String, primary: Boolean = false) {
     Surface(
-        shape = RoundedCornerShape(4.dp),
+        shape = MochiTheme.shapes.extraSmall,
         color = if (primary) MaterialTheme.colorScheme.primaryContainer
                 else MaterialTheme.colorScheme.secondaryContainer
     ) {
@@ -660,7 +656,7 @@ private fun SmallBadge(text: String, primary: Boolean = false) {
 @Composable
 private fun BadgeChip(text: String, primary: Boolean = false) {
     Surface(
-        shape = RoundedCornerShape(8.dp),
+        shape = MochiTheme.shapes.small,
         color = if (primary) MaterialTheme.colorScheme.primary
                 else MaterialTheme.colorScheme.surfaceVariant
     ) {
@@ -718,7 +714,7 @@ private fun CardDetailDialog(
                 )
                 if (installedVersion != null) {
                     Surface(
-                        shape = RoundedCornerShape(12.dp),
+                        shape = MochiTheme.shapes.medium,
                         color = MaterialTheme.colorScheme.primaryContainer
                     ) {
                         Text(

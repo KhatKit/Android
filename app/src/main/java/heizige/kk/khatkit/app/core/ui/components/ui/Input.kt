@@ -1,8 +1,8 @@
 package heizige.kk.khatkit.app.core.ui.components.ui
 
+import ui.feice.mochi.theme.MochiTheme
 import heizige.kk.khatkit.uikit.mochi.Md3TextFieldWithSlots
 import heizige.kk.khatkit.uikit.mochi.Md3OutlinedTextFieldWithSlots
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
@@ -50,7 +50,7 @@ fun <T : Number> OutlinedNumberInput(
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
         isError = !textFieldValue.isValidNumberInput(),
         colors = colors,
-        shape = RoundedCornerShape(16.dp)
+        shape = MochiTheme.shapes.large
     )
 }
 
@@ -87,7 +87,7 @@ fun <T : Number> NumberInput(
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
         isError = !textFieldValue.isValidNumberInput(),
         colors = colors,
-        shape = RoundedCornerShape(16.dp)
+        shape = MochiTheme.shapes.large
     )
 }
 

@@ -1,5 +1,7 @@
 package heizige.kk.khatkit.app.core.ui.components.charts
 
+import ui.feice.mochi.theme.MochiTheme
+import ui.feice.mochi.shape.MochiRoundedRectangle
 import heizige.kk.khatkit.uikit.mochi.KkSurface
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -14,7 +16,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -36,11 +37,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-
-
-
-
-
 import heizige.kk.khatkit.app.R
 import heizige.kk.khatkit.app.core.ui.icons.settings.show_chart
 import heizige.kk.khatkit.app.core.ui.icons.settings.barChart
@@ -67,7 +63,7 @@ fun ChartCard(
 
     KkSurface(
         modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
+        shape = MochiTheme.shapes.large,
         color = MaterialTheme.colorScheme.surface,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
     ) {
@@ -151,7 +147,7 @@ private fun LegendItem(color: Color, label: String) {
         Box(
             modifier = Modifier
                 .size(10.dp)
-                .background(color, RoundedCornerShape(2.dp))
+                .background(color, MochiRoundedRectangle(2.dp))
         )
         Text(
             text = label,
@@ -167,7 +163,7 @@ private fun ChartModeToggle(
     onModeChange: (ChartDisplayMode) -> Unit,
 ) {
     KkSurface(
-        shape = RoundedCornerShape(8.dp),
+        shape = MochiTheme.shapes.small,
         color = MaterialTheme.colorScheme.surfaceContainerHigh,
     ) {
         Row(
@@ -202,7 +198,7 @@ private fun ChartModeButton(
     onClick: () -> Unit,
 ) {
     // 不用 KkSurface(onClick): 它会强制 48dp 最小触控尺寸, 把紧凑的切换条撑大
-    val shape = RoundedCornerShape(6.dp)
+    val shape = MochiRoundedRectangle(6.dp)
     Box(
         modifier = Modifier
             .then(if (selected) Modifier.shadow(1.dp, shape) else Modifier)

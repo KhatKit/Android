@@ -1,5 +1,6 @@
 package heizige.kk.khatkit.app.core.ui.components.ui
 
+import ui.feice.mochi.shape.mochiBorder
 import androidx.compose.foundation.border
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
@@ -113,5 +114,5 @@ fun Modifier.kkSettingFocusHighlight(
     }
     this
         .bringIntoViewRequester(requester)
-        .border(width = 2.dp, color = color, shape = shape)
+        .mochiBorder(width = 2.dp, color = color, shape = shape)
 }

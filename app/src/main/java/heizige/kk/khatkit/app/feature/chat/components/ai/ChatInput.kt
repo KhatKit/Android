@@ -1,5 +1,9 @@
 package heizige.kk.khatkit.app.feature.chat.components.ai
 
+import ui.feice.mochi.effect.mask.mochiScrollFadeMask
+import ui.feice.mochi.anim.MochiSprings
+import ui.feice.mochi.shape.drawG2RoundRect
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Brush
 import heizige.kk.khatkit.uikit.mochi.MochiTextButton
 import heizige.kk.khatkit.uikit.mochi.MochiDialog
@@ -71,8 +75,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextField
-import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -205,7 +207,6 @@ import androidx.compose.ui.focus.focusRequester
 import kotlinx.coroutines.flow.first
 import ui.feice.mochi.basic.MochiButton
 import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.spring
 import ui.feice.mochi.anim.MochiMotions
 import heizige.kk.khatkit.uikit.mochi.kkPressState
 import androidx.compose.ui.text.style.TextDecoration
@@ -997,71 +998,52 @@ private fun ChatInputTextField(
             onSendMessage()
         }
     }
-    if (!multiline) {
-        // 使用消息输入栏的 42dp 胶囊、14dp 文字边距及玻璃对比色。
-        // 保留原生选区、组合输入、粘贴与最多五行的草稿滚动。
-        val cs = MochiTheme.colorScheme
-        val fieldScroll = rememberScrollState()
-        BasicTextField(
-            state = state.textContent,
-            scrollState = fieldScroll,
-            modifier = modifier,
-            textStyle = textStyle,
-            cursorBrush = SolidColor(cs.primary),
-            lineLimits = if (sendOnEnter) TextFieldLineLimits.SingleLine else TextFieldLineLimits.MultiLine(1, 5),
-            keyboardOptions = keyboardOptions,
-            onKeyboardAction = { keyboardAction() },
-            decorator = { innerTextField ->
-                Row(
-                    modifier = Modifier.heightIn(min = MochiComposerBarDefaults.PlatterMinHeight),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    leadingContent?.invoke()
-                    Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .padding(
-                                start = if (leadingContent == null) 14.dp else 0.dp,
-                                end = 14.dp,
-                                top = 8.dp,
-                                bottom = 8.dp,
-                            ),
-                        contentAlignment = Alignment.CenterStart,
-                    ) {
-                        if (state.textContent.text.isEmpty()) {
-                            ui.feice.mochi.basic.Text(
-                                text = placeholder,
-                                style = MochiTheme.textStyles.body,
-                                color = placeholderColor,
-                            )
-                        }
-                        innerTextField()
-                    }
-                    trailingContent?.invoke()
-                }
-            },
-        )
-        return
-    }
-        TextField(
+    // Native state-based text editing preserves selection, IME composition and rich
+    // draft operations. Mochi's composer supplies the surrounding surface and controls.
+    val cs = MochiTheme.colorScheme
+    val fieldScroll = rememberScrollState()
+    BasicTextField(
         state = state.textContent,
+        scrollState = fieldScroll,
         modifier = modifier,
-        shape = ui.feice.mochi.shape.MochiRoundedRectangle(16.dp),
-        textStyle = MaterialTheme.typography.bodyLarge,
-        placeholder = {
-            Text(placeholder)
+        textStyle = textStyle,
+        cursorBrush = SolidColor(cs.primary),
+        lineLimits = when {
+            multiline -> TextFieldLineLimits.MultiLine()
+            sendOnEnter -> TextFieldLineLimits.SingleLine
+            else -> TextFieldLineLimits.MultiLine(1, 5)
         },
-        lineLimits = if (multiline) TextFieldLineLimits.MultiLine() else TextFieldLineLimits.SingleLine,
         keyboardOptions = keyboardOptions,
         onKeyboardAction = { keyboardAction() },
-        colors = TextFieldDefaults.colors().copy(
-            unfocusedIndicatorColor = Color.Transparent,
-            focusedIndicatorColor = Color.Transparent,
-            focusedContainerColor = Color.Transparent,
-            unfocusedContainerColor = Color.Transparent,
-        ),
-        trailingIcon = trailingContent,
-        leadingIcon = leadingContent,
+        decorator = { innerTextField ->
+            Row(
+                modifier = Modifier.heightIn(min = MochiComposerBarDefaults.PlatterMinHeight),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                leadingContent?.invoke()
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(
+                            start = if (leadingContent == null) 14.dp else 0.dp,
+                            end = 14.dp,
+                            top = 8.dp,
+                            bottom = 8.dp,
+                        ),
+                    contentAlignment = Alignment.CenterStart,
+                ) {
+                    if (state.textContent.text.isEmpty()) {
+                        ui.feice.mochi.basic.Text(
+                            text = placeholder,
+                            style = MochiTheme.textStyles.body,
+                            color = placeholderColor,
+                        )
+                    }
+                    innerTextField()
+                }
+                trailingContent?.invoke()
+            }
+        },
     )
 }
 
@@ -1083,6 +1065,7 @@ private fun CompletionPopup(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(vertical = 4.dp),
+            flingBehavior = MochiScrollDefaults.flingBehavior(),
         ) {
             items(
                 items = items,
@@ -1264,27 +1247,18 @@ private fun EditorBackdropSurface(
     val innerRenderer = rememberMochiMetaballRenderer()
     val layerPaint = remember { Paint() }
     val erasePaint = remember { Paint().apply { blendMode = BlendMode.DstOut } }
-    val dark = MochiTheme.colorScheme.isDark
+    val outline = remember { Path() }
+    val rim = MochiTheme.colorScheme.outlineVariant.copy(alpha = rimAlpha.coerceIn(0f, 1f))
     Canvas(modifier) {
         if (main.rect.isEmpty) return@Canvas
         val rimWidth = 0.8.dp.toPx()
-        val rim = Brush.verticalGradient(
-            colors = listOf(
-                Color.White.copy(alpha = rimAlpha * if (dark) 0.34f else 0.78f),
-                Color.White.copy(alpha = rimAlpha * if (dark) 0.08f else 0.22f),
-                (if (dark) Color.White else Color.Black).copy(alpha = rimAlpha * 0.18f),
-            ),
-            startY = main.rect.top,
-            endY = maxOf(main.rect.bottom, fab.rect.bottom),
-        )
         if (fab.rect.minDimension <= rimWidth * 2f) {
-            drawRoundRect(tint, main.rect.topLeft, main.rect.size, CornerRadius(main.cornerRadius))
+            drawG2RoundRect(outline, main.rect, main.cornerRadius, tint)
             if (rimAlpha > 0f) {
                 val inset = rimWidth / 2f
                 val strokeRect = main.rect.deflate(inset)
-                drawRoundRect(
-                    rim, strokeRect.topLeft, strokeRect.size,
-                    CornerRadius((main.cornerRadius - inset).coerceAtLeast(0f)),
+                drawG2RoundRect(
+                    outline, strokeRect, (main.cornerRadius - inset).coerceAtLeast(0f), rim,
                     style = Stroke(rimWidth),
                 )
             }
@@ -1293,7 +1267,7 @@ private fun EditorBackdropSurface(
 
         val fuse = if (fusePx > 0f) fusePx * proximityFuse(main.rect, fab.rect, fusePx) else 0f
         val frame = MochiMetaballFrame(main, fab, fuse)
-        drawMochiMetaball(renderer, frame, MochiMetaballColors(tint, tint, Color.Transparent), smoothing = 0f)
+        drawMochiMetaball(renderer, frame, MochiMetaballColors(tint, tint, Color.Transparent))
         if (rimAlpha <= 0f) return@Canvas
 
         // Keep only the outer edge of the fused shapes. The live ChatPage supplies all blur.
@@ -1309,9 +1283,9 @@ private fun EditorBackdropSurface(
         )
         drawIntoCanvas { canvas ->
             canvas.saveLayer(bounds, layerPaint)
-            drawMochiMetaball(renderer, frame, mask, smoothing = 0f)
+            drawMochiMetaball(renderer, frame, mask)
             canvas.saveLayer(bounds, erasePaint)
-            drawMochiMetaball(innerRenderer, inner, mask, smoothing = 0f)
+            drawMochiMetaball(innerRenderer, inner, mask)
             canvas.restore()
             drawRect(rim, bounds.topLeft, bounds.size, blendMode = BlendMode.SrcIn)
             canvas.restore()
@@ -1611,10 +1585,12 @@ private fun FullScreenEditor(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     // 格式与附件按钮可以横向滚，发送键固定在最右边，不会被挤出屏幕
+                    val toolbarScroll = rememberScrollState()
                     Row(
                         modifier = Modifier
                             .weight(1f)
-                            .horizontalScroll(rememberScrollState()),
+                            .mochiScrollFadeMask(toolbarScroll, vertical = false)
+                            .horizontalScroll(toolbarScroll, flingBehavior = MochiScrollDefaults.flingBehavior()),
                         horizontalArrangement = Arrangement.spacedBy(2.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
@@ -1699,7 +1675,7 @@ private fun FullScreenEditor(
                     LaunchedEffect(hasContent) {
                         if (hasContent && editorMotion) {
                             sendPop.snapTo(0.82f)
-                            sendPop.animateTo(1f, spring(dampingRatio = 0.5f, stiffness = MochiMotions.stiffnessFor(0.35f)))
+                            sendPop.animateTo(1f, MochiSprings.bouncy(300))
                         }
                     }
                     SendButton(
@@ -1736,8 +1712,7 @@ private fun Modifier.editorToolEntrance(reveal: Float, index: Int): Modifier = g
 }
 
 /**
- * 编辑器工具栏按钮（Mochi 化的 KodeHeap ToolbarToggle）：圆形 40dp，按下缩到 0.88；
- * [active] 时底色淡入主题色 14%、图标变主题色，切到选中的那一下额外弹一下；点按震一下 tick。
+ * Editor actions use the library's press, cancellation and scroll handoff.
  */
 @Composable
 private fun EditorToolButton(
@@ -1748,44 +1723,25 @@ private fun EditorToolButton(
     content: @Composable (tint: Color) -> Unit,
 ) {
     val cs = MochiTheme.colorScheme
-    val haptics = rememberKkHaptics()
     val reduceMotion = heizige.kk.khatkit.uikit.mochi.rememberKkReduceMotion()
-    val interaction = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
     val activeFraction by androidx.compose.animation.core.animateFloatAsState(
         targetValue = if (active) 1f else 0f,
         animationSpec = if (reduceMotion) androidx.compose.animation.core.snap()
-        else spring(dampingRatio = 1f, stiffness = MochiMotions.stiffnessFor(0.25f)),
+        else MochiSprings.smooth(300),
         label = "editor_tool_active",
     )
-    val pop = remember { Animatable(1f) }
-    LaunchedEffect(active) {
-        if (active && !reduceMotion) {
-            pop.snapTo(1.16f)
-            pop.animateTo(1f, spring(dampingRatio = 0.45f, stiffness = MochiMotions.stiffnessFor(0.32f)))
-        }
-    }
     val tint = androidx.compose.ui.graphics.lerp(cs.onSurfaceVariant, cs.primary, activeFraction)
-    Box(
-        modifier = modifier
-            .size(40.dp)
-            .kkPressState(interaction, pressedScale = 0.88f)
-            .graphicsLayer {
-                scaleX = pop.value
-                scaleY = pop.value
-            }
-            .background(cs.primary.copy(alpha = 0.14f * activeFraction), CircleShape)
-            .clip(CircleShape)
-            .clickable(
-                interactionSource = interaction,
-                indication = null,
-                onClickLabel = description,
-                role = androidx.compose.ui.semantics.Role.Button,
-            ) {
-                haptics.tick()
-                onClick()
-            }
-            .semantics { contentDescription = description },
-        contentAlignment = Alignment.Center,
+    MochiRealIconButton(
+        onClick = onClick,
+        modifier = modifier.semantics { contentDescription = description },
+        size = 44.dp,
+        style = MochiButtonStyle.Text,
+        colors = ui.feice.mochi.basic.MochiButtonDefaults.colors(MochiButtonStyle.Text).copy(
+            container = cs.primary.copy(alpha = 0.14f * activeFraction),
+            content = tint,
+            outline = cs.outlineVariant,
+        ),
+        behavior = ui.feice.mochi.basic.MochiButtonDefaults.behavior().copy(yieldToScroll = true),
     ) {
         content(tint)
     }
@@ -1823,7 +1779,7 @@ private fun EditorHeadingTool(
         selectedIndex = EditorHeadingOptions.indexOfFirst { it.first == current },
         onItemClick = { index -> richState.setHeadingStyle(EditorHeadingOptions[index].first) },
         modifier = modifier,
-        size = 40.dp,
+        size = 44.dp,
         menuWidth = 208.dp,
         colors = MochiDropdownDefaults.iconDropdownColors(
             buttonColor = if (active) colors.primary.copy(alpha = 0.14f) else Color.Transparent,

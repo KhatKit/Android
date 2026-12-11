@@ -1,11 +1,11 @@
 package heizige.kk.khatkit.app.core.ui.components.ui
 
+import ui.feice.mochi.theme.MochiTheme
 import heizige.kk.khatkit.app.R
 import androidx.compose.ui.res.stringResource
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.Text
@@ -140,7 +140,7 @@ fun <T> SelectTextField(
                         )
                     }
                 },
-                shape = RoundedCornerShape(16.dp),
+                shape = MochiTheme.shapes.large,
             )
         },
     )

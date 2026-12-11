@@ -1,5 +1,6 @@
 package heizige.kk.khatkit.app.feature.chat
 
+import ui.feice.mochi.effect.overscroll.MochiScrollDefaults
 import heizige.kk.khatkit.uikit.mochi.KkGroupedColumn
 import ui.feice.mochi.list.MochiListDefaults
 import heizige.kk.khatkit.uikit.mochi.Md3OutlinedTextField
@@ -13,7 +14,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
@@ -29,7 +29,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import kotlinx.collections.immutable.persistentListOf
 import ui.feice.mochi.basic.MochiDialog
 import ui.feice.mochi.basic.MochiDialogAction
@@ -120,6 +119,7 @@ fun ChatRolePanelPage(roleId: String, conversationId: String? = null) {
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = innerPadding + PaddingValues(8.dp),
+                flingBehavior = MochiScrollDefaults.flingBehavior(),
             ) {
                 item {
                     CardGroup(modifier = Modifier.padding(horizontal = 8.dp, vertical = 16.dp)) {
@@ -176,7 +176,7 @@ fun ChatRolePanelPage(roleId: String, conversationId: String? = null) {
                 onValueChange = onUpdate,
                 modifier = Modifier.fillMaxWidth(),
                 singleLine = true,
-                shape = RoundedCornerShape(16.dp),
+                shape = MochiTheme.shapes.large,
             )
         }
     }
@@ -191,6 +191,7 @@ fun ChatRolePanelPage(roleId: String, conversationId: String? = null) {
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
             contentPadding = innerPadding + PaddingValues(bottom = 24.dp),
+            flingBehavior = MochiScrollDefaults.flingBehavior(),
         ) {
             // ① 当前角色配置信息
             item {
@@ -368,9 +369,9 @@ private fun RolePanelSectionTitle(text: String) {
             text = text,
             color = MochiTheme.colorScheme.primary.copy(alpha = 0.54f),
             style = MochiTheme.textStyles.titleMedium.copy(
-                fontSize = 14.sp,
+                fontSize = MochiTheme.textStyles.bodyMedium.fontSize,
                 fontWeight = FontWeight.Medium,
-                lineHeight = 20.sp,
+                lineHeight = MochiTheme.textStyles.bodyMedium.lineHeight,
             ),
         )
     }

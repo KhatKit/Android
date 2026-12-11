@@ -1,5 +1,6 @@
 package heizige.kk.khatkit.app.feature.settings.components
 
+import ui.feice.mochi.effect.overscroll.MochiScrollDefaults
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -26,7 +27,7 @@ fun TTSProviderConfigure(
     // 分组卡片之间 16dp，与设置主页一致；左右留白由外层底部弹窗给出
     Column(
         verticalArrangement = Arrangement.spacedBy(16.dp),
-        modifier = modifier.verticalScroll(rememberScrollState())
+        modifier = modifier.verticalScroll(rememberScrollState(), flingBehavior = MochiScrollDefaults.flingBehavior())
     ) {
         // Provider type selector
         val context = LocalContext.current

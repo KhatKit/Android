@@ -1,5 +1,6 @@
 package heizige.kk.khatkit.app.feature.log
 
+import ui.feice.mochi.effect.overscroll.MochiScrollDefaults
 import heizige.kk.khatkit.uikit.mochi.MochiIconButton
 import heizige.kk.khatkit.uikit.mochi.KkSwitch
 import heizige.kk.khatkit.uikit.mochi.KkCard
@@ -110,6 +111,7 @@ private fun UnifiedLogList(
         modifier = modifier,
         verticalArrangement = Arrangement.spacedBy(8.dp),
         contentPadding = contentPadding,
+        flingBehavior = MochiScrollDefaults.flingBehavior(),
     ) {
         item {
             RequestLoggingSwitchCard(
@@ -261,7 +263,8 @@ private fun RequestLogDetail(log: LogEntry.RequestLog) {
         LazyColumn(
             modifier = Modifier.fillMaxWidth(),
             contentPadding = PaddingValues(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+            flingBehavior = MochiScrollDefaults.flingBehavior(),
         ) {
             item {
                 DetailSection(stringResource(R.string.log_page_time), dateFormat.format(Date(log.timestamp)))

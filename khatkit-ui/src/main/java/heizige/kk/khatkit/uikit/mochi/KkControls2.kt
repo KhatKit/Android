@@ -1,13 +1,8 @@
 package heizige.kk.khatkit.uikit.mochi
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -70,51 +65,6 @@ fun KkFancySlider(
     )
 }
 
-/** 单选行：RadioButton + 文本/副标题。 */
-@Composable
-fun KkAnimatedRadioItem(
-    onClick: () -> Unit,
-    text: String,
-    modifier: Modifier = Modifier,
-    isSelected: Boolean = false,
-    selected: Boolean = isSelected,
-    subtitle: String? = null,
-    enabled: Boolean = true,
-    @Suppress("UNUSED_PARAMETER") shape: androidx.compose.ui.graphics.Shape? = null,
-    @Suppress("UNUSED_PARAMETER") selectedColor: Color? = null,
-    @Suppress("UNUSED_PARAMETER") selectedBackground: Color? = null,
-    @Suppress("UNUSED_PARAMETER") unselectedBackground: Color? = null,
-    @Suppress("UNUSED_PARAMETER") checkIconTint: Color? = null,
-    @Suppress("UNUSED_PARAMETER") textColor: Color? = null,
-) {
-    Row(
-        modifier = modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp2()),
-    ) {
-        RadioButton(selected = selected, onClick = onClick, enabled = enabled)
-        androidx.compose.foundation.layout.Column {
-            Text(text = text, style = MaterialTheme.typography.bodyLarge)
-            subtitle?.let { Text(text = it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-        }
-    }
-}
-
-@Composable
-fun KkAnimatedRadioButton(
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    isSelected: Boolean = false,
-    selected: Boolean = isSelected,
-    enabled: Boolean = true,
-    @Suppress("UNUSED_PARAMETER") shape: androidx.compose.ui.graphics.Shape? = null,
-    @Suppress("UNUSED_PARAMETER") selectedBackground: Color? = null,
-    @Suppress("UNUSED_PARAMETER") unselectedBackground: Color? = null,
-    @Suppress("UNUSED_PARAMETER") checkIconTint: Color? = null,
-) {
-    RadioButton(selected = selected, onClick = onClick, modifier = modifier, enabled = enabled)
-}
-
 /** 与主色协调：按比例把当前色向 primary 混合（替代 Khromia 的 harmonizeWithPrimary）。 */
 @Composable
 fun Color.harmonizeWithPrimary(
@@ -142,5 +92,3 @@ fun Color.blend(other: Color, amount: Float): Color = other.copy(
         alpha = alpha,
     )
 }
-
-private fun Int.dp2() = androidx.compose.ui.unit.Dp(this.toFloat())

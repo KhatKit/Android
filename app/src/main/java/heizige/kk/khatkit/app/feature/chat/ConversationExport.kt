@@ -1,8 +1,8 @@
 package heizige.kk.khatkit.app.feature.chat
 
+import ui.feice.mochi.theme.MochiTheme
 import androidx.compose.ui.platform.LocalResources
 import heizige.kk.khatkit.app.feature.chat.helper.ExportTimeFormatter
-
 import heizige.kk.khatkit.uikit.mochi.KkCard
 import heizige.kk.khatkit.uikit.mochi.KkSurface
 import android.content.Context
@@ -422,7 +422,7 @@ private fun ExportedChatImage(
                     Column {
                         Text(
                             text = stringResource(R.string.export_image_warning),
-                            fontSize = 10.sp,
+                            style = MochiTheme.textStyles.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f),
                         )
                     }

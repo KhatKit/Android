@@ -9,7 +9,6 @@ import heizige.kk.khatkit.uikit.mochi.kkAnimateContentSize
 import ui.feice.mochi.list.MochiListDefaults
 import ui.feice.mochi.list.MochiListSectionFooter
 import ui.feice.mochi.theme.MochiTheme
-
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -36,7 +35,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import heizige.kk.khatkit.app.core.ui.theme.CustomColors
 
 private data class CardGroupItem(

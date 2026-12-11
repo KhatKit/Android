@@ -1,5 +1,6 @@
 package heizige.kk.khatkit.app.feature.download
 
+import ui.feice.mochi.effect.overscroll.MochiScrollDefaults
 import heizige.kk.khatkit.app.R
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -247,6 +248,7 @@ fun DownloadCenterPage(vm: DownloadCenterViewModel = hiltViewModel()) {
                         state = listState,
                         contentPadding = contentPadding,
                         verticalArrangement = Arrangement.spacedBy(MochiListDefaults.SectionSpacing),
+                        flingBehavior = MochiScrollDefaults.flingBehavior(),
                     ) {
                         if (activeTasks.isNotEmpty()) {
                             item(key = "summary") {

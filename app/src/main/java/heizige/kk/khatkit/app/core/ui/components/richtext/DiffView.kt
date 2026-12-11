@@ -1,5 +1,8 @@
 package heizige.kk.khatkit.app.core.ui.components.richtext
 
+import ui.feice.mochi.effect.mask.mochiScrollFadeMask
+import ui.feice.mochi.theme.MochiTheme
+import ui.feice.mochi.effect.overscroll.MochiScrollDefaults
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Column
@@ -8,7 +11,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -18,7 +20,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.util.fastForEach
 
 internal val DiffAddedColor = Color(0xFF4CAF50)
@@ -65,12 +66,14 @@ fun DiffView(
     }
     val lines = remember(allLines, maxLines) { allLines.take(maxLines) }
     val truncated = allLines.size - lines.size
+    val horizontalState = rememberScrollState()
 
     Column(
         modifier = modifier
-            .clip(RoundedCornerShape(8.dp))
+            .clip(MochiTheme.shapes.small)
             .background(MaterialTheme.colorScheme.surfaceContainerLow)
-            .horizontalScroll(rememberScrollState())
+            .mochiScrollFadeMask(horizontalState, vertical = false)
+            .horizontalScroll(horizontalState, flingBehavior = MochiScrollDefaults.flingBehavior())
             .width(IntrinsicSize.Max)
             .padding(vertical = 4.dp),
     ) {
@@ -82,8 +85,8 @@ fun DiffView(
                 text = "… +$truncated lines",
                 color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
                 fontFamily = FontFamily.Monospace,
-                fontSize = 11.sp,
-                lineHeight = 16.sp,
+                fontSize = MochiTheme.textStyles.labelSmall.fontSize,
+                lineHeight = MochiTheme.textStyles.labelSmall.lineHeight,
                 modifier = Modifier.padding(horizontal = 8.dp),
             )
         }
@@ -112,8 +115,8 @@ private fun DiffLine(line: String) {
         text = line.ifEmpty { " " },
         color = textColor,
         fontFamily = FontFamily.Monospace,
-        fontSize = 11.sp,
-        lineHeight = 16.sp,
+        fontSize = MochiTheme.textStyles.labelSmall.fontSize,
+        lineHeight = MochiTheme.textStyles.labelSmall.lineHeight,
         softWrap = false,
         modifier = Modifier
             .fillMaxWidth()

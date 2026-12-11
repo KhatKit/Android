@@ -1,5 +1,7 @@
 package heizige.kk.khatkit.app.core.ui.components.richtext
 
+import ui.feice.mochi.shape.mochiBorder
+import ui.feice.mochi.effect.overscroll.MochiScrollDefaults
 import heizige.kk.khatkit.app.R
 import androidx.compose.ui.res.stringResource
 import heizige.kk.khatkit.uikit.mochi.KkStreamingText
@@ -31,7 +33,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.InlineTextContent
 import androidx.compose.foundation.text.appendInlineContent
 import androidx.compose.foundation.verticalScroll
@@ -187,7 +188,7 @@ private fun MarkdownPreview() {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .verticalScroll(rememberScrollState())
+                    .verticalScroll(rememberScrollState(), flingBehavior = MochiScrollDefaults.flingBehavior())
                     .padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
                 MarkdownBlock(
@@ -455,7 +456,7 @@ private fun MarkdownNode(
         GFMTokenTypes.CHECK_BOX -> {
             val isChecked = node.getTextInNode(content).trim() == "[x]"
             KkSurface(
-                shape = RoundedCornerShape(2.dp),
+                shape = MochiRoundedRectangle(2.dp),
                 color = MaterialTheme.colorScheme.primary.copy(alpha = 0.1f),
                 modifier = modifier,
             ) {
@@ -485,7 +486,7 @@ private fun MarkdownNode(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(vertical = 4.dp)
-                        .clip(MochiRoundedRectangle(12.dp))
+                        .clip(MochiTheme.shapes.medium)
                         .background(MochiTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.55f))
                         .drawBehind {
                             drawRect(color = accent, size = Size(3.dp.toPx(), size.height))
@@ -572,7 +573,7 @@ private fun MarkdownNode(
                     model = imageUrl,
                     contentDescription = altText,
                     modifier = Modifier
-                        .clip(RoundedCornerShape(8.dp))
+                        .clip(MochiTheme.shapes.small)
                         .widthIn(min = 120.dp)
                         .heightIn(min = 120.dp),
                 )
@@ -962,7 +963,7 @@ private fun TableNode(node: ASTNode, content: String, modifier: Modifier = Modif
         modifier = modifier
             .padding(vertical = 8.dp)
             .clip(MaterialTheme.shapes.large)
-            .border(BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant), MaterialTheme.shapes.large)
+            .mochiBorder(1.dp, MaterialTheme.colorScheme.outlineVariant, MaterialTheme.shapes.large)
             .background(MaterialTheme.colorScheme.surfaceContainer)
     ) {
         Row(
@@ -974,8 +975,8 @@ private fun TableNode(node: ASTNode, content: String, modifier: Modifier = Modif
         ) {
             Text(
                 text = stringResource(R.string.markdown_table),
-                fontSize = 12.sp,
-                lineHeight = 12.sp,
+                fontSize = MochiTheme.textStyles.bodySmall.fontSize,
+                lineHeight = MochiTheme.textStyles.bodySmall.lineHeight,
                 fontWeight = FontWeight.SemiBold,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -992,7 +993,7 @@ private fun TableNode(node: ASTNode, content: String, modifier: Modifier = Modif
                     contentDescription = stringResource(R.string.markdown_copy),
                     tint = iconTint,
                     modifier = Modifier
-                        .clip(RoundedCornerShape(4.dp))
+                        .clip(MochiTheme.shapes.extraSmall)
                         .onClick {
                             scope.launch {
                                 clipboardManager.setClipEntry(ClipEntry(ClipData.newPlainText("table", tableMarkdown)))
@@ -1007,7 +1008,7 @@ private fun TableNode(node: ASTNode, content: String, modifier: Modifier = Modif
                     contentDescription = stringResource(R.string.markdown_download),
                     tint = iconTint,
                     modifier = Modifier
-                        .clip(RoundedCornerShape(4.dp))
+                        .clip(MochiTheme.shapes.extraSmall)
                         .onClick {
                             createDocumentLauncher.launch(
                                 "table_${
@@ -1169,8 +1170,8 @@ private fun AnnotatedString.Builder.appendMarkdownNodeContent(
                                         text = domain,
                                         modifier = Modifier.wrapContentSize(),
                                         style = TextStyle(
-                                            fontSize = 10.sp,
-                                            lineHeight = 10.sp,
+                                            fontSize = MochiTheme.textStyles.labelSmall.fontSize,
+                                            lineHeight = MochiTheme.textStyles.labelSmall.lineHeight,
                                             fontFamily = JetbrainsMono,
                                             color = colorScheme.onTertiaryContainer,
                                             fontWeight = FontWeight.Thin

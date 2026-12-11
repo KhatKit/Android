@@ -1,5 +1,7 @@
 package heizige.kk.khatkit.app.feature.log.components.ui
 
+import ui.feice.mochi.effect.mask.mochiScrollFadeMask
+import ui.feice.mochi.effect.overscroll.MochiScrollDefaults
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.shrinkVertically
@@ -55,8 +57,9 @@ fun JsonTree(
     initialExpandLevel: Int = 1
 ) {
     var selectedString by remember { mutableStateOf<String?>(null) }
+    val horizontalState = rememberScrollState()
 
-    Column(modifier = modifier.horizontalScroll(rememberScrollState())) {
+    Column(modifier = modifier.mochiScrollFadeMask(horizontalState, vertical = false).horizontalScroll(horizontalState, flingBehavior = MochiScrollDefaults.flingBehavior())) {
         JsonNode(
             element = json,
             key = null,
@@ -82,7 +85,7 @@ fun JsonTree(
                     fontFamily = JetbrainsMono,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .verticalScroll(rememberScrollState()),
+                        .verticalScroll(rememberScrollState(), flingBehavior = MochiScrollDefaults.flingBehavior()),
                     style = MaterialTheme.typography.bodyMedium
                 )
             }

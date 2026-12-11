@@ -18,15 +18,17 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Outline
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.asAndroidPath
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
-import androidx.compose.ui.hapticfeedback.HapticFeedback
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import ui.feice.mochi.shape.MochiRoundedRectangle
+import ui.feice.mochi.utils.rememberMochiHaptics
 
 /**
  * 给圆角矩形画柔和投影（图片角标、尺寸角标都是它）。
@@ -45,7 +47,6 @@ fun Modifier.advancedShadow(
 ) = drawWithCache {
     val shadowArgb = shadowColor.copy(alpha = alpha).toArgb()
     val transparentArgb = shadowColor.copy(alpha = 0f).toArgb()
-    val radiusPx = cornersRadius.toPx()
     val blurPx = shadowBlurRadius.toPx()
     val offsetXPx = offsetX.toPx()
     val offsetYPx = offsetY.toPx()
@@ -53,11 +54,15 @@ fun Modifier.advancedShadow(
         this.color = transparentArgb
         setShadowLayer(blurPx, offsetXPx, offsetYPx, shadowArgb)
     }
+    val outline = MochiRoundedRectangle(cornersRadius).createOutline(size, layoutDirection, this)
+    val path = when (outline) {
+        is Outline.Generic -> outline.path
+        is Outline.Rectangle -> Path().apply { addRect(outline.rect) }
+        is Outline.Rounded -> Path().apply { addRoundRect(outline.roundRect) }
+    }.asAndroidPath()
     onDrawBehind {
-        val width = size.width
-        val height = size.height
         drawIntoCanvas { canvas ->
-            canvas.nativeCanvas.drawRoundRect(0f, 0f, width, height, radiusPx, radiusPx, paint)
+            canvas.nativeCanvas.drawPath(path, paint)
         }
     }
 }
@@ -74,8 +79,6 @@ fun Color.blend(other: Color, ratio: Float): Color = Color(
     alpha = alpha * (1 - ratio) + other.alpha * ratio,
 )
 
-fun HapticFeedback.longPress() = performHapticFeedback(HapticFeedbackType.LongPress)
-
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun Modifier.hapticsCombinedClickable(
@@ -88,7 +91,7 @@ fun Modifier.hapticsCombinedClickable(
     onLongClick: (() -> Unit)? = null,
     onClick: () -> Unit,
 ): Modifier = composed {
-    val haptics = LocalHapticFeedback.current
+    val haptics = rememberMochiHaptics()
     Modifier.combinedClickable(
         interactionSource = interactionSource ?: remember { MutableInteractionSource() },
         indication = indication,
@@ -102,10 +105,10 @@ fun Modifier.hapticsCombinedClickable(
                 it()
             }
         },
-        // 触感已由上面的 longPress() 手动触发，关掉系统默认避免双重震动
+        // The library owns feedback; disable the platform's additional long-press pulse.
         hapticFeedbackEnabled = false,
         onClick = {
-            haptics.longPress()
+            haptics.lightClick()
             onClick()
         },
     )

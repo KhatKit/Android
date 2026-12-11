@@ -1,5 +1,6 @@
 package heizige.kk.khatkit.app.feature.settings
 
+import ui.feice.mochi.effect.overscroll.MochiScrollDefaults
 import androidx.compose.ui.platform.LocalResources
 import heizige.kk.khatkit.app.feature.settings.data.SettingLeafEntries
 import heizige.kk.khatkit.app.core.ui.components.ui.InlineCardGroup
@@ -26,7 +27,6 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import ui.feice.mochi.navigation.MochiScrollEdgeDefaults
-import androidx.compose.foundation.shape.RoundedCornerShape
 import heizige.kk.khatkit.app.core.ui.components.ui.AppDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CardDefaults
@@ -66,7 +66,6 @@ import heizige.kk.khatkit.app.core.ui.theme.PageMetrics
 import heizige.kk.khatkit.app.core.util.joinQQGroup
 import heizige.kk.khatkit.app.core.util.openUrl
 import heizige.kk.khatkit.app.core.util.plus
-import heizige.kk.khatkit.uikit.mochi.KkAnimatedRadioItem
 import heizige.kk.khatkit.app.core.ui.components.ui.PrimaryBottomSheet // 项目内转发，按风格分流：Miuix 走 MochiPrimaryBottomSheet
 import heizige.kk.khatkit.app.core.util.writeClipboardText
 import heizige.kk.khatkit.app.core.ui.components.ui.KkSearchBar
@@ -480,6 +479,7 @@ private fun SettingsGroupGrid(insets: PaddingValues, state: LazyGridState, conte
             ),
             verticalArrangement = Arrangement.spacedBy(16.dp),
             content = content,
+            flingBehavior = MochiScrollDefaults.flingBehavior(),
         )
     }
 }

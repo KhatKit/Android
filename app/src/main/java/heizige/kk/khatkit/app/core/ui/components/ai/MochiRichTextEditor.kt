@@ -1,12 +1,13 @@
 package heizige.kk.khatkit.app.core.ui.components.ai
 
+import ui.feice.mochi.anim.MochiSprings
+import ui.feice.mochi.shape.drawG2RoundRect
 import android.content.ClipData
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.VectorConverter
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -73,6 +74,7 @@ internal fun MochiRichTextEditor(
     val density = LocalDensity.current
     val originalClipboard = LocalClipboard.current
     val motion = !rememberKkReduceMotion() && LocalKkEffectsEnabled.current
+    val cursorPath = remember { Path() }
 
     var textLayoutResult by remember { mutableStateOf<TextLayoutResult?>(null) }
     var isFocused by remember { mutableStateOf(false) }
@@ -104,9 +106,9 @@ internal fun MochiRichTextEditor(
             placed = true
             return@LaunchedEffect
         }
-        launch { head.animateTo(target, spring(dampingRatio = 1f, stiffness = MochiMotions.stiffnessFor(0.16f))) }
-        launch { tail.animateTo(target, spring(dampingRatio = 0.9f, stiffness = MochiMotions.stiffnessFor(0.32f))) }
-        launch { height.animateTo(targetHeight, spring(dampingRatio = 1f, stiffness = MochiMotions.stiffnessFor(0.24f))) }
+        launch { head.animateTo(target, MochiSprings.smooth(300)) }
+        launch { tail.animateTo(target, MochiSprings.snappy(300)) }
+        launch { height.animateTo(targetHeight, MochiSprings.smooth(300)) }
     }
 
     // 呼吸闪烁：任何移动 / 输入都会重启这个 effect，先亮回 1，停 520ms 后开始呼吸
@@ -130,12 +132,12 @@ internal fun MochiRichTextEditor(
         lastLength = textLength
         if (!grew || !motion) return@LaunchedEffect
         pulse.snapTo(1f)
-        pulse.animateTo(0f, spring(dampingRatio = 0.7f, stiffness = MochiMotions.stiffnessFor(0.38f)))
+        pulse.animateTo(0f, MochiSprings.snappy(300))
     }
 
     val focusGrow by animateFloatAsState(
         targetValue = if (isFocused && state.selection.collapsed) 1f else 0f,
-        animationSpec = if (motion) spring(dampingRatio = 0.8f, stiffness = MochiMotions.stiffnessFor(0.3f)) else snap(),
+        animationSpec = if (motion) MochiSprings.snappy(300) else snap(),
         label = "mochi_cursor_focus",
     )
 
@@ -188,18 +190,21 @@ internal fun MochiRichTextEditor(
                 )
             }
             if (p > 0.01f) {
-                drawRoundRect(
+                drawG2RoundRect(
+                    scratch = cursorPath,
+                    rect = Rect(
+                        Offset(headPos.x - glowPx * p, top - glowPx * p * 0.4f),
+                        Size(w + glowPx * 2f * p, h + glowPx * 0.8f * p),
+                    ),
+                    radius = glowPx + w,
                     color = cursorColor.copy(alpha = 0.18f * p * focusGrow),
-                    topLeft = Offset(headPos.x - glowPx * p, top - glowPx * p * 0.4f),
-                    size = Size(w + glowPx * 2f * p, h + glowPx * 0.8f * p),
-                    cornerRadius = CornerRadius(glowPx + w),
                 )
             }
-            drawRoundRect(
+            drawG2RoundRect(
+                scratch = cursorPath,
+                rect = Rect(Offset(headPos.x, top), Size(w, h)),
+                radius = w / 2f,
                 color = cursorColor.copy(alpha = alpha),
-                topLeft = Offset(headPos.x, top),
-                size = Size(w, h),
-                cornerRadius = CornerRadius(w / 2f),
             )
         },
     ) {

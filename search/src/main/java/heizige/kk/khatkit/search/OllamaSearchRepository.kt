@@ -1,7 +1,8 @@
 package heizige.kk.khatkit.search
 
+import ui.feice.mochi.basic.MochiButtonStyle
+import ui.feice.mochi.basic.MochiButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
@@ -28,7 +29,7 @@ object OllamaSearchRepository : SearchRepository<SearchOptions.OllamaOptions> {
     @Composable
     override fun Description() {
         val uriHandler = LocalUriHandler.current
-        TextButton(onClick = { uriHandler.openUri("https://ollama.com/settings/keys") }) {
+        MochiButton(style = MochiButtonStyle.Text, onClick = { uriHandler.openUri("https://ollama.com/settings/keys") }) {
             Text(stringResource(R.string.click_to_get_api_key))
         }
     }

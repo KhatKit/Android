@@ -1,5 +1,7 @@
 package heizige.kk.khatkit.app.feature.chat.components.ai
 
+import ui.feice.mochi.effect.overscroll.MochiScrollDefaults
+import ui.feice.mochi.shape.MochiCapsule
 import heizige.kk.khatkit.app.LocalPageRoute
 import heizige.kk.khatkit.uikit.mochi.MochiTextButton
 import heizige.kk.khatkit.uikit.mochi.MochiIconButton
@@ -33,7 +35,6 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.LocalContentColor
@@ -131,7 +132,7 @@ fun SearchPickerButton(
         KkSurface(
             onClick = { showSearchPicker = true },
             modifier = modifier,
-            shape = RoundedCornerShape(50),
+            shape = MochiCapsule,
             color = Color.Transparent,
             contentColor = if (checked) {
                 MaterialTheme.colorScheme.primary
@@ -264,7 +265,7 @@ private fun SearchPicker(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .verticalScroll(rememberScrollState()),
+            .verticalScroll(rememberScrollState(), flingBehavior = MochiScrollDefaults.flingBehavior()),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Row(
@@ -492,6 +493,7 @@ private fun SearchProviderPicker(
             columns = GridCells.Adaptive(150.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
             horizontalArrangement = Arrangement.spacedBy(16.dp),
+            flingBehavior = MochiScrollDefaults.flingBehavior(),
         ) {
             itemsIndexed(settings.searchServices) { index, service ->
                 val containerColor = animateColorAsState(

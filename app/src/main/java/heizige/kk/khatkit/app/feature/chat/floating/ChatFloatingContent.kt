@@ -1,5 +1,10 @@
 package heizige.kk.khatkit.app.feature.chat.floating
 
+import ui.feice.mochi.theme.MochiTheme
+import ui.feice.mochi.basic.MochiButtonStyle
+import ui.feice.mochi.basic.MochiButton
+import ui.feice.mochi.effect.overscroll.MochiScrollDefaults
+import ui.feice.mochi.shape.MochiCapsule
 import heizige.kk.khatkit.app.R
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
@@ -12,13 +17,10 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -55,7 +57,7 @@ data class FloatingChatUiState(
 fun ChatFloatingBubble(state: FloatingChatUiState, onClick: () -> Unit) {
     Surface(
         onClick = onClick,
-        shape = RoundedCornerShape(50),
+        shape = MochiCapsule,
         color = MaterialTheme.colorScheme.primaryContainer,
         contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
         shadowElevation = 6.dp,
@@ -85,7 +87,7 @@ fun ChatFloatingPanel(
 ) {
     val context = LocalContext.current
     Surface(
-        shape = RoundedCornerShape(20.dp),
+        shape = MochiTheme.shapes.largeIncreased,
         color = MaterialTheme.colorScheme.surface,
         contentColor = MaterialTheme.colorScheme.onSurface,
         shadowElevation = 10.dp,
@@ -107,8 +109,8 @@ fun ChatFloatingPanel(
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f),
                 )
-                TextButton(onClick = onCollapse) { Text(stringResource(R.string.floating_collapse)) }
-                TextButton(onClick = onDismiss) { Text(stringResource(R.string.floating_close)) }
+                MochiButton(style = MochiButtonStyle.Text, onClick = onCollapse) { Text(stringResource(R.string.floating_collapse)) }
+                MochiButton(style = MochiButtonStyle.Text, onClick = onDismiss) { Text(stringResource(R.string.floating_close)) }
             }
 
             Text(
@@ -130,7 +132,7 @@ fun ChatFloatingPanel(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .verticalScroll(rememberScrollState())
+                    .verticalScroll(rememberScrollState(), flingBehavior = MochiScrollDefaults.flingBehavior())
                     .padding(vertical = 4.dp),
             ) {
                 Text(
@@ -160,12 +162,12 @@ fun ChatFloatingPanel(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Button(onClick = onReply, modifier = Modifier.weight(1f)) { Text(stringResource(R.string.floating_reply)) }
+                MochiButton(onClick = onReply, modifier = Modifier.weight(1f)) { Text(stringResource(R.string.floating_reply)) }
                 if (state.generating) {
-                    TextButton(onClick = onStop) { Text(stringResource(R.string.record_stop)) }
+                    MochiButton(style = MochiButtonStyle.Text, onClick = onStop) { Text(stringResource(R.string.record_stop)) }
                 }
             }
-            TextButton(onClick = onOpenConversation) { Text(stringResource(R.string.floating_open_conversation)) }
+            MochiButton(style = MochiButtonStyle.Text, onClick = onOpenConversation) { Text(stringResource(R.string.floating_open_conversation)) }
         }
     }
 }

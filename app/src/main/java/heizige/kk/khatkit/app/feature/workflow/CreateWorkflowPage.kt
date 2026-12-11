@@ -1,5 +1,7 @@
 package heizige.kk.khatkit.app.feature.workflow
 
+import ui.feice.mochi.effect.overscroll.MochiScrollDefaults
+import ui.feice.mochi.shape.MochiRoundedRectangle
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import heizige.kk.khatkit.app.R
@@ -19,7 +21,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -124,6 +125,7 @@ fun CreateWorkflowPage(workflowId: String? = null) {
                 .fillMaxSize(),
             contentPadding = innerPadding + PaddingValues(12.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
+            flingBehavior = MochiScrollDefaults.flingBehavior(),
         ) {
             item {
                 Md3OutlinedTextFieldWithSlots(
@@ -133,7 +135,7 @@ fun CreateWorkflowPage(workflowId: String? = null) {
                     supportingText = { Text(stringResource(R.string.setting_workflow_name_desc)) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(16.dp),
+                    shape = MochiTheme.shapes.large,
                 )
             }
             item {
@@ -221,7 +223,7 @@ fun CreateWorkflowPage(workflowId: String? = null) {
                     supportingText = { Text(stringResource(R.string.setting_workflow_classification_hint)) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(16.dp),
+                    shape = MochiTheme.shapes.large,
                 )
             }
             item {
@@ -337,7 +339,7 @@ private fun WorkflowNodeCard(
                         label = { Text(workflowParameterLabel(androidx.compose.ui.platform.LocalContext.current, key)) },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(14.dp),
+                        shape = MochiRoundedRectangle(14.dp),
                     )
                 }
             }

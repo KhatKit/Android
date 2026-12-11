@@ -1,12 +1,12 @@
 package heizige.kk.khatkit.app.feature.settings
 
+import ui.feice.mochi.effect.overscroll.MochiScrollDefaults
 import androidx.compose.ui.platform.LocalResources
 import android.content.Context
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import heizige.kk.khatkit.app.R
-
 import android.os.Build
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -50,7 +50,6 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import heizige.kk.khatkit.app.BuildConfig
 import heizige.kk.khatkit.app.core.ui.components.ui.mochi.MochiSettingsPageScaffold
 import heizige.kk.khatkit.app.core.ui.context.LocalNavController
@@ -131,7 +130,7 @@ private fun TerminalPanel(
 
     val mono = MochiTheme.textStyles.footnote.copy(
         fontFamily = FontFamily.Monospace,
-        lineHeight = 19.sp,
+        lineHeight = MochiTheme.textStyles.footnote.lineHeight,
     )
 
     fun color(level: TermLevel) = when (level) {
@@ -243,7 +242,7 @@ private fun TerminalPanel(
             modifier = Modifier
                 .weight(1f)
                 .fillMaxWidth()
-                .verticalScroll(scroll),
+                .verticalScroll(scroll, flingBehavior = MochiScrollDefaults.flingBehavior()),
             verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {
             lines.forEach { line ->

@@ -1,5 +1,7 @@
 package heizige.kk.khatkit.app.feature.backup.tabs
 
+import ui.feice.mochi.theme.MochiTheme
+import ui.feice.mochi.effect.overscroll.MochiScrollDefaults
 import heizige.kk.khatkit.uikit.mochi.Md3OutlinedTextField
 import heizige.kk.khatkit.uikit.mochi.Md3OutlinedTextFieldWithSlots
 import heizige.kk.khatkit.uikit.mochi.MochiButton
@@ -21,7 +23,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
@@ -127,7 +128,7 @@ fun WebDavTab(
         Column(
             modifier = Modifier
                 .weight(1f)
-                .verticalScroll(rememberScrollState())
+                .verticalScroll(rememberScrollState(), flingBehavior = MochiScrollDefaults.flingBehavior())
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
@@ -147,7 +148,7 @@ fun WebDavTab(
                             onValueChange = { updateWebDavConfig(webDavConfig.copy(url = it.trim())) },
                             placeholder = { Text("https://example.com/dav") },
                             singleLine = true,
-                            shape = RoundedCornerShape(16.dp)
+                            shape = MochiTheme.shapes.large
                         )
                     },
                 )
@@ -165,7 +166,7 @@ fun WebDavTab(
                                 )
                             },
                             singleLine = true,
-                            shape = RoundedCornerShape(16.dp)
+                            shape = MochiTheme.shapes.large
                         )
                     },
                 )
@@ -189,7 +190,7 @@ fun WebDavTab(
                                 }
                             },
                             singleLine = true,
-                            shape = RoundedCornerShape(16.dp)
+                            shape = MochiTheme.shapes.large
                         )
                     },
                 )
@@ -201,7 +202,7 @@ fun WebDavTab(
                             value = webDavConfig.path,
                             onValueChange = { updateWebDavConfig(webDavConfig.copy(path = it.trim())) },
                             singleLine = true,
-                            shape = RoundedCornerShape(16.dp)
+                            shape = MochiTheme.shapes.large
                         )
                     },
                 )
@@ -338,7 +339,8 @@ fun WebDavTab(
                 backupItemsState.onSuccess {
                     LazyColumn(
                         modifier = Modifier.fillMaxSize(),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                        flingBehavior = MochiScrollDefaults.flingBehavior(),
                     ) {
                         items(it) { item ->
                             WebDavBackupItemCard(

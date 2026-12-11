@@ -34,7 +34,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
 import heizige.kk.khatkit.uikit.mochi.Toast
 import heizige.kk.khatkit.app.core.data.repository.WorkspaceRepository
@@ -169,8 +168,8 @@ fun WorkspaceFileEditorPage(
                 lineLimits = TextFieldLineLimits.MultiLine(),
                 textStyle = LocalTextStyle.current.copy(
                     fontFamily = JetbrainsMono,
-                    fontSize = 13.sp,
-                    lineHeight = 18.sp,
+                    fontSize = MochiTheme.textStyles.footnote.fontSize,
+                    lineHeight = MochiTheme.textStyles.footnote.lineHeight,
                 ),
                 shape = MochiTheme.shapes.large,
             )

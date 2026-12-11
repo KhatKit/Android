@@ -1,5 +1,7 @@
 package heizige.kk.khatkit.app.core.ui.components.ui.permission
 
+import ui.feice.mochi.theme.MochiTheme
+import ui.feice.mochi.effect.overscroll.MochiScrollDefaults
 import heizige.kk.khatkit.uikit.mochi.KkCard
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -13,7 +15,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -96,7 +97,8 @@ internal fun PermissionRationaleDialog(
                 modifier = Modifier
                     .fillMaxWidth()
                     .heightIn(max = 280.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+                flingBehavior = MochiScrollDefaults.flingBehavior(),
             ) {
                 items(permissions) { permissionInfo ->
                     PermissionItem(
@@ -124,7 +126,7 @@ private fun PermissionItem(
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f)
         ),
-        shape = RoundedCornerShape(8.dp)
+        shape = MochiTheme.shapes.small
     ) {
         Column(
             modifier = Modifier
@@ -149,7 +151,7 @@ private fun PermissionItem(
                             colors = CardDefaults.cardColors(
                                 containerColor = MaterialTheme.colorScheme.errorContainer
                             ),
-                            shape = RoundedCornerShape(4.dp)
+                            shape = MochiTheme.shapes.extraSmall
                         ) {
                             Text(
                                 text = stringResource(R.string.permission_required),
@@ -165,7 +167,7 @@ private fun PermissionItem(
                             colors = CardDefaults.cardColors(
                                 containerColor = MaterialTheme.colorScheme.error.copy(alpha = 0.8f)
                             ),
-                            shape = RoundedCornerShape(4.dp)
+                            shape = MochiTheme.shapes.extraSmall
                         ) {
                             Text(
                                 text = stringResource(R.string.permission_permanently_denied),

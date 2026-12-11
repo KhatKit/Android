@@ -1,5 +1,6 @@
 package heizige.kk.khatkit.app.feature.workspace
 
+import ui.feice.mochi.effect.overscroll.MochiScrollDefaults
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import heizige.kk.khatkit.uikit.mochi.KkGroupedColumn
@@ -19,7 +20,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed as lazyItemsIndexed
-import androidx.compose.foundation.shape.RoundedCornerShape
 import heizige.kk.khatkit.app.core.ui.components.ui.AppDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -113,6 +113,7 @@ fun WorkspacePage(vm: WorkspaceViewModel = hiltViewModel()) {
                 bottom = MochiFabDefaults.stackHeight() + 16.dp,
             ) + WindowInsets.navigationBars.asPaddingValues(),
             verticalArrangement = Arrangement.spacedBy(cards.gap),
+            flingBehavior = MochiScrollDefaults.flingBehavior(),
         ) {
             if (workspaces.isEmpty()) {
                 item {
@@ -313,7 +314,7 @@ internal fun EditWorkspaceDialog(
                     supportingText = {
                         if (isDuplicate) Text(stringResource(R.string.workspace_page_name_duplicate))
                     },
-                    shape = RoundedCornerShape(16.dp)
+                    shape = MochiTheme.shapes.large
                 )
                 directoryPath?.takeIf { it.isNotBlank() }?.let { path ->
                     Text(

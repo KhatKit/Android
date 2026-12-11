@@ -1,5 +1,6 @@
 package heizige.kk.khatkit.app.feature.backup.tabs
 
+import ui.feice.mochi.effect.overscroll.MochiScrollDefaults
 import androidx.compose.ui.platform.LocalResources
 import heizige.kk.khatkit.uikit.mochi.MochiTextButton
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -220,7 +221,8 @@ fun ImportExportTab(
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         verticalArrangement = Arrangement.spacedBy(16.dp),
-        contentPadding = PaddingValues(16.dp)
+        contentPadding = PaddingValues(16.dp),
+        flingBehavior = MochiScrollDefaults.flingBehavior(),
     ) {
         stickyHeader {
             StickyHeader {

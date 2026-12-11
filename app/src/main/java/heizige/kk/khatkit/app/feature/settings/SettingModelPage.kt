@@ -1,5 +1,6 @@
 package heizige.kk.khatkit.app.feature.settings
 
+import ui.feice.mochi.effect.overscroll.MochiScrollDefaults
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
@@ -93,6 +94,7 @@ private fun ModelSettingsPage(settings: Settings, vm: SettingViewModel, contentP
         modifier = Modifier.fillMaxSize(),
         contentPadding = contentPadding + PaddingValues(horizontal = 16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
+        flingBehavior = MochiScrollDefaults.flingBehavior(),
     ) {
         item(key = "model-assignments") {
             MochiListSection(header = stringResource(R.string.setting_model_page_tab_model)) {

@@ -1,5 +1,6 @@
 package heizige.kk.khatkit.app.feature.settings.provider
 
+import ui.feice.mochi.effect.overscroll.MochiScrollDefaults
 import ui.feice.mochi.list.MochiListDefaults
 import heizige.kk.khatkit.app.core.ui.components.ui.InlineCardGroup
 import heizige.kk.khatkit.uikit.mochi.MochiButton
@@ -242,7 +243,7 @@ internal fun BuiltInToolsSettings(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .verticalScroll(rememberScrollState())
+            .verticalScroll(rememberScrollState(), flingBehavior = MochiScrollDefaults.flingBehavior())
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
@@ -426,7 +427,7 @@ internal fun ProviderOverrideSettings(
                     Column(
                         modifier = Modifier
                             .weight(1f)
-                            .verticalScroll(rememberScrollState()),
+                            .verticalScroll(rememberScrollState(), flingBehavior = MochiScrollDefaults.flingBehavior()),
                         verticalArrangement = Arrangement.spacedBy(16.dp)
                     ) {
                         ProviderConfigure(

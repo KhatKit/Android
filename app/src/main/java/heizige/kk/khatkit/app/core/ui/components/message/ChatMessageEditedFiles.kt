@@ -1,5 +1,6 @@
 package heizige.kk.khatkit.app.core.ui.components.message
 
+import ui.feice.mochi.shape.MochiCapsule
 import heizige.kk.khatkit.uikit.mochi.KkCard
 import androidx.compose.runtime.LaunchedEffect
 import ui.feice.mochi.basic.MochiSheet
@@ -19,7 +20,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import heizige.kk.khatkit.app.core.ui.components.ui.PrimaryBottomSheet // 项目内转发，按风格分流：Miuix 走 MochiPrimaryBottomSheet
@@ -105,7 +105,7 @@ internal fun EditedFilesList(
             val fileName = remember(path) { path.substringAfterLast('/') }
             KkSurface(
                 onClick = { selectedPath = path },
-                shape = RoundedCornerShape(50),
+                shape = MochiCapsule,
                 color = MaterialTheme.colorScheme.tertiaryContainer,
             ) {
                 Row(
@@ -131,7 +131,7 @@ internal fun EditedFilesList(
         if (hasMore && !expanded) {
             KkSurface(
                 onClick = { expanded = true },
-                shape = RoundedCornerShape(50),
+                shape = MochiCapsule,
                 color = MaterialTheme.colorScheme.surfaceContainerHigh,
             ) {
                 Text(

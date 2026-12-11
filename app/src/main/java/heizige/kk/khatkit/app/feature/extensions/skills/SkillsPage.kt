@@ -1,5 +1,6 @@
 package heizige.kk.khatkit.app.feature.extensions.skills
 
+import ui.feice.mochi.effect.overscroll.MochiScrollDefaults
 import heizige.kk.khatkit.app.core.ui.components.ui.kkScrollEdgeFade
 import heizige.kk.khatkit.app.core.ui.components.ui.InlineCardGroup
 import ui.feice.mochi.basic.MochiDropdown
@@ -25,7 +26,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed as lazyItemsIndexed
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import heizige.kk.khatkit.app.core.ui.components.ui.AppDialog
 import androidx.compose.material3.ButtonDefaults
@@ -129,6 +129,7 @@ fun SkillsPage() {
             // 搜索栏 / 筛选条是固定的，交界渐隐加在它下面的列表上（这一页骨架级的关了）
             modifier = listModifier,
             verticalArrangement = Arrangement.spacedBy(cards.gap),
+            flingBehavior = MochiScrollDefaults.flingBehavior(),
         ) {
             if (visibleSkills.isEmpty()) {
                 item { SkillsEmptyState() }
@@ -590,7 +591,7 @@ private fun AddSkillDialog(
                 maxLines = 14,
                 textStyle = MochiTheme.textStyles.body.copy(fontFamily = FontFamily.Monospace),
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(16.dp)
+                shape = MochiTheme.shapes.large
             )
         },
         confirmButton = {
@@ -638,7 +639,7 @@ private fun ImportSkillDialog(
                     enabled = !loading,
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(16.dp)
+                    shape = MochiTheme.shapes.large
                 )
                 if (loading) {
                     Row(

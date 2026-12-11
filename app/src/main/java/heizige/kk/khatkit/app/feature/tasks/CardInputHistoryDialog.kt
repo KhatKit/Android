@@ -1,5 +1,6 @@
 package heizige.kk.khatkit.app.feature.tasks
 
+import ui.feice.mochi.effect.overscroll.MochiScrollDefaults
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -45,6 +46,7 @@ internal fun CardInputHistoryDialog(
                     else -> LazyColumn(
                         modifier = Modifier.fillMaxWidth().heightIn(max = 320.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp),
+                        flingBehavior = MochiScrollDefaults.flingBehavior(),
                     ) {
                         items(entries, key = { it.first.id }) { (run, inputs) ->
                             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {

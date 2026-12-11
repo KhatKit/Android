@@ -1,5 +1,6 @@
 package heizige.kk.khatkit.uikit.mochi
 
+import ui.feice.mochi.anim.MochiSprings
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -9,7 +10,6 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.core.FiniteAnimationSpec
-import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -260,13 +260,13 @@ fun MochiMenuPopup(
         AnimatedVisibility(
             visibleState = visibility,
             enter = if (reduceMotion) androidx.compose.animation.EnterTransition.None else
-                scaleIn(motion.openSpatial as? FiniteAnimationSpec<Float> ?: spring(),
+                scaleIn(motion.openSpatial as? FiniteAnimationSpec<Float> ?: MochiSprings.snappy(300),
                     initialScale = 0.9f, transformOrigin = TransformOrigin(1f, 0f)) +
-                    fadeIn(motion.openEffects as? FiniteAnimationSpec<Float> ?: spring()),
+                    fadeIn(motion.openEffects as? FiniteAnimationSpec<Float> ?: MochiSprings.snappy(300)),
             exit = if (reduceMotion) androidx.compose.animation.ExitTransition.None else
-                scaleOut(motion.closeSpatial as? FiniteAnimationSpec<Float> ?: spring(),
+                scaleOut(motion.closeSpatial as? FiniteAnimationSpec<Float> ?: MochiSprings.snappy(300),
                     targetScale = 0.94f, transformOrigin = TransformOrigin(1f, 0f)) +
-                    fadeOut(motion.closeEffects as? FiniteAnimationSpec<Float> ?: spring()),
+                    fadeOut(motion.closeEffects as? FiniteAnimationSpec<Float> ?: MochiSprings.snappy(300)),
         ) {
             Column(
                 modifier = modifier

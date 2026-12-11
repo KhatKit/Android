@@ -1,8 +1,9 @@
 package heizige.kk.khatkit.app.feature.settings
 
+import ui.feice.mochi.theme.MochiTheme
+import ui.feice.mochi.effect.overscroll.MochiScrollDefaults
 import heizige.kk.khatkit.uikit.mochi.KkLoadingSkeleton
 import kotlinx.coroutines.CancellationException
-
 import heizige.kk.khatkit.uikit.mochi.Md3OutlinedTextFieldWithSlots
 import heizige.kk.khatkit.uikit.mochi.MochiIconButton
 import heizige.kk.khatkit.uikit.mochi.KkCard
@@ -16,7 +17,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
@@ -93,7 +93,7 @@ fun SettingSearchDetailPage(
     serviceId: Uuid,
     vm: SettingViewModel = hiltViewModel()
 ) {
-    
+
     val settings by vm.settings.collectAsStateWithLifecycle()
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     val nav = LocalNavController.current
@@ -137,7 +137,8 @@ fun SettingSearchDetailPage(
                 .fillMaxSize()
                 .imePadding(),
             contentPadding = padding + PaddingValues(16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+            flingBehavior = MochiScrollDefaults.flingBehavior(),
         ) {
             item("config") {
                 SearchConfigCard(
@@ -307,7 +308,7 @@ internal fun SearchTestSection(
                     modifier = Modifier.weight(1f),
                     placeholder = { Text(stringResource(R.string.setting_page_search_test_query_hint)) },
                     singleLine = true,
-                    shape = RoundedCornerShape(16.dp)
+                    shape = MochiTheme.shapes.large
                 )
 
                 MochiIconButton(

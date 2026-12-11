@@ -1,5 +1,6 @@
 package heizige.kk.khatkit.app.feature.settings
 
+import ui.feice.mochi.effect.overscroll.MochiScrollDefaults
 import heizige.kk.khatkit.app.core.ui.components.ui.settingAnchor
 import heizige.kk.khatkit.uikit.mochi.MochiTextButton
 import android.content.Context
@@ -52,7 +53,7 @@ internal const val MILLIS_PER_DAY = 24 * 60 * 60 * 1_000L
 
 @Composable
 fun SettingPreferencesNotificationPage(vm: SettingViewModel = hiltViewModel()) {
-    
+
     val settings by vm.settings.collectAsStateWithLifecycle()
     var displaySetting by remember(settings) { mutableStateOf(settings.displaySetting) }
     val context = androidx.compose.ui.platform.LocalContext.current
@@ -87,7 +88,8 @@ fun SettingPreferencesNotificationPage(vm: SettingViewModel = hiltViewModel()) {
                 end = 8.dp,
                 bottom = 8.dp + PageMetrics.BottomContentPadding,
             ),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+            flingBehavior = MochiScrollDefaults.flingBehavior(),
         ) {
             item {
                 CardGroup(

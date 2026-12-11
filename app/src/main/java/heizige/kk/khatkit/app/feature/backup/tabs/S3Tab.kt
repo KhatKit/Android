@@ -1,5 +1,7 @@
 package heizige.kk.khatkit.app.feature.backup.tabs
 
+import ui.feice.mochi.theme.MochiTheme
+import ui.feice.mochi.effect.overscroll.MochiScrollDefaults
 import heizige.kk.khatkit.uikit.mochi.Md3OutlinedTextField
 import heizige.kk.khatkit.uikit.mochi.Md3OutlinedTextFieldWithSlots
 import heizige.kk.khatkit.uikit.mochi.MochiButton
@@ -22,7 +24,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
@@ -128,7 +129,7 @@ fun S3Tab(
         Column(
             modifier = Modifier
                 .weight(1f)
-                .verticalScroll(rememberScrollState())
+                .verticalScroll(rememberScrollState(), flingBehavior = MochiScrollDefaults.flingBehavior())
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
@@ -148,7 +149,7 @@ fun S3Tab(
                             onValueChange = { updateS3Config(s3Config.copy(endpoint = it.trim())) },
                             placeholder = { Text("https://s3.amazonaws.com") },
                             singleLine = true,
-                            shape = RoundedCornerShape(16.dp)
+                            shape = MochiTheme.shapes.large
                         )
                     },
                 )
@@ -160,7 +161,7 @@ fun S3Tab(
                             value = s3Config.accessKeyId,
                             onValueChange = { updateS3Config(s3Config.copy(accessKeyId = it.trim())) },
                             singleLine = true,
-                            shape = RoundedCornerShape(16.dp)
+                            shape = MochiTheme.shapes.large
                         )
                     },
                 )
@@ -184,7 +185,7 @@ fun S3Tab(
                                 }
                             },
                             singleLine = true,
-                            shape = RoundedCornerShape(16.dp)
+                            shape = MochiTheme.shapes.large
                         )
                     },
                 )
@@ -197,7 +198,7 @@ fun S3Tab(
                             onValueChange = { updateS3Config(s3Config.copy(bucket = it.trim())) },
                             placeholder = { Text("my-bucket") },
                             singleLine = true,
-                            shape = RoundedCornerShape(16.dp)
+                            shape = MochiTheme.shapes.large
                         )
                     },
                 )
@@ -220,7 +221,7 @@ fun S3Tab(
                             onValueChange = { updateS3Config(s3Config.copy(region = it.trim())) },
                             placeholder = { Text("auto") },
                             singleLine = true,
-                            shape = RoundedCornerShape(16.dp)
+                            shape = MochiTheme.shapes.large
                         )
                     },
                 )
@@ -358,7 +359,8 @@ fun S3Tab(
                 backupItemsState.onSuccess {
                     LazyColumn(
                         modifier = Modifier.fillMaxSize(),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                        flingBehavior = MochiScrollDefaults.flingBehavior(),
                     ) {
                         items(it) { item ->
                             S3BackupItemCard(

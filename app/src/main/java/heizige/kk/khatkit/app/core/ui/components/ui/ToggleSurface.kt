@@ -1,7 +1,7 @@
 package heizige.kk.khatkit.app.core.ui.components.ui
 
+import ui.feice.mochi.shape.MochiCapsule
 import heizige.kk.khatkit.uikit.mochi.KkSurface
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ProvideTextStyle
 import androidx.compose.runtime.Composable
@@ -14,7 +14,7 @@ import androidx.compose.ui.unit.dp
 fun ToggleSurface(
     checked: Boolean,
     modifier: Modifier = Modifier,
-    shape: Shape = RoundedCornerShape(50),
+    shape: Shape = MochiCapsule,
     onClick: () -> Unit = {},
     content: @Composable () -> Unit
 ) {

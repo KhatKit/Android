@@ -1,5 +1,6 @@
 package heizige.kk.khatkit.app.feature.history;
 
+import ui.feice.mochi.effect.overscroll.MochiScrollDefaults
 import androidx.compose.material3.MaterialTheme
 import heizige.kk.khatkit.uikit.mochi.MochiTextButton
 import heizige.kk.khatkit.uikit.mochi.MochiIconButton
@@ -121,6 +122,7 @@ fun HistoryPage(vm: HistoryViewModel = hiltViewModel()) {
                     state = listState,
                     contentPadding = contentPadding,
                     verticalArrangement = Arrangement.spacedBy(MochiListDefaults.SectionSpacing),
+                    flingBehavior = MochiScrollDefaults.flingBehavior(),
                 ) {
                     item(key = "conversations") {
                         // 与下载中心同构：一条 MochiListSection（一张分组卡片）+ MochiListRow 行，

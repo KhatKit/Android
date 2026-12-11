@@ -1,5 +1,7 @@
 package heizige.kk.khatkit.app.core.ui.components.ai.mcp
 
+import ui.feice.mochi.theme.MochiTheme
+import ui.feice.mochi.effect.overscroll.MochiScrollDefaults
 import heizige.kk.khatkit.uikit.mochi.Md3OutlinedTextFieldWithSlots
 import heizige.kk.khatkit.uikit.mochi.MochiButton
 import heizige.kk.khatkit.uikit.mochi.MochiIconButton
@@ -26,7 +28,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import heizige.kk.khatkit.app.core.ui.components.ui.AppDialog
@@ -112,7 +113,7 @@ internal fun McpCommonOptionsConfigure(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .verticalScroll(rememberScrollState()),
+            .verticalScroll(rememberScrollState(), flingBehavior = MochiScrollDefaults.flingBehavior()),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         // 启用/禁用开关。标题只由行自己画一次 —— 之前这里套 MochiFormRow 又在 content
@@ -168,7 +169,7 @@ internal fun McpCommonOptionsConfigure(
                 supportingText = {
                     if (nameInvalid) Text(stringResource(R.string.setting_mcp_page_name_invalid))
                 },
-                shape = RoundedCornerShape(16.dp)
+                shape = MochiTheme.shapes.large
             )
         }
 
@@ -264,7 +265,7 @@ internal fun McpCommonOptionsConfigure(
                         }
                     )
                 },
-                shape = RoundedCornerShape(16.dp)
+                shape = MochiTheme.shapes.large
             )
         }
 
@@ -315,7 +316,7 @@ internal fun McpCommonOptionsConfigure(
                                 label = { Text(stringResource(R.string.setting_mcp_page_header_name)) },
                                 modifier = Modifier.fillMaxWidth(),
                                 placeholder = { Text(stringResource(R.string.setting_mcp_page_header_name_placeholder)) },
-                                shape = RoundedCornerShape(16.dp)
+                                shape = MochiTheme.shapes.large
                             )
                             Spacer(Modifier.height(8.dp))
                             Md3OutlinedTextFieldWithSlots(
@@ -349,7 +350,7 @@ internal fun McpCommonOptionsConfigure(
                                     }
                                 },
                                 placeholder = { Text(stringResource(R.string.setting_mcp_page_header_value_placeholder)) },
-                                shape = RoundedCornerShape(16.dp)
+                                shape = MochiTheme.shapes.large
                             )
                         }
                         MochiIconButton(onClick = {

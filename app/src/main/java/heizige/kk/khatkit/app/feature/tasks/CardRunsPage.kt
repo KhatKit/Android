@@ -1,5 +1,6 @@
 package heizige.kk.khatkit.app.feature.tasks
 
+import ui.feice.mochi.effect.overscroll.MochiScrollDefaults
 import heizige.kk.khatkit.uikit.mochi.Toast
 import heizige.kk.khatkit.uikit.mochi.MochiTextButton
 import android.content.Context
@@ -80,6 +81,7 @@ fun CardRunsPage(vm: CardRunsViewModel = hiltViewModel()) {
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = padding + PaddingValues(horizontal = 16.dp, vertical = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
+                flingBehavior = MochiScrollDefaults.flingBehavior(),
             ) {
                 items(runs, key = { it.id }) { run ->
                     CardRunRow(
@@ -128,7 +130,7 @@ fun CardRunsPage(vm: CardRunsViewModel = hiltViewModel()) {
             title = { Text(stringResource(R.string.card_runs_rerun_confirm_title)) },
             text = {
                 Column(
-                    modifier = Modifier.heightIn(max = 300.dp).verticalScroll(rememberScrollState()),
+                    modifier = Modifier.heightIn(max = 300.dp).verticalScroll(rememberScrollState(), flingBehavior = MochiScrollDefaults.flingBehavior()),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     Text(stringResource(R.string.card_runs_rerun_confirm_message, run.cardName))
@@ -160,7 +162,7 @@ fun CardRunsPage(vm: CardRunsViewModel = hiltViewModel()) {
             text = {
                 Text(
                     artifact.textContent.orEmpty(),
-                    modifier = Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState()),
+                    modifier = Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState(), flingBehavior = MochiScrollDefaults.flingBehavior()),
                 )
             },
             confirmButton = {

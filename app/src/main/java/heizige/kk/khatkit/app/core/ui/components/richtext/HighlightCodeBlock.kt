@@ -1,5 +1,8 @@
 package heizige.kk.khatkit.app.core.ui.components.richtext
 
+import ui.feice.mochi.effect.mask.mochiScrollFadeMask
+import ui.feice.mochi.theme.MochiTheme
+import ui.feice.mochi.effect.overscroll.MochiScrollDefaults
 import android.content.ClipData
 import android.net.Uri
 import androidx.activity.compose.ManagedActivityResultLauncher
@@ -20,7 +23,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.DisableSelection
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.Icon
@@ -49,7 +51,6 @@ import androidx.compose.ui.text.input.TransformedText
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -92,8 +93,8 @@ fun HighlightCodeBlock(
     modifier: Modifier = Modifier,
     completeCodeBlock: Boolean = true,
     style: TextStyle? = TextStyle(
-        fontSize = 12.sp,
-        lineHeight = 16.sp,
+        fontSize = MochiTheme.textStyles.bodySmall.fontSize,
+        lineHeight = MochiTheme.textStyles.bodySmall.lineHeight,
     ),
 ) {
     val darkMode = LocalDarkMode.current
@@ -135,7 +136,7 @@ fun HighlightCodeBlock(
     // Mochi 的代码块：无描边，纯 surface 填充 + 连续圆角（12dp），头部条用 surfaceContainerHigh
     Column(
         modifier = modifier
-            .clip(ui.feice.mochi.shape.MochiRoundedRectangle(12.dp))
+            .clip(MochiTheme.shapes.medium)
             .background(MaterialTheme.colorScheme.surfaceContainer),
     ) {
         Box(
@@ -310,7 +311,7 @@ private fun CodeBlockDefault(
             if (autoWrap) {
                 Modifier
             } else {
-                Modifier.horizontalScroll(scrollState)
+                Modifier.mochiScrollFadeMask(scrollState, vertical = false).horizontalScroll(scrollState, flingBehavior = MochiScrollDefaults.flingBehavior())
             }
         )
     ) {
@@ -372,8 +373,8 @@ private fun HighlightCodeActions(
     ) {
         Text(
             text = language,
-            fontSize = 12.sp,
-            lineHeight = 12.sp,
+            fontSize = MochiTheme.textStyles.bodySmall.fontSize,
+            lineHeight = MochiTheme.textStyles.bodySmall.lineHeight,
             fontFamily = JetbrainsMono,
             color = MaterialTheme.colorScheme.onSurfaceVariant
                 .copy(alpha = 0.5f),
@@ -391,7 +392,7 @@ private fun HighlightCodeActions(
                 contentDescription = stringResource(id = R.string.chat_page_save),
                 tint = iconTint,
                 modifier = Modifier
-                    .clip(RoundedCornerShape(4.dp))
+                    .clip(MochiTheme.shapes.extraSmall)
                     .onClick {
                         val extension = when (language.lowercase()) {
                             "kotlin" -> "kt"
@@ -427,7 +428,7 @@ private fun HighlightCodeActions(
                 contentDescription = stringResource(id = R.string.code_block_copy),
                 tint = iconTint,
                 modifier = Modifier
-                    .clip(RoundedCornerShape(4.dp))
+                    .clip(MochiTheme.shapes.extraSmall)
                     .onClick {
                         scope.launch {
                             clipboardManager.setClipEntry(ClipEntry(ClipData.newPlainText("code", code)))
@@ -444,7 +445,7 @@ private fun HighlightCodeActions(
                     contentDescription = if (previewMode) "Code" else stringResource(id = R.string.code_block_preview),
                     tint = iconTint,
                     modifier = Modifier
-                        .clip(RoundedCornerShape(4.dp))
+                        .clip(MochiTheme.shapes.extraSmall)
                         .onClick {
                             onTogglePreviewMode()
                         }
@@ -459,7 +460,7 @@ private fun HighlightCodeActions(
                     contentDescription = stringResource(id = R.string.code_block_preview),
                     tint = iconTint,
                     modifier = Modifier
-                        .clip(RoundedCornerShape(4.dp))
+                        .clip(MochiTheme.shapes.extraSmall)
                         .onClick {
                             val content = buildCodePreviewHtml(code = code, language = normalizedLanguage)
                             val contentId = WebViewContentCache.store(context.cacheDir, content)
@@ -493,7 +494,7 @@ private fun CodeBlockPreview(
 
     WebView(
         state = state,
-        modifier = modifier.clip(RoundedCornerShape(4.dp)),
+        modifier = modifier.clip(MochiTheme.shapes.extraSmall),
     )
 }
 

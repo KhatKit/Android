@@ -1,5 +1,6 @@
 package heizige.kk.khatkit.app.core.ui.shell
 
+import ui.feice.mochi.effect.overscroll.MochiScrollDefaults
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalDensity
 import ui.feice.mochi.basic.MochiTabBarScrollBehavior
@@ -125,7 +126,7 @@ fun MochiNavBottomBar(
             modifier = modifier
                 .fillMaxHeight()
                 .safeDrawingPadding()
-                .verticalScroll(rememberScrollState())
+                .verticalScroll(rememberScrollState(), flingBehavior = MochiScrollDefaults.flingBehavior())
                 .selectableGroup()
                 .padding(vertical = 8.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -396,7 +397,7 @@ fun MochiPageScaffold(
             },
         ) { innerPadding ->
             Column(
-                Modifier.fillMaxSize().verticalScroll(bodyScroll)
+                Modifier.fillMaxSize().verticalScroll(bodyScroll, flingBehavior = MochiScrollDefaults.flingBehavior())
                     .padding(innerPadding)
                     .padding(horizontal = 16.dp)
                     .padding(bottom = MochiTabScaffoldDefaults.contentBottomPadding()),

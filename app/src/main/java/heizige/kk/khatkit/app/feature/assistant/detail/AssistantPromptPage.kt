@@ -27,13 +27,11 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.scale
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalHapticFeedback
+import heizige.kk.khatkit.uikit.mochi.rememberKkHaptics
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.util.fastForEach
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -269,9 +267,9 @@ private fun LazyListScope.AssistantPromptItems(
                             },
                             clearButton = false,
                             textStyle = MochiTheme.textStyles.body.copy(
-                                fontSize = 12.sp,
+                                fontSize = MochiTheme.textStyles.bodySmall.fontSize,
                                 fontFamily = JetbrainsMono,
-                                lineHeight = 16.sp
+                                lineHeight = MochiTheme.textStyles.bodySmall.lineHeight
                             ),
                         )
                     }
@@ -434,7 +432,7 @@ private fun LazyListScope.AssistantPromptItems(
 
     // 正则：每条一张卡片（可长按把手拖动排序），最后一张卡片是「添加」+ 说明。
     item("regexes") {
-                val haptic = LocalHapticFeedback.current
+                val haptic = rememberKkHaptics()
                 Column(Modifier.fillMaxWidth()) {
                     MochiListSectionHeader(stringResource(R.string.assistant_page_regex_title))
                     ReorderableColumn(
@@ -462,12 +460,10 @@ private fun LazyListScope.AssistantPromptItems(
                                         .longPressDraggableHandle(
                                             enabled = assistant.regexes.size > 1,
                                             onDragStarted = {
-                                                haptic.performHapticFeedback(
-                                                    HapticFeedbackType.GestureThresholdActivate
-                                                )
+                                                haptic.dragStarted()
                                             },
                                             onDragStopped = {
-                                                haptic.performHapticFeedback(HapticFeedbackType.GestureEnd)
+                                                haptic.dragStopped()
                                             }
                                         )
                                 )

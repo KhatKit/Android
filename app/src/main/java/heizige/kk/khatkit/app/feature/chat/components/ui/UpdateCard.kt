@@ -1,5 +1,6 @@
 package heizige.kk.khatkit.app.feature.chat.components.ui
 
+import ui.feice.mochi.effect.overscroll.MochiScrollDefaults
 import heizige.kk.khatkit.uikit.mochi.MochiIconButton
 import heizige.kk.khatkit.uikit.mochi.KkCard
 import androidx.compose.foundation.layout.Arrangement
@@ -140,7 +141,7 @@ fun UpdateCard(vm: ChatViewModel) {
                         modifier = Modifier
                             .fillMaxWidth()
                             .weight(1f)
-                            .verticalScroll(rememberScrollState()),
+                            .verticalScroll(rememberScrollState(), flingBehavior = MochiScrollDefaults.flingBehavior()),
                         style = MaterialTheme.typography.bodyMedium
                     )
                     KkCard(

@@ -1,7 +1,5 @@
 package heizige.kk.khatkit.uikit.mochi
 
-import androidx.compose.animation.animateContentSize
-import androidx.compose.animation.core.spring
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
@@ -10,85 +8,53 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
-import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.graphics.BlendMode
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import ui.feice.mochi.effect.overscroll.ProvideMochiOverscroll
-
-/**
- * 全局的内容尺寸动画：曲线和 Mochi 的 `mochiAnimateHeight` 默认弹簧**逐项一致**
- * （dampingRatio = 1f、stiffness = 380f、visibilityThreshold 0.5dp 那一档）。
- *
- * 用在「内容会变高/变矮」的容器上：行展开说明、开关切换后的副标题、输入框从单行长成多行、
- * 底部面板正文变长……不再各页自己挑一套 spring。
- */
-val KkContentSizeSpec = spring<IntSize>(
-    dampingRatio = 1f,
-    stiffness = 380f,
-    visibilityThreshold = IntSize(1, 1),
-)
+import ui.feice.mochi.effect.mask.MochiFadeAmount
+import ui.feice.mochi.effect.mask.MochiFadeEdges
+import ui.feice.mochi.effect.mask.mochiFadeMask
+import ui.feice.mochi.effect.content.mochiAnimateHeight
 
 /** Descendants let the card own its height instead of chasing an already animated size. */
 val LocalKkContentSizeOwner = staticCompositionLocalOf { false }
 
 /** Size transitions for custom content; Mochi cards keep their native height animation. */
 fun Modifier.kkAnimateContentSize(
-    alignment: Alignment = Alignment.TopStart,
+    @Suppress("UNUSED_PARAMETER") alignment: Alignment = Alignment.TopStart,
     enabled: Boolean = true,
 ): Modifier = composed {
-    if (enabled && !LocalKkContentSizeOwner.current && !rememberKkReduceMotion()) {
-        animateContentSize(animationSpec = KkContentSizeSpec, alignment = alignment)
-    } else {
-        this
-    }
+    mochiAnimateHeight(
+        enabled = enabled && !LocalKkContentSizeOwner.current && !rememberKkReduceMotion(),
+    )
 }
 
-/**
- * U4f1：替代 Khromia 的 `Modifier.fadingEdge`。用 DstIn 的 alpha 渐变把上下边缘擦淡，
- * 不引第三方、不做 offscreen 合成；四边都为 0 时原样返回。
- */
+/** Legacy physical-edge arguments delegate to Mochi's smooth, isolated alpha mask. */
 fun Modifier.fadingEdge(
     top: Dp = 0.dp,
     bottom: Dp = 0.dp,
     left: Dp = 0.dp,
     right: Dp = 0.dp,
-    @Suppress("UNUSED_PARAMETER") strength: Float = 1f,
+    strength: Float = 1f,
 ): Modifier {
     if (top <= 0.dp && bottom <= 0.dp && left <= 0.dp && right <= 0.dp) return this
-    return this.drawWithContent {
-        drawContent()
-        val topPx = top.toPx()
-        val bottomPx = bottom.toPx()
-        if (topPx > 0f) {
-            drawRect(
-                brush = Brush.verticalGradient(
-                    colors = listOf(Color.Transparent, Color.Black),
-                    startY = 0f,
-                    endY = topPx,
-                ),
-                size = androidx.compose.ui.geometry.Size(size.width, topPx),
-                blendMode = BlendMode.DstIn,
-            )
-        }
-        if (bottomPx > 0f) {
-            drawRect(
-                brush = Brush.verticalGradient(
-                    colors = listOf(Color.Black, Color.Transparent),
-                    startY = size.height - bottomPx,
-                    endY = size.height,
-                ),
-                topLeft = androidx.compose.ui.geometry.Offset(0f, size.height - bottomPx),
-                size = androidx.compose.ui.geometry.Size(size.width, bottomPx),
-                blendMode = BlendMode.DstIn,
-            )
-        }
+    return composed {
+        val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+        mochiFadeMask(
+            edges = MochiFadeEdges(
+                top = top,
+                bottom = bottom,
+                start = if (rtl) right else left,
+                end = if (rtl) left else right,
+            ),
+            amount = MochiFadeAmount { strength.coerceIn(0f, 1f) },
+        )
     }
 }
 

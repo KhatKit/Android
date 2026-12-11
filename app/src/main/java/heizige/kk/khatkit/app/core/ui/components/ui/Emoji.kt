@@ -1,8 +1,10 @@
 package heizige.kk.khatkit.app.core.ui.components.ui
 
+import ui.feice.mochi.theme.MochiTheme
+import ui.feice.mochi.effect.overscroll.MochiScrollDefaults
 import heizige.kk.khatkit.uikit.mochi.KkCard
 import heizige.kk.khatkit.uikit.mochi.KkSurface
-import heizige.kk.khatkit.uikit.mochi.fadingEdge
+import ui.feice.mochi.effect.mask.mochiScrollFadeMask
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
@@ -17,13 +19,13 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -41,7 +43,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupProperties
 import kotlinx.coroutines.launch
@@ -77,7 +78,7 @@ fun EmojiPicker(
                     .height(height.dp)
                     .background(
                         MaterialTheme.colorScheme.surface,
-                        RoundedCornerShape(12.dp)
+                        MochiTheme.shapes.medium
                     )
                     .padding(8.dp)
             ) {
@@ -160,13 +161,16 @@ private fun EmojiCategoryRow(
     onSelect: (Int) -> Unit,
 ) {
     val coroutineScope = rememberCoroutineScope()
+    val categoryState = rememberLazyListState()
     LazyRow(
+        state = categoryState,
         modifier = Modifier
             .fillMaxWidth()
             // U8：分类横向滚动两侧淡出，和 Mochi 示例的滚动边缘一致。
-            .fadingEdge(left = 12.dp, right = 12.dp)
+            .mochiScrollFadeMask(categoryState, extent = 12.dp, vertical = false)
             .padding(bottom = 8.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        flingBehavior = MochiScrollDefaults.flingBehavior(),
     ) {
         items(categories.size) { index ->
             val category = categories[index]
@@ -178,7 +182,7 @@ private fun EmojiCategoryRow(
                         onSelect(index)
                         coroutineScope.launch { gridState.animateScrollToItem(0) }
                     }
-                    .clip(RoundedCornerShape(20.dp)),
+                    .clip(MochiTheme.shapes.largeIncreased),
                 colors = CardDefaults.cardColors(
                     containerColor = if (isSelected) {
                         MaterialTheme.colorScheme.primary
@@ -231,7 +235,8 @@ private fun EmojiGrid(
         modifier = modifier,
         contentPadding = PaddingValues(4.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
-        horizontalArrangement = Arrangement.spacedBy(4.dp)
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        flingBehavior = MochiScrollDefaults.flingBehavior(),
     ) {
         items(variants.toList(), key = { it.first.emoji }) { (baseEmoji, emojiGroup) ->
             EmojiItem(
@@ -260,7 +265,7 @@ private fun EmojiItem(
                 onClick = onClick,
                 onLongClick = onLongClick
             )
-            .clip(RoundedCornerShape(8.dp))
+            .clip(MochiTheme.shapes.small)
             .background(
                 MaterialTheme.colorScheme.surfaceVariant.copy(
                     alpha = if (hasVariants) 0.5f else 0.3f
@@ -270,7 +275,7 @@ private fun EmojiItem(
     ) {
         Text(
             text = emoji.emoji,
-            fontSize = 20.sp,
+            fontSize = MochiTheme.textStyles.titleLarge.fontSize,
             textAlign = TextAlign.Center
         )
     }
@@ -294,7 +299,7 @@ private fun EmojiModifierPicker(
             modifier = Modifier
                 .wrapContentSize()
                 .padding(16.dp),
-            shape = RoundedCornerShape(12.dp),
+            shape = MochiTheme.shapes.medium,
             color = MaterialTheme.colorScheme.surface,
             shadowElevation = 8.dp,
             tonalElevation = 8.dp
@@ -308,21 +313,25 @@ private fun EmojiModifierPicker(
                     modifier = Modifier.padding(bottom = 12.dp)
                 )
 
+                val horizontalListState = rememberLazyListState()
                 LazyRow(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    modifier = Modifier.mochiScrollFadeMask(horizontalListState, vertical = false),
+                    state = horizontalListState,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    flingBehavior = MochiScrollDefaults.flingBehavior(),
                 ) {
                     items(variants) { variant ->
                         Box(
                             modifier = Modifier
                                 .size(48.dp)
                                 .clickable { onEmojiSelected(variant) }
-                                .clip(RoundedCornerShape(8.dp))
+                                .clip(MochiTheme.shapes.small)
                                 .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f)),
                             contentAlignment = Alignment.Center
                         ) {
                             Text(
                                 text = variant.emoji,
-                                fontSize = 24.sp,
+                                fontSize = MochiTheme.textStyles.headlineSmall.fontSize,
                                 textAlign = TextAlign.Center
                             )
                         }

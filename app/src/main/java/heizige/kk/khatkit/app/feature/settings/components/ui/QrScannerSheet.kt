@@ -1,5 +1,7 @@
 package heizige.kk.khatkit.app.feature.settings.components.ui
 
+import ui.feice.mochi.shape.mochiBorder
+import ui.feice.mochi.theme.MochiTheme
 import heizige.kk.khatkit.app.R
 import androidx.compose.ui.res.stringResource
 import android.Manifest
@@ -19,7 +21,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -272,10 +273,10 @@ fun QrScannerSheet(
                         modifier = Modifier
                             .fillMaxWidth(0.7f)
                             .aspectRatio(1f)
-                            .border(
+                            .mochiBorder(
                                 width = 2.dp,
                                 color = MaterialTheme.colorScheme.primary.copy(alpha = 0.9f),
-                                shape = RoundedCornerShape(12.dp),
+                                shape = MochiTheme.shapes.medium,
                             )
                             .background(Color.Transparent),
                     )

@@ -1,5 +1,9 @@
 package heizige.kk.khatkit.app.feature.onboarding
 
+import ui.feice.mochi.anim.MochiSprings
+import androidx.compose.animation.core.snap
+import heizige.kk.khatkit.uikit.mochi.rememberKkReduceMotion
+import ui.feice.mochi.shape.drawG2RoundRect
 import heizige.kk.khatkit.app.LocalPageRoute
 import heizige.kk.khatkit.uikit.mochi.KkGroupedColumn
 import ui.feice.mochi.list.MochiListDefaults
@@ -44,7 +48,6 @@ import android.os.Build
 import android.provider.Settings
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -63,7 +66,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -116,7 +118,7 @@ import androidx.compose.runtime.DisposableEffect
 import heizige.kk.khatkit.app.PageBackInterceptor
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Path
@@ -148,6 +150,7 @@ private const val KEY_GREETING_COMPLETED = "greeting_completed"
  */
 @Composable
 fun GreetingPage(onFinish: () -> Unit) {
+    val reduceMotion = rememberKkReduceMotion()
     var step by rememberSaveable { mutableStateOf(GreetingStep.Welcome) }
     var agreementAccepted by rememberSaveable { mutableStateOf(false) }
     val scrollState = rememberScrollState()
@@ -155,11 +158,18 @@ fun GreetingPage(onFinish: () -> Unit) {
     val pageCount = GreetingStep.entries.size
     val pager = remember { Animatable(step.ordinal.toFloat()) }
     val staggers = remember { List(pageCount) { Animatable(0f) } }
-    LaunchedEffect(step) { pager.animateTo(step.ordinal.toFloat(), spring(dampingRatio = 0.92f, stiffness = 210f)) }
+    LaunchedEffect(step, reduceMotion) {
+        if (reduceMotion) pager.snapTo(step.ordinal.toFloat())
+        else pager.animateTo(step.ordinal.toFloat(), MochiSprings.snappy(300))
+    }
     // 刚启动时欢迎页稍等一下再开始：先让首帧的排版过去，标题再出场
     var firstWelcome by remember { mutableStateOf(true) }
-    LaunchedEffect(step) {
+    LaunchedEffect(step, reduceMotion) {
         val stagger = staggers[step.ordinal]
+        if (reduceMotion) {
+            stagger.snapTo(1f)
+            return@LaunchedEffect
+        }
         stagger.snapTo(0f)
         if (step == GreetingStep.Welcome && firstWelcome) delay(WelcomeLeadMillis)
         if (step != GreetingStep.Welcome) firstWelcome = false
@@ -318,7 +328,8 @@ private const val WelcomeLeadMillis = 500L
 @Composable
 private fun GreetingTopIcon(visible: Boolean, content: @Composable () -> Unit) {
     // 出现 / 消失：模糊淡入淡出 + 轻微缩放；看不见时不接收点击
-    val a by animateFloatAsState(if (visible) 1f else 0f, spring(dampingRatio = 0.8f, stiffness = 500f), label = "top")
+    val reduceMotion = rememberKkReduceMotion()
+    val a by animateFloatAsState(if (visible) 1f else 0f, if (reduceMotion) snap() else MochiSprings.snappy(300), label = "top")
     Box(
         Modifier
             .graphicsLayer {
@@ -618,6 +629,7 @@ private fun GreetingSettingsScreen(t: () -> Float) {
 /** 明暗缩略图：一块小屏，上面两张卡片和几条字条；自动 = 斜着一半浅一半深 */
 @Composable
 private fun ShadeThumb(shade: Shade, accent: Color) {
+    val scratch = remember { Path() }
     Canvas(Modifier.fillMaxSize()) {
         fun screen(dark: Boolean) {
             val bg = if (dark) Color(0xFF111111) else Color(0xFFF2F2F7)
@@ -626,16 +638,16 @@ private fun ShadeThumb(shade: Shade, accent: Color) {
             drawRect(bg)
             val pad = size.width * 0.12f
             val w = size.width - pad * 2f
-            val r = CornerRadius(size.width * 0.08f)
-            drawRoundRect(bar, Offset(pad, size.height * 0.1f), Size(w * 0.55f, size.height * 0.035f), r)
-            drawRoundRect(card, Offset(pad, size.height * 0.2f), Size(w, size.height * 0.28f), r)
+            val r = size.width * 0.08f
+            drawG2RoundRect(scratch, Rect(Offset(pad, size.height * 0.1f), Size(w * 0.55f, size.height * 0.035f)), r, bar)
+            drawG2RoundRect(scratch, Rect(Offset(pad, size.height * 0.2f), Size(w, size.height * 0.28f)), r, card)
             for (k in 0 until 3) {
                 val y = size.height * (0.24f + k * 0.08f)
                 drawCircle(if (k == 0) accent else bar, size.width * 0.045f, Offset(pad + w * 0.14f, y + size.height * 0.015f))
-                drawRoundRect(bar, Offset(pad + w * 0.28f, y), Size(w * 0.5f, size.height * 0.03f), r)
+                drawG2RoundRect(scratch, Rect(Offset(pad + w * 0.28f, y), Size(w * 0.5f, size.height * 0.03f)), r, bar)
             }
-            drawRoundRect(card, Offset(pad, size.height * 0.53f), Size(w, size.height * 0.16f), r)
-            drawRoundRect(accent, Offset(pad, size.height * 0.82f), Size(w, size.height * 0.08f), CornerRadius(size.height))
+            drawG2RoundRect(scratch, Rect(Offset(pad, size.height * 0.53f), Size(w, size.height * 0.16f)), r, card)
+            drawG2RoundRect(scratch, Rect(Offset(pad, size.height * 0.82f), Size(w, size.height * 0.08f)), size.height, accent)
         }
         when (shade) {
             Shade.Light -> screen(false)
@@ -878,7 +890,7 @@ private fun GreetingAiSetupScreen(t: () -> Float) {
                         label = { Text(stringResource(R.string.greeting_ai_custom_name)) },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(16.dp)
+                        shape = MochiTheme.shapes.large
                     )
                 }
                 Md3OutlinedTextFieldWithSlots(
@@ -887,7 +899,7 @@ private fun GreetingAiSetupScreen(t: () -> Float) {
                     label = { Text(stringResource(R.string.greeting_ai_api_key)) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(16.dp)
+                    shape = MochiTheme.shapes.large
                 )
                 Md3OutlinedTextFieldWithSlots(
                     value = draftBaseUrl,
@@ -895,7 +907,7 @@ private fun GreetingAiSetupScreen(t: () -> Float) {
                     label = { Text(stringResource(R.string.greeting_ai_base_url)) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(16.dp)
+                    shape = MochiTheme.shapes.large
                 )
             }
         }

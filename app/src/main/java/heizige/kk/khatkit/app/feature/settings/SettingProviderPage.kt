@@ -232,7 +232,7 @@ private fun AddButton(enabled: Boolean, onAdd: (ProviderSetting) -> Unit) {
         scrollable = false,
     ) {
         dialogState.EditStateContent { current, update ->
-            Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
+            Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState(), flingBehavior = MochiScrollDefaults.flingBehavior())) {
                 ProviderConfigure(current, onEdit = update)
             }
         }

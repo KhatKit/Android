@@ -1,7 +1,8 @@
 package heizige.kk.khatkit.app.feature.imggen
 
+import ui.feice.mochi.effect.mask.mochiScrollFadeMask
+import ui.feice.mochi.effect.overscroll.MochiScrollDefaults
 import heizige.kk.khatkit.uikit.mochi.KkSkeletonBlock
-
 import androidx.compose.ui.platform.LocalResources
 import heizige.kk.khatkit.app.core.ui.components.ui.kkScrollEdgeFade
 import heizige.kk.khatkit.app.LocalPageRoute
@@ -45,7 +46,6 @@ import heizige.kk.khatkit.app.core.ui.shell.LocalKkPageContentPadding
 import ui.feice.mochi.navigation.MochiScrollEdgeDefaults
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import heizige.kk.khatkit.app.core.ui.components.ui.AppDialog
 import androidx.compose.material3.ButtonDefaults
@@ -183,14 +183,14 @@ fun ImageGenPage(
                             contentDescription = stringResource(R.string.imggen_page_new_session)
                         )
                     }
-                
+
                 }
             )
         },
         rail = {
             BottomBar(navPages)
         },
-    
+
         md3ScrollBehavior = null,
     ) { innerPadding ->
         MochiNavPages(
@@ -292,7 +292,7 @@ private fun ImageGenScreen(
                 .fillMaxWidth()
                 .weight(1f)
                 .kkScrollEdgeFade(top = 0.dp)
-                .verticalScroll(scrollState)
+                .verticalScroll(scrollState, flingBehavior = MochiScrollDefaults.flingBehavior())
                 .padding(top = LocalKkPageContentPadding.current.calculateTopPadding() + 16.dp),
         ) {
             Row(
@@ -307,7 +307,7 @@ private fun ImageGenScreen(
                         modifier = Modifier
                             .weight(1f)
                             .aspectRatio(1f)
-                            .clip(RoundedCornerShape(8.dp))
+                            .clip(MochiTheme.shapes.small)
                             .clickable { showPreview = true },
                         contentScale = ContentScale.Crop
                     )
@@ -413,7 +413,7 @@ private fun InputBar(
                 .heightIn(max = 140.dp),
             minLines = 1,
             maxLines = 5,
-            shape = RoundedCornerShape(16.dp),
+            shape = MochiTheme.shapes.large,
             textStyle = MochiTheme.textStyles.body,
         )
 
@@ -502,16 +502,18 @@ private fun ReferenceImagesRow(
     images: List<String>,
     onRemove: (String) -> Unit,
 ) {
+    val horizontalState = rememberScrollState()
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .horizontalScroll(rememberScrollState()),
+            .mochiScrollFadeMask(horizontalState, vertical = false)
+            .horizontalScroll(horizontalState, flingBehavior = MochiScrollDefaults.flingBehavior()),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         images.forEach { image ->
             KkSurface(
                 modifier = Modifier.size(56.dp),
-                shape = RoundedCornerShape(12.dp),
+                shape = MochiTheme.shapes.medium,
                 border = BorderStroke(1.dp, MochiTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)),
                 color = MochiTheme.colorScheme.surfaceContainerHigh,
             ) {
@@ -707,6 +709,7 @@ private fun ImageGalleryScreen(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                     modifier = Modifier.fillMaxSize().kkScrollEdgeFade(top = 0.dp),
+                    flingBehavior = MochiScrollDefaults.flingBehavior(),
                 ) {
                     items(
                         count = generatedImages.itemCount,
@@ -870,7 +873,7 @@ private fun SettingsBottomSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .verticalScroll(rememberScrollState()),
+                .verticalScroll(rememberScrollState(), flingBehavior = MochiScrollDefaults.flingBehavior()),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             MochiFormRow(
@@ -907,7 +910,7 @@ private fun SettingsBottomSheet(
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                     textStyle = MochiTheme.textStyles.body,
-                    shape = RoundedCornerShape(16.dp)
+                    shape = MochiTheme.shapes.large
                 )
             }
 

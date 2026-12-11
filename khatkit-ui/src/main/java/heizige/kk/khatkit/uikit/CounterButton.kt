@@ -1,5 +1,6 @@
 package heizige.kk.khatkit.uikit
 
+import ui.feice.mochi.theme.MochiTheme
 import androidx.compose.material3.MaterialTheme
 import heizige.kk.khatkit.uikit.mochi.MochiButton
 import androidx.compose.animation.AnimatedContent
@@ -13,8 +14,6 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
@@ -22,15 +21,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.text.TextStyle
 import heizige.kk.khatkit.uikit.mochi.MochiButtonVariant
+import heizige.kk.khatkit.uikit.mochi.rememberKkReduceMotion
 import ui.feice.mochi.effect.content.MochiCounterText
 import ui.feice.mochi.theme.LocalContentColor as MochiLocalContentColor
 import heizige.kk.khatkit.ui.UiNode
@@ -139,19 +135,18 @@ internal fun CounterButton(
             values[id] = 0
         }
     }
-    val haptic = LocalHapticFeedback.current
+    val reduceMotion = rememberKkReduceMotion()
     val particles = remember { mutableStateListOf<Int>() }
     var serial by remember { mutableIntStateOf(0) }
+    LaunchedEffect(reduceMotion) {
+        if (reduceMotion) particles.clear()
+    }
     val style = StyleResolvers.current()
-    val orange = Color(0xFFFF875D)
-    val ink = Color(0xFF29160E)
     val accent = node.props["tone"] == "primary"
-    val colors = if (accent) ButtonDefaults.buttonColors(containerColor = orange, contentColor = ink)
-        else ButtonDefaults.filledTonalButtonColors()
     Box(modifier.fillMaxWidth()) {
         Row(
             modifier = Modifier.fillMaxWidth()
-                .background(MaterialTheme.colorScheme.surfaceContainerHigh, RoundedCornerShape(20.dp))
+                .background(MaterialTheme.colorScheme.surfaceContainerHigh, MochiTheme.shapes.largeIncreased)
                 // 左右和卡片正文同边距：单独成卡时按钮和上面卡片里的按钮左对齐。
                 .padding(horizontal = 16.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -159,15 +154,13 @@ internal fun CounterButton(
         ) {
             MochiButton(
                 onClick = {
-                    if (state.tap()) {
-                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    if (state.tap() && !reduceMotion) {
                         particles.add(++serial)
                         if (particles.size > 12) particles.removeAt(0)
                     }
                 },
-                enabled = !readOnly && node.props["disabled"] != true,
+                enabled = !readOnly && node.props["disabled"] != true && state.pending < 1000,
                 variant = if (accent) MochiButtonVariant.Primary else MochiButtonVariant.Secondary,
-                colors = colors,
                 contentPadding = PaddingValues(horizontal = 20.dp, vertical = 16.dp),
             ) {
                 val icon = (node.props["icon"] as? String)?.let { UiIconVectors.vector(it) }
@@ -193,19 +186,19 @@ internal fun CounterButton(
                     MochiCounterText(
                         value = optimistic,
                         style = TextStyle(
-                            fontSize = 27.sp,
+                            fontSize = MochiTheme.textStyles.headlineMedium.fontSize,
                             fontWeight = FontWeight.SemiBold,
                             color = MaterialTheme.colorScheme.onSurface,
                         ),
                         format = { NumberFormat.getIntegerInstance().format(it) },
                     )
                 } else {
-                    Text(stringResource(R.string.khatkit_counter_unknown), fontSize = 27.sp, fontWeight = FontWeight.SemiBold,
+                    Text(stringResource(R.string.khatkit_counter_unknown), fontSize = MochiTheme.textStyles.headlineMedium.fontSize, fontWeight = FontWeight.SemiBold,
                         color = MaterialTheme.colorScheme.onSurface)
                 }
                 Row(verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Box(Modifier.size(7.dp).background(Color(0xFF67BC61), CircleShape))
+                    Box(Modifier.size(7.dp).background(MaterialTheme.colorScheme.primary, CircleShape))
                     Text(node.props["caption"] as? String ?: "", style = style.textStyle("label"),
                         color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
@@ -223,7 +216,7 @@ internal fun CounterButton(
                     progress.animateTo(1f, tween(850))
                     particles.remove(particle)
                 }
-                Text(stringResource(R.string.khatkit_counter_increment), fontSize = 22.sp, fontWeight = FontWeight.Medium,
+                Text(stringResource(R.string.khatkit_counter_increment), fontSize = MochiTheme.textStyles.titleLarge.fontSize, fontWeight = FontWeight.Medium,
                     color = MaterialTheme.colorScheme.onSurface,
                     modifier = Modifier.padding(start = 30.dp).graphicsLayer {
                         val p = progress.value

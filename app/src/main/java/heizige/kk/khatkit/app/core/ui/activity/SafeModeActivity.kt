@@ -1,5 +1,9 @@
 package heizige.kk.khatkit.app.core.ui.activity
 
+import androidx.compose.foundation.lazy.rememberLazyListState
+import ui.feice.mochi.effect.mask.mochiScrollFadeMask
+import ui.feice.mochi.theme.MochiTheme
+import ui.feice.mochi.shape.MochiCapsule
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -26,7 +30,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
@@ -49,7 +52,6 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dagger.hilt.android.AndroidEntryPoint
 import heizige.kk.khatkit.app.R
@@ -327,7 +329,7 @@ private fun CrashReportCard(report: CrashReport, modifier: Modifier = Modifier) 
             modifier = Modifier
                 .fillMaxWidth()
                 .weight(1f)
-                .verticalScroll(rememberScrollState())
+                .verticalScroll(rememberScrollState(), flingBehavior = MochiScrollDefaults.flingBehavior())
                 .padding(horizontal = 18.dp, vertical = 14.dp),
         ) {
             SelectionContainer {
@@ -335,8 +337,8 @@ private fun CrashReportCard(report: CrashReport, modifier: Modifier = Modifier) 
                     text = report.text,
                     style = MaterialTheme.typography.bodySmall.copy(
                         fontFamily = FontFamily.Monospace,
-                        fontSize = 11.5.sp,
-                        lineHeight = 16.sp,
+                        fontSize = MochiTheme.textStyles.labelSmall.fontSize,
+                        lineHeight = MochiTheme.textStyles.labelSmall.lineHeight,
                     ),
                     color = scheme.onSurfaceVariant,
                 )
@@ -400,9 +402,13 @@ private fun AssistantPickerSheet(
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             if (settings.assistantTags.isNotEmpty()) {
+                val horizontalListState = rememberLazyListState()
                 LazyRow(
+                    modifier = Modifier.mochiScrollFadeMask(horizontalListState, vertical = false),
+                    state = horizontalListState,
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     contentPadding = PaddingValues(bottom = 8.dp),
+                    flingBehavior = MochiScrollDefaults.flingBehavior(),
                 ) {
                     items(settings.assistantTags, key = { it.id }) { tag ->
                         KkFilterChip(
@@ -415,7 +421,7 @@ private fun AssistantPickerSheet(
                             },
                             label = tag.name,
                             selected = tag.id in selectedTagIds,
-                            shape = RoundedCornerShape(50),
+                            shape = MochiCapsule,
                         )
                     }
                 }

@@ -1,5 +1,6 @@
 package heizige.kk.khatkit.app.feature.settings
 
+import ui.feice.mochi.effect.overscroll.MochiScrollDefaults
 import heizige.kk.khatkit.uikit.mochi.MochiTextButton
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -46,6 +47,7 @@ internal fun PromptSettingsPage(settings: Settings, vm: SettingViewModel, conten
         modifier = Modifier.fillMaxSize(),
         contentPadding = contentPadding + PaddingValues(horizontal = 16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
+        flingBehavior = MochiScrollDefaults.flingBehavior(),
     ) {
         item {
             PromptSettingsContent(settings = settings, onUpdate = vm::updateSettings)

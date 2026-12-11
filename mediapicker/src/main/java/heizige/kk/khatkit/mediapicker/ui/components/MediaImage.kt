@@ -10,8 +10,10 @@
 
 package heizige.kk.khatkit.mediapicker.ui.components
 
+import ui.feice.mochi.shape.mochiBorder
+import ui.feice.mochi.theme.MochiTheme
+import ui.feice.mochi.shape.MochiRoundedRectangle
 import ui.feice.mochi.icons.rememberMochiLucideIcon
-
 import androidx.compose.animation.animateColor
 import androidx.compose.animation.core.animateDp
 import androidx.compose.animation.core.animateFloat
@@ -25,7 +27,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -82,7 +83,7 @@ fun MediaImage(
 
     Box(
         modifier = modifier
-            .clip(RoundedCornerShape(4.dp))
+            .clip(MochiTheme.shapes.extraSmall)
             .background(MaterialTheme.colorScheme.surfaceContainer)
             .then(
                 if (canClick) {
@@ -96,7 +97,7 @@ fun MediaImage(
             )
             .aspectRatio(1f),
     ) {
-        val shape = RoundedCornerShape(if (isSelected) 16.dp else 4.dp)
+        val shape = MochiRoundedRectangle(if (isSelected) 16.dp else 4.dp)
 
         Box(
             modifier = Modifier
@@ -107,7 +108,7 @@ fun MediaImage(
                 .fillMaxSize()
                 .padding(selectedSize.value)
                 .clip(shape)
-                .border(
+                .mochiBorder(
                     width = if (isSelected) 2.dp else 0.dp,
                     shape = shape,
                     color = strokeColor,

@@ -1,5 +1,6 @@
 package heizige.kk.khatkit.app.feature.settings
 
+import ui.feice.mochi.effect.overscroll.MochiScrollDefaults
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
@@ -48,6 +49,7 @@ fun SettingPermissionsPage() {
                 bottom = MochiTabScaffoldDefaults.contentBottomPadding(),
             ),
             verticalArrangement = Arrangement.spacedBy(MochiListDefaults.SectionSpacing),
+            flingBehavior = MochiScrollDefaults.flingBehavior(),
         ) {
             item(key = "permission-sections") {
                 MochiSegmentedControl(

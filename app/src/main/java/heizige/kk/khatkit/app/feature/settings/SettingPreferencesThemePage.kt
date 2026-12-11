@@ -1,5 +1,6 @@
 package heizige.kk.khatkit.app.feature.settings
 
+import ui.feice.mochi.effect.overscroll.MochiScrollDefaults
 import android.content.ClipData
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -15,7 +16,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -148,6 +148,7 @@ fun SettingPreferencesThemePage(vm: SettingViewModel = hiltViewModel()) {
                 bottom = 16.dp + PageMetrics.BottomContentPadding,
             ),
             verticalArrangement = Arrangement.spacedBy(MochiListDefaults.SectionSpacing),
+            flingBehavior = MochiScrollDefaults.flingBehavior(),
         ) {
         item(key = "mochiLanguage") { MochiLanguageSettings() }
         item(key = "appearance") {
@@ -413,7 +414,7 @@ private fun CustomThemeEditSheet(
             Column(
                 modifier = Modifier
                     .weight(1f, fill = false)
-                    .verticalScroll(rememberScrollState()),
+                    .verticalScroll(rememberScrollState(), flingBehavior = MochiScrollDefaults.flingBehavior()),
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
                 Md3OutlinedTextFieldWithSlots(
@@ -422,7 +423,7 @@ private fun CustomThemeEditSheet(
                     label = { Text(stringResource(R.string.setting_theme_page_theme_name)) },
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true,
-                    shape = RoundedCornerShape(16.dp)
+                    shape = MochiTheme.shapes.large
                 )
 
                 MochiListSection {
@@ -484,7 +485,7 @@ private fun ImportThemeDialog(
                     maxLines = 8,
                     isError = errorMessage != null,
                     supportingText = { errorMessage?.let { msg -> Text(msg) } },
-                    shape = RoundedCornerShape(16.dp)
+                    shape = MochiTheme.shapes.large
                 )
             }
         },
@@ -571,7 +572,7 @@ private fun ThemePreview(theme: CustomTheme) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(16.dp))
+                .clip(MochiTheme.shapes.large)
                 .background(scheme.surface)
                 .padding(16.dp),
             horizontalArrangement = Arrangement.SpaceEvenly,

@@ -357,7 +357,7 @@ internal fun ModelFormGroup(
             verticalArrangement = Arrangement.spacedBy(FormMetrics.ItemSpacing),
         ) {
                         Text(title, style = MaterialTheme.typography.titleMedium)
-        
+
             content()
         }
     }
@@ -424,7 +424,7 @@ internal fun ModelSettingsForm(
                 0 -> Column(
                     modifier = Modifier
                         .fillMaxSize()
-                        .verticalScroll(rememberScrollState())
+                        .verticalScroll(rememberScrollState(), flingBehavior = MochiScrollDefaults.flingBehavior())
                         .padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
@@ -439,7 +439,7 @@ internal fun ModelSettingsForm(
                 1 -> Column(
                     modifier = Modifier
                         .fillMaxSize()
-                        .verticalScroll(rememberScrollState())
+                        .verticalScroll(rememberScrollState(), flingBehavior = MochiScrollDefaults.flingBehavior())
                         .padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(16.dp),
                 ) {

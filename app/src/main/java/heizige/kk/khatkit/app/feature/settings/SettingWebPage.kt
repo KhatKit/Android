@@ -1,11 +1,12 @@
 package heizige.kk.khatkit.app.feature.settings
 
+import ui.feice.mochi.theme.MochiTheme
+import ui.feice.mochi.effect.overscroll.MochiScrollDefaults
 import heizige.kk.khatkit.app.core.ui.components.ui.settingAnchor
 import heizige.kk.khatkit.uikit.mochi.Md3TextField
 import heizige.kk.khatkit.uikit.mochi.MochiIconButton
 import android.content.Intent
 import android.os.Build
-
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
@@ -15,7 +16,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Icon
 import heizige.kk.khatkit.app.core.ui.components.ui.MochiPageLargeTopBar
@@ -72,7 +72,7 @@ import heizige.kk.khatkit.app.core.ui.components.ui.mochi.MochiSettingsPageScaff
 
 @Composable
 fun SettingWebPage() {
-    
+
     val webServerManager: WebServerManager = rememberAppEntryPoint().webServerManager()
     val settingsStore: SettingsRepository = rememberAppEntryPoint().settingsStore()
     val settings = LocalSettings.current
@@ -198,6 +198,7 @@ fun SettingWebPage() {
                 bottom = 8.dp + PageMetrics.BottomContentPaddingWithFab,
             ),
             verticalArrangement = Arrangement.spacedBy(16.dp),
+            flingBehavior = MochiScrollDefaults.flingBehavior(),
         ) {
             item {
                 CardGroup(
@@ -225,7 +226,7 @@ fun SettingWebPage() {
                                 isError = portText.toIntOrNull()?.let { it !in 1024..65535 } ?: true,
                                 modifier = Modifier.width(100.dp),
                                 enabled = !serverState.isRunning,
-                                shape = RoundedCornerShape(16.dp),
+                                shape = MochiTheme.shapes.large,
                                 colors = TextFieldDefaults.colors(
                                     focusedIndicatorColor = Color.Transparent,
                                     unfocusedIndicatorColor = Color.Transparent,
@@ -301,7 +302,7 @@ fun SettingWebPage() {
                                 singleLine = true,
                                 isError = settings.webServerJwtEnabled && accessPasswordText.isBlank(),
                                 modifier = Modifier.width(180.dp),
-                                shape = RoundedCornerShape(16.dp),
+                                shape = MochiTheme.shapes.large,
                                 colors = TextFieldDefaults.colors(
                                     focusedIndicatorColor = Color.Transparent,
                                     unfocusedIndicatorColor = Color.Transparent,

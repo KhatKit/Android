@@ -1,5 +1,6 @@
 package heizige.kk.khatkit.app.feature.extensions
 
+import ui.feice.mochi.effect.overscroll.MochiScrollDefaults
 import heizige.kk.khatkit.uikit.mochi.KkGroupedColumn
 import ui.feice.mochi.list.MochiListDefaults
 import ui.feice.mochi.basic.MochiDropdown
@@ -17,7 +18,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed as lazyItemsIndexed
-import androidx.compose.foundation.shape.RoundedCornerShape
 import heizige.kk.khatkit.app.core.ui.components.ui.AppDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -95,6 +95,7 @@ fun QuickMessagesPage(vm: QuickMessagesViewModel = hiltViewModel()) {
                 bottom = MochiFabDefaults.stackHeight() + 16.dp,
             ) + WindowInsets.navigationBars.asPaddingValues(),
             verticalArrangement = Arrangement.spacedBy(cards.gap),
+            flingBehavior = MochiScrollDefaults.flingBehavior(),
         ) {
             if (settings.quickMessages.isEmpty()) {
                 item {
@@ -288,7 +289,7 @@ private fun EditQuickMessageDialog(
                     modifier = Modifier.fillMaxWidth(),
                     label = { Text(stringResource(R.string.assistant_page_quick_message_title)) },
                     singleLine = true,
-                    shape = RoundedCornerShape(16.dp)
+                    shape = MochiTheme.shapes.large
                 )
                 Md3OutlinedTextFieldWithSlots(
                     value = quickMessageContent,
@@ -297,7 +298,7 @@ private fun EditQuickMessageDialog(
                     label = { Text(stringResource(R.string.assistant_page_quick_message_content)) },
                     minLines = 4,
                     maxLines = 8,
-                    shape = RoundedCornerShape(16.dp)
+                    shape = MochiTheme.shapes.large
                 )
             }
         },

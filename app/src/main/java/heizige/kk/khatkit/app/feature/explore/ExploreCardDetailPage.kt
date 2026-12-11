@@ -1,7 +1,7 @@
 package heizige.kk.khatkit.app.feature.explore
 
+import ui.feice.mochi.effect.overscroll.MochiScrollDefaults
 import heizige.kk.khatkit.uikit.mochi.KkLoadingSkeleton
-
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -226,6 +226,7 @@ fun ExploreCardDetailPage(name: String) {
             modifier = Modifier.fillMaxSize(),
             contentPadding = innerPadding + PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 32.dp),
             verticalArrangement = Arrangement.spacedBy(MochiListDefaults.SectionSpacing),
+            flingBehavior = MochiScrollDefaults.flingBehavior(),
         ) {
             item(key = "hero") {
                 CardDetailHero(
@@ -431,7 +432,7 @@ private fun CardDetailHero(
 ) {
     val identityIndex = abs(entry.name.hashCode()) % roleAvatarPalette.size
     val poster = posterBase(roleAvatarColor(entry.name), MochiTheme.colorScheme)
-    val posterFill = remember(poster) { posterGradient(poster) }
+    val posterFill = remember(poster) { posterBrush(poster) }
     val badgeShape = extensionShapes[identityIndex].toShape()
     val blobShape = extensionShapes[(identityIndex + extensionShapes.size / 2) % extensionShapes.size]
         .toShape(startAngle = 18)

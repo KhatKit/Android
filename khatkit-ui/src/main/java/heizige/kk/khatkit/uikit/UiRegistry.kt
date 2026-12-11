@@ -1,5 +1,6 @@
 package heizige.kk.khatkit.uikit
 
+import ui.feice.mochi.theme.MochiTheme
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
@@ -12,8 +13,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-
 /**
  * custom 组件渲染器注册表（设计文档 7.2 的「逃逸舱」）。
  *
@@ -39,7 +38,7 @@ object UiRegistry {
             Text(
                 text = item.entries.joinToString("\n") { (key, value) -> context.getString(R.string.khatkit_field_value, key, value.toString()) },
                 fontFamily = FontFamily.Monospace,
-                fontSize = 12.sp,
+                fontSize = MochiTheme.textStyles.bodySmall.fontSize,
                 modifier = Modifier.padding(4.dp),
             )
         }

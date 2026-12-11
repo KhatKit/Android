@@ -1,5 +1,6 @@
 package heizige.kk.khatkit.app.feature.settings
 
+import ui.feice.mochi.effect.overscroll.MochiScrollDefaults
 import heizige.kk.khatkit.app.feature.settings.data.SettingLeafEntries
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
@@ -77,6 +78,7 @@ fun SettingFeatureSearchPage() {
                 bottom = 8.dp,
             ),
             verticalArrangement = Arrangement.spacedBy(8.dp),
+            flingBehavior = MochiScrollDefaults.flingBehavior(),
         ) {
             item("search") {
                 KkSearchBar(

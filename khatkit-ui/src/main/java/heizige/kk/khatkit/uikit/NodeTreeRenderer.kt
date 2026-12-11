@@ -1,7 +1,8 @@
 package heizige.kk.khatkit.uikit
 
+import ui.feice.mochi.effect.overscroll.MochiScrollDefaults
+import ui.feice.mochi.shape.MochiRoundedRectangle
 import heizige.kk.khatkit.uikit.mochi.rememberKkIcon
-
 import androidx.compose.material3.MaterialTheme
 import ui.feice.mochi.basic.MochiButton as MochiRealButton
 import ui.feice.mochi.basic.MochiButtonDefaults
@@ -23,7 +24,6 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.Text
@@ -209,6 +209,7 @@ internal fun NodeTreeContent(
                 verticalArrangement = Arrangement.spacedBy((root.props["spacing"] as? Number)?.toFloat()?.dp ?: 0.dp),
                 horizontalAlignment = alignment,
                 overscrollEffect = overscroll,
+                flingBehavior = MochiScrollDefaults.flingBehavior(),
             ) {
                 header?.let { title -> item(key = "__khatkit_header") { title() } }
                 itemsIndexed(root.children,
@@ -324,14 +325,14 @@ private fun UiNode.nodeModifier(base: Modifier): Modifier {
                 3 -> result.padding(horizontal = dp(), vertical = dp(2))
                 else -> result.padding(start = dp(), top = dp(2), end = dp(3), bottom = dp(4))
             }
-            "clip" -> result.clip(if (op[1] == "circle") CircleShape else RoundedCornerShape(if (op.size > 2) dp(2) else 12.dp))
+            "clip" -> result.clip(if (op[1] == "circle") CircleShape else MochiRoundedRectangle(if (op.size > 2) dp(2) else 12.dp))
             "background" -> result.background(nodeColor(op[1] as String) ?: Color.Unspecified)
             else -> result
         }
     }
     if (props["scrollable"] == true || operations.any { it[0] == "scrollable" }) {
         // Sheets already scroll; give nested scrolling containers a bounded viewport.
-        result = result.heightIn(max = 360.dp).verticalScroll(rememberScrollState())
+        result = result.heightIn(max = 360.dp).verticalScroll(rememberScrollState(), flingBehavior = MochiScrollDefaults.flingBehavior())
     }
     return result
 }

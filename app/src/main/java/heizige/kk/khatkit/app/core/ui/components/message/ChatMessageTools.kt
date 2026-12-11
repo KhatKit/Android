@@ -1,5 +1,8 @@
 package heizige.kk.khatkit.app.core.ui.components.message
 
+import androidx.compose.foundation.lazy.rememberLazyListState
+import ui.feice.mochi.effect.mask.mochiScrollFadeMask
+import ui.feice.mochi.effect.overscroll.MochiScrollDefaults
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.width
 import heizige.kk.khatkit.uikit.mochi.Md3OutlinedTextFieldWithSlots
@@ -9,7 +12,6 @@ import ui.feice.mochi.basic.MochiButton as MochiRealButton
 import ui.feice.mochi.basic.MochiButtonStyle as MochiRealButtonStyle
 import ui.feice.mochi.basic.MochiChip
 import ui.feice.mochi.basic.MochiChipGroup
-import ui.feice.mochi.shape.MochiRoundedRectangle
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -255,9 +257,12 @@ fun ChainOfThoughtScope.ChatMessageToolStep(
                         KkLoadingSkeleton(rows = 2, avatar = false, card = false)
                     }
                     if (images.isNotEmpty()) {
+                        val horizontalListState = rememberLazyListState()
                         LazyRow(
+                            state = horizontalListState,
                             horizontalArrangement = Arrangement.spacedBy(4.dp),
-                            modifier = Modifier.wrapContentWidth(),
+                            modifier = Modifier.wrapContentWidth().mochiScrollFadeMask(horizontalListState, vertical = false),
+                            flingBehavior = MochiScrollDefaults.flingBehavior(),
                         ) {
                             items(images) { image ->
                                 ZoomableAsyncImage(
@@ -561,7 +566,7 @@ private fun ToolDenyReasonDialog(
             singleLine = false,
             minLines = 2,
             maxLines = 4,
-            shape = MochiRoundedRectangle(16.dp)
+            shape = MochiTheme.shapes.large
         )
     }
 }

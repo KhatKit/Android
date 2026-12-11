@@ -1,5 +1,6 @@
 package heizige.kk.khatkit.app.feature.settings
 
+import ui.feice.mochi.effect.overscroll.MochiScrollDefaults
 import heizige.kk.khatkit.uikit.mochi.MochiButton
 import heizige.kk.khatkit.uikit.mochi.MochiTextButton
 import heizige.kk.khatkit.uikit.mochi.MochiIconButton
@@ -28,7 +29,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import heizige.kk.khatkit.app.core.ui.components.ui.AppDialog
@@ -106,7 +106,7 @@ import heizige.kk.khatkit.uikit.mochi.MochiPullToRefreshBox
 
 @Composable
 fun SettingMcpPage(vm: SettingViewModel = hiltViewModel()) {
-    
+
     val settings by vm.settings.collectAsStateWithLifecycle()
     val mcpConfigs = settings.mcpServers
     val creationState = useEditState<McpServerConfig> {
@@ -176,7 +176,8 @@ fun SettingMcpPage(vm: SettingViewModel = hiltViewModel()) {
                     top = innerPadding.calculateTopPadding() + 16.dp,
                     end = innerPadding.calculateEndPadding(layoutDirection) + 16.dp,
                     bottom = innerPadding.calculateBottomPadding() + 16.dp,
-                )
+                ),
+                flingBehavior = MochiScrollDefaults.flingBehavior(),
             ) {
                 items(mcpConfigs, key = { it.id }) { mcpConfig ->
                     McpServerItem(
@@ -252,7 +253,7 @@ internal fun McpServerItem(
                         style = MaterialTheme.typography.bodyMedium,
                         modifier = Modifier
                             .heightIn(max = 320.dp)
-                            .verticalScroll(rememberScrollState()),
+                            .verticalScroll(rememberScrollState(), flingBehavior = MochiScrollDefaults.flingBehavior()),
                     )
                 }
             },

@@ -1,5 +1,8 @@
 package heizige.kk.khatkit.app.feature.workspace
 
+import ui.feice.mochi.effect.mask.mochiScrollFadeMask
+import ui.feice.mochi.effect.overscroll.MochiScrollDefaults
+import ui.feice.mochi.shape.MochiRoundedRectangle
 import heizige.kk.khatkit.uikit.mochi.MochiTextButton
 import heizige.kk.khatkit.uikit.mochi.MochiIconButton
 import heizige.kk.khatkit.uikit.mochi.KkSurface
@@ -25,10 +28,12 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import heizige.kk.khatkit.app.core.ui.components.ui.AppDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.Icon
+import heizige.kk.khatkit.app.core.ui.icons.navigation.close
+import heizige.kk.khatkit.app.core.ui.icons.utility.add
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SecondaryScrollableTabRow
 import androidx.compose.material3.Tab
@@ -249,13 +254,13 @@ private fun WorkspaceTerminalContent(
                                                 },
                                             shapes = IconButtonDefaults.shapes(),
                                         ) {
-                                            Text(text = "×", fontSize = 18.sp)
+                                            Icon(close, contentDescription = null)
                                         }
                                     }
                                 }
                             }
                         }
-                    
+
                     }
                 }
                 val newTabDescription = stringResource(R.string.workspace_terminal_new_tab)
@@ -267,7 +272,7 @@ private fun WorkspaceTerminalContent(
                         .semantics { contentDescription = newTabDescription },
                     shapes = IconButtonDefaults.shapes(),
                 ) {
-                    Text(text = "+", fontSize = 24.sp)
+                    Icon(add, contentDescription = null)
                 }
             }
             if (selectedTab != null) {
@@ -395,11 +400,13 @@ private fun TerminalExtraKeysBar(
     onAltToggle: () -> Unit,
     onSendText: (String) -> Unit,
 ) {
+    val horizontalState = rememberScrollState()
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .background(MochiTheme.colorScheme.surface)
-            .horizontalScroll(rememberScrollState())
+            .mochiScrollFadeMask(horizontalState, vertical = false)
+            .horizontalScroll(horizontalState, flingBehavior = MochiScrollDefaults.flingBehavior())
             .padding(horizontal = 8.dp, vertical = 6.dp),
         horizontalArrangement = Arrangement.spacedBy(6.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -435,7 +442,7 @@ private fun TerminalExtraKey(
                 } else {
                     MochiTheme.colorScheme.onSurface.copy(alpha = 0.12f)
                 },
-                shape = RoundedCornerShape(6.dp),
+                shape = MochiRoundedRectangle(6.dp),
             )
             .clickable(onClick = onClick)
             .padding(horizontal = 12.dp, vertical = 8.dp),

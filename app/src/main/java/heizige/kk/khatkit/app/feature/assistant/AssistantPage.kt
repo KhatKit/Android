@@ -25,7 +25,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import heizige.kk.khatkit.app.core.ui.context.NoHeroTransition
 import heizige.kk.khatkit.app.core.ui.components.ui.activeNestedScroll
 import androidx.compose.material3.Icon
@@ -51,9 +50,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.platform.LocalHapticFeedback
+import heizige.kk.khatkit.uikit.mochi.rememberKkHaptics
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.dp
@@ -328,7 +326,7 @@ private fun AssistantTagsFilterRow(
     selectedTagIds: Set<Uuid>,
     onUpdateSelectedTagIds: (Set<Uuid>) -> Unit
 ) {
-    val haptic = LocalHapticFeedback.current
+    val haptic = rememberKkHaptics()
     if (settings.assistantTags.isNotEmpty()) {
         val tagsListState = rememberLazyListState()
         val tagsReorderableState = rememberReorderableLazyListState(tagsListState) { from, to ->
@@ -363,10 +361,10 @@ private fun AssistantTagsFilterRow(
                         },
                         modifier = Modifier.longPressDraggableHandle(
                             onDragStarted = {
-                                haptic.performHapticFeedback(HapticFeedbackType.GestureThresholdActivate)
+                                haptic.dragStarted()
                             },
                             onDragStopped = {
-                                haptic.performHapticFeedback(HapticFeedbackType.GestureEnd)
+                                haptic.dragStopped()
                             },
                         ),
                     )
@@ -446,7 +444,7 @@ private fun AssistantCreationSheet(
                     modifier = Modifier
                         .fillMaxWidth()
                         .heightIn(min = 56.dp),
-                    shape = RoundedCornerShape(16.dp),
+                    shape = MochiTheme.shapes.large,
                 )
 
                 Md3OutlinedTextField(
@@ -458,7 +456,7 @@ private fun AssistantCreationSheet(
                     modifier = Modifier
                         .fillMaxWidth()
                         .heightIn(min = 56.dp),
-                    shape = RoundedCornerShape(16.dp),
+                    shape = MochiTheme.shapes.large,
                 )
                 ModelSelector(
                     modelId = assistant.chatModelId,

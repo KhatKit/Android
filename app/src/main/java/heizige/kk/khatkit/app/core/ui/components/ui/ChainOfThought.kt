@@ -1,5 +1,6 @@
 package heizige.kk.khatkit.app.core.ui.components.ui
 
+import ui.feice.mochi.theme.MochiTheme
 import heizige.kk.khatkit.uikit.mochi.KkCard
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
@@ -138,7 +139,7 @@ fun <T> ChainOfThought(
                     contentPadding = ThinkingRowPadding,
                     modifier = if (shouldFillCollapseControlWidth) Modifier.fillMaxWidth() else Modifier,
                     shape = if (sharedCard) {
-                        ui.feice.mochi.shape.MochiRoundedRectangle(16.dp)
+                        MochiTheme.shapes.large
                     } else {
                         MaterialTheme.shapes.small
                     },
@@ -215,7 +216,7 @@ fun <T> ChainOfThought(
                     // 行自己带底色，所以也要圆角：共享卡里统一 16dp（大卡 26dp，行 16dp 一档收进去），
                     // 独立使用时仍按 ListCardStyle 的分段圆角。
                     val optionRowShape = if (sharedCard) {
-                        ui.feice.mochi.shape.MochiRoundedRectangle(16.dp)
+                        MochiTheme.shapes.large
                     } else {
                         cards.indexedShape(index = index, count = visibleSteps.size)
                     }

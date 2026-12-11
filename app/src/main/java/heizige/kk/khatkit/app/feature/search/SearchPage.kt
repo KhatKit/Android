@@ -1,7 +1,7 @@
 package heizige.kk.khatkit.app.feature.search
 
+import ui.feice.mochi.effect.overscroll.MochiScrollDefaults
 import heizige.kk.khatkit.uikit.mochi.KkLoadingSkeleton
-
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -291,6 +291,7 @@ private fun SearchResultSection(
                                     bottom = 16.dp,
                                 ),
                                 verticalArrangement = Arrangement.spacedBy(MochiListDefaults.SectionSpacing),
+                                flingBehavior = MochiScrollDefaults.flingBehavior(),
                             ) {
                                 mochiListSection(key = "results") {
                                     rows(vm.results) { result ->

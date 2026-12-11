@@ -1,5 +1,7 @@
 package heizige.kk.khatkit.app.feature.favorite
 
+import ui.feice.mochi.theme.MochiTheme
+import ui.feice.mochi.effect.overscroll.MochiScrollDefaults
 import heizige.kk.khatkit.uikit.mochi.KkCard
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -11,7 +13,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -87,6 +88,7 @@ fun FavoritePage(vm: FavoriteViewModel = hiltViewModel()) {
             contentPadding = innerPadding + PaddingValues(8.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
             modifier = Modifier.fillMaxSize(),
+            flingBehavior = MochiScrollDefaults.flingBehavior(),
         ) {
             items(favorites, key = { it.id }) { item ->
                 SwipeableFavoriteCard(
@@ -146,7 +148,7 @@ private fun SwipeableFavoriteCard(
                     .fillMaxSize()
                     .background(
                         KkSwipeToDismissDefaults.containerColor,
-                        RoundedCornerShape(12.dp)
+                        MochiTheme.shapes.medium
                     )
                     .padding(horizontal = 20.dp),
                 contentAlignment = Alignment.CenterEnd,

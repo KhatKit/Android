@@ -7,11 +7,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
-import androidx.compose.material3.AssistChip
-import androidx.compose.material3.ExtendedFloatingActionButton
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -26,6 +21,9 @@ import ui.feice.mochi.basic.MochiProgressRing
 import ui.feice.mochi.basic.MochiActivityIndicator
 import ui.feice.mochi.basic.MochiProgressDefaults
 import ui.feice.mochi.theme.MochiTheme
+import ui.feice.mochi.basic.MochiChipGroup
+import ui.feice.mochi.basic.MochiButton as RealMochiButton
+import ui.feice.mochi.navigation.mochiNavOccluder
 
 /**
  * U4c：把最后一批 Kedge 专有组件换成 material3 骨架的本地壳。
@@ -124,19 +122,24 @@ fun KkSingleChoiceSegmentedRow(
     )
 }
 
-/** 多选分段控件：用同一套 SegmentedButton，但每项独立勾选。 */
+/** Independent choices use the library's wrapping, accessible multi-select chips. */
 @Composable
 fun KkMultiChoiceSegmentedRow(
     items: List<SegmentedItem>,
     modifier: Modifier = Modifier,
 ) {
-    androidx.compose.material3.MultiChoiceSegmentedButtonRow(modifier = modifier.fillMaxWidth()) {
-        items.forEachIndexed { index, item ->
-            SegmentedButton(
-                checked = item.selected,
-                onCheckedChange = { item.onClick() },
-                shape = SegmentedButtonDefaults.itemShape(index = index, count = items.size),
-                label = { Text(item.label) },
+    MochiChipGroup(
+        modifier = modifier.fillMaxWidth(),
+        wrap = true,
+        contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp),
+    ) {
+        items.forEach { item ->
+            MochiChip(
+                label = item.label,
+                selected = item.selected,
+                onClick = item.onClick,
+                enabled = item.enabled,
+                showCheck = true,
             )
         }
     }
@@ -166,13 +169,14 @@ fun KkExtendedFloatingActionButton(
     modifier: Modifier = Modifier,
     containerColor: Color? = null,
 ) {
-    ExtendedFloatingActionButton(
+    RealMochiButton(
         onClick = onClick,
-        modifier = modifier,
-        containerColor = containerColor ?: androidx.compose.material3.MaterialTheme.colorScheme.primaryContainer,
-        icon = icon,
-        text = text,
-    )
+        modifier = modifier.mochiNavOccluder(),
+    ) {
+        icon()
+        androidx.compose.foundation.layout.Spacer(Modifier.size(8.dp))
+        text()
+    }
 }
 
 /** 浮动工具栏：material3 没有等价物，用 Surface + Row 的行内工具栏。 */
@@ -231,5 +235,3 @@ fun KkSurfaceContainer(
 ) {
     Surface(modifier = modifier, shape = shape, color = color, content = content)
 }
-
-

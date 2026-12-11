@@ -11,7 +11,6 @@ import heizige.kk.khatkit.uikit.mochi.KkSwitch
 import heizige.kk.khatkit.uikit.mochi.KkSlider
 import heizige.kk.khatkit.app.core.ui.components.ui.SliderValueText
 import ui.feice.mochi.theme.MochiTheme
-
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -28,12 +27,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-
-
-
-
-
 import androidx.compose.material3.Icon as MdIcon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Icon
@@ -404,7 +397,7 @@ fun 旧空态(
             Text(
                 text = secondary,
                 color = MochiTheme.colorScheme.onBackground,
-                fontSize = 13.sp,
+                fontSize = MochiTheme.textStyles.footnote.fontSize,
             )
         }
     }

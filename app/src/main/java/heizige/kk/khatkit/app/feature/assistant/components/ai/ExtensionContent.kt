@@ -1,5 +1,6 @@
 package heizige.kk.khatkit.app.feature.assistant.components.ai
 
+import ui.feice.mochi.effect.overscroll.MochiScrollDefaults
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
@@ -155,6 +156,7 @@ private fun ExtensionLazyColumn(
             contentPadding = PaddingValues(vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(ExtensionSectionSpacing),
             content = content,
+            flingBehavior = MochiScrollDefaults.flingBehavior(),
         )
     }
 }

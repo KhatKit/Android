@@ -1,5 +1,7 @@
 package heizige.kk.khatkit.app.core.ui.components.ai.mcp
 
+import ui.feice.mochi.theme.MochiTheme
+import ui.feice.mochi.effect.overscroll.MochiScrollDefaults
 import heizige.kk.khatkit.uikit.mochi.Md3OutlinedTextFieldWithSlots
 import heizige.kk.khatkit.uikit.mochi.MochiIconButton
 import heizige.kk.khatkit.uikit.mochi.KkCard
@@ -27,7 +29,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import heizige.kk.khatkit.app.core.ui.components.ui.AppDialog
@@ -117,6 +118,7 @@ internal fun McpToolsConfigure(
         modifier = Modifier.fillMaxSize(),
         verticalArrangement = Arrangement.spacedBy(8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
+        flingBehavior = MochiScrollDefaults.flingBehavior(),
     ) {
         if (mcpManager.getClient(config) == null) {
             item {
@@ -343,7 +345,7 @@ internal fun McpImportModal(
                 placeholder = { Text(stringResource(R.string.setting_mcp_json_example)) },
                 isError = errorMessage != null,
                 supportingText = { errorMessage?.let { msg -> Text(msg, color = MaterialTheme.colorScheme.error) } },
-                shape = RoundedCornerShape(16.dp)
+                shape = MochiTheme.shapes.large
             )
         }
     }

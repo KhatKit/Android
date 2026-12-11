@@ -1,5 +1,7 @@
 package heizige.kk.khatkit.app.core.ui.components.charts
 
+import ui.feice.mochi.effect.overscroll.MochiScrollDefaults
+import ui.feice.mochi.shape.MochiRoundedRectangle
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -8,7 +10,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -92,7 +93,7 @@ internal fun ChartTable(
     Box(
         modifier = modifier
             .heightIn(max = 320.dp)
-            .verticalScroll(rememberScrollState())
+            .verticalScroll(rememberScrollState(), flingBehavior = MochiScrollDefaults.flingBehavior())
     ) {
         DataTable(
             headers = table.columns.map { column ->
@@ -105,7 +106,7 @@ internal fun ChartTable(
                             Box(
                                 modifier = Modifier
                                     .size(8.dp)
-                                    .background(column.color, RoundedCornerShape(2.dp))
+                                    .background(column.color, MochiRoundedRectangle(2.dp))
                             )
                         }
                         Text(

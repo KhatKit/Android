@@ -1,8 +1,9 @@
 package heizige.kk.khatkit.app.feature.automation
 
+import ui.feice.mochi.effect.mask.mochiScrollFadeMask
+import ui.feice.mochi.effect.overscroll.MochiScrollDefaults
 import androidx.compose.ui.platform.LocalResources
 import heizige.kk.khatkit.app.feature.settings.eventSummary
-
 import heizige.kk.khatkit.app.R
 import heizige.kk.khatkit.uikit.mochi.Md3OutlinedTextFieldWithSlots
 import heizige.kk.khatkit.uikit.mochi.MochiTextButton
@@ -21,7 +22,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CardDefaults
@@ -176,7 +176,7 @@ internal fun TriggerCardEditorSheet(
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                             singleLine = true,
                             modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(16.dp)
+                            shape = MochiTheme.shapes.large
                         )
                     }
                 }
@@ -216,8 +216,9 @@ internal fun TriggerCardEditorSheet(
                 Text(if (showTypePicker) stringResource(R.string.setting_trigger_types_hide) else stringResource(R.string.setting_trigger_event_add))
             }
             AnimatedVisibility(visible = showTypePicker) {
+                val horizontalState = rememberScrollState()
                 Row(
-                    modifier = Modifier.horizontalScroll(rememberScrollState()),
+                    modifier = Modifier.mochiScrollFadeMask(horizontalState, vertical = false).horizontalScroll(horizontalState, flingBehavior = MochiScrollDefaults.flingBehavior()),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     ALL_EVENT_TYPES.forEach { type ->
@@ -689,10 +690,11 @@ private fun ChipSelector(
     selected: String,
     onSelect: (String) -> Unit,
 ) {
+    val horizontalState = rememberScrollState()
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(label, style = MochiTheme.textStyles.labelMedium)
         Row(
-            modifier = Modifier.horizontalScroll(rememberScrollState()),
+            modifier = Modifier.mochiScrollFadeMask(horizontalState, vertical = false).horizontalScroll(horizontalState, flingBehavior = MochiScrollDefaults.flingBehavior()),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             options.forEach { (value, text) ->
@@ -720,7 +722,7 @@ private fun TextStateField(
         placeholder = { placeholder?.let { Text(it) } },
         singleLine = true,
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp)
+        shape = MochiTheme.shapes.large
     )
 }
 
@@ -749,7 +751,7 @@ private fun IntStateField(
         ),
         singleLine = true,
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp)
+        shape = MochiTheme.shapes.large
     )
 }
 
@@ -771,7 +773,7 @@ private fun DoubleStateField(
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
         singleLine = true,
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp)
+        shape = MochiTheme.shapes.large
     )
 }
 

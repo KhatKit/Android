@@ -1,5 +1,6 @@
 package heizige.kk.khatkit.app.feature.settings
 
+import ui.feice.mochi.effect.overscroll.MochiScrollDefaults
 import heizige.kk.khatkit.app.core.ui.components.ui.settingAnchor
 import heizige.kk.khatkit.uikit.mochi.Md3OutlinedTextFieldWithSlots
 import heizige.kk.khatkit.uikit.mochi.MochiTextButton
@@ -14,7 +15,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import heizige.kk.khatkit.app.core.ui.components.ui.AppDialog
@@ -67,7 +67,7 @@ private const val PROXY_TEST_URL = "https://www.google.com/generate_204"
 
 @Composable
 fun SettingPreferencesNetworkPage(vm: SettingViewModel = hiltViewModel()) {
-    
+
     val httpClient = rememberAppEntryPoint().okHttpClient()
     val settings by vm.settings.collectAsStateWithLifecycle()
     var userAgent by remember(settings.networkSetting.userAgent) {
@@ -180,7 +180,7 @@ fun SettingPreferencesNetworkPage(vm: SettingViewModel = hiltViewModel()) {
             },
             text = {
                 Column(
-                    modifier = Modifier.verticalScroll(rememberScrollState()),
+                    modifier = Modifier.verticalScroll(rememberScrollState(), flingBehavior = MochiScrollDefaults.flingBehavior()),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     Md3OutlinedTextFieldWithSlots(
@@ -205,7 +205,7 @@ fun SettingPreferencesNetworkPage(vm: SettingViewModel = hiltViewModel()) {
                         isError = proxyUrlInvalid,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
                         singleLine = true,
-                        shape = RoundedCornerShape(16.dp)
+                        shape = MochiTheme.shapes.large
                     )
                     Md3OutlinedTextFieldWithSlots(
                         value = proxyUsernameDraft,
@@ -213,7 +213,7 @@ fun SettingPreferencesNetworkPage(vm: SettingViewModel = hiltViewModel()) {
                         modifier = Modifier.fillMaxWidth(),
                         label = { Text(stringResource(R.string.backup_page_username)) },
                         singleLine = true,
-                        shape = RoundedCornerShape(16.dp)
+                        shape = MochiTheme.shapes.large
                     )
                     Md3OutlinedTextFieldWithSlots(
                         value = proxyPasswordDraft,
@@ -242,7 +242,7 @@ fun SettingPreferencesNetworkPage(vm: SettingViewModel = hiltViewModel()) {
                         },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
                         singleLine = true,
-                        shape = RoundedCornerShape(16.dp)
+                        shape = MochiTheme.shapes.large
                     )
                     MochiTextButton(
                         onClick = ::resetProxy,
@@ -286,6 +286,7 @@ fun SettingPreferencesNetworkPage(vm: SettingViewModel = hiltViewModel()) {
                 bottom = 8.dp + PageMetrics.BottomContentPadding,
             ),
             verticalArrangement = Arrangement.spacedBy(16.dp),
+            flingBehavior = MochiScrollDefaults.flingBehavior(),
         ) {
             item(key = "mochiBrowser") { MochiBrowserSettings(settings, vm::updateSettings) }
             item {
@@ -342,7 +343,7 @@ fun SettingPreferencesNetworkPage(vm: SettingViewModel = hiltViewModel()) {
                                         )
                                     },
                                     singleLine = true,
-                                    shape = RoundedCornerShape(16.dp)
+                                    shape = MochiTheme.shapes.large
                                 )
                                 MochiTextButton(
                                     onClick = { updateUserAgent("") },

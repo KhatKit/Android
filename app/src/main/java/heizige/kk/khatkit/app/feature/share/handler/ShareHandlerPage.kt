@@ -1,5 +1,6 @@
 package heizige.kk.khatkit.app.feature.share.handler
 
+import ui.feice.mochi.effect.overscroll.MochiScrollDefaults
 import heizige.kk.khatkit.uikit.mochi.KkCard
 import heizige.kk.khatkit.uikit.mochi.KkSurface
 import androidx.compose.foundation.layout.Arrangement
@@ -51,6 +52,7 @@ fun ShareHandlerPage(text: String, image: String?) {
             modifier = Modifier.fillMaxSize(),
             contentPadding = it + PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
+            flingBehavior = MochiScrollDefaults.flingBehavior(),
         ) {
             item {
                 KkCard {

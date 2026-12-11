@@ -1,5 +1,6 @@
 package heizige.kk.khatkit.app.feature.settings
 
+import ui.feice.mochi.effect.overscroll.MochiScrollDefaults
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -79,7 +80,7 @@ import heizige.kk.khatkit.app.core.ui.components.ui.PrimaryBottomSheet
 
 @Composable
 fun SettingSpeechPage(vm: SettingViewModel = hiltViewModel()) {
-    
+
     val settings by vm.settings.collectAsStateWithLifecycle()
     var editingTTSProvider by remember { mutableStateOf<TTSProviderSetting?>(null) }
     var editingASRProvider by remember { mutableStateOf<ASRProviderSetting?>(null) }
@@ -396,6 +397,7 @@ private fun SpeechProviderListColumn(
         verticalArrangement = Arrangement.spacedBy(16.dp),
         state = lazyListState,
         content = content,
+        flingBehavior = MochiScrollDefaults.flingBehavior(),
     )
 }
 

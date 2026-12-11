@@ -1,5 +1,7 @@
 package heizige.kk.khatkit.app.core.ui.components.message.tools
 
+import ui.feice.mochi.theme.MochiTheme
+import ui.feice.mochi.effect.overscroll.MochiScrollDefaults
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -21,7 +23,6 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.intOrNull
@@ -115,7 +116,7 @@ object EditFileToolUI : ToolUIRenderer {
         Column(
             modifier = Modifier
                 .fillMaxHeight()
-                .verticalScroll(rememberScrollState()),
+                .verticalScroll(rememberScrollState(), flingBehavior = MochiScrollDefaults.flingBehavior()),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Row(
@@ -246,8 +247,8 @@ private fun FileContentSummary(text: String, path: String?) {
         CodeHighlightText(
             code = preview,
             language = languageOf(path),
-            fontSize = 11.sp,
-            lineHeight = 14.sp,
+            fontSize = MochiTheme.textStyles.labelSmall.fontSize,
+            lineHeight = MochiTheme.textStyles.labelSmall.lineHeight,
             maxLines = FILE_SUMMARY_MAX_LINES,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.fillMaxWidth(),
@@ -261,7 +262,7 @@ private fun FileContentPreview(path: String?, code: String) {
     Column(
         modifier = Modifier
             .fillMaxHeight()
-            .verticalScroll(rememberScrollState()),
+            .verticalScroll(rememberScrollState(), flingBehavior = MochiScrollDefaults.flingBehavior()),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Text(
@@ -323,8 +324,8 @@ object ShellToolUI : ToolUIRenderer {
                     Text(
                         text = combined.lineSequence().take(SUMMARY_MAX_LINES).joinToString("\n"),
                         style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace),
-                        fontSize = 11.sp,
-                        lineHeight = 14.sp,
+                        fontSize = MochiTheme.textStyles.labelSmall.fontSize,
+                        lineHeight = MochiTheme.textStyles.labelSmall.lineHeight,
                         maxLines = SUMMARY_MAX_LINES,
                         overflow = TextOverflow.Ellipsis,
                     )
@@ -347,7 +348,7 @@ object ShellToolUI : ToolUIRenderer {
         Column(
             modifier = Modifier
                 .fillMaxHeight()
-                .verticalScroll(rememberScrollState()),
+                .verticalScroll(rememberScrollState(), flingBehavior = MochiScrollDefaults.flingBehavior()),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Row(

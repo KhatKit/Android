@@ -1,5 +1,7 @@
 package heizige.kk.khatkit.app.core.ui.components.message.tools
 
+import ui.feice.mochi.theme.MochiTheme
+import ui.feice.mochi.effect.overscroll.MochiScrollDefaults
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -17,7 +19,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.util.fastForEach
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.contentOrNull
@@ -131,7 +132,7 @@ fun DefaultToolPreview(
     Column(
         modifier = Modifier
             .fillMaxHeight()
-            .verticalScroll(rememberScrollState()),
+            .verticalScroll(rememberScrollState(), flingBehavior = MochiScrollDefaults.flingBehavior()),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Row(
@@ -154,7 +155,7 @@ fun DefaultToolPreview(
             HighlightCodeBlock(
                 code = JsonInstantPretty.encodeToString(context.arguments),
                 language = "json",
-                style = TextStyle(fontSize = 10.sp, lineHeight = 12.sp)
+                style = TextStyle(fontSize = MochiTheme.textStyles.labelSmall.fontSize, lineHeight = MochiTheme.textStyles.labelSmall.lineHeight)
             )
         }
         if (context.loading && context.tool.output.isEmpty() && !context.tool.isPending) {
@@ -179,7 +180,7 @@ fun DefaultToolPreview(
                                     )
                                 }.getOrElse { part.text },
                                 language = "json",
-                                style = TextStyle(fontSize = 10.sp, lineHeight = 12.sp)
+                                style = TextStyle(fontSize = MochiTheme.textStyles.labelSmall.fontSize, lineHeight = MochiTheme.textStyles.labelSmall.lineHeight)
                             )
 
                             is UIMessagePart.Image -> ZoomableAsyncImage(

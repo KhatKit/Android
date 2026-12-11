@@ -1,5 +1,9 @@
 package heizige.kk.khatkit.app.core.ui.components.message.tools
 
+import androidx.compose.foundation.lazy.rememberLazyListState
+import ui.feice.mochi.effect.mask.mochiScrollFadeMask
+import ui.feice.mochi.theme.MochiTheme
+import ui.feice.mochi.effect.overscroll.MochiScrollDefaults
 import heizige.kk.khatkit.uikit.mochi.MochiIconButton
 import heizige.kk.khatkit.uikit.mochi.KkCard
 import heizige.kk.khatkit.uikit.mochi.KkSurface
@@ -18,7 +22,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import ui.feice.mochi.shape.MochiRoundedRectangle
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
@@ -42,7 +45,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonArray
@@ -628,6 +630,7 @@ private fun ScreenTimePreview(content: JsonElement, apps: List<JsonElement>) {
         modifier = Modifier
             .fillMaxHeight(),
         verticalArrangement = Arrangement.spacedBy(8.dp),
+        flingBehavior = MochiScrollDefaults.flingBehavior(),
     ) {
         item {
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -742,7 +745,8 @@ private fun SearchWebPreview(
     LazyColumn(
         modifier = Modifier
             .fillMaxHeight(),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+        flingBehavior = MochiScrollDefaults.flingBehavior(),
     ) {
         item {
             Text(stringResource(R.string.chat_message_tool_search_prefix, query))
@@ -762,7 +766,7 @@ private fun SearchWebPreview(
                             else -> value.jsonPrimitiveOrNull?.contentOrNull ?: value.toString()
                         }
                         KkSurface(
-                            shape = MochiRoundedRectangle(8.dp),
+                            shape = MochiTheme.shapes.small,
                             color = MaterialTheme.colorScheme.surfaceContainerHigh,
                             contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
                         ) {
@@ -797,19 +801,22 @@ private fun SearchWebPreview(
 
         if (images.isNotEmpty()) {
             item {
+                val horizontalListState = rememberLazyListState()
                 LazyRow(
+                    state = horizontalListState,
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth().mochiScrollFadeMask(horizontalListState, vertical = false),
+                    flingBehavior = MochiScrollDefaults.flingBehavior(),
                 ) {
                     items(images) { imageUrl ->
                         var imageLoading by remember(imageUrl) { mutableStateOf(true) }
                         KkSkeleton(
                             loading = imageLoading,
-                            shape = MochiRoundedRectangle(12.dp),
+                            shape = MochiTheme.shapes.medium,
                             modifier = Modifier
                                 .height(120.dp)
                                 .width(160.dp)
-                                .clip(MochiRoundedRectangle(12.dp))
+                                .clip(MochiTheme.shapes.medium)
                                 .clickable(enabled = !imageLoading) { context.openUrl(imageUrl) },
                         ) {
                             AsyncImage(
@@ -892,7 +899,7 @@ private fun SearchWebPreview(
                 CodeHighlightText(
                     code = JsonInstantPretty.encodeToString(content),
                     language = "json",
-                    fontSize = 12.sp
+                    fontSize = MochiTheme.textStyles.bodySmall.fontSize
                 )
             }
         }
@@ -906,7 +913,8 @@ private fun ScrapeWebPreview(content: JsonElement) {
     LazyColumn(
         modifier = Modifier
             .fillMaxHeight(),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+        flingBehavior = MochiScrollDefaults.flingBehavior(),
     ) {
         item {
             Text(

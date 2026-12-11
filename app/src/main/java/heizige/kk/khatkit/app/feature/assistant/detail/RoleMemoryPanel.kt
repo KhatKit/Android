@@ -1,5 +1,6 @@
 package heizige.kk.khatkit.app.feature.assistant.detail
 
+import ui.feice.mochi.effect.overscroll.MochiScrollDefaults
 import heizige.kk.khatkit.app.LocalPageRoute
 import heizige.kk.khatkit.app.R
 import android.content.Intent
@@ -370,7 +371,7 @@ internal fun RoleMemoryPanel(
                 Column(
                     modifier = Modifier
                         .heightIn(max = 280.dp)
-                        .verticalScroll(rememberScrollState()),
+                        .verticalScroll(rememberScrollState(), flingBehavior = MochiScrollDefaults.flingBehavior()),
                 ) {
                     MochiText(
                         stringResource(R.string.role_memory_disk_version),

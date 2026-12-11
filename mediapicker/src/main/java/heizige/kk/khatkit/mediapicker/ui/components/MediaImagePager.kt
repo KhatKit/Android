@@ -9,7 +9,6 @@
 package heizige.kk.khatkit.mediapicker.ui.components
 
 import ui.feice.mochi.icons.rememberMochiLucideIcon
-
 import androidx.compose.material3.Surface
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.animation.AnimatedVisibility
@@ -52,7 +51,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.LayoutDirection
-import androidx.compose.ui.unit.sp
 import heizige.kk.khatkit.mediapicker.ui.MediaPickerDialog
 import coil3.compose.rememberAsyncImagePainter
 import com.jvziyaoyao.scale.image.pager.ImagePager

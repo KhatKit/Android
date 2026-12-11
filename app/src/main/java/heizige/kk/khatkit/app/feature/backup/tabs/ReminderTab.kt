@@ -1,5 +1,6 @@
 package heizige.kk.khatkit.app.feature.backup.tabs
 
+import ui.feice.mochi.effect.overscroll.MochiScrollDefaults
 import heizige.kk.khatkit.uikit.mochi.KkSwitch
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -41,7 +42,7 @@ fun ReminderTab(vm: BackupViewModel) {
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .verticalScroll(rememberScrollState())
+            .verticalScroll(rememberScrollState(), flingBehavior = MochiScrollDefaults.flingBehavior())
             .padding(16.dp)
             .imePadding(),
         verticalArrangement = Arrangement.spacedBy(16.dp),

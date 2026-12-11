@@ -456,7 +456,7 @@ commit/cancel 由系统阈值判定：业务只在 `onBackCompleted` 里 pop，�
 
 - 坐标：`io.github.feice11:mochi-compose`（基础）/ `mochi-ios`（iOS 外观 + 液态玻璃材质）/
   `mochi-nothing`（Nothing 外观）/ `mochi-icons`（Lucide / Ionicons）。
-- 版本唯一来源：`gradle/libs.versions.toml` 的 `mochi = "0.4.0-khatkit.11"`。
+- 版本唯一来源：`gradle/libs.versions.toml` 的 `mochi = "0.4.0-khatkit.12"`。
   `:khatkit-ui` 用 `api(libs.mochi.compose)` 向上暴露；`:app` 再引 ios / nothing / icons。
 - 后缀 `-khatkit.N` = 上游 pin commit（`.github/scripts/build-mochi.sh` 里 `revision=ab16d1a2b…`）
   + 本仓补丁。构建流程：`build-mochi.sh` 按 toml 版本号 fetch 该 commit → 跑
@@ -467,7 +467,7 @@ commit/cancel 由系统阈值判定：业务只在 `onBackCompleted` 里 pop，�
 - 当前补丁包括：头像自定义形状、选择框语义、Chip 内容槽、Dropdown 禁用项、IME 避让、
   overscroll / Sheet 可视视口、颜色选择器内容槽、共享页过渡入口、导航栏收起停靠、
   推理等级滑块、Composer 的 TextFieldState / 长按语音兼容槽，以及搜索栏焦点 / 禁用状态与
-  搜索浮层本地化。补丁先全量核对锚点再写入。
+  搜索浮层本地化、公开 G2 绘图原语及独立四角 / 百分比圆角重载。补丁先全量核对锚点再写入。
 - 库侧环境要求：compileSdk 36+、Kotlin 2.3+。换机器/CI **必须先跑** `build-mochi.sh`，
   否则依赖解析直接失败。
 
@@ -497,7 +497,7 @@ commit/cancel 由系统阈值判定：业务只在 `onBackCompleted` 里 pop，�
 ### 3. 设计规范要点（写界面前过一遍）
 
 1. 圆角用 `MochiRoundedRectangle` / `MochiCapsule` / `MochiSuperellipse`，**不用 `RoundedCornerShape`**；
-   半径从 `MochiTheme.shapes`（卡片/面板 28dp `extraLarge`）。存量 82 个文件带 `RoundedCornerShape`，只减不增。
+   半径从 `MochiTheme.shapes`（卡片/面板 28dp `extraLarge`）。生产源码已清除普通圆角，禁止重新引入。
 2. 同心：圆角容器内贴边元素的圆角 = 容器圆角 − 内边距（`MochiConcentric`）；纯文字行从 16dp 起；
    靠边元素不戳进圆角。
 3. 颜色只从 `MochiTheme.colorScheme` 与 `MochiDefaults`；页面底 `groupedBackground`、卡片 `groupedContainer`；
@@ -534,8 +534,7 @@ commit/cancel 由系统阈值判定：业务只在 `onBackCompleted` 里 pop，�
   首末行与中间行同一规则，卡片不给首末行另加白；不用「通用卡片 + 裸 Row + 固定 padding」。
 - **弹层**：`rememberMochiSheetState` 驱动 `show()/hide()`，组合树里不写 `if (visible)`；
   多页面板用独立导航器，先退子页再关面板。
-- **边缘与遮挡**：优先 `mochiEnableEdgeToEdge()`（当前 `RouteActivity.kt:191` 仍是 `enableEdgeToEdge()`，
-  属待改项）；自定义浮栏用 `mochiNavOccluder` 登记。
+- **边缘与遮挡**：Activity 使用 `mochiEnableEdgeToEdge()`；自定义浮栏用 `mochiNavOccluder` 登记。
 - **动效减弱 / 无障碍**：`rememberKkReduceMotion()`；可点区域 ≥44dp；系统字号放大不裁字。
 - **HDR**：可选，`DisplaySetting.mochiHdrHighlights` 默认关，别默认开。
 
@@ -572,7 +571,7 @@ grep -rn 'isAppearanceLightStatusBars' --include=*.kt app/src/main | wc -l      
 grep -rl 'import heizige.kk.kedge'   --include=*.kt . --exclude-dir=build | wc -l # 0
 grep -rl 'import top.yukonga.miuix'  --include=*.kt . --exclude-dir=build | wc -l # 0
 grep -rl 'import heizige.kk.khromia' --include=*.kt . --exclude-dir=build | wc -l # 0
-grep -rn 'RoundedCornerShape' --include=*.kt app/src/main | wc -l                 # 只减不增（存量 82 文件）
+grep -rn 'RoundedCornerShape' --include=*.kt app/src/main | wc -l                 # 生产调用应为 0（注释不计）
 grep -rlP 'Text\("(?![^"]*\$)[^"]*[\x{4e00}-\x{9fff}]' --include=*.kt app/src/main | wc -l  # 硬编码中文只减不增（存量 34）
 ```
 

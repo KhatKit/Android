@@ -28,7 +28,7 @@ import androidx.compose.ui.input.pointer.PointerInputScope
 import androidx.compose.ui.input.pointer.changedToUpIgnoreConsumed
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalHapticFeedback
+import ui.feice.mochi.utils.rememberMochiHaptics
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
@@ -58,7 +58,7 @@ fun Modifier.dragHandler(
     shouldHandleLongTap: Boolean = true,
     itemIndex: (LazyGridItemInfo) -> Int?,
 ): Modifier = composed {
-    val haptics = LocalHapticFeedback.current
+    val haptics = rememberMochiHaptics()
     val currentItemIndex by rememberUpdatedState(itemIndex)
     val isRtl = !isVertical && LocalLayoutDirection.current == LayoutDirection.Rtl
     val autoScrollThreshold = with(LocalDensity.current) { 40.dp.toPx() }

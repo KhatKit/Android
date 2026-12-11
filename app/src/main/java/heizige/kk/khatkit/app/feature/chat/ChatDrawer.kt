@@ -1,5 +1,7 @@
 package heizige.kk.khatkit.app.feature.chat
 
+import ui.feice.mochi.effect.overscroll.MochiScrollDefaults
+import ui.feice.mochi.shape.MochiRoundedRectangle
 import ui.feice.mochi.navigation.MochiSidebarHeader
 import ui.feice.mochi.navigation.MochiSidebarHeaderButton
 import ui.feice.mochi.navigation.MochiSidebarItem
@@ -48,7 +50,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import heizige.kk.khatkit.app.core.ui.components.ui.AppDialog
 import heizige.kk.khatkit.app.core.ui.components.ui.kkScrollEdgeFade
 import heizige.kk.khatkit.uikit.mochi.KkEditDialog
@@ -367,6 +368,7 @@ fun ChatDrawerContent(
                 val cards = listCardStyle()
                 LazyColumn(
                     verticalArrangement = Arrangement.spacedBy(cards.gap),
+                    flingBehavior = MochiScrollDefaults.flingBehavior(),
                 ) {
                     itemsIndexed(settings.assistants) { index, assistant ->
                         val isCurrentAssistant = assistant.id == conversationToMove?.assistantId
@@ -499,6 +501,7 @@ private fun DrawerMessageSearchList(
         state = listState,
         contentPadding = contentPadding,
         verticalArrangement = Arrangement.spacedBy(2.dp),
+        flingBehavior = MochiScrollDefaults.flingBehavior(),
     ) {
         roleName?.let { name ->
             item("search-role") {
@@ -625,7 +628,7 @@ private fun DrawerMessageSearchList(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clip(RoundedCornerShape(10.dp))
+                                .clip(MochiRoundedRectangle(10.dp))
                                 .combinedClickable(onClick = { onOpenConversation(conversation) })
                                 .padding(horizontal = 14.dp, vertical = 10.dp),
                             verticalAlignment = Alignment.CenterVertically,
@@ -664,7 +667,7 @@ private fun DrawerSearchHitRow(
     val time = drawerSearchTimeLabel(hit.updateAt)
     KkSurface(
         onClick = onClick,
-        shape = RoundedCornerShape(10.dp),
+        shape = MochiRoundedRectangle(10.dp),
         color = Color.Transparent,
         modifier = Modifier.fillMaxWidth(),
     ) {

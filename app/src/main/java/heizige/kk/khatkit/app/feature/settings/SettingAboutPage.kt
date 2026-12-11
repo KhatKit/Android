@@ -1,5 +1,6 @@
 package heizige.kk.khatkit.app.feature.settings
 
+import ui.feice.mochi.effect.overscroll.MochiScrollDefaults
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
@@ -65,7 +66,6 @@ import ui.feice.mochi.basic.MochiDialog
 import ui.feice.mochi.basic.MochiDialogAction
 import ui.feice.mochi.basic.MochiDialogActionRole
 import ui.feice.mochi.list.MochiListDefaults
-import ui.feice.mochi.shape.MochiRoundedRectangle
 import ui.feice.mochi.theme.MochiDefaults
 import ui.feice.mochi.theme.MochiTheme
 import heizige.kk.khatkit.app.feature.settings.data.AboutUpdateState
@@ -160,6 +160,7 @@ fun SettingAboutPage() {
                     bottom = 8.dp + PageMetrics.BottomContentPadding,
                 ),
                 verticalArrangement = Arrangement.spacedBy(16.dp),
+                flingBehavior = MochiScrollDefaults.flingBehavior(),
             ) {
                 item("hero") {
                     AboutHero(
@@ -367,7 +368,7 @@ private fun AboutRowIcon(icon: androidx.compose.ui.graphics.vector.ImageVector) 
     Box(
         modifier = Modifier
             .size(28.dp)
-            .clip(MochiRoundedRectangle(8.dp))
+            .clip(MochiTheme.shapes.small)
             .background(cs.primary.copy(alpha = 0.12f)),
         contentAlignment = Alignment.Center,
     ) {

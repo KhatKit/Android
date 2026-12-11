@@ -1,5 +1,8 @@
 package heizige.kk.khatkit.app.feature.chat.components.ai
 
+import ui.feice.mochi.effect.mask.mochiScrollFadeMask
+import ui.feice.mochi.effect.overscroll.MochiScrollDefaults
+import ui.feice.mochi.shape.MochiRoundedRectangle
 import heizige.kk.khatkit.uikit.mochi.KkSurface
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
@@ -15,7 +18,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -62,12 +64,14 @@ internal fun MediaFileInputRow(
         }
     }
 
+    val horizontalState = rememberScrollState()
     Row(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 6.dp, vertical = 6.dp)
-            .horizontalScroll(rememberScrollState())
+            .mochiScrollFadeMask(horizontalState, vertical = false)
+            .horizontalScroll(horizontalState, flingBehavior = MochiScrollDefaults.flingBehavior())
     ) {
         state.messageContent.fastForEach { part ->
             when (part) {
@@ -82,7 +86,7 @@ internal fun MediaFileInputRow(
                         leading = {
                             KkSurface(
                                 modifier = Modifier.size(34.dp),
-                                shape = RoundedCornerShape(10.dp),
+                                shape = MochiRoundedRectangle(10.dp),
                                 color = MaterialTheme.colorScheme.surfaceContainerHigh,
                             ) {
                                 AsyncImage(
@@ -149,7 +153,7 @@ private fun AttachmentChip(
     onRemove: () -> Unit,
 ) {
     KkSurface(
-        shape = RoundedCornerShape(18.dp),
+        shape = MochiRoundedRectangle(18.dp),
         tonalElevation = 1.dp,
         shadowElevation = 0.dp,
         color = MaterialTheme.colorScheme.surface,
@@ -194,7 +198,7 @@ private fun AttachmentLeadingIcon(
 ) {
     KkSurface(
         modifier = Modifier.size(34.dp),
-        shape = RoundedCornerShape(10.dp),
+        shape = MochiRoundedRectangle(10.dp),
         color = MaterialTheme.colorScheme.surfaceContainerHigh,
     ) {
         Box(

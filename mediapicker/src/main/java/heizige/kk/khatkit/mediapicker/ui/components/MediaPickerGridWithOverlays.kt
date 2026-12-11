@@ -5,11 +5,10 @@
 
 package heizige.kk.khatkit.mediapicker.ui.components
 
+import ui.feice.mochi.theme.MochiTheme
 import ui.feice.mochi.icons.rememberMochiLucideIcon
-
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
-
 import androidx.activity.compose.PredictiveBackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
@@ -49,7 +48,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import heizige.kk.khatkit.mediapicker.R
 import heizige.kk.khatkit.mediapicker.domain.ALL_ALBUM_ID
 import heizige.kk.khatkit.mediapicker.domain.AlbumState
@@ -178,7 +176,7 @@ internal fun MediaPickerGridWithOverlays(
                     Spacer(Modifier.weight(1f))
                     Text(
                         text = stringResource(R.string.media_picker_nothing_found_by_search),
-                        fontSize = 18.sp,
+                        fontSize = MochiTheme.textStyles.body.fontSize,
                         textAlign = TextAlign.Center,
                         modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
                     )

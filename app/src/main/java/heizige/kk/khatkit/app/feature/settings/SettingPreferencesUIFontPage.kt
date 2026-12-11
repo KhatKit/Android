@@ -1,5 +1,6 @@
 package heizige.kk.khatkit.app.feature.settings
 
+import ui.feice.mochi.effect.overscroll.MochiScrollDefaults
 import androidx.compose.ui.platform.LocalResources
 import android.content.Context
 import android.graphics.Typeface
@@ -122,6 +123,7 @@ fun SettingPreferencesUIFontPage(vm: SettingViewModel = hiltViewModel()) {
                 bottom = 16.dp + PageMetrics.BottomContentPadding,
             ),
             verticalArrangement = Arrangement.spacedBy(MochiListDefaults.SectionSpacing),
+            flingBehavior = MochiScrollDefaults.flingBehavior(),
         ) {
             item(key = "titles") {
                 CardGroup(title = { Text(stringResource(R.string.setting_preferences_font_titles)) }) {

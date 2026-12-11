@@ -2,6 +2,9 @@
 
 package heizige.kk.khatkit.app.core.ui.components.table
 
+import ui.feice.mochi.shape.mochiBorder
+import ui.feice.mochi.effect.mask.mochiScrollFadeMask
+import ui.feice.mochi.effect.overscroll.MochiScrollDefaults
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -61,13 +64,17 @@ fun DataTable(
         modifier = modifier
             .clip(shape)
             .then(
-                if (outerBorder != null) Modifier.border(outerBorder, shape) else Modifier
+                if (outerBorder != null) {
+                    val color = (outerBorder.brush as? androidx.compose.ui.graphics.SolidColor)?.value
+                    if (color != null) Modifier.mochiBorder(outerBorder.width, color, shape)
+                    else Modifier.border(outerBorder, shape)
+                } else Modifier
             )
     ) {
         // 捕获滚动视口的可用宽度，用于在内容较窄时把列宽拉伸铺满
         val viewportMaxWidth = constraints.maxWidth
 
-        Box(modifier = Modifier.horizontalScroll(hScroll)) {
+        Box(modifier = Modifier.mochiScrollFadeMask(hScroll, vertical = false).horizontalScroll(hScroll, flingBehavior = MochiScrollDefaults.flingBehavior())) {
             SubcomposeLayout { constraints ->
             val columnCount = max(headers.size, rows.maxOfOrNull { it.size } ?: 0)
             val rowCount = rows.size

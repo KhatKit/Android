@@ -1,12 +1,15 @@
 package heizige.kk.khatkit.app.core.ui.components.ui
 
+import ui.feice.mochi.shape.mochiBorder
+import ui.feice.mochi.theme.MochiTheme
+import ui.feice.mochi.anim.MochiSprings
+import heizige.kk.khatkit.uikit.mochi.rememberKkReduceMotion
 import heizige.kk.khatkit.app.LocalPageRoute
 import android.os.Build
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -26,7 +29,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -87,10 +89,11 @@ fun GlassPopup(
     maxWidth: Dp = 400.dp,
     /** 卡面最高占可用高度的比例：留出上下余量，让「这是个浮层」一眼可见。 */
     maxHeightFraction: Float = 0.86f,
-    shape: Shape = RoundedCornerShape(28.dp),
+    shape: Shape = MochiTheme.shapes.extraLarge,
     content: @Composable ColumnScope.(dismiss: () -> Unit) -> Unit,
 ) {
     val scope = rememberCoroutineScope()
+    val reduceMotion = rememberKkReduceMotion()
     // 先以 visible=false 组合一帧，下一帧再翻成 true：首帧即目标态会让进场动画直接跳过。
     var visible by remember { mutableStateOf(false) }
     var closing by remember { mutableStateOf(false) }
@@ -101,7 +104,7 @@ fun GlassPopup(
             closing = true
             visible = false
             scope.launch {
-                delay(PopupExitMillis.toLong())
+                if (!reduceMotion) delay(PopupExitMillis.toLong())
                 onDismiss()
             }
         }
@@ -132,7 +135,7 @@ fun GlassPopup(
 
     val scrim by animateFloatAsState(
         targetValue = if (visible) 1f else 0f,
-        animationSpec = tween(durationMillis = if (visible) PopupEnterMillis else PopupExitMillis),
+        animationSpec = tween(durationMillis = if (reduceMotion) 0 else if (visible) PopupEnterMillis else PopupExitMillis),
         label = "glass_popup_scrim",
     )
     val dark = rememberIsDarkTheme()
@@ -166,9 +169,9 @@ fun GlassPopup(
         AnimatedVisibility(
             visible = visible,
             modifier = Modifier.align(Alignment.Center),
-            enter = fadeIn(tween(PopupEnterMillis)) +
-                scaleIn(initialScale = 0.92f, animationSpec = spring(dampingRatio = 0.82f, stiffness = 520f)),
-            exit = fadeOut(tween(PopupExitMillis)) +
+            enter = if (reduceMotion) androidx.compose.animation.EnterTransition.None else fadeIn(tween(PopupEnterMillis)) +
+                scaleIn(initialScale = 0.92f, animationSpec = MochiSprings.snappy(300)),
+            exit = if (reduceMotion) androidx.compose.animation.ExitTransition.None else fadeOut(tween(PopupExitMillis)) +
                 scaleOut(targetScale = 0.96f, animationSpec = tween(PopupExitMillis)),
         ) {
             Column(
@@ -189,7 +192,7 @@ fun GlassPopup(
                     .shadow(elevation = 28.dp, shape = shape, clip = false)
                     .clip(shape)
                     .background(glassColor)
-                    .border(width = 1.dp, color = hairline, shape = shape),
+                    .mochiBorder(width = 1.dp, color = hairline, shape = shape),
             ) {
                 content(dismiss)
             }
@@ -210,9 +213,10 @@ fun GlassPopup(
 @Composable
 fun Modifier.popupBackdropBlur(open: Boolean, radius: Dp = 20.dp): Modifier {
     if (Build.VERSION.SDK_INT < 31) return this
+    val reduceMotion = rememberKkReduceMotion()
     val animatedRadius by animateDpAsState(
         targetValue = if (open) radius else 0.dp,
-        animationSpec = tween(durationMillis = PopupEnterMillis),
+        animationSpec = tween(durationMillis = if (reduceMotion) 0 else PopupEnterMillis),
         label = "glass_popup_backdrop_blur",
     )
     if (animatedRadius <= 0.1.dp) return this

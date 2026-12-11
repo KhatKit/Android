@@ -1,5 +1,6 @@
 package heizige.kk.khatkit.app.feature.workspace
 
+import ui.feice.mochi.effect.overscroll.MochiScrollDefaults
 import ui.feice.mochi.navigation.MochiTabScaffoldDefaults
 import heizige.kk.khatkit.app.LocalPageRoute
 import ui.feice.mochi.basic.MochiDropdown
@@ -36,7 +37,6 @@ import heizige.kk.khatkit.app.core.ui.shell.MochiNavPages
 import heizige.kk.khatkit.app.core.ui.shell.MochiNavPageReselectHandler
 import heizige.kk.khatkit.app.core.ui.shell.rememberMochiNavPagesState
 import ui.feice.mochi.navigation.MochiScrollEdgeDefaults
-import androidx.compose.foundation.shape.RoundedCornerShape
 import heizige.kk.khatkit.app.core.ui.components.ui.AppDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -309,7 +309,7 @@ fun WorkspaceDetailPage(id: String) {
         AppDialog(
             onDismissRequest = vm::dismissExportResult,
             title = { Text(stringResource(R.string.workspace_export_result)) },
-            text = { Text(result, modifier = Modifier.verticalScroll(rememberScrollState())) },
+            text = { Text(result, modifier = Modifier.verticalScroll(rememberScrollState(), flingBehavior = MochiScrollDefaults.flingBehavior())) },
             confirmButton = {
                 MochiTextButton(onClick = vm::dismissExportResult, shapes = ButtonDefaults.shapes()) { Text(stringResource(R.string.common_confirm)) }
             },
@@ -409,6 +409,7 @@ private fun WorkspaceBasicPage(
             bottom = 16.dp + MochiTabScaffoldDefaults.contentBottomPadding(),
         ),
         verticalArrangement = Arrangement.spacedBy(12.dp),
+        flingBehavior = MochiScrollDefaults.flingBehavior(),
     ) {
         item(key = "workspace-info") {
             if (workspace == null) {
@@ -611,7 +612,7 @@ private fun InstallRootfsDialog(
                     modifier = Modifier.fillMaxWidth(),
                     label = { Text(stringResource(R.string.workspace_detail_download_url)) },
                     maxLines = 5,
-                    shape = RoundedCornerShape(16.dp)
+                    shape = MochiTheme.shapes.large
                 )
             }
         },
@@ -682,6 +683,7 @@ private fun WorkspaceFilesPage(
             bottom = 16.dp,
         ),
         verticalArrangement = Arrangement.spacedBy(12.dp),
+        flingBehavior = MochiScrollDefaults.flingBehavior(),
     ) {
         item {
             WorkspaceAreaSelector(

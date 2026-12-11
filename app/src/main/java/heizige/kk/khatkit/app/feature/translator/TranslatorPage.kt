@@ -1,8 +1,8 @@
 package heizige.kk.khatkit.app.feature.translator
 
+import ui.feice.mochi.effect.overscroll.MochiScrollDefaults
 import heizige.kk.khatkit.uikit.mochi.KkLoadingSkeleton
 import heizige.kk.khatkit.uikit.mochi.kkAnimateContentSize
-
 import androidx.compose.ui.platform.LocalResources
 import heizige.kk.khatkit.app.core.ui.components.ui.SelectTextField
 import heizige.kk.khatkit.uikit.mochi.Md3OutlinedTextField
@@ -20,7 +20,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.BottomAppBar
@@ -118,7 +117,7 @@ fun TranslatorPage(vm: TranslatorViewModel = hiltViewModel()) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .verticalScroll(rememberScrollState())
+                .verticalScroll(rememberScrollState(), flingBehavior = MochiScrollDefaults.flingBehavior())
                 .padding(paddingValues)
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
@@ -137,7 +136,7 @@ fun TranslatorPage(vm: TranslatorViewModel = hiltViewModel()) {
                     ),
                     maxLines = 10,
                     textStyle = MochiTheme.textStyles.headlineMedium,
-                    shape = RoundedCornerShape(16.dp)
+                    shape = MochiTheme.shapes.large
                 )
 
                 MochiButton(
@@ -260,7 +259,7 @@ private fun LanguageSelector(
             readOnly = true,
             optionToString = { getLanguageDisplayName(it) },
         )
-    
+
     }
 }
 

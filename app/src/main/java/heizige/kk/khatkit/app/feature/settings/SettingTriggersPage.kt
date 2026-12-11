@@ -1,8 +1,9 @@
 package heizige.kk.khatkit.app.feature.settings
 
+import ui.feice.mochi.effect.overscroll.MochiScrollDefaults
+import ui.feice.mochi.shape.MochiRoundedRectangle
 import androidx.compose.ui.platform.LocalResources
 import heizige.kk.khatkit.app.feature.automation.eventTypeLabel
-
 import heizige.kk.khatkit.app.R
 import heizige.kk.khatkit.app.core.ui.components.ui.KkRichFilterChip
 import heizige.kk.khatkit.uikit.mochi.MochiTextButton
@@ -28,7 +29,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.CardDefaults
-import androidx.compose.foundation.shape.RoundedCornerShape
 import heizige.kk.khatkit.app.core.ui.components.ui.KkFilterChip
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
@@ -237,6 +237,7 @@ fun SettingTriggersPage() {
                 bottom = 8.dp + PageMetrics.BottomContentPadding,
             ),
             verticalArrangement = Arrangement.spacedBy(16.dp),
+            flingBehavior = MochiScrollDefaults.flingBehavior(),
         ) {
             item("master") {
                 CardGroup(
@@ -554,7 +555,7 @@ private fun FlowOverviewCard(
 ) {
     KkCard(
         modifier = Modifier.padding(horizontal = 8.dp),
-        shape = RoundedCornerShape(24.dp),
+        shape = MochiRoundedRectangle(24.dp),
         colors = CardDefaults.cardColors(
             containerColor = MochiTheme.colorScheme.primaryContainer.copy(alpha = 0.42f),
         ),

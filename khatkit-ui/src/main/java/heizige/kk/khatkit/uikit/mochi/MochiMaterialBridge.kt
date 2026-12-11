@@ -1,5 +1,6 @@
 package heizige.kk.khatkit.uikit.mochi
 
+import ui.feice.mochi.shape.MochiRoundedRectangle
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MotionScheme
 import androidx.compose.material3.Shapes
@@ -217,7 +218,7 @@ private fun MochiShapes.toMaterial3(): Shapes = Shapes(
 private fun androidx.compose.ui.graphics.Shape.asCornerBased():
     androidx.compose.foundation.shape.CornerBasedShape =
     this as? androidx.compose.foundation.shape.CornerBasedShape
-        ?: androidx.compose.foundation.shape.RoundedCornerShape(0.dp)
+        ?: MochiRoundedRectangle(0.dp)
 
 private fun MochiTextStyles.toMaterial3(): Typography = Typography(
     displayLarge = displayLarge,

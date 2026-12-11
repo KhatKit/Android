@@ -39,6 +39,7 @@ dependencies {
     implementation(libs.kotlinx.coroutines.core)
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.material3)
+    implementation(libs.mochi.compose)
     api(libs.jsoup)
     implementation(libs.quickjs)
     testImplementation(libs.junit)

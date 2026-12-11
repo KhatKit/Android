@@ -1,5 +1,6 @@
 package heizige.kk.khatkit.app.feature.extensions.skills
 
+import ui.feice.mochi.effect.overscroll.MochiScrollDefaults
 import heizige.kk.khatkit.uikit.mochi.Md3OutlinedTextFieldWithSlots
 import heizige.kk.khatkit.uikit.mochi.MochiTextButton
 import heizige.kk.khatkit.uikit.mochi.MochiIconButton
@@ -20,7 +21,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import ui.feice.mochi.navigation.MochiScrollEdgeDefaults
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import heizige.kk.khatkit.app.core.ui.components.ui.AppDialog
@@ -110,7 +110,7 @@ fun SkillDetailPage(skillName: String) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .verticalScroll(scrollState)
+                .verticalScroll(scrollState, flingBehavior = MochiScrollDefaults.flingBehavior())
                 .padding(innerPadding + PaddingValues(8.dp)),
         ) {
             FileTree(
@@ -336,7 +336,7 @@ private fun EditFileDialog(
                 maxLines = 20,
                 textStyle = MochiTheme.textStyles.body.copy(fontFamily = FontFamily.Monospace),
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(16.dp)
+                shape = MochiTheme.shapes.large
             )
         },
         confirmButton = {
@@ -384,7 +384,7 @@ private fun AddFileDialog(
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
                     textStyle = MochiTheme.textStyles.body.copy(fontFamily = FontFamily.Monospace),
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(16.dp)
+                    shape = MochiTheme.shapes.large
                 )
                 Md3OutlinedTextFieldWithSlots(
                     value = content,
@@ -394,7 +394,7 @@ private fun AddFileDialog(
                     maxLines = 14,
                     textStyle = MochiTheme.textStyles.body.copy(fontFamily = FontFamily.Monospace),
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(16.dp)
+                    shape = MochiTheme.shapes.large
                 )
             }
         },

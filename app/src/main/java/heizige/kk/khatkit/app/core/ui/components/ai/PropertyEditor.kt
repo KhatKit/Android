@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Text as M3Text
@@ -262,7 +261,7 @@ fun CustomBodies(customBodies: List<CustomBody>, onUpdate: (List<CustomBody>) ->
                 darkMode = LocalDarkMode.current
             ),
             textStyle = LocalTextStyle.current.merge(fontFamily = JetbrainsMono),
-            shape = RoundedCornerShape(16.dp)
+            shape = MochiTheme.shapes.large
         )
     }
 }

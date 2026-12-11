@@ -350,14 +350,14 @@ private fun SplashIntroOverlay(state: SplashIntroState, reveal: Animatable<Float
             Text(
                 text = stringResource(R.string.app_name),
                 color = foreground,
-                fontSize = 30.sp,
+                fontSize = MochiTheme.textStyles.headlineLarge.fontSize,
                 fontFamily = GoogleSansFlex.Display.Emphasized.Small,
                 fontWeight = FontWeight.Medium,
             )
             Text(
                 text = stringResource(R.string.splash_tagline),
                 color = contentColor,
-                fontSize = 14.sp,
+                fontSize = MochiTheme.textStyles.bodyMedium.fontSize,
                 letterSpacing = 1.sp,
             )
         }
@@ -365,7 +365,7 @@ private fun SplashIntroOverlay(state: SplashIntroState, reveal: Animatable<Float
         Text(
             text = stringResource(R.string.splash_version, BuildConfig.VERSION_NAME),
             color = contentColor,
-            fontSize = 12.sp,
+            fontSize = MochiTheme.textStyles.bodySmall.fontSize,
             letterSpacing = 1.sp,
             modifier = Modifier
                 .align(Alignment.BottomCenter)

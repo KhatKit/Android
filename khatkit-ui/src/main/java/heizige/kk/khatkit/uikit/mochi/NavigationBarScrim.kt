@@ -11,7 +11,7 @@ import androidx.compose.foundation.layout.windowInsetsBottomHeight
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.compositionLocalWithComputedDefaultOf
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Brush
+import ui.feice.mochi.effect.mask.MochiSmoothGradient
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import ui.feice.mochi.theme.MochiGlass
@@ -22,7 +22,7 @@ import ui.feice.mochi.theme.LocalMochiMaterials
 fun NavigationBarScrim(background: Color, modifier: Modifier = Modifier) {
     Column(modifier.fillMaxWidth()) {
         Spacer(Modifier.fillMaxWidth().height(36.dp).background(
-            Brush.verticalGradient(listOf(background.copy(alpha = 0f), background)),
+            MochiSmoothGradient.vertical(background.copy(alpha = 0f), background, 0f, Float.POSITIVE_INFINITY),
         ))
         Spacer(Modifier.fillMaxWidth().windowInsetsBottomHeight(WindowInsets.navigationBars).background(background))
     }

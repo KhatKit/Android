@@ -4,13 +4,13 @@
 
 package heizige.kk.khatkit.mediapicker.ui.components
 
+import ui.feice.mochi.shape.MochiRoundedRectangle
 import ui.feice.mochi.basic.MochiActivityIndicator
 import androidx.compose.foundation.layout.Box
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -62,16 +62,16 @@ fun groupedShape(
     fun corner(rounded: Boolean): Dp = if (rounded) roundedCorner else defaultCorner
 
     return if (allRounded) {
-        RoundedCornerShape(roundedCorner)
+        MochiRoundedRectangle(roundedCorner)
     } else if (vertical) {
-        RoundedCornerShape(
+        MochiRoundedRectangle(
             topStart = corner(index == 0),
             topEnd = corner(index == 0),
             bottomStart = corner(index == size - 1),
             bottomEnd = corner(index == size - 1),
         )
     } else {
-        RoundedCornerShape(
+        MochiRoundedRectangle(
             topStart = corner(index == 0),
             bottomStart = corner(index == 0),
             topEnd = corner(index == size - 1),

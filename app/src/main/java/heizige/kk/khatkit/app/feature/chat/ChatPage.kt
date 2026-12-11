@@ -100,7 +100,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -583,7 +582,7 @@ internal fun ChatScaffold(
                 },
                 attachmentActions = attachmentPickerActions,
             )
-        
+
         }
         var inputBarHeightPx by remember { mutableIntStateOf(0) }
         val inputBarHeight = with(LocalDensity.current) { inputBarHeightPx.toDp() }
@@ -1070,6 +1069,8 @@ private fun TopBar(
                         onClick = { if (p >= 0.5f) onCollapseSearch() else sidebarState.open() },
                         colors = barColors,
                         modifier = if (bigScreen) Modifier.graphicsLayer { alpha = searchProgress.value } else Modifier,
+                        navId = "sidebar",
+                        contentKey = if (p >= 0.5f) "back" else "menu",
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             if (!bigScreen) {
@@ -1103,6 +1104,8 @@ private fun TopBar(
                 MochiBarIconButton(
                     onClick = if (searching) onCollapseSearch else onClickMenu,
                     colors = barColors,
+                    navId = "search",
+                    contentKey = if (searching) "close" else "search",
                 ) {
                     // 搜索 ↔ 取消：Mochi 模糊交叉淡化保持按钮位置不变，取消时同时收起并清空搜索。
                     MochiBlurCrossfade(

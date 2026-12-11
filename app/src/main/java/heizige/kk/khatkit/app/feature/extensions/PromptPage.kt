@@ -1,5 +1,6 @@
 package heizige.kk.khatkit.app.feature.extensions
 
+import ui.feice.mochi.effect.overscroll.MochiScrollDefaults
 import heizige.kk.khatkit.app.core.ui.components.ui.kkScrollEdgeFade
 import heizige.kk.khatkit.uikit.mochi.KkGroupedColumn
 import ui.feice.mochi.list.MochiListDefaults
@@ -32,7 +33,6 @@ import heizige.kk.khatkit.app.core.ui.shell.MochiNavPages
 import heizige.kk.khatkit.app.core.ui.shell.MochiNavPageReselectHandler
 import heizige.kk.khatkit.app.core.ui.shell.rememberMochiNavPagesState
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import ui.feice.mochi.basic.MochiDialog
@@ -228,7 +228,8 @@ private fun ModeInjectionTab(
                 bottom = MochiTabScaffoldDefaults.contentBottomPadding() + MochiFabDefaults.stackHeight(smallCount = 1),
             ),
             verticalArrangement = Arrangement.spacedBy(cards.gap),
-            state = lazyListState
+            state = lazyListState,
+            flingBehavior = MochiScrollDefaults.flingBehavior(),
         ) {
             if (modeInjections.isEmpty()) {
                 item {
@@ -420,7 +421,7 @@ private fun ModeInjectionFields(injection: PromptInjection.ModeInjection, onEdit
         Column(
             modifier = Modifier
                 .weight(1f)
-                .verticalScroll(rememberScrollState()),
+                .verticalScroll(rememberScrollState(), flingBehavior = MochiScrollDefaults.flingBehavior()),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             Md3OutlinedTextFieldWithSlots(
@@ -428,7 +429,7 @@ private fun ModeInjectionFields(injection: PromptInjection.ModeInjection, onEdit
                 onValueChange = { onEdit(injection.copy(name = it)) },
                 label = { Text(stringResource(R.string.prompt_page_name)) },
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(16.dp)
+                shape = MochiTheme.shapes.large
             )
 
             MochiSwitchFormRow(
@@ -445,7 +446,7 @@ private fun ModeInjectionFields(injection: PromptInjection.ModeInjection, onEdit
                 label = { Text(stringResource(R.string.prompt_page_priority_label)) },
                 modifier = Modifier.fillMaxWidth(),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                shape = RoundedCornerShape(16.dp)
+                shape = MochiTheme.shapes.large
             )
 
             Text(
@@ -466,7 +467,7 @@ private fun ModeInjectionFields(injection: PromptInjection.ModeInjection, onEdit
                     label = { Text(stringResource(R.string.prompt_page_inject_depth)) },
                     modifier = Modifier.fillMaxWidth(),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    shape = RoundedCornerShape(16.dp)
+                    shape = MochiTheme.shapes.large
                 )
             }
 
@@ -491,7 +492,7 @@ private fun ModeInjectionFields(injection: PromptInjection.ModeInjection, onEdit
                     .fillMaxWidth()
                     .height(200.dp),
                 minLines = 5,
-                shape = RoundedCornerShape(16.dp)
+                shape = MochiTheme.shapes.large
             )
         }
     }
@@ -606,7 +607,8 @@ private fun LorebookTab(
                 bottom = MochiTabScaffoldDefaults.contentBottomPadding() + MochiFabDefaults.stackHeight(smallCount = 1),
             ),
             verticalArrangement = Arrangement.spacedBy(cards.gap),
-            state = lazyListState
+            state = lazyListState,
+            flingBehavior = MochiScrollDefaults.flingBehavior(),
         ) {
             if (lorebooks.isEmpty()) {
                 item {
@@ -820,7 +822,7 @@ private fun LorebookFields(book: Lorebook, onEdit: (Lorebook) -> Unit) {
         Column(
             modifier = Modifier
                 .weight(1f)
-                .verticalScroll(rememberScrollState()),
+                .verticalScroll(rememberScrollState(), flingBehavior = MochiScrollDefaults.flingBehavior()),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             Md3OutlinedTextFieldWithSlots(
@@ -828,7 +830,7 @@ private fun LorebookFields(book: Lorebook, onEdit: (Lorebook) -> Unit) {
                 onValueChange = { onEdit(book.copy(name = it)) },
                 label = { Text(stringResource(R.string.prompt_page_name)) },
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(16.dp)
+                shape = MochiTheme.shapes.large
             )
 
             Md3OutlinedTextFieldWithSlots(
@@ -836,7 +838,7 @@ private fun LorebookFields(book: Lorebook, onEdit: (Lorebook) -> Unit) {
                 onValueChange = { onEdit(book.copy(description = it)) },
                 label = { Text(stringResource(R.string.prompt_page_description)) },
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(16.dp)
+                shape = MochiTheme.shapes.large
             )
 
             MochiSwitchFormRow(
@@ -952,7 +954,7 @@ private fun RegexInjectionFields(entry: PromptInjection.RegexInjection, onEdit: 
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .verticalScroll(rememberScrollState())
+            .verticalScroll(rememberScrollState(), flingBehavior = MochiScrollDefaults.flingBehavior())
             .imePadding(),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
@@ -961,7 +963,7 @@ private fun RegexInjectionFields(entry: PromptInjection.RegexInjection, onEdit: 
             onValueChange = { onEdit(entry.copy(name = it)) },
             label = { Text(stringResource(R.string.prompt_page_name)) },
             modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(16.dp)
+            shape = MochiTheme.shapes.large
         )
 
         MochiSwitchFormRow(
@@ -978,7 +980,7 @@ private fun RegexInjectionFields(entry: PromptInjection.RegexInjection, onEdit: 
             label = { Text(stringResource(R.string.prompt_page_priority_label)) },
             modifier = Modifier.fillMaxWidth(),
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-            shape = RoundedCornerShape(16.dp)
+            shape = MochiTheme.shapes.large
         )
 
         Text(
@@ -999,7 +1001,7 @@ private fun RegexInjectionFields(entry: PromptInjection.RegexInjection, onEdit: 
                 label = { Text(stringResource(R.string.prompt_page_inject_depth)) },
                 modifier = Modifier.fillMaxWidth(),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                shape = RoundedCornerShape(16.dp)
+                shape = MochiTheme.shapes.large
             )
         }
 
@@ -1039,7 +1041,7 @@ private fun RegexInjectionFields(entry: PromptInjection.RegexInjection, onEdit: 
                 label = { Text(stringResource(R.string.prompt_page_new_keyword)) },
                 modifier = Modifier.weight(1f),
                 singleLine = true,
-                shape = RoundedCornerShape(16.dp)
+                shape = MochiTheme.shapes.large
             )
             MochiIconButton(
                 onClick = {
@@ -1081,7 +1083,7 @@ private fun RegexInjectionFields(entry: PromptInjection.RegexInjection, onEdit: 
             label = { Text(stringResource(R.string.prompt_page_scan_depth)) },
             modifier = Modifier.fillMaxWidth(),
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-            shape = RoundedCornerShape(16.dp)
+            shape = MochiTheme.shapes.large
         )
 
         AnimatedVisibility(visible = entry.position.usesStandaloneMessage()) {
@@ -1105,7 +1107,7 @@ private fun RegexInjectionFields(entry: PromptInjection.RegexInjection, onEdit: 
                 .fillMaxWidth()
                 .height(150.dp),
             minLines = 4,
-            shape = RoundedCornerShape(16.dp)
+            shape = MochiTheme.shapes.large
         )
     }
 }

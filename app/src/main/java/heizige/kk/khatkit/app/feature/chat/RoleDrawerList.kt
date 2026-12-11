@@ -1,5 +1,6 @@
 package heizige.kk.khatkit.app.feature.chat
 
+import ui.feice.mochi.effect.overscroll.MochiScrollDefaults
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -110,6 +111,7 @@ internal fun RoleDrawerList(
         modifier = Modifier.fillMaxSize().testTag("drawer_role_list").kkScrollEdgeFade(listState),
         state = listState,
         contentPadding = contentPadding,
+        flingBehavior = MochiScrollDefaults.flingBehavior(),
     ) {
         item("header") { header() }
 
@@ -206,4 +208,3 @@ internal fun RoleDrawerList(
         }
     }
 }
-

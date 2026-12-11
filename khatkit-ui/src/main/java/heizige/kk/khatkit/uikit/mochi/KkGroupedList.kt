@@ -1,17 +1,9 @@
 package heizige.kk.khatkit.uikit.mochi
 
 import ui.feice.mochi.effect.content.mochiAnimateHeight
-
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.VisibilityThreshold
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.unit.IntSize
+import ui.feice.mochi.effect.content.MochiBlurVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -185,25 +177,14 @@ fun KkAnimatedRow(
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit,
 ) {
-    AnimatedVisibility(
+    MochiBlurVisibility(
         visible = visible,
         modifier = modifier,
-        enter = KkRowEnter,
-        exit = KkRowExit,
+        contentAlignment = Alignment.TopStart,
     ) {
         content()
     }
 }
-
-private val KkRowEnter = expandVertically(
-    animationSpec = spring(dampingRatio = 0.9f, stiffness = 400f, visibilityThreshold = IntSize.VisibilityThreshold),
-    expandFrom = Alignment.Top,
-) + fadeIn(spring(dampingRatio = 0.9f, stiffness = 400f))
-
-private val KkRowExit = shrinkVertically(
-    animationSpec = spring(dampingRatio = 0.9f, stiffness = 400f, visibilityThreshold = IntSize.VisibilityThreshold),
-    shrinkTowards = Alignment.Top,
-) + fadeOut(spring(dampingRatio = 0.9f, stiffness = 400f))
 
 @Composable
 internal fun rememberKkListDividerColor(): Color = MochiListDefaults.colors().divider

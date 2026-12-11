@@ -1,5 +1,6 @@
 package heizige.kk.khatkit.app.feature.tools
 
+import ui.feice.mochi.effect.overscroll.MochiScrollDefaults
 import heizige.kk.khatkit.app.R
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -81,7 +82,8 @@ internal fun ToolApiHealthPage() {
         },
     ) { pagePadding ->
         LazyColumn(Modifier.fillMaxSize(), contentPadding = pagePadding + PaddingValues(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+            flingBehavior = MochiScrollDefaults.flingBehavior(),) {
             item {
                 MochiChipGroup {
                     MochiChip(stringResource(R.string.tools_scope_all), !onlyIssues, { onlyIssues = false })

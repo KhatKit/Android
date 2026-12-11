@@ -1,11 +1,12 @@
 package heizige.kk.khatkit.app.core.ui.theme
 
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import ui.feice.mochi.shape.MochiRoundedRectangle
 
 /**
  * 全局列表卡片圆角与间距（照搬 KodeHead）。
@@ -25,29 +26,29 @@ data class ListCardStyle(
      */
     val independentItems: Boolean = false,
 ) {
-    fun groupItemShape(isFirst: Boolean, isLast: Boolean): RoundedCornerShape = when {
-        independentItems -> RoundedCornerShape(largeCorner)
+    fun groupItemShape(isFirst: Boolean, isLast: Boolean): Shape = when {
+        independentItems -> MochiRoundedRectangle(largeCorner)
         else -> when {
-        isFirst && isLast -> RoundedCornerShape(largeCorner)
-        isFirst -> RoundedCornerShape(
-            topStart = largeCorner,
-            topEnd = largeCorner,
-            bottomStart = smallCorner,
-            bottomEnd = smallCorner,
-        )
+            isFirst && isLast -> MochiRoundedRectangle(largeCorner)
+            isFirst -> MochiRoundedRectangle(
+                topStart = largeCorner,
+                topEnd = largeCorner,
+                bottomStart = smallCorner,
+                bottomEnd = smallCorner,
+            )
 
-        isLast -> RoundedCornerShape(
-            topStart = smallCorner,
-            topEnd = smallCorner,
-            bottomStart = largeCorner,
-            bottomEnd = largeCorner,
-        )
+            isLast -> MochiRoundedRectangle(
+                topStart = smallCorner,
+                topEnd = smallCorner,
+                bottomStart = largeCorner,
+                bottomEnd = largeCorner,
+            )
 
-        else -> RoundedCornerShape(smallCorner)
+            else -> MochiRoundedRectangle(smallCorner)
         }
     }
 
-    fun indexedShape(index: Int, count: Int): RoundedCornerShape =
+    fun indexedShape(index: Int, count: Int): Shape =
         groupItemShape(isFirst = index == 0, isLast = index == count - 1)
 }
 

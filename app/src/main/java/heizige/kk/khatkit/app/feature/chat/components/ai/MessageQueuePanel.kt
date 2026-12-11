@@ -1,10 +1,11 @@
 package heizige.kk.khatkit.app.feature.chat.components.ai
 
+import ui.feice.mochi.theme.MochiTheme
+import ui.feice.mochi.effect.overscroll.MochiScrollDefaults
 import heizige.kk.khatkit.uikit.mochi.Md3TextFieldWithState
 import heizige.kk.khatkit.uikit.mochi.MochiTextButton
 import heizige.kk.khatkit.uikit.mochi.MochiIconButton
 import heizige.kk.khatkit.uikit.mochi.KkSurface
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -86,7 +87,7 @@ internal fun MessageQueuePanel(
                         MochiTextButton(onClick = onResume, shapes = ButtonDefaults.shapes()) { Text(stringResource(R.string.chat_page_queue_resume)) }
                     }
                 }
-                LazyColumn(modifier = Modifier.heightIn(max = 180.dp)) {
+                LazyColumn(modifier = Modifier.heightIn(max = 180.dp), flingBehavior = MochiScrollDefaults.flingBehavior()) {
                     itemsIndexed(
                         state.messages,
                         key = { _, message -> message.id }) { index, message ->
@@ -192,7 +193,7 @@ internal fun MessageQueuePanel(
                         minHeightInLines = 3,
                         maxHeightInLines = 8
                     ),
-                    shape = RoundedCornerShape(16.dp)
+                    shape = MochiTheme.shapes.large
                 )
             }
         }

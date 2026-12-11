@@ -122,7 +122,6 @@ import heizige.kk.khatkit.hub.CardIndexEntry
 import heizige.kk.khatkit.hub.HubCardMarketInfo
 import heizige.kk.khatkit.hub.HubResourceEntry
 import heizige.kk.khatkit.uikit.KhatKitSecretsDialog
-
 import kotlinx.coroutines.launch
 import heizige.kk.khatkit.app.core.ui.shell.LocalKkBarBackdrop
 import heizige.kk.khatkit.app.core.ui.shell.MochiPageScaffold
@@ -1082,6 +1081,8 @@ fun ExploreMarketPage() {
                             MochiBarIconButton(
                                 onClick = { navController.navigate(Screen.ExploreLocal) },
                                 colors = kkBarButtonColors(),
+                                navId = "local-content",
+                                contentKey = "folder",
                             ) {
                                 Icon(
                                     imageVector = folderManaged,
@@ -1393,6 +1394,7 @@ private fun cardsList(
             state = listState,
             modifier = modifier,
             contentPadding = contentPadding + PaddingValues(horizontal = 16.dp),
+            flingBehavior = MochiScrollDefaults.flingBehavior(),
         ) {
             item(key = "card_filters") {
                 // 轨道外扩回屏幕边（bleed）：chip 能滑到屏幕边缘，不被列表的左右 16dp 夹断。
@@ -2108,7 +2110,7 @@ private fun FeaturedCard(
     val identityIndex = abs(entry.name.hashCode()) % roleAvatarPalette.size
     val identity = roleAvatarColor(entry.name)
     val poster = posterBase(identity, MochiTheme.colorScheme)
-    val posterFill = posterGradient(poster)
+    val posterFill = posterBrush(poster)
     val badgeShape = extensionShapes[identityIndex].toShape()
     // 右上角那一块用同一张表里错开半个周期的形，避免和徽标撞成同一个轮廓。
     val blobShape = extensionShapes[(identityIndex + extensionShapes.size / 2) % extensionShapes.size]
@@ -2275,24 +2277,8 @@ internal fun posterBase(identity: Color, colors: ui.feice.mochi.theme.MochiColor
     return Color(android.graphics.Color.HSVToColor(hsv))
 }
 
-/** 海报渐变：左上亮一档、右下暗一档，纯平色块看着像没画完。 */
-internal fun posterGradient(base: Color): Brush = Brush.linearGradient(
-    colors = listOf(
-        Color(
-            red = (base.red * 1.38f).coerceIn(0f, 1f),
-            green = (base.green * 1.38f).coerceIn(0f, 1f),
-            blue = (base.blue * 1.38f).coerceIn(0f, 1f),
-        ),
-        base,
-        Color(
-            red = (base.red * 0.72f).coerceIn(0f, 1f),
-            green = (base.green * 0.72f).coerceIn(0f, 1f),
-            blue = (base.blue * 0.72f).coerceIn(0f, 1f),
-        ),
-    ),
-    start = Offset.Zero,
-    end = Offset(1200f, 1000f),
-)
+/** Poster identity is carried by its solid color, without decorative gradients. */
+internal fun posterBrush(base: Color): Brush = androidx.compose.ui.graphics.SolidColor(base)
 
 /**
  * 「安装」药丸的 Miuix 配色。MD3 分支吃 [ButtonDefaults.buttonColors]，
@@ -2837,6 +2823,7 @@ fun ExploreLocalPage() {
             contentPadding = innerPadding +
                 PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 32.dp),
             verticalArrangement = Arrangement.spacedBy(MochiListDefaults.SectionSpacing),
+            flingBehavior = MochiScrollDefaults.flingBehavior(),
         ) {
             if (loading && installed.isEmpty() && skills.isEmpty() && dependencyViews.isEmpty()) {
                 item(key = "loading") { SectionSkeleton(rows = 3) }

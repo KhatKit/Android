@@ -1,5 +1,7 @@
 package heizige.kk.khatkit.app.core.ui.components.richtext
 
+import ui.feice.mochi.effect.mask.mochiScrollFadeMask
+import ui.feice.mochi.effect.overscroll.MochiScrollDefaults
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
@@ -36,6 +38,7 @@ fun MathBlock(
     fontSize: TextUnit = TextUnit.Unspecified
 ) {
     val proceededLatex = latex
+    val horizontalState = rememberScrollState()
     Box(
         modifier = modifier.padding(8.dp)
     ) {
@@ -45,8 +48,10 @@ fun MathBlock(
             fontSize = fontSize.takeOrElse { LocalTextStyle.current.fontSize },
             modifier = Modifier
                 .align(Alignment.Center)
+                .mochiScrollFadeMask(horizontalState, vertical = false)
                 .horizontalScroll(
-                    rememberScrollState()
+                    horizontalState,
+                    flingBehavior = MochiScrollDefaults.flingBehavior(),
                 ),
         )
     }

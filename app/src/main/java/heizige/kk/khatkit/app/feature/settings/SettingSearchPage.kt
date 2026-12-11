@@ -54,8 +54,7 @@ import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalHapticFeedback
+import heizige.kk.khatkit.uikit.mochi.rememberKkHaptics
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.style.TextAlign
@@ -101,7 +100,7 @@ import ui.feice.mochi.effect.overscroll.MochiScrollDefaults
 
 @Composable
 fun SettingSearchPage(vm: SettingViewModel = hiltViewModel()) {
-    
+
     val settings by vm.settings.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val configuration = LocalConfiguration.current
@@ -273,7 +272,7 @@ private fun SearchServiceList(
     contentPadding: PaddingValues = PaddingValues(horizontal = 16.dp, vertical = 16.dp),
 ) {
     val cards = listCardStyle()
-    val haptic = LocalHapticFeedback.current
+    val haptic = rememberKkHaptics()
 
     LazyColumn(
         // 搜索栏 / 筛选条是固定的，交界渐隐加在它下面的列表上（这一页骨架级的关了）
@@ -308,10 +307,10 @@ private fun SearchServiceList(
                                 if (dragEnabled) {
                                     Modifier.longPressDraggableHandle(
                                         onDragStarted = {
-                                            haptic.performHapticFeedback(HapticFeedbackType.GestureThresholdActivate)
+                                            haptic.dragStarted()
                                         },
                                         onDragStopped = {
-                                            haptic.performHapticFeedback(HapticFeedbackType.GestureEnd)
+                                            haptic.dragStopped()
                                         }
                                     )
                                 } else {

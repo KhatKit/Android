@@ -1,5 +1,6 @@
 package heizige.kk.khatkit.app.feature.extensions
 
+import ui.feice.mochi.effect.overscroll.MochiScrollDefaults
 import androidx.compose.ui.platform.LocalResources
 import heizige.kk.khatkit.app.R
 import androidx.compose.ui.res.stringResource
@@ -89,6 +90,7 @@ fun SshPluginPage(
             modifier = Modifier.fillMaxSize(),
             contentPadding = innerPadding + PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
+            flingBehavior = MochiScrollDefaults.flingBehavior(),
         ) {
             if (engineReady && !engineAvailable) {
                 item {

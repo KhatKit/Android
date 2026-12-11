@@ -1,5 +1,8 @@
 package heizige.kk.khatkit.app.core.ui.components.ai
 
+import androidx.compose.foundation.lazy.rememberLazyListState
+import ui.feice.mochi.effect.mask.mochiScrollFadeMask
+import ui.feice.mochi.shape.MochiCapsule
 import heizige.kk.khatkit.uikit.mochi.KkGroupedColumn
 import ui.feice.mochi.list.MochiListDefaults
 import heizige.kk.khatkit.uikit.mochi.MochiIconButton
@@ -25,7 +28,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
@@ -74,7 +76,7 @@ fun AssistantPicker(
         onClick = {
             showPicker = true
         },
-        shape = RoundedCornerShape(50),
+        shape = MochiCapsule,
         color = Color.Transparent,
         modifier = modifier
             .fillMaxWidth()
@@ -184,9 +186,13 @@ fun AssistantPickerSheet(
         ) {
             // 标签过滤器
             if (settings.assistantTags.isNotEmpty()) {
+                val horizontalListState = rememberLazyListState()
                 LazyRow(
+                    modifier = Modifier.mochiScrollFadeMask(horizontalListState, vertical = false),
+                    state = horizontalListState,
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    contentPadding = PaddingValues(bottom = 8.dp)
+                    contentPadding = PaddingValues(bottom = 8.dp),
+                    flingBehavior = MochiScrollDefaults.flingBehavior(),
                 ) {
                     items(settings.assistantTags, key = { tag -> tag.id }) { tag ->
                         KkFilterChip(
@@ -199,7 +205,7 @@ fun AssistantPickerSheet(
                             },
                             label = tag.name,
                             selected = tag.id in selectedTagIds,
-                            shape = RoundedCornerShape(50),
+                            shape = MochiCapsule,
                         )
                     }
                 }

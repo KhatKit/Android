@@ -671,7 +671,7 @@ private fun MessagePartsBlock(
                         modifier = Modifier
                             .drawWithContent {
                                 drawContent()
-                                drawRoundRect(
+                                drawRect(
                                     color = contentColor.copy(alpha = 0.2f),
                                     size = Size(width = 10f, height = size.height),
                                 )

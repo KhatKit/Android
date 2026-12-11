@@ -1,8 +1,9 @@
 package heizige.kk.khatkit.search
 
+import ui.feice.mochi.basic.MochiButtonStyle
+import ui.feice.mochi.basic.MochiButton
 import android.util.Log
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
@@ -32,7 +33,7 @@ object GrokSearchRepository : SearchRepository<SearchOptions.GrokOptions> {
     @Composable
     override fun Description() {
         val uriHandler = LocalUriHandler.current
-        TextButton(
+        MochiButton(style = MochiButtonStyle.Text,
             onClick = {
                 uriHandler.openUri("https://console.x.ai/")
             }
