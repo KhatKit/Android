@@ -1,408 +1,173 @@
 package heizige.kk.khatkit.app.core.ui.components.ai.mcp
 
-import ui.feice.mochi.theme.MochiTheme
 import ui.feice.mochi.effect.overscroll.MochiScrollDefaults
 import heizige.kk.khatkit.uikit.mochi.Md3OutlinedTextFieldWithSlots
-import heizige.kk.khatkit.uikit.mochi.MochiButton
 import heizige.kk.khatkit.uikit.mochi.MochiIconButton
-import androidx.compose.animation.animateContentSize
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.calculateEndPadding
-import androidx.compose.foundation.layout.calculateStartPadding
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.pager.HorizontalPager
-import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
-import heizige.kk.khatkit.app.core.ui.components.ui.AppDialog
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
-import heizige.kk.khatkit.app.core.ui.components.ui.MochiPageLargeTopBar
-import androidx.compose.material3.IconButtonDefaults
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBarDefaults
-import androidx.compose.material3.pulltorefresh.PullToRefreshBox
-import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
-import androidx.compose.ui.unit.dp
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import kotlinx.coroutines.launch
-import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.contentOrNull
-import kotlinx.serialization.json.jsonObject
-import kotlinx.serialization.json.jsonPrimitive
-import heizige.kk.khatkit.ai.core.InputSchema
 import heizige.kk.khatkit.app.R
-import heizige.kk.khatkit.app.core.data.ai.mcp.McpCommonOptions
-import heizige.kk.khatkit.app.core.data.ai.mcp.McpManager
 import heizige.kk.khatkit.app.core.data.ai.mcp.McpServerConfig
-import heizige.kk.khatkit.app.core.data.ai.mcp.McpStatus
-import heizige.kk.khatkit.app.core.data.ai.mcp.McpTool
-import heizige.kk.khatkit.app.core.ui.components.nav.BackButton
-import heizige.kk.khatkit.app.core.ui.components.ui.PrimaryBottomSheet // 项目内转发，按风格分流：Miuix 走 MochiPrimaryBottomSheet
-import heizige.kk.khatkit.app.core.ui.components.ui.Tag
-import heizige.kk.khatkit.app.core.ui.components.ui.TagType
-import heizige.kk.khatkit.app.core.ui.hooks.EditState
-import heizige.kk.khatkit.app.core.ui.hooks.useEditState
-import heizige.kk.khatkit.app.core.ui.theme.CustomColors
-import heizige.kk.khatkit.app.core.ui.theme.extendColors
-import heizige.kk.khatkit.app.core.util.writeClipboardText
-import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
-import heizige.kk.khatkit.app.core.di.rememberAppEntryPoint
 import heizige.kk.khatkit.app.core.ui.icons.utility.add
-import heizige.kk.khatkit.app.core.ui.icons.navigation.close
-import heizige.kk.khatkit.app.core.ui.icons.chat.commentsDisabled
-import heizige.kk.khatkit.app.core.ui.icons.utility.delete
-import heizige.kk.khatkit.app.core.ui.icons.utility.dns
-import heizige.kk.khatkit.app.core.ui.icons.files.download
-import heizige.kk.khatkit.app.core.ui.icons.utility.error
-import heizige.kk.khatkit.app.core.ui.icons.utility.extension
-import heizige.kk.khatkit.app.core.ui.icons.navigation.keyboardArrowDown
-import heizige.kk.khatkit.app.core.ui.icons.navigation.keyboardArrowUp
-import heizige.kk.khatkit.app.core.ui.icons.settings.settings
-import heizige.kk.khatkit.app.core.ui.icons.files.uploadFile
 import heizige.kk.khatkit.app.core.ui.icons.utility.visibility
 import heizige.kk.khatkit.app.core.ui.icons.utility.visibilityOff
-import heizige.kk.khatkit.uikit.mochi.SegmentedItem
-import heizige.kk.khatkit.uikit.mochi.KkSingleChoiceSegmentedRow
-import heizige.kk.khatkit.app.core.ui.components.ui.mochi.MochiFormRow
-import heizige.kk.khatkit.app.core.ui.components.ui.mochi.MochiFormDivider
-import heizige.kk.khatkit.app.core.ui.components.ui.mochi.Md3SwitchFormRow
-import heizige.kk.khatkit.uikit.mochi.KkMultiChoiceSegmentedRow
+import androidx.compose.foundation.layout.padding
+import kotlinx.collections.immutable.toImmutableList
+import ui.feice.mochi.basic.MochiListTextFieldRow
+import ui.feice.mochi.basic.MochiSegmentedControl
+import ui.feice.mochi.basic.MochiSwitch
+import ui.feice.mochi.basic.Text
+import ui.feice.mochi.list.MochiListDefaults
+import ui.feice.mochi.list.MochiListRow
+import ui.feice.mochi.list.MochiListSection
 
 @Composable
-internal fun McpCommonOptionsConfigure(
-    config: McpServerConfig,
-    update: (McpServerConfig) -> Unit
-) {
+internal fun McpCommonOptionsConfigure(config: McpServerConfig, update: (McpServerConfig) -> Unit) {
+    val nameInvalid = !isValidMcpName(config.commonOptions.name)
+    val transportTypes = listOf(stringResource(R.string.setting_mcp_http), stringResource(R.string.setting_mcp_sse)).toImmutableList()
+    val currentTypeIndex = if (config is McpServerConfig.StreamableHTTPServer) 0 else 1
+    val url =
+        when (config) {
+            is McpServerConfig.SseTransportServer -> config.url
+            is McpServerConfig.StreamableHTTPServer -> config.url
+        }
     Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState(), flingBehavior = MochiScrollDefaults.flingBehavior()),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState(), flingBehavior = MochiScrollDefaults.flingBehavior()),
+        verticalArrangement = Arrangement.spacedBy(MochiListDefaults.SectionSpacing),
     ) {
-        // 启用/禁用开关。标题只由行自己画一次 —— 之前这里套 MochiFormRow 又在 content
-        // 里写了个 Text(启用)，屏幕上「启用」出现两遍；开关也是 MD3 的 OptionSwitch。
-        Md3SwitchFormRow(
-            checked = config.commonOptions.enable,
-            onCheckedChange = { enabled ->
-                update(
-                    when (config) {
-                        is McpServerConfig.SseTransportServer -> config.copy(
-                            commonOptions = config.commonOptions.copy(enable = enabled)
-                        )
-
-                        is McpServerConfig.StreamableHTTPServer -> config.copy(
-                            commonOptions = config.commonOptions.copy(enable = enabled)
-                        )
-                    }
-                )
-            },
-            label = {
-                Text(stringResource(R.string.setting_mcp_page_enable))
-            },
-        )
-
-        MochiFormDivider()
-
-        // 名称输入框
-        MochiFormRow(
-            label = {
-                Text(stringResource(R.string.setting_mcp_page_name))
-            }
-        ) {
-            val nameInvalid = !isValidMcpName(config.commonOptions.name)
-            Md3OutlinedTextFieldWithSlots(
+        MochiListSection(footer = if (nameInvalid) stringResource(R.string.setting_mcp_page_name_invalid) else null) {
+            MochiListRow(
+                title = stringResource(R.string.setting_mcp_page_enable),
+                trailing = {
+                    MochiSwitch(
+                        checked = config.commonOptions.enable,
+                        onCheckedChange = { update(config.clone(commonOptions = config.commonOptions.copy(enable = it))) },
+                    )
+                },
+            )
+            MochiListTextFieldRow(
                 value = config.commonOptions.name,
-                onValueChange = { name ->
-                    update(
-                        when (config) {
-                            is McpServerConfig.SseTransportServer -> config.copy(
-                                commonOptions = config.commonOptions.copy(name = name)
-                            )
-
-                            is McpServerConfig.StreamableHTTPServer -> config.copy(
-                                commonOptions = config.commonOptions.copy(name = name)
+                onValueChange = { update(config.clone(commonOptions = config.commonOptions.copy(name = it))) },
+                label = stringResource(R.string.setting_mcp_page_name),
+                placeholder = stringResource(R.string.setting_mcp_page_name_placeholder),
+            )
+        }
+        MochiListSection(header = stringResource(R.string.setting_mcp_page_transport_type)) {
+            Column(Modifier.padding(MochiListDefaults.RowPadding)) {
+                MochiSegmentedControl(
+                    selectedIndex = currentTypeIndex,
+                    items = transportTypes,
+                    onSelect = { index ->
+                        if (index != currentTypeIndex) {
+                            update(
+                                if (index == 0)
+                                    McpServerConfig.StreamableHTTPServer(id = config.id, commonOptions = config.commonOptions, url = url)
+                                else McpServerConfig.SseTransportServer(id = config.id, commonOptions = config.commonOptions, url = url)
                             )
                         }
-                    )
-                },
-                label = { Text(stringResource(R.string.setting_mcp_page_name)) },
-                modifier = Modifier.fillMaxWidth(),
-                placeholder = { Text(stringResource(R.string.setting_mcp_page_name_placeholder)) },
-                isError = nameInvalid,
-                supportingText = {
-                    if (nameInvalid) Text(stringResource(R.string.setting_mcp_page_name_invalid))
-                },
-                shape = MochiTheme.shapes.large
-            )
-        }
-
-        MochiFormDivider()
-
-        // 传输类型选择
-        MochiFormRow(
-            label = {
-                Text(stringResource(R.string.setting_mcp_page_transport_type))
-            }
-        ) {
-            val transportTypes = listOf(
-                stringResource(R.string.setting_mcp_http),
-                stringResource(R.string.setting_mcp_sse)
-            )
-            val currentTypeIndex = when (config) {
-                is McpServerConfig.StreamableHTTPServer -> 0
-                is McpServerConfig.SseTransportServer -> 1
-            }
-
-            KkSingleChoiceSegmentedRow(
-                items = transportTypes.mapIndexed { index, type ->
-                    SegmentedItem(
-                        label = type,
-                        selected = index == currentTypeIndex,
-                        onClick = {
-                            if (index != currentTypeIndex) {
-                                val newConfig = when (index) {
-                                    0 -> McpServerConfig.StreamableHTTPServer(
-                                        id = config.id,
-                                        commonOptions = config.commonOptions,
-                                        url = when (config) {
-                                            is McpServerConfig.SseTransportServer -> config.url
-                                            is McpServerConfig.StreamableHTTPServer -> config.url
-                                        }
-                                    )
-
-                                    1 -> McpServerConfig.SseTransportServer(
-                                        id = config.id,
-                                        commonOptions = config.commonOptions,
-                                        url = when (config) {
-                                            is McpServerConfig.SseTransportServer -> config.url
-                                            is McpServerConfig.StreamableHTTPServer -> config.url
-                                        }
-                                    )
-
-                                    else -> config
-                                }
-                                update(newConfig)
-                            }
-                        },
-                    )
-                },
-            )
-        }
-
-        MochiFormDivider()
-
-        // 服务器地址配置
-        MochiFormRow(
-            label = {
-                Text(stringResource(R.string.setting_mcp_page_server_url))
-            },
-            description = {
-                Text(
-                    when (config) {
-                        is McpServerConfig.SseTransportServer -> stringResource(R.string.setting_mcp_page_sse_url_desc)
-                        is McpServerConfig.StreamableHTTPServer -> stringResource(R.string.setting_mcp_page_streamable_http_url_desc)
-                    }
+                    },
                 )
             }
+        }
+        MochiListSection(
+            header = stringResource(R.string.setting_mcp_page_server_url),
+            footer =
+                stringResource(
+                    if (config is McpServerConfig.SseTransportServer) R.string.setting_mcp_page_sse_url_desc
+                    else R.string.setting_mcp_page_streamable_http_url_desc
+                ),
         ) {
-            Md3OutlinedTextFieldWithSlots(
-                value = when (config) {
-                    is McpServerConfig.SseTransportServer -> config.url
-                    is McpServerConfig.StreamableHTTPServer -> config.url
-                },
-                onValueChange = { url ->
+            MochiListTextFieldRow(
+                value = url,
+                onValueChange = {
                     update(
                         when (config) {
-                            is McpServerConfig.SseTransportServer -> config.copy(url = url)
-                            is McpServerConfig.StreamableHTTPServer -> config.copy(url = url)
+                            is McpServerConfig.SseTransportServer -> config.copy(url = it)
+                            is McpServerConfig.StreamableHTTPServer -> config.copy(url = it)
                         }
                     )
                 },
-                label = { Text(stringResource(R.string.setting_mcp_page_url_label)) },
-                modifier = Modifier.fillMaxWidth(),
-                placeholder = {
-                    Text(
-                        when (config) {
-                            is McpServerConfig.SseTransportServer -> stringResource(R.string.setting_mcp_page_sse_url_placeholder)
-                            is McpServerConfig.StreamableHTTPServer -> stringResource(R.string.setting_mcp_page_streamable_http_url_placeholder)
-                        }
-                    )
-                },
-                shape = MochiTheme.shapes.large
+                label = stringResource(R.string.setting_mcp_page_url_label),
+                placeholder =
+                    stringResource(
+                        if (config is McpServerConfig.SseTransportServer) R.string.setting_mcp_page_sse_url_placeholder
+                        else R.string.setting_mcp_page_streamable_http_url_placeholder
+                    ),
             )
         }
-
-        MochiFormDivider()
-
-        // 请求头配置
-        MochiFormRow(
-            label = {
-                Text(stringResource(R.string.setting_mcp_page_custom_headers))
-            },
-            description = {
-                Text(stringResource(R.string.setting_mcp_page_custom_headers_desc))
-            }
+        MochiListSection(
+            header = stringResource(R.string.setting_mcp_page_custom_headers),
+            footer = stringResource(R.string.setting_mcp_page_custom_headers_desc),
         ) {
-            Column(
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                config.commonOptions.headers.forEachIndexed { index, header ->
-                    var headerName by remember(header.first) { mutableStateOf(header.first) }
-                    var headerValue by remember(header.second) { mutableStateOf(header.second) }
-                    var headerValueVisible by rememberSaveable { mutableStateOf(false) }
-
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Md3OutlinedTextFieldWithSlots(
-                                value = headerName,
-                                onValueChange = {
-                                    headerName = it
-                                    val updatedHeaders =
-                                        config.commonOptions.headers.toMutableList()
-                                    updatedHeaders[index] =
-                                        it.trim() to updatedHeaders[index].second
-                                    update(
-                                        when (config) {
-                                            is McpServerConfig.SseTransportServer -> config.copy(
-                                                commonOptions = config.commonOptions.copy(headers = updatedHeaders)
-                                            )
-
-                                            is McpServerConfig.StreamableHTTPServer -> config.copy(
-                                                commonOptions = config.commonOptions.copy(headers = updatedHeaders)
-                                            )
-                                        }
-                                    )
-                                },
-                                label = { Text(stringResource(R.string.setting_mcp_page_header_name)) },
-                                modifier = Modifier.fillMaxWidth(),
-                                placeholder = { Text(stringResource(R.string.setting_mcp_page_header_name_placeholder)) },
-                                shape = MochiTheme.shapes.large
-                            )
-                            Spacer(Modifier.height(8.dp))
-                            Md3OutlinedTextFieldWithSlots(
-                                value = headerValue,
-                                onValueChange = {
-                                    headerValue = it
-                                    val updatedHeaders =
-                                        config.commonOptions.headers.toMutableList()
-                                    updatedHeaders[index] = updatedHeaders[index].first to it.trim()
-                                    update(
-                                        when (config) {
-                                            is McpServerConfig.SseTransportServer -> config.copy(
-                                                commonOptions = config.commonOptions.copy(headers = updatedHeaders)
-                                            )
-
-                                            is McpServerConfig.StreamableHTTPServer -> config.copy(
-                                                commonOptions = config.commonOptions.copy(headers = updatedHeaders)
-                                            )
-                                        }
-                                    )
-                                },
-                                label = { Text(stringResource(R.string.setting_mcp_page_header_value)) },
-                                modifier = Modifier.fillMaxWidth(),
-                                visualTransformation = if (headerValueVisible) VisualTransformation.None else PasswordVisualTransformation(),
-                                trailingIcon = {
-                                    MochiIconButton(onClick = { headerValueVisible = !headerValueVisible }, shapes = IconButtonDefaults.shapes()) {
-                                        Icon(
-                                            if (headerValueVisible) visibilityOff else visibility,
-                                            contentDescription = null
-                                        )
-                                    }
-                                },
-                                placeholder = { Text(stringResource(R.string.setting_mcp_page_header_value_placeholder)) },
-                                shape = MochiTheme.shapes.large
-                            )
-                        }
-                        MochiIconButton(onClick = {
-                            val updatedHeaders = config.commonOptions.headers.toMutableList()
-                            updatedHeaders.removeAt(index)
-                            update(
-                                when (config) {
-                                    is McpServerConfig.SseTransportServer -> config.copy(
-                                        commonOptions = config.commonOptions.copy(headers = updatedHeaders)
-                                    )
-
-                                    is McpServerConfig.StreamableHTTPServer -> config.copy(
-                                        commonOptions = config.commonOptions.copy(headers = updatedHeaders)
-                                    )
-                                }
-                            )
+            MochiListRow(
+                title = stringResource(R.string.setting_mcp_page_add_header),
+                leading = { Icon(add, contentDescription = null) },
+                onClick = {
+                    update(config.clone(commonOptions = config.commonOptions.copy(headers = config.commonOptions.headers + ("" to ""))))
+                },
+            )
+        }
+        config.commonOptions.headers.forEachIndexed { index, header ->
+            var headerName by remember(header.first) { mutableStateOf(header.first) }
+            var headerValue by remember(header.second) { mutableStateOf(header.second) }
+            var headerValueVisible by rememberSaveable { mutableStateOf(false) }
+            MochiListSection {
+                MochiListTextFieldRow(
+                    value = headerName,
+                    onValueChange = {
+                        headerName = it
+                        val headers = config.commonOptions.headers.toMutableList()
+                        headers[index] = it.trim() to headers[index].second
+                        update(config.clone(commonOptions = config.commonOptions.copy(headers = headers)))
+                    },
+                    label = stringResource(R.string.setting_mcp_page_header_name),
+                    placeholder = stringResource(R.string.setting_mcp_page_header_name_placeholder),
+                )
+                Column(Modifier.padding(MochiListDefaults.RowPadding)) {
+                    Md3OutlinedTextFieldWithSlots(
+                        value = headerValue,
+                        onValueChange = {
+                            headerValue = it
+                            val headers = config.commonOptions.headers.toMutableList()
+                            headers[index] = headers[index].first to it.trim()
+                            update(config.clone(commonOptions = config.commonOptions.copy(headers = headers)))
                         },
-                             shapes = IconButtonDefaults.shapes(),) {
-                            Icon(
-                                delete,
-                                contentDescription = stringResource(R.string.setting_mcp_page_delete_header)
-                            )
-                        }
-                    }
-                }
-
-                MochiButton(
-                    onClick = {
-                        val updatedHeaders = config.commonOptions.headers.toMutableList()
-                        updatedHeaders.add("" to "")
-                        update(
-                            when (config) {
-                                is McpServerConfig.SseTransportServer -> config.copy(
-                                    commonOptions = config.commonOptions.copy(headers = updatedHeaders)
-                                )
-
-                                is McpServerConfig.StreamableHTTPServer -> config.copy(
-                                    commonOptions = config.commonOptions.copy(headers = updatedHeaders)
+                        label = { Text(stringResource(R.string.setting_mcp_page_header_value)) },
+                        placeholder = { Text(stringResource(R.string.setting_mcp_page_header_value_placeholder)) },
+                        modifier = Modifier.fillMaxWidth(),
+                        visualTransformation = if (headerValueVisible) VisualTransformation.None else PasswordVisualTransformation(),
+                        trailingIcon = {
+                            MochiIconButton(onClick = { headerValueVisible = !headerValueVisible }) {
+                                Icon(
+                                    if (headerValueVisible) visibilityOff else visibility,
+                                    contentDescription = stringResource(R.string.setting_mcp_page_header_value),
                                 )
                             }
-                        )
-                    },
-                    modifier = Modifier.fillMaxWidth(),
-                    shapes = ButtonDefaults.shapes(),
-                ) {
-                    Icon(
-                        add,
-                        contentDescription = stringResource(R.string.setting_mcp_page_add_header)
+                        },
                     )
-                    Spacer(Modifier.width(4.dp))
-                    Text(stringResource(R.string.setting_mcp_page_add_header))
                 }
+                MochiListRow(
+                    title = stringResource(R.string.setting_mcp_page_delete_header),
+                    destructive = true,
+                    onClick = {
+                        val headers = config.commonOptions.headers.toMutableList().apply { removeAt(index) }
+                        update(config.clone(commonOptions = config.commonOptions.copy(headers = headers)))
+                    },
+                )
             }
         }
     }

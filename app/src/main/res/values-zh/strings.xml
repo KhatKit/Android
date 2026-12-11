@@ -2638,6 +2638,8 @@
   <!-- t6 business localization: assistant / chat / favorite / history / imggen / search / translator -->
   <string name="assistant_page_supervisor">主管</string>
   <string name="assistant_page_template_custom">自定义助手</string>
+  <string name="assistant_page_template_kitty">Kitty</string>
+  <string name="log_page_json_title">JSON</string>
   <string name="assistant_page_role_name_placeholder">输入助手名称</string>
   <string name="assistant_page_duties">职责描述</string>
   <string name="assistant_page_duties_placeholder">输入职责描述</string>

@@ -18,9 +18,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Icon
-import heizige.kk.khatkit.app.core.ui.components.ui.MochiPageLargeTopBar
-import androidx.compose.material3.IconButtonDefaults
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import heizige.kk.khatkit.uikit.mochi.MochiOptionItem
@@ -31,7 +28,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -43,7 +39,6 @@ import heizige.kk.khatkit.common.android.LogEntry
 import heizige.kk.khatkit.app.core.ui.theme.listCardStyle
 import heizige.kk.khatkit.common.android.Logging
 import heizige.kk.khatkit.app.R
-import heizige.kk.khatkit.app.core.ui.components.nav.BackButton
 import heizige.kk.khatkit.app.feature.log.components.ui.JsonTree
 import heizige.kk.khatkit.app.core.ui.theme.CustomColors
 import heizige.kk.khatkit.app.core.ui.theme.JetbrainsMono
@@ -56,11 +51,14 @@ import heizige.kk.khatkit.app.core.ui.icons.utility.contentCopy
 import heizige.kk.khatkit.app.core.ui.icons.utility.delete
 import heizige.kk.khatkit.app.core.ui.components.ui.mochi.MochiSettingsPageScaffold
 import heizige.kk.khatkit.app.core.util.plus
-import heizige.kk.khatkit.app.core.ui.components.ui.mochi.MochiFormDivider
 import ui.feice.mochi.theme.MochiTheme
-import heizige.kk.khatkit.app.core.ui.components.ui.PrimaryBottomSheet
-
-
+import androidx.compose.runtime.CompositionLocalProvider
+import ui.feice.mochi.list.LocalMochiListItemSpacing
+import ui.feice.mochi.list.MochiListDefaults
+import ui.feice.mochi.list.MochiListRow
+import ui.feice.mochi.list.MochiListSection
+import ui.feice.mochi.list.mochiListSection
+import ui.feice.mochi.list.rows
 
 @Composable
 fun LogPage() {
@@ -257,167 +255,80 @@ private fun RequestLogDetail(log: LogEntry.RequestLog) {
     val dateFormat = remember { SimpleDateFormat("yyyy-MM-dd HH:mm:ss.SSS", Locale.getDefault()) }
     val clipboard = LocalClipboard.current
     val copyTooLargeMessage = stringResource(R.string.log_page_copy_too_large)
+    val requestHeadersTitle = stringResource(R.string.log_page_request_headers)
+    val responseHeadersTitle = stringResource(R.string.log_page_response_headers)
     val scope = rememberCoroutineScope()
 
-    SelectionContainer {
-        LazyColumn(
-            modifier = Modifier.fillMaxWidth(),
-            contentPadding = PaddingValues(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-            flingBehavior = MochiScrollDefaults.flingBehavior(),
-        ) {
-            item {
-                DetailSection(stringResource(R.string.log_page_time), dateFormat.format(Date(log.timestamp)))
-            }
-
-            item {
-                DetailSection(stringResource(R.string.log_page_url), log.url)
-            }
-
-            item {
-                DetailSection(stringResource(R.string.log_page_method), log.method)
-            }
-
-            log.responseCode?.let { code ->
+    CompositionLocalProvider(LocalMochiListItemSpacing provides MochiListDefaults.SectionSpacing) {
+        SelectionContainer {
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                verticalArrangement = Arrangement.spacedBy(MochiListDefaults.SectionSpacing),
+                flingBehavior = MochiScrollDefaults.flingBehavior(),
+            ) {
                 item {
-                    DetailSection(stringResource(R.string.log_page_status_code), code.toString())
-                }
-            }
-
-            log.durationMs?.let { duration ->
-                item {
-                    DetailSection(stringResource(R.string.log_page_duration), "${duration}ms")
-                }
-            }
-
-            log.error?.let { error ->
-                item {
-                    DetailSection(stringResource(R.string.log_page_error), error)
-                }
-            }
-
-            if (log.requestHeaders.isNotEmpty()) {
-                item {
-                    MochiFormDivider()
-                    Text(
-                        text = stringResource(R.string.log_page_request_headers),
-                        style = MochiTheme.textStyles.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                        modifier = Modifier.padding(top = 8.dp)
-                    )
-                }
-                log.requestHeaders.forEach { (key, value) ->
-                    item {
-                        HeaderItem(key, value)
-                    }
-                }
-            }
-
-            log.requestBody?.let { body ->
-                item {
-                    MochiFormDivider()
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Text(
-                            text = stringResource(R.string.log_page_request_body),
-                            style = MochiTheme.textStyles.titleMedium,
-                            fontWeight = FontWeight.Bold,
-                            modifier = Modifier.padding(top = 8.dp)
-                        )
-                        MochiIconButton(
-                            onClick = {
-                                scope.launch {
-                                    try {
-                                        clipboard.setClipEntry(
-                                            ClipEntry(ClipData.newPlainText("Request Body", body))
-                                        )
-                                    } catch (e: RuntimeException) {
-                                        // 内容过大时 Binder 会抛出 TransactionTooLargeException (被包装为 RuntimeException)
-                                        KhromiaToast.show(
-                                            copyTooLargeMessage,
-                                            isError = true,
-                                        )
-                                    }
-                                }
-                            },
-                            shapes = IconButtonDefaults.shapes(),
-                        ) {
-                            Icon(
-                                imageVector = contentCopy,
-                                contentDescription = stringResource(R.string.copy)
-                            )
+                    MochiListSection {
+                        MochiListRow(title = stringResource(R.string.log_page_time), subtitle = dateFormat.format(Date(log.timestamp)))
+                        MochiListRow(title = stringResource(R.string.log_page_url), subtitle = log.url)
+                        MochiListRow(title = stringResource(R.string.log_page_method), value = log.method)
+                        log.responseCode?.let { code ->
+                            MochiListRow(title = stringResource(R.string.log_page_status_code), value = code.toString())
+                        }
+                        log.durationMs?.let { duration ->
+                            MochiListRow(title = stringResource(R.string.log_page_duration), value = "${duration}ms")
+                        }
+                        log.error?.let { error ->
+                            MochiListRow(title = stringResource(R.string.log_page_error), subtitle = error, destructive = true)
                         }
                     }
-                    val jsonElement = remember(body) {
-                        runCatching { JsonInstantPretty.parseToJsonElement(body) }.getOrNull()
-                    }
-                    if (jsonElement != null) {
-                        JsonTree(
-                            json = jsonElement,
-                            modifier = Modifier.padding(top = 4.dp),
-                            initialExpandLevel = 2
-                        )
-                    } else {
-                        Text(
-                            text = body,
-                            fontFamily = JetbrainsMono,
-                            modifier = Modifier.padding(top = 4.dp)
-                        )
-                    }
                 }
-            }
 
-            if (log.responseHeaders.isNotEmpty()) {
-                item {
-                    MochiFormDivider()
-                    Text(
-                        text = stringResource(R.string.log_page_response_headers),
-                        style = MochiTheme.textStyles.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                        modifier = Modifier.padding(top = 8.dp)
-                    )
+                if (log.requestHeaders.isNotEmpty()) {
+                    mochiListSection("request-headers", header = requestHeadersTitle) {
+                        rows(log.requestHeaders.entries.toList(), key = { it.key }) { (name, value) ->
+                            MochiListRow(title = name, subtitle = value)
+                        }
+                    }
                 }
-                log.responseHeaders.forEach { (key, value) ->
+
+                log.requestBody?.let { body ->
                     item {
-                        HeaderItem(key, value)
+                        MochiListSection(header = stringResource(R.string.log_page_request_body)) {
+                            MochiListRow(
+                                title = stringResource(R.string.copy),
+                                leading = { Icon(contentCopy, contentDescription = null) },
+                                onClick = {
+                                    scope.launch {
+                                        try {
+                                            clipboard.setClipEntry(ClipEntry(ClipData.newPlainText("Request Body", body)))
+                                        } catch (e: RuntimeException) {
+                                            // 内容过大时 Binder 会抛出 TransactionTooLargeException (被包装为 RuntimeException)
+                                            KhromiaToast.show(copyTooLargeMessage, isError = true)
+                                        }
+                                    }
+                                },
+                            )
+                            Column(Modifier.padding(MochiListDefaults.RowPadding)) {
+                                val jsonElement = remember(body) { runCatching { JsonInstantPretty.parseToJsonElement(body) }.getOrNull() }
+                                if (jsonElement != null) {
+                                    JsonTree(json = jsonElement, initialExpandLevel = 2)
+                                } else {
+                                    Text(text = body, fontFamily = JetbrainsMono)
+                                }
+                            }
+                        }
+                    }
+                }
+
+                if (log.responseHeaders.isNotEmpty()) {
+                    mochiListSection("response-headers", header = responseHeadersTitle) {
+                        rows(log.responseHeaders.entries.toList(), key = { it.key }) { (name, value) ->
+                            MochiListRow(title = name, subtitle = value)
+                        }
                     }
                 }
             }
         }
-    }
-}
-
-@Composable
-private fun DetailSection(label: String, value: String) {
-    Column {
-        Text(
-            text = label,
-            style = MochiTheme.textStyles.labelSmall,
-            color = MochiTheme.colorScheme.onSurfaceVariant
-        )
-        Text(
-            text = value,
-            style = MochiTheme.textStyles.body,
-            fontFamily = JetbrainsMono
-        )
-    }
-}
-
-@Composable
-private fun HeaderItem(key: String, value: String) {
-    Column(modifier = Modifier.padding(vertical = 2.dp)) {
-        Text(
-            text = key,
-            style = MochiTheme.textStyles.labelSmall,
-            color = MochiTheme.colorScheme.primary
-        )
-        Text(
-            text = value,
-            style = MochiTheme.textStyles.body,
-            fontFamily = JetbrainsMono
-        )
     }
 }
 

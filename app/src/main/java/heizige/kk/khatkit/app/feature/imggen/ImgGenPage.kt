@@ -21,7 +21,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -51,13 +50,9 @@ import heizige.kk.khatkit.app.core.ui.components.ui.AppDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButtonDefaults
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import heizige.kk.khatkit.app.core.ui.components.ui.KkFilterChip
 import heizige.kk.khatkit.app.core.ui.components.ui.MochiPageTopBar
-import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -117,17 +112,15 @@ import heizige.kk.khatkit.app.core.ui.icons.files.save
 import heizige.kk.khatkit.app.core.ui.icons.settings.tune
 import heizige.kk.khatkit.app.core.ui.shell.MochiPageScaffold
 import ui.feice.mochi.theme.MochiTheme
-import heizige.kk.khatkit.app.core.ui.components.ui.mochi.MochiFormRow
 import heizige.kk.khatkit.app.core.ui.shell.MochiNavBottomBar
 import heizige.kk.khatkit.app.core.ui.shell.MochiNavTab
 import heizige.kk.khatkit.uikit.mochi.MochiPullToRefreshBox
 import androidx.compose.runtime.DisposableEffect
 import heizige.kk.khatkit.app.PageBackInterceptor
 import heizige.kk.khatkit.app.feature.imggen.data.GeneratedImage
-import heizige.kk.khatkit.app.core.ui.components.ui.PrimaryBottomSheet
-
-
-
+import ui.feice.mochi.list.MochiListDefaults
+import ui.feice.mochi.list.MochiListRow
+import ui.feice.mochi.list.MochiListSection
 
 @Composable
 fun ImageGenPage(
@@ -856,65 +849,52 @@ private fun ImageGalleryScreen(
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun SettingsBottomSheet(
-    vm: ImgGenViewModel,
-    numberOfImages: Int,
-    size: String,
-    scope: CoroutineScope,
-    onDismiss: () -> Unit
-) {
+private fun SettingsBottomSheet(vm: ImgGenViewModel, numberOfImages: Int, size: String, scope: CoroutineScope, onDismiss: () -> Unit) {
     PrimaryBottomSheet(
         visible = true,
         title = stringResource(R.string.imggen_page_settings_title),
         imageVector = tune,
         onDismiss = onDismiss,
-        scrollable = false,
     ) { _ ->
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .verticalScroll(rememberScrollState(), flingBehavior = MochiScrollDefaults.flingBehavior()),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
-        ) {
-            MochiFormRow(
-                label = { Text(stringResource(R.string.imggen_page_generation_count)) },
-                description = { Text(stringResource(R.string.imggen_page_generation_count_desc)) }
-            ) {
-                OutlinedNumberInput(
-                    value = numberOfImages,
-                    onValueChange = vm::updateNumberOfImages,
-                    modifier = Modifier.width(120.dp)
-                )
-            }
-
-            MochiFormRow(
-                label = { Text(stringResource(R.string.imggen_page_image_size)) }) {
-                // CH1：单选 chip 组统一用 MochiChipGroup（wrap = true 自动换行）。
-                MochiChipGroup(wrap = true, contentPadding = PaddingValues(0.dp)) {
-                    ImageGenSize.entries.forEach { sizeOption ->
-                        KkFilterChip(
-                            selected = size == sizeOption.value,
-                            onClick = { vm.updateSize(sizeOption.value) },
-                            label = sizeOption.value
+        Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            MochiListSection(footer = stringResource(R.string.imggen_page_generation_count_desc)) {
+                MochiListRow(
+                    title = stringResource(R.string.imggen_page_generation_count),
+                    trailing = {
+                        OutlinedNumberInput(
+                            value = numberOfImages,
+                            onValueChange = vm::updateNumberOfImages,
+                            modifier = Modifier.width(120.dp),
                         )
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(8.dp))
-
-                Md3OutlinedTextFieldWithSlots(
-                    value = size,
-                    onValueChange = vm::updateSize,
-                    label = { Text(stringResource(R.string.imggen_page_custom_size)) },
-                    placeholder = { Text(stringResource(R.string.imggen_page_custom_size_hint)) },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
-                    textStyle = MochiTheme.textStyles.body,
-                    shape = MochiTheme.shapes.large
+                    },
                 )
             }
 
-            Spacer(modifier = Modifier.height(16.dp))
+            MochiListSection(header = stringResource(R.string.imggen_page_image_size)) {
+                Column(Modifier.padding(MochiListDefaults.RowPadding), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    // CH1：单选 chip 组统一用 MochiChipGroup（wrap = true 自动换行）。
+                    MochiChipGroup(wrap = true, contentPadding = PaddingValues(0.dp)) {
+                        ImageGenSize.entries.forEach { sizeOption ->
+                            KkFilterChip(
+                                selected = size == sizeOption.value,
+                                onClick = { vm.updateSize(sizeOption.value) },
+                                label = sizeOption.value,
+                            )
+                        }
+                    }
+
+                    Md3OutlinedTextFieldWithSlots(
+                        value = size,
+                        onValueChange = vm::updateSize,
+                        label = { Text(stringResource(R.string.imggen_page_custom_size)) },
+                        placeholder = { Text(stringResource(R.string.imggen_page_custom_size_hint)) },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                        textStyle = MochiTheme.textStyles.body,
+                        shape = MochiTheme.shapes.large,
+                    )
+                }
+            }
         }
     }
 }

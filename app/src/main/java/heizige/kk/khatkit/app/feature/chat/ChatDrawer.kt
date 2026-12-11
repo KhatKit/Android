@@ -8,22 +8,14 @@ import ui.feice.mochi.navigation.MochiSidebarItem
 import ui.feice.mochi.navigation.MochiSidebarProfileRow
 import ui.feice.mochi.shape.MochiCapsule
 import androidx.compose.ui.graphics.vector.ImageVector
-import heizige.kk.khatkit.uikit.mochi.MochiIconButton
 import heizige.kk.khatkit.uikit.mochi.KkSurface
 import ui.feice.mochi.theme.MochiTheme
 import ui.feice.mochi.basic.rememberMochiSheetState
-import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.withStyle
-import androidx.compose.ui.graphics.SolidColor
-import heizige.kk.khatkit.app.core.ui.icons.navigation.arrowBack
 import heizige.kk.khatkit.app.core.ui.icons.navigation.close
 import heizige.kk.khatkit.app.core.ui.icons.chat.chat
 import heizige.kk.khatkit.app.core.ui.icons.files.download
@@ -34,60 +26,36 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.calculateEndPadding
-import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import heizige.kk.khatkit.app.core.ui.components.ui.AppDialog
 import heizige.kk.khatkit.app.core.ui.components.ui.kkScrollEdgeFade
-import heizige.kk.khatkit.uikit.mochi.KkEditDialog
-import heizige.kk.khatkit.uikit.mochi.KkEditField
 import androidx.compose.material3.Icon
 import heizige.kk.khatkit.app.core.ui.components.ui.PrimaryBottomSheet // 项目内转发，按风格分流：Miuix 走 MochiPrimaryBottomSheet
 import ui.feice.mochi.navigation.MochiSidebarState
-import androidx.compose.material3.BottomAppBar
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.paging.compose.collectAsLazyPagingItems
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.collectLatest
-import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.launch
-import heizige.kk.khatkit.uikit.mochi.Toast
 import heizige.kk.khatkit.app.R
 import heizige.kk.khatkit.app.Screen
 import heizige.kk.khatkit.app.core.data.datastore.Settings
@@ -96,18 +64,11 @@ import heizige.kk.khatkit.app.core.data.datastore.getAssistantById
 import heizige.kk.khatkit.app.core.data.model.Assistant
 import heizige.kk.khatkit.app.core.data.db.fts.MessageSearchResult
 import heizige.kk.khatkit.app.core.data.model.Conversation
-import heizige.kk.khatkit.app.core.data.model.Folder
-import heizige.kk.khatkit.app.core.ui.components.ai.AssistantItem
-import heizige.kk.khatkit.app.core.ui.components.ai.AssistantPicker
 import heizige.kk.khatkit.app.feature.chat.components.ui.BackupReminderCard
 import heizige.kk.khatkit.app.feature.chat.components.ui.UpdateCard
-import heizige.kk.khatkit.app.core.ui.components.ui.activeNestedScroll
-import heizige.kk.khatkit.app.core.ui.components.ui.scrollLinkedTopBarColors
 import androidx.compose.ui.draw.clip
 import heizige.kk.khatkit.app.core.ui.context.Navigator
-import heizige.kk.khatkit.app.core.ui.hooks.readBooleanPreference
 import heizige.kk.khatkit.app.feature.chat.hooks.rememberIsPlayStoreVersion
-import heizige.kk.khatkit.app.core.ui.hooks.rememberSearchExpandState
 import heizige.kk.khatkit.app.core.util.navigateToChatPage
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import heizige.kk.khatkit.app.core.di.rememberAppEntryPoint
@@ -116,30 +77,14 @@ import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import kotlin.uuid.Uuid
-import heizige.kk.khatkit.app.core.ui.icons.files.createNewFolder
-import heizige.kk.khatkit.app.core.ui.icons.utility.delete
-import heizige.kk.khatkit.app.core.ui.icons.files.folder as folderIcon
 import heizige.kk.khatkit.app.core.ui.icons.chat.groups
 import heizige.kk.khatkit.app.core.ui.icons.utility.edit
 import heizige.kk.khatkit.app.core.ui.icons.utility.extension
-import heizige.kk.khatkit.app.core.ui.icons.navigation.chevronRight
-import heizige.kk.khatkit.app.core.ui.icons.utility.search
 import heizige.kk.khatkit.app.core.ui.icons.settings.settings as settingsIcon
-import heizige.kk.khatkit.app.core.ui.theme.CustomColors
-import heizige.kk.khatkit.app.core.ui.theme.listCardStyle
-import heizige.kk.khatkit.uikit.mochi.MochiOverlayScaffold
-import heizige.kk.khatkit.uikit.mochi.MochiButtonDefaults
-import heizige.kk.khatkit.uikit.mochi.MochiMenuPopup
-import heizige.kk.khatkit.uikit.mochi.MochiMenuRow
-import androidx.compose.foundation.layout.asPaddingValues
-import androidx.compose.foundation.layout.systemBars
-import androidx.compose.foundation.layout.statusBars
-import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.unit.Dp
 import heizige.kk.khatkit.app.feature.chat.data.DrawerMessageSearchState
-import heizige.kk.khatkit.app.core.ui.components.ui.PrimaryBottomSheet
-
-
+import heizige.kk.khatkit.app.core.ui.components.ai.AssistantChoiceRow
+import ui.feice.mochi.list.mochiListSection
+import ui.feice.mochi.list.rows
 
 @Composable
 fun ChatDrawerContent(
@@ -164,9 +109,7 @@ fun ChatDrawerContent(
     // 以前这里直接用 settings.assistantId：打开别的角色的老会话时，侧栏勾的是 A、角色 sheet 勾的是 B。
     val currentRoleId = settings.getAssistantById(current.assistantId)?.id ?: settings.assistantId
 
-    val conversationJobs by vm.conversationJobs.collectAsStateWithLifecycle(
-        initialValue = emptyMap(),
-    )
+    val conversationJobs by vm.conversationJobs.collectAsStateWithLifecycle(initialValue = emptyMap())
 
     // 侧栏搜索（MochiSidebarHeader 的搜索框）
     //
@@ -182,11 +125,7 @@ fun ChatDrawerContent(
         val conversationId = runCatching { Uuid.parse(hit.conversationId) }.getOrNull()
         if (conversationId != null) {
             sidebarState?.close()
-            navigateToChatPage(
-                navController,
-                conversationId,
-                nodeId = runCatching { Uuid.parse(hit.nodeId) }.getOrNull(),
-            )
+            navigateToChatPage(navController, conversationId, nodeId = runCatching { Uuid.parse(hit.nodeId) }.getOrNull())
         }
     }
 
@@ -196,9 +135,7 @@ fun ChatDrawerContent(
 
     // Menu popup 状态
     val updateCheckDisabledUntil = settings.displaySetting.updateCheckDisabledUntilEpochMillis
-    var updateChecksEnabled by remember(updateCheckDisabledUntil) {
-        mutableStateOf(updateCheckDisabledUntil <= System.currentTimeMillis())
-    }
+    var updateChecksEnabled by remember(updateCheckDisabledUntil) { mutableStateOf(updateCheckDisabledUntil <= System.currentTimeMillis()) }
     LaunchedEffect(updateCheckDisabledUntil) {
         while (true) {
             val remaining = updateCheckDisabledUntil - System.currentTimeMillis()
@@ -236,20 +173,16 @@ fun ChatDrawerContent(
             // MochiFadeMaskDefaults.Full，列表停在顶部时首行（探索市场/下载中心所在 header
             // 之后的第一项）照样被 24dp 渐隐 + 48dp 模糊盖住。改成每个列表按自己的滚动位置
             // 用 kkScrollEdgeFade(listState)：滚到顶那一边是实的，首行清晰。
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .weight(1f),
-            ) {
+            Box(modifier = Modifier.fillMaxWidth().weight(1f)) {
                 if (searchKeyword.isNotBlank()) {
                     // 搜索态：命中**当前角色**会话的消息正文（角色名 + 「标题/片段/时间」行），
                     // 点命中行跳进会话并定位到 nodeId。清空关键字立刻回到角色列表。
                     DrawerMessageSearchList(
                         keyword = searchKeyword,
                         state = messageSearch,
-                        roleName = settings.assistants
-                            .firstOrNull { it.id == currentRoleId }?.name
-                            ?: stringResource(R.string.role_drawer_current_role),
+                        roleName =
+                            settings.assistants.firstOrNull { it.id == currentRoleId }?.name
+                                ?: stringResource(R.string.role_drawer_current_role),
                         groupByConversation = false,
                         contentPadding = DrawerListPadding,
                         listTag = "drawer_role_search_list",
@@ -275,9 +208,7 @@ fun ChatDrawerContent(
                                 navigateToChatPage(navController, target)
                             }
                         },
-                        providerName = { role ->
-                            settings.findModelProviderName(role.chatModelId ?: settings.chatModelId)
-                        },
+                        providerName = { role -> settings.findModelProviderName(role.chatModelId ?: settings.chatModelId) },
                         onManage = { navController.navigate(Screen.Assistant) },
                         header = {
                             // lazy item 里多个根节点会叠在一起画，这里显式竖排
@@ -315,9 +246,7 @@ fun ChatDrawerContent(
                 onClick = { navController.navigate(Screen.Setting) },
                 avatar = {
                     Box(
-                        modifier = Modifier
-                            .size(32.dp)
-                            .background(MochiTheme.colorScheme.primaryContainer, MochiCapsule),
+                        modifier = Modifier.size(32.dp).background(MochiTheme.colorScheme.primaryContainer, MochiCapsule),
                         contentAlignment = Alignment.Center,
                     ) {
                         Icon(
@@ -340,57 +269,30 @@ fun ChatDrawerContent(
     // 移动到助手 Bottom Sheet：U7b-2b 去掉父级 if 门控，显隐交给 MochiSheetState，
     // 这样面板有收起动画；内容里对 conversationToMove 只做 null 安全读（:627/:654），退出期间不会 NPE。
     val moveToAssistantSheet = rememberMochiSheetState()
-    LaunchedEffect(showMoveToAssistantSheet) {
-        if (showMoveToAssistantSheet) moveToAssistantSheet.show() else moveToAssistantSheet.hide()
-    }
+    LaunchedEffect(showMoveToAssistantSheet) { if (showMoveToAssistantSheet) moveToAssistantSheet.show() else moveToAssistantSheet.hide() }
     PrimaryBottomSheet(
         state = moveToAssistantSheet,
         title = stringResource(R.string.chat_page_move_to_assistant),
-            imageVector = groups,
-            onDismiss = {
-                showMoveToAssistantSheet = false
-                conversationToMove = null
-            },
-            scrollable = false,
-        ) { dismiss ->
-            Column(
-                modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                // 圆角与行间空隙取全局列表卡片样式（与助手页 / 选择器 / 设置页同一套口径），
-                // 首项只圆上边、末项只圆下边，整列看着是一张分组卡片。
-                val cards = listCardStyle()
-                LazyColumn(
-                    verticalArrangement = Arrangement.spacedBy(cards.gap),
-                    flingBehavior = MochiScrollDefaults.flingBehavior(),
-                ) {
-                    itemsIndexed(settings.assistants) { index, assistant ->
+        imageVector = groups,
+        onDismiss = {
+            showMoveToAssistantSheet = false
+            conversationToMove = null
+        },
+        scrollable = false,
+    ) { dismiss ->
+        Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            LazyColumn(flingBehavior = MochiScrollDefaults.flingBehavior()) {
+                mochiListSection("move-assistants") {
+                    rows(settings.assistants, key = { it.id }) { assistant ->
                         val isCurrentAssistant = assistant.id == conversationToMove?.assistantId
-                        // 与助手页 / 助手选择器共用 core 里的同一行实现（AssistantItem）：
-                        // 抽屉只多「当前助手」副标题与当前项底色两处差异，容器与头像不再自绘。
-                        AssistantItem(
+                        AssistantChoiceRow(
                             assistant = assistant,
                             defaultAssistantName = stringResource(R.string.assistant_page_default_assistant),
-                            shape = cards.indexedShape(index, settings.assistants.size),
-                            providerName = settings.findModelProviderName(
-                                assistant.chatModelId ?: settings.chatModelId
-                            ),
-                            backgroundColor = if (isCurrentAssistant) {
-                                MochiTheme.colorScheme.surfaceVariant
-                            } else {
-                                MochiTheme.colorScheme.surface
-                            },
-                            supportingContent = if (isCurrentAssistant) {
-                                {
-                                    Text(
-                                        text = stringResource(R.string.assistant_page_current_assistant),
-                                        style = MochiTheme.textStyles.body,
-                                        color = MochiTheme.colorScheme.onSurfaceVariant
-                                    )
-                                }
-                            } else {
-                                null
-                            },
+                            selected = isCurrentAssistant,
+                            providerName = settings.findModelProviderName(assistant.chatModelId ?: settings.chatModelId),
+                            subtitle =
+                                if (isCurrentAssistant) stringResource(R.string.assistant_page_current_assistant)
+                                else assistant.description.takeIf { it.isNotBlank() },
                             onClick = {
                                 conversationToMove?.let { conversation ->
                                     vm.moveConversationToAssistant(conversation, assistant.id)
@@ -402,6 +304,7 @@ fun ChatDrawerContent(
                 }
             }
         }
+    }
 }
 
 /** 侧栏功能行的前导图标：与 Mochi 示例同一尺寸（20dp），次要文字色 */

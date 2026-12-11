@@ -1,34 +1,29 @@
 package heizige.kk.khatkit.uikit
 
 import heizige.kk.khatkit.uikit.mochi.rememberKkIcon
-
-import heizige.kk.khatkit.uikit.mochi.Md3OutlinedTextField
 import heizige.kk.khatkit.uikit.mochi.MochiTextButton
 import heizige.kk.khatkit.uikit.mochi.KkSwitch
-import heizige.kk.khatkit.uikit.mochi.KkSlider
 import android.app.Activity
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import heizige.kk.khatkit.bridge.impl.AllFilesAccess
 import heizige.kk.khatkit.bridge.impl.ShizukuPermission
 import heizige.kk.khatkit.uikit.mochi.KkSheetShell
+import ui.feice.mochi.basic.MochiListTextFieldRow
+import ui.feice.mochi.list.MochiListRow
+import ui.feice.mochi.list.MochiListSection
+import ui.feice.mochi.list.MochiListSliderRow
 
 private const val SHIZUKU_REQUEST_CODE = 0x4B4B
 
@@ -50,28 +45,26 @@ fun KhatKitSecretsDialog(
         scrollable = true,
     ) { _ ->
         if (secrets.isEmpty()) {
-            Text(stringResource(R.string.khatkit_secrets_empty))
+            MochiListSection { MochiListRow(title = stringResource(R.string.khatkit_secrets_empty)) }
         } else {
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            MochiListSection {
                 secrets.forEach { key ->
                     // 在组合期取值，配置变化时才会跟着更新。
                     val revokeMessage = stringResource(R.string.khatkit_secrets_revoked, key)
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                    ) {
-                        Text(key, style = MaterialTheme.typography.bodyMedium)
-                        MochiTextButton(
-                            onClick = {
-                                controller.removeCardSecret(cardName, key)
-                                secrets = controller.listCardSecrets(cardName)
-                                onToast(revokeMessage, false)
-                            },
-                        ) {
-                            Text(stringResource(R.string.khatkit_secrets_revoke))
-                        }
-                    }
+                    MochiListRow(
+                        title = key,
+                        trailing = {
+                            MochiTextButton(
+                                onClick = {
+                                    controller.removeCardSecret(cardName, key)
+                                    secrets = controller.listCardSecrets(cardName)
+                                    onToast(revokeMessage, false)
+                                }
+                            ) {
+                                Text(stringResource(R.string.khatkit_secrets_revoke))
+                            }
+                        },
+                    )
                 }
             }
         }
@@ -115,38 +108,60 @@ fun KhatKitSettingsDialog(
         onDismiss = onDismiss,
     ) { _ ->
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Md3OutlinedTextField(
-                value = hubUrl,
-                onValueChange = { hubUrl = it },
-                label = stringResource(R.string.khatkit_settings_hub_url),
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth(),
-            )
-
-            SettingRow(stringResource(R.string.khatkit_settings_enable_root)) {
-                KkSwitch(checked = rootEnabled, onCheckedChange = { rootEnabled = it })
+            MochiListSection {
+                MochiListTextFieldRow(
+                    value = hubUrl,
+                    onValueChange = { hubUrl = it },
+                    label = stringResource(R.string.khatkit_settings_hub_url),
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
             }
 
-            Column {
-                Text(stringResource(R.string.khatkit_settings_download_concurrency, concurrency.toInt()))
-                KkSlider(
+            MochiListSection {
+                SettingRow(stringResource(R.string.khatkit_settings_enable_root)) {
+                    KkSwitch(checked = rootEnabled, onCheckedChange = { rootEnabled = it })
+                }
+
+                MochiListSliderRow(
+                    title = stringResource(R.string.khatkit_settings_download_concurrency, concurrency.toInt()),
                     value = concurrency,
                     onValueChange = { concurrency = it },
                     valueRange = 1f..5f,
                     steps = 3,
                 )
             }
-
-
-
-            SettingRow(
-                when {
-                    !shizukuAvailable -> stringResource(R.string.khatkit_shizuku_unavailable)
-                    shizukuGranted -> stringResource(R.string.khatkit_shizuku_granted)
-                    else -> stringResource(R.string.khatkit_shizuku_not_granted)
+            MochiListSection {
+                SettingRow(
+                    when {
+                        !shizukuAvailable -> stringResource(R.string.khatkit_shizuku_unavailable)
+                        shizukuGranted -> stringResource(R.string.khatkit_shizuku_granted)
+                        else -> stringResource(R.string.khatkit_shizuku_not_granted)
+                    }
+                ) {
+                    if (shizukuAvailable && !shizukuGranted) {
+                        MochiTextButton(
+                            onClick = {
+                                val activity = context as? Activity
+                                if (activity == null) {
+                                    onToast(noActivityError, true)
+                                    return@MochiTextButton
+                                }
+                                ShizukuPermission.request(activity, SHIZUKU_REQUEST_CODE) { granted ->
+                                    shizukuGranted = granted
+                                    shizukuAvailable = ShizukuPermission.isAvailable()
+                                    onToast(if (granted) shizukuGrantedText else shizukuDeniedText, !granted)
+                                }
+                            }
+                        ) {
+                            Text(stringResource(R.string.khatkit_action_grant))
+                        }
+                    }
                 }
-            ) {
-                if (shizukuAvailable && !shizukuGranted) {
+                SettingRow(
+                    if (allFilesGranted) stringResource(R.string.khatkit_all_files_granted)
+                    else stringResource(R.string.khatkit_all_files_not_granted)
+                ) {
                     MochiTextButton(
                         onClick = {
                             val activity = context as? Activity
@@ -154,52 +169,22 @@ fun KhatKitSettingsDialog(
                                 onToast(noActivityError, true)
                                 return@MochiTextButton
                             }
-                            ShizukuPermission.request(activity, SHIZUKU_REQUEST_CODE) { granted ->
-                                shizukuGranted = granted
-                                shizukuAvailable = ShizukuPermission.isAvailable()
-                                onToast(if (granted) shizukuGrantedText else shizukuDeniedText, !granted)
-                            }
-                        },
+                            AllFilesAccess.request(activity)
+                            allFilesGranted = AllFilesAccess.isGranted()
+                        }
                     ) {
-                        Text(stringResource(R.string.khatkit_action_grant))
+                        Text(
+                            if (allFilesGranted) stringResource(R.string.khatkit_action_refresh)
+                            else stringResource(R.string.khatkit_action_grant)
+                        )
                     }
                 }
             }
-
-            SettingRow(
-                if (allFilesGranted) stringResource(R.string.khatkit_all_files_granted)
-                else stringResource(R.string.khatkit_all_files_not_granted)
-            ) {
-                MochiTextButton(
-                    onClick = {
-                        val activity = context as? Activity
-                        if (activity == null) {
-                            onToast(noActivityError, true)
-                            return@MochiTextButton
-                        }
-                        AllFilesAccess.request(activity)
-                        allFilesGranted = AllFilesAccess.isGranted()
-                    },
-                ) {
-                    Text(
-                        if (allFilesGranted) stringResource(R.string.khatkit_action_refresh)
-                        else stringResource(R.string.khatkit_action_grant)
-                    )
-                }
-            }
         }
-
     }
 }
 
 @Composable
 private fun SettingRow(label: String, trailing: @Composable () -> Unit) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween,
-    ) {
-        Text(label, modifier = Modifier.weight(1f))
-        trailing()
-    }
+    MochiListRow(title = label, trailing = trailing)
 }

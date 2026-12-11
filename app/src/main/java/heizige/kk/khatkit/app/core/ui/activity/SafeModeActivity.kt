@@ -27,7 +27,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.selection.SelectionContainer
@@ -66,18 +65,15 @@ import heizige.kk.khatkit.app.core.ui.icons.utility.check
 import heizige.kk.khatkit.app.core.ui.icons.utility.contentCopy
 import heizige.kk.khatkit.app.core.ui.icons.utility.warning
 import heizige.kk.khatkit.app.core.ui.theme.KhatKitTheme
-import heizige.kk.khatkit.app.core.ui.theme.listCardStyle
 import heizige.kk.khatkit.app.core.util.CrashHandler
 import heizige.kk.khatkit.app.core.util.CrashReport
 import heizige.kk.khatkit.app.core.util.toLocalDateTime
 import heizige.kk.khatkit.uikit.mochi.KkCard
-import heizige.kk.khatkit.uikit.mochi.KkGroupedColumn
 import heizige.kk.khatkit.uikit.mochi.MochiButton
 import heizige.kk.khatkit.uikit.mochi.MochiButtonVariant
 import heizige.kk.khatkit.uikit.mochi.MochiHorizontalDivider
 import heizige.kk.khatkit.uikit.mochi.MochiIconButton
 import heizige.kk.khatkit.uikit.mochi.MochiIconButtonVariant
-import heizige.kk.khatkit.uikit.mochi.MochiOptionItem
 import heizige.kk.khatkit.uikit.mochi.MochiStatusLevel
 import heizige.kk.khatkit.uikit.mochi.MochiStatusTag
 import heizige.kk.khatkit.uikit.mochi.MochiTopAppBar
@@ -87,10 +83,12 @@ import heizige.kk.khatkit.app.core.ui.icons.chat.groups
 import ui.feice.mochi.effect.overscroll.MochiScrollDefaults
 import ui.feice.mochi.basic.MochiSheetState
 import ui.feice.mochi.basic.rememberMochiSheetState
-import ui.feice.mochi.list.MochiListDefaults
 import java.time.Instant
 import javax.inject.Inject
 import kotlin.uuid.Uuid
+import ui.feice.mochi.list.MochiListRow
+import ui.feice.mochi.list.mochiListSection
+import ui.feice.mochi.list.rows
 
 /**
  * 安全模式 / 崩溃页。
@@ -385,10 +383,10 @@ private fun AssistantPickerSheet(
     onDismiss: () -> Unit,
 ) {
     var selectedTagIds by remember { mutableStateOf(emptySet<Uuid>()) }
-    val filteredAssistants = remember(settings.assistants, selectedTagIds) {
-        if (selectedTagIds.isEmpty()) settings.assistants
-        else settings.assistants.filter { it.tags.any { id -> id in selectedTagIds } }
-    }
+    val filteredAssistants =
+        remember(settings.assistants, selectedTagIds) {
+            if (selectedTagIds.isEmpty()) settings.assistants else settings.assistants.filter { it.tags.any { id -> id in selectedTagIds } }
+        }
 
     PrimaryBottomSheet(
         state = sheetState,
@@ -397,10 +395,7 @@ private fun AssistantPickerSheet(
         onDismiss = onDismiss,
         scrollable = false,
     ) { _ ->
-        Column(
-            modifier = Modifier.fillMaxSize(),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
+        Column(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             if (settings.assistantTags.isNotEmpty()) {
                 val horizontalListState = rememberLazyListState()
                 LazyRow(
@@ -413,11 +408,12 @@ private fun AssistantPickerSheet(
                     items(settings.assistantTags, key = { it.id }) { tag ->
                         KkFilterChip(
                             onClick = {
-                                selectedTagIds = if (tag.id in selectedTagIds) {
-                                    selectedTagIds - tag.id
-                                } else {
-                                    selectedTagIds + tag.id
-                                }
+                                selectedTagIds =
+                                    if (tag.id in selectedTagIds) {
+                                        selectedTagIds - tag.id
+                                    } else {
+                                        selectedTagIds + tag.id
+                                    }
                             },
                             label = tag.name,
                             selected = tag.id in selectedTagIds,
@@ -427,47 +423,16 @@ private fun AssistantPickerSheet(
                 }
             }
 
-            // 助手单选行 = 一张 option item（底色的内边距/按压反馈都交给 MochiOptionItem），
-            // 圆角与同页其他行同源：listCardStyle().indexedShape(index, count)。
-            val cards = listCardStyle()
-            LazyColumn(
-                modifier = Modifier.weight(1f),
-                flingBehavior = MochiScrollDefaults.flingBehavior(),
-                verticalArrangement = Arrangement.spacedBy(cards.gap),
-            ) {
-                itemsIndexed(filteredAssistants, key = { _, assistant -> assistant.id }) { index, assistant ->
-                    val checked = assistant.id == settings.assistantId
-                    KkGroupedColumn(
-                        modifier = Modifier.animateItem(),
-                        shape = cards.indexedShape(index, filteredAssistants.size),
-                        containerColor = MochiListDefaults.colors().container,
-                        topDivider = index > 0 && cards.gap == 0.dp,
-                    ) {
-                        MochiOptionItem(
+            LazyColumn(modifier = Modifier.weight(1f), flingBehavior = MochiScrollDefaults.flingBehavior()) {
+                mochiListSection("safe-mode-assistants") {
+                    rows(filteredAssistants, key = { it.id }) { assistant ->
+                        MochiListRow(
+                            title = assistant.name.ifEmpty { stringResource(R.string.safe_mode_default_assistant) },
+                            checked = assistant.id == settings.assistantId,
                             onClick = {
                                 onAssistantSelected(assistant.id)
-                                onDismiss()
+                                sheetState.hide()
                             },
-                            shape = cards.indexedShape(index, filteredAssistants.size),
-                            backgroundColor = if (checked) MaterialTheme.colorScheme.primaryContainer
-                            else MaterialTheme.colorScheme.surface,
-                            titleContent = {
-                                Text(
-                                    text = assistant.name.ifEmpty { stringResource(R.string.safe_mode_default_assistant) },
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = if (checked) MaterialTheme.colorScheme.onPrimaryContainer
-                                    else MaterialTheme.colorScheme.onSurface,
-                                )
-                            },
-                            trailingContent = if (checked) {
-                                {
-                                    Icon(
-                                        imageVector = check,
-                                        contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                                    )
-                                }
-                            } else null,
                         )
                     }
                 }

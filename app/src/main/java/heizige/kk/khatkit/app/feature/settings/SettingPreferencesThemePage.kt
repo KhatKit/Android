@@ -8,15 +8,12 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -81,7 +78,6 @@ import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.launch
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
-import kotlin.math.roundToInt
 import kotlin.uuid.Uuid
 import ui.feice.mochi.basic.MochiDialog
 import ui.feice.mochi.basic.MochiDialogAction
@@ -89,6 +85,7 @@ import ui.feice.mochi.basic.MochiDialogActionRole
 import ui.feice.mochi.effect.content.crossfadeOrChange
 import ui.feice.mochi.theme.MochiTheme
 import heizige.kk.khatkit.app.core.ui.theme.LocalKkThemeReveal
+import ui.feice.mochi.basic.MochiListTextFieldRow
 
 private val themeJson = Json {
     ignoreUnknownKeys = true
@@ -380,19 +377,14 @@ private fun CustomThemeColorDot(theme: CustomTheme, isSelected: Boolean) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun CustomThemeEditSheet(
-    theme: CustomTheme?,
-    onDismiss: () -> Unit,
-    onSave: (CustomTheme) -> Unit,
-) {
-    var currentTheme by remember {
-        mutableStateOf(theme ?: CustomTheme())
-    }
+private fun CustomThemeEditSheet(theme: CustomTheme?, onDismiss: () -> Unit, onSave: (CustomTheme) -> Unit) {
+    var currentTheme by remember { mutableStateOf(theme ?: CustomTheme()) }
 
     PrimaryBottomSheet(
         visible = true,
-        title = if (theme == null) stringResource(R.string.setting_theme_page_create_theme)
-        else stringResource(R.string.setting_theme_page_edit_theme),
+        title =
+            if (theme == null) stringResource(R.string.setting_theme_page_create_theme)
+            else stringResource(R.string.setting_theme_page_edit_theme),
         imageVector = palette,
         confirmText = stringResource(R.string.setting_theme_page_save),
         onConfirm = {
@@ -401,61 +393,37 @@ private fun CustomThemeEditSheet(
             }
         },
         onDismiss = onDismiss,
-        scrollable = false,
     ) { _ ->
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 8.dp)
-                .padding(bottom = 32.dp),
-        ) {
-            Spacer(Modifier.height(16.dp))
-
-            Column(
-                modifier = Modifier
-                    .weight(1f, fill = false)
-                    .verticalScroll(rememberScrollState(), flingBehavior = MochiScrollDefaults.flingBehavior()),
-                verticalArrangement = Arrangement.spacedBy(16.dp),
-            ) {
-                Md3OutlinedTextFieldWithSlots(
+        Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            MochiListSection {
+                MochiListTextFieldRow(
                     value = currentTheme.name,
                     onValueChange = { currentTheme = currentTheme.copy(name = it) },
-                    label = { Text(stringResource(R.string.setting_theme_page_theme_name)) },
+                    label = stringResource(R.string.setting_theme_page_theme_name),
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true,
-                    shape = MochiTheme.shapes.large
                 )
-
-                MochiListSection {
-                    ThemeColorPickerRow(
-                        title = stringResource(R.string.setting_theme_page_primary_color),
-                        color = Color(currentTheme.primaryColorArgb.toInt()),
-                        onColorChange = {
-                            currentTheme = currentTheme.copy(primaryColorArgb = it.toArgb().toLong() and 0xFFFFFFFFL)
-                        },
-                    )
-                    ThemeColorPickerRow(
-                        title = stringResource(R.string.setting_theme_page_secondary_color),
-                        color = currentTheme.secondaryColorArgb?.let { Color(it.toInt()) }
-                            ?: currentTheme.generateColorScheme(false).secondary,
-                        onColorChange = {
-                            currentTheme = currentTheme.copy(secondaryColorArgb = it.toArgb().toLong() and 0xFFFFFFFFL)
-                        },
-                    )
-                    ThemeColorPickerRow(
-                        title = stringResource(R.string.setting_theme_page_tertiary_color),
-                        color = currentTheme.tertiaryColorArgb?.let { Color(it.toInt()) }
-                            ?: currentTheme.generateColorScheme(false).tertiary,
-                        onColorChange = {
-                            currentTheme = currentTheme.copy(tertiaryColorArgb = it.toArgb().toLong() and 0xFFFFFFFFL)
-                        },
-                    )
-                }
-
-                ThemePreview(currentTheme)
             }
 
-            Spacer(Modifier.height(16.dp))
+            MochiListSection {
+                ThemeColorPickerRow(
+                    title = stringResource(R.string.setting_theme_page_primary_color),
+                    color = Color(currentTheme.primaryColorArgb.toInt()),
+                    onColorChange = { currentTheme = currentTheme.copy(primaryColorArgb = it.toArgb().toLong() and 0xFFFFFFFFL) },
+                )
+                ThemeColorPickerRow(
+                    title = stringResource(R.string.setting_theme_page_secondary_color),
+                    color = currentTheme.secondaryColorArgb?.let { Color(it.toInt()) } ?: currentTheme.generateColorScheme(false).secondary,
+                    onColorChange = { currentTheme = currentTheme.copy(secondaryColorArgb = it.toArgb().toLong() and 0xFFFFFFFFL) },
+                )
+                ThemeColorPickerRow(
+                    title = stringResource(R.string.setting_theme_page_tertiary_color),
+                    color = currentTheme.tertiaryColorArgb?.let { Color(it.toInt()) } ?: currentTheme.generateColorScheme(false).tertiary,
+                    onColorChange = { currentTheme = currentTheme.copy(tertiaryColorArgb = it.toArgb().toLong() and 0xFFFFFFFFL) },
+                )
+            }
+
+            ThemePreview(currentTheme)
         }
     }
 }

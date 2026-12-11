@@ -1,10 +1,6 @@
 package heizige.kk.khatkit.app.feature.assistant
 
-import heizige.kk.khatkit.app.core.ui.components.ui.kkScrollEdgeFade
 import ui.feice.mochi.list.MochiListDefaults
-import heizige.kk.khatkit.uikit.mochi.Md3OutlinedTextField
-import heizige.kk.khatkit.uikit.mochi.Md3Checkbox
-import heizige.kk.khatkit.uikit.mochi.MochiTextButton
 import ui.feice.mochi.basic.MochiBarIconButton
 import ui.feice.mochi.basic.MochiEmptyState
 import androidx.compose.foundation.layout.Arrangement
@@ -20,7 +16,6 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
@@ -49,8 +44,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.focusProperties
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.input.nestedscroll.nestedScroll
 import heizige.kk.khatkit.uikit.mochi.rememberKkHaptics
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -65,7 +58,6 @@ import heizige.kk.khatkit.app.core.data.datastore.findModelProviderName
 import heizige.kk.khatkit.app.core.data.model.RoleTemplates
 import heizige.kk.khatkit.ai.provider.ModelType
 import heizige.kk.khatkit.app.core.ui.components.ai.ModelSelector
-import heizige.kk.khatkit.app.core.ui.components.ai.ReasoningButton
 import heizige.kk.khatkit.app.core.ui.components.ui.Select
 import heizige.kk.khatkit.app.core.data.model.Assistant
 import heizige.kk.khatkit.app.core.ui.components.nav.BackButton
@@ -89,14 +81,13 @@ import heizige.kk.khatkit.app.core.ui.icons.utility.delete
 import heizige.kk.khatkit.app.core.ui.icons.ai.neurology
 import heizige.kk.khatkit.app.core.ui.shell.LocalKkBarBackdrop
 import heizige.kk.khatkit.app.core.ui.shell.MochiPageScaffold
-import ui.feice.mochi.theme.MochiTheme
 import ui.feice.mochi.basic.MochiSearchBar
 import ui.feice.mochi.basic.MochiSearchOverlay
 import ui.feice.mochi.effect.glass.mochiBackdropSource
 import ui.feice.mochi.effect.glass.rememberMochiBackdrop
-
-
-
+import heizige.kk.khatkit.app.core.ui.components.ai.ReasoningSettingRow
+import ui.feice.mochi.basic.MochiListTextFieldRow
+import ui.feice.mochi.list.MochiListSection
 
 @Composable
 fun AssistantPage(vm: AssistantViewModel = hiltViewModel()) {
@@ -376,10 +367,7 @@ private fun AssistantTagsFilterRow(
 }
 
 @Composable
-private fun AssistantCreationSheet(
-    state: EditState<Assistant>,
-    settings: Settings,
-) {
+private fun AssistantCreationSheet(state: EditState<Assistant>, settings: Settings) {
     PrimaryBottomSheet(
         visible = state.isEditing,
         title = stringResource(R.string.assistant_page_new),
@@ -392,90 +380,88 @@ private fun AssistantCreationSheet(
             Column(
                 modifier = Modifier.fillMaxWidth(),
                 verticalArrangement = Arrangement.spacedBy(16.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
+                horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                val templates = listOf(stringResource(R.string.assistant_page_template_custom), "Kitty")
+                val templates =
+                    listOf(stringResource(R.string.assistant_page_template_custom), stringResource(R.string.assistant_page_template_kitty))
                 val kitty = RoleTemplates.kitty(modelId = assistant.chatModelId, id = assistant.id)
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(16.dp),
-                ) {
-                    UIAvatar(
-                        value = assistant.avatar,
-                        name = assistant.name,
-                        avatarShape = assistant.avatarShape,
-                        defaultIconName = settings.findModelProviderName(assistant.chatModelId ?: settings.chatModelId),
-                        avatarColor = assistant.avatarColor,
-                        onUpdate = { update(assistant.copy(avatar = it)) },
-                        modifier = Modifier.size(64.dp),
+                MochiListSection {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(MochiListDefaults.RowPadding),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(16.dp),
+                    ) {
+                        UIAvatar(
+                            value = assistant.avatar,
+                            name = assistant.name,
+                            avatarShape = assistant.avatarShape,
+                            defaultIconName = settings.findModelProviderName(assistant.chatModelId ?: settings.chatModelId),
+                            avatarColor = assistant.avatarColor,
+                            onUpdate = { update(assistant.copy(avatar = it)) },
+                            modifier = Modifier.size(64.dp),
+                        )
+                        Select(
+                            options = templates,
+                            selectedOption = if (assistant.systemPrompt == kitty.systemPrompt) templates[1] else templates[0],
+                            onOptionSelected = { template ->
+                                update(
+                                    if (template == templates[1]) kitty
+                                    else
+                                        Assistant(
+                                            id = assistant.id,
+                                            chatModelId = assistant.chatModelId,
+                                            enableMemory = true,
+                                            autoExtractMemory = true,
+                                            enableRecentChatsReference = true,
+                                        )
+                                )
+                            },
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                    MochiListTextFieldRow(
+                        value = assistant.name,
+                        onValueChange = { update(assistant.copy(name = it)) },
+                        label = stringResource(R.string.assistant_page_name),
+                        placeholder = stringResource(R.string.assistant_page_role_name_placeholder),
+                        singleLine = true,
                     )
-                    Select(
-                        options = templates,
-                        selectedOption = if (assistant.systemPrompt == kitty.systemPrompt) templates[1] else templates[0],
-                        onOptionSelected = { template ->
-                            update(if (template == templates[1]) kitty else Assistant(
-                                id = assistant.id,
-                                chatModelId = assistant.chatModelId,
-                                enableMemory = true,
-                                autoExtractMemory = true,
-                                enableRecentChatsReference = true,
-                            ))
-                        },
-                        modifier = Modifier.weight(1f),
+
+                    MochiListTextFieldRow(
+                        value = assistant.description,
+                        onValueChange = { update(assistant.copy(description = it)) },
+                        label = stringResource(R.string.assistant_page_duties),
+                        placeholder = stringResource(R.string.assistant_page_duties_placeholder),
+                        singleLine = false,
+                        maxLines = 5,
                     )
                 }
-                // UI-1：角色名称原来套了一层「卡片里放标题 + 一个没有 label 的空框」，
-                // 屏幕上就是「角色名称」四个字下面再一个空框，而且框高被压到 56dp 以下。
-                // 现在和「职责描述」同一套：单行 outlined field，label + placeholder 都在框内，
-                // 高度走 MD3 的 56dp 最小高。
-                Md3OutlinedTextField(
-                    value = assistant.name,
-                    onValueChange = {
-                        update(
-                            assistant.copy(
-                                name = it
-                            )
+                MochiListSection {
+                    Column(Modifier.padding(MochiListDefaults.RowPadding)) {
+                        ModelSelector(
+                            modelId = assistant.chatModelId,
+                            providers = settings.providers,
+                            type = ModelType.CHAT,
+                            onSelect = { update(assistant.copy(chatModelId = it.id)) },
                         )
-                    },
-                    label = stringResource(R.string.assistant_page_name),
-                    placeholder = stringResource(R.string.assistant_page_role_name_placeholder),
-                    singleLine = true,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 56.dp),
-                    shape = MochiTheme.shapes.large,
-                )
-
-                Md3OutlinedTextField(
-                    value = assistant.description,
-                    onValueChange = { update(assistant.copy(description = it)) },
-                    label = stringResource(R.string.assistant_page_duties),
-                    placeholder = stringResource(R.string.assistant_page_duties_placeholder),
-                    minLines = 1,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 56.dp),
-                    shape = MochiTheme.shapes.large,
-                )
-                ModelSelector(
-                    modelId = assistant.chatModelId,
-                    providers = settings.providers,
-                    type = ModelType.CHAT,
-                    onSelect = { update(assistant.copy(chatModelId = it.id)) },
-                )
-                ReasoningButton(
-                    reasoningLevel = assistant.reasoningLevel,
-                    onUpdateReasoningLevel = { update(assistant.copy(reasoningLevel = it)) },
-                )
-                AssistantImporter(
-                    assistant = assistant,
-                    onUpdate = {
-                        update(it)
-                        state.confirm()
-                    },
-                    modifier = Modifier.fillMaxWidth(),
-                )
+                    }
+                    ReasoningSettingRow(
+                        reasoningLevel = assistant.reasoningLevel,
+                        onUpdateReasoningLevel = { update(assistant.copy(reasoningLevel = it)) },
+                    )
+                }
+                MochiListSection {
+                    Column(Modifier.padding(MochiListDefaults.RowPadding)) {
+                        AssistantImporter(
+                            assistant = assistant,
+                            onUpdate = {
+                                update(it)
+                                state.confirm()
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+                }
             }
         }
     }

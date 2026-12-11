@@ -1,19 +1,14 @@
 package heizige.kk.khatkit.app.feature.settings.components
 
-import ui.feice.mochi.effect.overscroll.MochiScrollDefaults
 import heizige.kk.khatkit.uikit.mochi.MochiTextButton
 import heizige.kk.khatkit.uikit.mochi.MochiIconButton
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import heizige.kk.khatkit.app.core.ui.components.ui.AppDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -52,8 +47,6 @@ import heizige.kk.khatkit.app.core.ui.icons.utility.link
 import heizige.kk.khatkit.uikit.mochi.KkSkeletonBlock
 import heizige.kk.khatkit.uikit.mochi.kkAnimateContentSize
 import ui.feice.mochi.icons.MochiIonicon
-
-
 
 @Composable
 fun ProviderConnectionTester(
@@ -201,31 +194,24 @@ fun ProviderConnectionTester(
 }
 
 @Composable
-private fun TestResultItem(
-    label: String,
-    state: UiState<String>,
-    resultText: String
-) {
+private fun TestResultItem(label: String, state: UiState<String>, resultText: String) {
     var showErrorSheet by remember { mutableStateOf(false) }
 
     Row(
         modifier = Modifier.fillMaxWidth().kkAnimateContentSize(),
         verticalAlignment = Alignment.Top,
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Text(
             text = label,
             style = MaterialTheme.typography.bodyMedium,
             modifier = Modifier.width(120.dp),
             maxLines = 2,
-            overflow = TextOverflow.Ellipsis
+            overflow = TextOverflow.Ellipsis,
         )
         when (state) {
-            is UiState.Idle -> Text(
-                text = "—",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
+            is UiState.Idle ->
+                Text(text = "—", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             is UiState.Loading -> {
                 if (resultText.isNotBlank()) {
                     Text(
@@ -236,73 +222,50 @@ private fun TestResultItem(
                         overflow = TextOverflow.Ellipsis,
                     )
                 } else {
-                    Column(
-                        modifier = Modifier.weight(1f),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
+                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         KkSkeletonBlock(Modifier.fillMaxWidth().height(16.dp))
                         KkSkeletonBlock(Modifier.fillMaxWidth(0.7f).height(16.dp))
                     }
                 }
             }
-            is UiState.Success -> Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(2.dp)
-            ) {
-                MochiIonicon(
-                    "checkmark-circle",
-                    tint = MaterialTheme.extendColors.green6,
-                )
-                if (resultText.isNotBlank()) {
-                    Text(
-                        text = resultText,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 3,
-                        overflow = TextOverflow.Ellipsis
-                    )
+            is UiState.Success ->
+                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    MochiIonicon("checkmark-circle", tint = MaterialTheme.extendColors.green6)
+                    if (resultText.isNotBlank()) {
+                        Text(
+                            text = resultText,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 3,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
                 }
-            }
-            is UiState.Error -> Text(
-                text = state.error.message ?: stringResource(R.string.error_title_operation),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.extendColors.red6,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier
-                    .weight(1f)
-                    .clickable { showErrorSheet = true }
-            )
+            is UiState.Error ->
+                Text(
+                    text = state.error.message ?: stringResource(R.string.error_title_operation),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.extendColors.red6,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f).clickable { showErrorSheet = true },
+                )
         }
     }
 
     if (showErrorSheet && state is UiState.Error) {
-        val stackTrace = remember(state.error) {
-            state.error.stackTraceToString()
-        }
-        PrimaryBottomSheet(
-            visible = true,
-            title = label,
-            imageVector = error,
-            onDismiss = { showErrorSheet = false },
-            scrollable = false,
-        ) { _ ->
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .fillMaxHeight()
-                    .verticalScroll(rememberScrollState(), flingBehavior = MochiScrollDefaults.flingBehavior()),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
+        val stackTrace = remember(state.error) { state.error.stackTraceToString() }
+        PrimaryBottomSheet(visible = true, title = label, imageVector = error, onDismiss = { showErrorSheet = false }) { _ ->
+            Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
-                    text = state.error.message ?: "Error",
+                    text = state.error.message ?: stringResource(R.string.error_title_operation),
                     style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.extendColors.red6
+                    color = MaterialTheme.extendColors.red6,
                 )
                 Text(
                     text = stackTrace,
                     style = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
         }

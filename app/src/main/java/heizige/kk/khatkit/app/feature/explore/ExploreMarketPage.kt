@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
@@ -50,7 +49,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.Shape
@@ -84,7 +82,6 @@ import heizige.kk.khatkit.app.core.ui.context.LocalNavController
 import heizige.kk.khatkit.app.core.ui.icons.automation.bolt
 import heizige.kk.khatkit.app.core.ui.icons.utility.calendarMonth
 import heizige.kk.khatkit.app.core.ui.icons.utility.check
-import heizige.kk.khatkit.app.core.ui.icons.navigation.close
 import heizige.kk.khatkit.app.core.ui.icons.utility.code
 import heizige.kk.khatkit.app.core.ui.icons.utility.contentPaste
 import heizige.kk.khatkit.app.core.ui.icons.utility.dashboard
@@ -92,9 +89,7 @@ import heizige.kk.khatkit.app.core.ui.icons.utility.deployedCode
 import heizige.kk.khatkit.app.core.ui.icons.utility.dns
 import heizige.kk.khatkit.app.core.ui.icons.files.downloadForOffline
 import heizige.kk.khatkit.app.core.ui.icons.utility.deleteForever
-import heizige.kk.khatkit.app.core.ui.icons.utility.editNote
 import heizige.kk.khatkit.app.core.ui.icons.utility.extension
-import heizige.kk.khatkit.app.core.ui.icons.navigation.keyboardArrowUp
 import heizige.kk.khatkit.app.core.ui.icons.files.folderManaged
 import heizige.kk.khatkit.app.core.ui.icons.settings.memory
 import heizige.kk.khatkit.app.core.ui.icons.files.package2
@@ -107,10 +102,7 @@ import heizige.kk.khatkit.app.core.ui.icons.utility.school
 import heizige.kk.khatkit.app.core.ui.icons.utility.search
 import heizige.kk.khatkit.app.core.ui.icons.automation.timer
 import heizige.kk.khatkit.app.core.ui.icons.utility.travelExplore
-import heizige.kk.khatkit.app.core.ui.icons.files.upload
-import heizige.kk.khatkit.app.core.ui.icons.settings.vpnKey
 import heizige.kk.khatkit.app.core.ui.icons.media.volumeUp
-import heizige.kk.khatkit.app.core.di.rememberAppEntryPoint
 import heizige.kk.khatkit.app.core.util.minus
 import heizige.kk.khatkit.app.core.util.plus
 import heizige.kk.khatkit.dependency.DependencyCacheEntry
@@ -121,7 +113,6 @@ import heizige.kk.khatkit.card.Semver
 import heizige.kk.khatkit.hub.CardIndexEntry
 import heizige.kk.khatkit.hub.HubCardMarketInfo
 import heizige.kk.khatkit.hub.HubResourceEntry
-import heizige.kk.khatkit.uikit.KhatKitSecretsDialog
 import kotlinx.coroutines.launch
 import heizige.kk.khatkit.app.core.ui.shell.LocalKkBarBackdrop
 import heizige.kk.khatkit.app.core.ui.shell.MochiPageScaffold
@@ -144,10 +135,8 @@ import ui.feice.mochi.basic.MochiEmptyState
 import ui.feice.mochi.basic.MochiSearchBar
 import ui.feice.mochi.basic.MochiChipGroup
 import ui.feice.mochi.basic.MochiSheet
-import ui.feice.mochi.basic.MochiSheetContent
 import ui.feice.mochi.basic.rememberMochiSheetState
 import ui.feice.mochi.list.MochiListRow
-import ui.feice.mochi.list.MochiListCard
 import ui.feice.mochi.list.MochiListSection
 import ui.feice.mochi.icons.MochiIonicon
 import ui.feice.mochi.list.MochiListLeadingStyle
@@ -167,7 +156,6 @@ import ui.feice.mochi.basic.MochiDialogTextField
 import ui.feice.mochi.basic.MochiDialogDefaults
 import ui.feice.mochi.basic.MochiTextField
 import ui.feice.mochi.basic.MochiTextFieldDefaults
-import ui.feice.mochi.basic.MochiSheetHeader
 import heizige.kk.khatkit.uikit.mochi.KkSkeleton as MochiSkeleton
 import ui.feice.mochi.list.MochiListButton
 import ui.feice.mochi.list.MochiListStatusChip
@@ -189,6 +177,8 @@ import heizige.kk.khatkit.app.feature.explore.data.McpCardStatus
 import heizige.kk.khatkit.app.feature.explore.helper.rePlanMcpInstall
 import heizige.kk.khatkit.app.feature.explore.helper.mcpCardStatus
 import heizige.kk.khatkit.app.feature.explore.helper.maskMcpUrl
+import heizige.kk.khatkit.uikit.mochi.KkSheetHeader
+import heizige.kk.khatkit.uikit.mochi.KkSheetScaffold
 
 private enum class ExploreFilter {
     ALL,
@@ -330,17 +320,13 @@ private fun TagChip(
     }
 }
 
-
 /**
  * 探索市场两页共用的搜索顶栏（一级探索页 / 二级卡片市场）。
  *
- * 形态照 ChatPage：折叠态是一行大标题（+ 可选副标题），右上角一枚 search↔close 图标；
- * 点开后**标题槽位** morph 成输入框，字号字色与标题逐项相等 —— 输入框是**替换**标题，
- * 两者不同字阶时展开会看到「标题跳了一下」。展开进度由 [rememberSearchExpandState] 提供
- * （含预测性返回跟手收起）。
+ * 形态照 ChatPage：折叠态是一行大标题（+ 可选副标题），右上角一枚 search↔close 图标； 点开后**标题槽位** morph 成输入框，字号字色与标题逐项相等 —— 输入框是**替换**标题， 两者不同字阶时展开会看到「标题跳了一下」。展开进度由
+ * [rememberSearchExpandState] 提供 （含预测性返回跟手收起）。
  *
- * 抽成一份的原因：两页的手感必须逐帧同形。此前二级页用的是常驻搜索药丸（Md3SearchBar），
- * 一级页是顶栏 morph，同一个市场两种搜索形态。
+ * 抽成一份的原因：两页的手感必须逐帧同形。此前二级页用的是常驻搜索药丸（Md3SearchBar）， 一级页是顶栏 morph，同一个市场两种搜索形态。
  */
 /**
  * 页面顶栏：Mochi 的紧凑标题栏。
@@ -1885,10 +1871,7 @@ private fun ResourceRow(
     )
 }
 
-/**
- * 资源合集详情：Mochi 半屏面板，与卡片详情同一套骨架：
- * 面板头部（名称 + 关闭）→ 图标瓦片与「版本 / 类型」→ 标签 → 描述 → 「包含」分区 → 作者 → 安装 / 配置按钮。
- */
+/** 资源合集详情：Mochi 半屏面板，与卡片详情同一套骨架： 面板头部（名称 + 关闭）→ 图标瓦片与「版本 / 类型」→ 标签 → 描述 → 「包含」分区 → 作者 → 安装 / 配置按钮。 */
 @Composable
 private fun ResourceDetailSheet(
     entry: HubResourceEntry,
@@ -1904,8 +1887,7 @@ private fun ResourceDetailSheet(
     val sheet = rememberMochiSheetState()
     LaunchedEffect(Unit) { sheet.show() }
     MochiSheet(state = sheet, onDismiss = onDismiss) {
-        DetailSheetHeader(title = entry.name, onClose = { sheet.hide() })
-        MochiSheetContent {
+        KkSheetScaffold(header = { DetailSheetHeader(title = entry.name, onClose = { sheet.hide() }) }, onDismiss = { sheet.hide() }) {
             DetailSheetHero(
                 icon = resourceIcon(entry.icon, entry.kind),
                 version = stringResource(R.string.explore_market_version_prefix, entry.version),
@@ -1935,11 +1917,7 @@ private fun ResourceDetailSheet(
             }
 
             if (entry.description.isNotBlank()) {
-                Text(
-                    text = entry.description,
-                    style = MochiTheme.textStyles.subhead,
-                    color = MochiTheme.colorScheme.onSurfaceVariant,
-                )
+                Text(text = entry.description, style = MochiTheme.textStyles.subhead, color = MochiTheme.colorScheme.onSurfaceVariant)
             }
 
             if (entry.items.isNotEmpty()) {
@@ -1960,11 +1938,12 @@ private fun ResourceDetailSheet(
 
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 DetailPrimaryButton(
-                    text = when {
-                        busy -> stringResource(R.string.explore_market_action_installing)
-                        installed -> stringResource(R.string.explore_market_action_reinstall)
-                        else -> stringResource(R.string.explore_market_action_download_enable)
-                    },
+                    text =
+                        when {
+                            busy -> stringResource(R.string.explore_market_action_installing)
+                            installed -> stringResource(R.string.explore_market_action_reinstall)
+                            else -> stringResource(R.string.explore_market_action_download_enable)
+                        },
                     onClick = { if (!busy) onInstall() },
                     enabled = !busy,
                     modifier = Modifier.weight(1f),
@@ -2281,9 +2260,8 @@ internal fun posterBase(identity: Color, colors: ui.feice.mochi.theme.MochiColor
 internal fun posterBrush(base: Color): Brush = androidx.compose.ui.graphics.SolidColor(base)
 
 /**
- * 「安装」药丸的 Miuix 配色。MD3 分支吃 [ButtonDefaults.buttonColors]，
- * Miuix 分支在 [MochiButton] 里只能靠 `miuixColors` 单独喂 —— 海报卡是满色块，
- * 两种风格必须都是「白底 + 海报色字」，否则 Miuix 下会变成主题色药丸、和卡片撞色。
+ * 「安装」药丸的 Miuix 配色。MD3 分支吃 [ButtonDefaults.buttonColors]， Miuix 分支在 [MochiButton] 里只能靠 `miuixColors` 单独喂 —— 海报卡是满色块， 两种风格必须都是「白底 + 海报色字」，否则
+ * Miuix 下会变成主题色药丸、和卡片撞色。
  */
 
 /**
@@ -2487,22 +2465,10 @@ private fun MarketCardRow(
     )
 }
 
-/** 详情面板头部：标题居中，右上角一枚关闭键（面板头部按钮与面板圆角同心）。 */
+/** 详情与其它面板共用阅读标题栏。 */
 @Composable
 private fun DetailSheetHeader(title: String, onClose: () -> Unit) {
-    MochiSheetHeader(
-        title = title,
-        actions = {
-            MochiBarIconButton(onClick = onClose, colors = kkBarButtonColors()) {
-                Icon(
-                    imageVector = close,
-                    contentDescription = stringResource(R.string.explore_market_cancel),
-                    modifier = Modifier.size(20.dp),
-                    tint = MochiTheme.colorScheme.onSurface,
-                )
-            }
-        },
-    )
+    KkSheetHeader(title = title, onDismiss = onClose)
 }
 
 /**

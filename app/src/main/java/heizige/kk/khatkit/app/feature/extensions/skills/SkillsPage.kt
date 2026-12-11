@@ -1,8 +1,6 @@
 package heizige.kk.khatkit.app.feature.extensions.skills
 
 import ui.feice.mochi.effect.overscroll.MochiScrollDefaults
-import heizige.kk.khatkit.app.core.ui.components.ui.kkScrollEdgeFade
-import heizige.kk.khatkit.app.core.ui.components.ui.InlineCardGroup
 import ui.feice.mochi.basic.MochiDropdown
 import ui.feice.mochi.basic.MochiItem
 import ui.feice.mochi.basic.MochiBarIconButton
@@ -12,7 +10,6 @@ import heizige.kk.khatkit.uikit.mochi.kkBarButtonColors
 import heizige.kk.khatkit.uikit.mochi.Md3OutlinedTextFieldWithSlots
 import ui.feice.mochi.basic.MochiSearchBar
 import heizige.kk.khatkit.uikit.mochi.MochiTextButton
-import heizige.kk.khatkit.uikit.mochi.MochiIconButton
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.StringRes
@@ -30,11 +27,8 @@ import androidx.compose.foundation.text.KeyboardOptions
 import heizige.kk.khatkit.app.core.ui.components.ui.AppDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
-import heizige.kk.khatkit.uikit.mochi.MochiMenuRow
-import heizige.kk.khatkit.uikit.mochi.MochiMenuPopup
 import heizige.kk.khatkit.uikit.mochi.MochiOptionItem
 import heizige.kk.khatkit.uikit.mochi.KkActivityIndicator
 import heizige.kk.khatkit.uikit.mochi.KkLoadingSkeleton
@@ -49,7 +43,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.ImeAction
@@ -65,7 +58,6 @@ import heizige.kk.khatkit.app.core.data.files.SkillValidationError
 import heizige.kk.khatkit.app.core.data.files.SkillValidationException
 import heizige.kk.khatkit.app.core.data.files.SkillValidator
 import heizige.kk.khatkit.app.Screen
-import heizige.kk.khatkit.app.core.ui.components.nav.BackButton
 import heizige.kk.khatkit.app.core.ui.components.ui.RikkaConfirmDialog
 import heizige.kk.khatkit.app.core.ui.context.LocalNavController
 import heizige.kk.khatkit.app.core.ui.theme.listCardStyle
@@ -79,6 +71,8 @@ import heizige.kk.khatkit.app.core.ui.icons.files.uploadFile
 import heizige.kk.khatkit.app.core.ui.icons.utility.warning
 import heizige.kk.khatkit.app.core.ui.shell.MochiSettingsPageScaffold
 import ui.feice.mochi.theme.MochiTheme
+import ui.feice.mochi.list.MochiListRow
+import ui.feice.mochi.list.MochiListSection
 
 @Composable
 fun SkillsPage() {
@@ -475,10 +469,7 @@ private fun InvalidSkillDirCard(
 private enum class SkillImportSource { Manual, File, GitHub }
 
 @Composable
-private fun SkillImportSheet(
-    state: MochiSheetState,
-    onSelected: (SkillImportSource) -> Unit,
-) {
+private fun SkillImportSheet(state: MochiSheetState, onSelected: (SkillImportSource) -> Unit) {
     var pending by remember { mutableStateOf<SkillImportSource?>(null) }
     fun choose(source: SkillImportSource) {
         if (!state.isVisible || pending != null) return
@@ -496,31 +487,20 @@ private fun SkillImportSheet(
             if (selected != null) onSelected(selected)
         },
     ) {
-        // 弹窗里这三个入口同属一组「选项行」：项间距与逐项圆角走全局列表卡片样式
-        // （首项只圆上边、末项只圆下边），与页面里的技能卡片同一套口径。
-        val cards = listCardStyle()
-        val count = 3
-        InlineCardGroup(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(bottom = 24.dp),
-        ) {
-            SkillImportSheetItem(
-                shape = cards.indexedShape(0, count),
-                icon = { Icon(add, contentDescription = null) },
-                text = stringResource(R.string.skills_page_add_manually),
+        MochiListSection {
+            MochiListRow(
+                leading = { Icon(add, contentDescription = null) },
+                title = stringResource(R.string.skills_page_add_manually),
                 onClick = { choose(SkillImportSource.Manual) },
             )
-            SkillImportSheetItem(
-                shape = cards.indexedShape(1, count),
-                icon = { Icon(uploadFile, contentDescription = null) },
-                text = stringResource(R.string.skills_page_import_from_file),
+            MochiListRow(
+                leading = { Icon(uploadFile, contentDescription = null) },
+                title = stringResource(R.string.skills_page_import_from_file),
                 onClick = { choose(SkillImportSource.File) },
             )
-            SkillImportSheetItem(
-                shape = cards.indexedShape(2, count),
-                icon = { Icon(download, contentDescription = null) },
-                text = stringResource(R.string.skills_page_import_from_github),
+            MochiListRow(
+                leading = { Icon(download, contentDescription = null) },
+                title = stringResource(R.string.skills_page_import_from_github),
                 onClick = { choose(SkillImportSource.GitHub) },
             )
         }
@@ -528,29 +508,7 @@ private fun SkillImportSheet(
 }
 
 @Composable
-private fun SkillImportSheetItem(
-    shape: Shape,
-    icon: @Composable () -> Unit,
-    text: String,
-    onClick: () -> Unit,
-) {
-    // 与技能卡片同款：底色、内边距、按压反馈都交给 MochiOptionItem，行内容只走插槽；
-    // 圆角由调用点按 index/count 算好传进来（本组件不猜自己在组里的位置）。
-    MochiOptionItem(
-        onClick = onClick,
-        modifier = Modifier.fillMaxWidth(),
-        shape = shape,
-        leadingContent = icon,
-        titleContent = { Text(text) },
-    )
-}
-
-@Composable
-private fun AddSkillDialog(
-    visible: Boolean,
-    onDismiss: () -> Unit,
-    onConfirm: (name: String, content: String, done: () -> Unit) -> Unit,
-) {
+private fun AddSkillDialog(visible: Boolean, onDismiss: () -> Unit, onConfirm: (name: String, content: String, done: () -> Unit) -> Unit) {
     var content by rememberSaveable { mutableStateOf("") }
     var saving by remember { mutableStateOf(false) }
 
@@ -572,17 +530,17 @@ private fun AddSkillDialog(
                 label = { Text(stringResource(R.string.skills_page_skill_content_label)) },
                 placeholder = {
                     Text(
-                        "---\nname: my-skill\ndescription: \"...\"\n---\n\n" +
-                            stringResource(R.string.skills_page_skill_body_placeholder),
+                        "---\nname: my-skill\ndescription: \"...\"\n---\n\n" + stringResource(R.string.skills_page_skill_body_placeholder),
                         fontFamily = FontFamily.Monospace,
                     )
                 },
                 supportingText = {
-                    if (nameError) Text(
-                        validationError?.let { stringResource(it.messageRes, *it.formatArgs) }
-                            ?: stringResource(R.string.skills_page_name_error),
-                        color = MochiTheme.colorScheme.error
-                    )
+                    if (nameError)
+                        Text(
+                            validationError?.let { stringResource(it.messageRes, *it.formatArgs) }
+                                ?: stringResource(R.string.skills_page_name_error),
+                            color = MochiTheme.colorScheme.error,
+                        )
                     else if (name != null) Text(stringResource(R.string.skills_page_skill_name, name))
                     else Text(stringResource(R.string.skills_page_paste_hint))
                 },
@@ -591,12 +549,17 @@ private fun AddSkillDialog(
                 maxLines = 14,
                 textStyle = MochiTheme.textStyles.body.copy(fontFamily = FontFamily.Monospace),
                 modifier = Modifier.fillMaxWidth(),
-                shape = MochiTheme.shapes.large
+                shape = MochiTheme.shapes.large,
             )
         },
         confirmButton = {
             MochiTextButton(
-                onClick = { if (name != null && !saving) { saving = true; onConfirm(name, content) { saving = false } } },
+                onClick = {
+                    if (name != null && !saving) {
+                        saving = true
+                        onConfirm(name, content) { saving = false }
+                    }
+                },
                 enabled = visible && name != null && !saving,
                 shapes = ButtonDefaults.shapes(),
             ) {
@@ -604,7 +567,9 @@ private fun AddSkillDialog(
             }
         },
         dismissButton = {
-            MochiTextButton(onClick = onDismiss, enabled = !saving, shapes = ButtonDefaults.shapes()) { Text(stringResource(R.string.cancel)) }
+            MochiTextButton(onClick = onDismiss, enabled = !saving, shapes = ButtonDefaults.shapes()) {
+                Text(stringResource(R.string.cancel))
+            }
         },
     )
 }
