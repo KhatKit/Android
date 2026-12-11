@@ -18,10 +18,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import heizige.kk.khatkit.app.R
 import heizige.kk.khatkit.app.core.data.model.Assistant
@@ -46,6 +46,7 @@ internal fun AvatarShapeSheet(state: MochiSheetState, assistant: Assistant, defa
     val haptics = rememberKkHaptics()
     val gridState = rememberLazyGridState()
     val selectedShape = normalizeRoleAvatarShape(assistant.avatarShape)
+    val fontScale = LocalDensity.current.fontScale.coerceAtLeast(1f)
     LaunchedEffect(state.isVisible) {
         if (state.isVisible) {
             gridState.scrollToItem(roleAvatarShapeNames.indexOf(selectedShape))
@@ -59,7 +60,7 @@ internal fun AvatarShapeSheet(state: MochiSheetState, assistant: Assistant, defa
             scrollable = false,
         ) {
             LazyVerticalGrid(
-                columns = GridCells.Adaptive(96.dp),
+                columns = GridCells.Adaptive(96.dp * fontScale),
                 modifier = Modifier.fillMaxSize().selectableGroup(),
                 state = gridState,
                 contentPadding = PaddingValues(vertical = 8.dp),
@@ -98,8 +99,6 @@ internal fun AvatarShapeSheet(state: MochiSheetState, assistant: Assistant, defa
                             text = label,
                             modifier = Modifier.clearAndSetSemantics {},
                             style = MochiTheme.textStyles.footnote.copy(textAlign = TextAlign.Center),
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis,
                         )
                         MochiSelectionCheck(selected = selected)
                     }
