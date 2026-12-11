@@ -1,14 +1,7 @@
 package heizige.kk.khatkit.app.core.ui.components.ai
 
-import heizige.kk.khatkit.app.core.ui.components.ui.KkSearchBar
-import ui.feice.mochi.effect.overscroll.MochiScrollDefaults
-import ui.feice.mochi.effect.mask.mochiScrollFadeMask
-import androidx.compose.ui.platform.LocalFocusManager
-import heizige.kk.khatkit.uikit.mochi.MochiTextButton
-import heizige.kk.khatkit.uikit.mochi.MochiIconButton
-import heizige.kk.khatkit.uikit.mochi.KkSurface
 import androidx.compose.foundation.LocalIndication
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -18,7 +11,6 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -34,13 +26,7 @@ import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
-import heizige.kk.khatkit.app.core.ui.components.ui.PrimaryBottomSheet // 项目内转发，按风格分流：Miuix 走 MochiPrimaryBottomSheet
 import androidx.compose.material3.Text
-import heizige.kk.khatkit.uikit.mochi.MochiOptionItem
-import heizige.kk.khatkit.uikit.mochi.KkGroupedColumn
-import ui.feice.mochi.list.MochiListDefaults
-import heizige.kk.khatkit.uikit.mochi.rememberKkHaptics
-import heizige.kk.khatkit.uikit.mochi.fadingEdge
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -54,8 +40,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.graphics.vector.rememberVectorPainter
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -63,9 +49,6 @@ import androidx.compose.ui.util.fastAny
 import androidx.compose.ui.util.fastFilter
 import androidx.compose.ui.util.fastForEach
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import kotlinx.coroutines.flow.debounce
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.launch
 import heizige.kk.khatkit.ai.provider.Modality
 import heizige.kk.khatkit.ai.provider.Model
 import heizige.kk.khatkit.ai.provider.ModelAbility
@@ -73,35 +56,52 @@ import heizige.kk.khatkit.ai.provider.ModelType
 import heizige.kk.khatkit.ai.provider.ProviderSetting
 import heizige.kk.khatkit.app.R
 import heizige.kk.khatkit.app.Screen
-import heizige.kk.khatkit.app.core.data.datastore.SettingsRepository
 import heizige.kk.khatkit.app.core.data.datastore.findModelById
 import heizige.kk.khatkit.app.core.data.datastore.findProvider
+import heizige.kk.khatkit.app.core.di.rememberAppEntryPoint
 import heizige.kk.khatkit.app.core.ui.components.ui.AutoAIIcon
+import heizige.kk.khatkit.app.core.ui.components.ui.KkSearchBar
+import heizige.kk.khatkit.app.core.ui.components.ui.PrimaryBottomSheet
 import heizige.kk.khatkit.app.core.ui.components.ui.Tag
 import heizige.kk.khatkit.app.core.ui.components.ui.TagType
-import heizige.kk.khatkit.app.core.ui.icons.social.HeartIcon
-import heizige.kk.khatkit.app.core.ui.hooks.rememberSharedPreferenceString
 import heizige.kk.khatkit.app.core.ui.context.LocalNavController
-import heizige.kk.khatkit.app.core.ui.theme.extendColors
-import heizige.kk.khatkit.app.core.ui.theme.listCardStyle
-import heizige.kk.khatkit.app.core.util.toDp
-import heizige.kk.khatkit.app.core.di.rememberAppEntryPoint
-import sh.calvin.reorderable.ReorderableItem
-import sh.calvin.reorderable.rememberReorderableLazyListState
-import kotlin.uuid.Uuid
+import heizige.kk.khatkit.app.core.ui.hooks.rememberSharedPreferenceString
+import heizige.kk.khatkit.app.core.ui.icons.ai.psychology
+import heizige.kk.khatkit.app.core.ui.icons.media.photo
 import heizige.kk.khatkit.app.core.ui.icons.navigation.arrowForward
-import heizige.kk.khatkit.app.core.ui.icons.utility.build
 import heizige.kk.khatkit.app.core.ui.icons.navigation.chevronRight
 import heizige.kk.khatkit.app.core.ui.icons.navigation.close
-import heizige.kk.khatkit.app.core.ui.icons.utility.dragIndicator
 import heizige.kk.khatkit.app.core.ui.icons.navigation.keyboardArrowDown
 import heizige.kk.khatkit.app.core.ui.icons.settings.favorite as favoriteIcon
 import heizige.kk.khatkit.app.core.ui.icons.settings.memory
-import heizige.kk.khatkit.app.core.ui.icons.media.photo
-import heizige.kk.khatkit.app.core.ui.icons.ai.psychology
 import heizige.kk.khatkit.app.core.ui.icons.settings.title
-import androidx.compose.ui.graphics.vector.rememberVectorPainter
+import heizige.kk.khatkit.app.core.ui.icons.social.HeartIcon
+import heizige.kk.khatkit.app.core.ui.icons.utility.build
+import heizige.kk.khatkit.app.core.ui.icons.utility.dragIndicator
+import heizige.kk.khatkit.app.core.ui.theme.listCardStyle
+import heizige.kk.khatkit.app.core.util.toDp
 import heizige.kk.khatkit.uikit.mochi.KkAssistChip
+import heizige.kk.khatkit.uikit.mochi.KkGroupedColumn
+import heizige.kk.khatkit.uikit.mochi.MochiIconButton
+import heizige.kk.khatkit.uikit.mochi.MochiTextButton
+import heizige.kk.khatkit.uikit.mochi.fadingEdge
+import heizige.kk.khatkit.uikit.mochi.rememberKkHaptics
+import kotlin.uuid.Uuid
+import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.launch
+import sh.calvin.reorderable.ReorderableItem
+import sh.calvin.reorderable.rememberReorderableLazyListState
+import ui.feice.mochi.effect.mask.mochiScrollFadeMask
+import ui.feice.mochi.effect.overscroll.MochiScrollDefaults
+import ui.feice.mochi.list.MochiListDefaults
+import ui.feice.mochi.list.MochiListLeadingStyle
+import ui.feice.mochi.list.MochiListRow
+import ui.feice.mochi.list.MochiListSection
+import ui.feice.mochi.list.MochiListSectionHeader
+import ui.feice.mochi.list.mochiListSection
+import ui.feice.mochi.list.rows
+import ui.feice.mochi.theme.MochiTheme
 
 
 
@@ -317,206 +317,179 @@ private fun ColumnScope.ModelList(
     providers: List<ProviderSetting>,
     modelType: ModelType,
     onSelect: (Model) -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
 ) {
     val coroutineScope = rememberCoroutineScope()
     val settingsStore = rememberAppEntryPoint().settingsStore()
-    val settings = settingsStore.settingsFlow
-        .collectAsStateWithLifecycle()
+    val settings = settingsStore.settingsFlow.collectAsStateWithLifecycle()
 
     // 拖动排序时先改这份本地顺序，松手再写回设置。设置是异步回到界面的，拖到边缘自动滚动时拖拽库每帧都会按
     // 旧布局再算一次移动，直接改设置会让顺序被反复改回去，看起来就是来回抽搐
     var draggingFavoriteOrder by remember { mutableStateOf<List<Uuid>?>(null) }
-    val favoriteModels = (draggingFavoriteOrder ?: settings.value.favoriteModels).mapNotNull { modelId ->
-        val model = settings.value.providers.findModelById(modelId) ?: return@mapNotNull null
-        if (model.type != modelType) return@mapNotNull null
-        val provider = model.findProvider(providers = settings.value.providers, checkOverwrite = false) ?: return@mapNotNull null
-        model to provider
-    }
+    val favoriteModels =
+        (draggingFavoriteOrder ?: settings.value.favoriteModels).mapNotNull { modelId ->
+            val model = settings.value.providers.findModelById(modelId) ?: return@mapNotNull null
+            if (model.type != modelType) return@mapNotNull null
+            val provider = model.findProvider(providers = settings.value.providers, checkOverwrite = false) ?: return@mapNotNull null
+            model to provider
+        }
 
     var searchKeywords by remember { mutableStateOf("") }
 
     // 折叠的供应商（持久化），搜索时全部展开
     var collapsedProvidersPref by rememberSharedPreferenceString("model_list_collapsed_providers", "")
-    val collapsedProviders = remember(collapsedProvidersPref) {
-        collapsedProvidersPref.orEmpty().split(",").filter { it.isNotBlank() }.toSet()
-    }
-    fun isCollapsed(provider: ProviderSetting): Boolean =
-        searchKeywords.isBlank() && provider.id.toString() in collapsedProviders
+    val collapsedProviders =
+        remember(collapsedProvidersPref) { collapsedProvidersPref.orEmpty().split(",").filter { it.isNotBlank() }.toSet() }
+    fun isCollapsed(provider: ProviderSetting): Boolean = searchKeywords.isBlank() && provider.id.toString() in collapsedProviders
 
     fun toggleCollapsed(provider: ProviderSetting) {
         val id = provider.id.toString()
-        collapsedProvidersPref = (if (id in collapsedProviders) collapsedProviders - id else collapsedProviders + id)
-            .joinToString(",")
+        collapsedProvidersPref = (if (id in collapsedProviders) collapsedProviders - id else collapsedProviders + id).joinToString(",")
     }
 
-    val typeFilteredModelsByProvider = remember(providers, modelType) {
-        providers.associate { provider ->
-            provider.id to provider.models.fastFilter { it.type == modelType }
+    val typeFilteredModelsByProvider =
+        remember(providers, modelType) {
+            providers.associate { provider -> provider.id to provider.models.fastFilter { it.type == modelType } }
         }
-    }
 
-    val searchFilteredModelsByProvider = remember(providers, modelType, searchKeywords) {
-        providers.associate { provider ->
-            provider.id to provider.models.fastFilter {
-                it.type == modelType && it.displayName.contains(searchKeywords, true)
+    val searchFilteredModelsByProvider =
+        remember(providers, modelType, searchKeywords) {
+            providers.associate { provider ->
+                provider.id to provider.models.fastFilter { it.type == modelType && it.displayName.contains(searchKeywords, true) }
             }
         }
-    }
 
-    val visibleModelsByProvider = remember(providers, searchFilteredModelsByProvider, collapsedProviders, searchKeywords) {
-        providers.associate { provider ->
-            provider.id to if (isCollapsed(provider)) emptyList() else searchFilteredModelsByProvider[provider.id].orEmpty()
+    val visibleModelsByProvider =
+        remember(providers, searchFilteredModelsByProvider, collapsedProviders, searchKeywords) {
+            providers.associate { provider ->
+                provider.id to if (isCollapsed(provider)) emptyList() else searchFilteredModelsByProvider[provider.id].orEmpty()
+            }
         }
-    }
 
     // 计算当前选中模型的位置
-    val selectedModelPosition = remember(currentModel, favoriteModels, providers, typeFilteredModelsByProvider) {
-        if (currentModel == null) return@remember 0
+    val selectedModelPosition =
+        remember(currentModel, favoriteModels, providers, typeFilteredModelsByProvider) {
+            if (currentModel == null) return@remember 0
 
-        var position = 0
+            var position = 0
 
-        // 跳过无providers提示
-        if (providers.isEmpty()) {
-            position += 1
-        }
-
-        // 检查是否在收藏列表中
-        val favoriteIndex = favoriteModels.indexOfFirst { it.first.id == currentModel }
-        if (favoriteIndex >= 0) {
-            if (favoriteModels.isNotEmpty()) {
-                position += 1 // favorite header
+            // 跳过无providers提示
+            if (providers.isEmpty()) {
+                position += 1
             }
-            position += favoriteIndex
-            return@remember position
-        }
 
-        // 跳过收藏列表
-        if (favoriteModels.isNotEmpty()) {
-            position += 1 // favorite header
-            position += favoriteModels.size
-        }
-
-        // 在providers中查找
-        for (provider in providers) {
-            position += 1 // provider header
-            val models = typeFilteredModelsByProvider[provider.id].orEmpty()
-            val modelIndex = models.indexOfFirst { it.id == currentModel }
-            val collapsed = isCollapsed(provider)
-            if (modelIndex >= 0) {
-                // 折叠时定位到供应商标题
-                if (collapsed) return@remember position - 1
-                position += modelIndex
+            // 检查是否在收藏列表中
+            val favoriteIndex = favoriteModels.indexOfFirst { it.first.id == currentModel }
+            if (favoriteIndex >= 0) {
+                if (favoriteModels.isNotEmpty()) {
+                    position += 1 // favorite header
+                }
+                position += favoriteIndex
                 return@remember position
             }
-            if (!collapsed) position += models.size
+
+            // 跳过收藏列表
+            if (favoriteModels.isNotEmpty()) {
+                position += 1 // favorite header
+                position += favoriteModels.size
+            }
+
+            // 在providers中查找
+            for (provider in providers) {
+                position += 1 // provider header
+                val models = typeFilteredModelsByProvider[provider.id].orEmpty()
+                val modelIndex = models.indexOfFirst { it.id == currentModel }
+                val collapsed = isCollapsed(provider)
+                if (modelIndex >= 0) {
+                    // 折叠时定位到供应商标题
+                    if (collapsed) return@remember position - 1
+                    position += modelIndex
+                    return@remember position
+                }
+                if (!collapsed) position += models.size
+            }
+
+            0
         }
 
-        0
-    }
-
-    val lazyListState = rememberLazyListState(
-        initialFirstVisibleItemIndex = selectedModelPosition
-    )
-    val reorderableState = rememberReorderableLazyListState(lazyListState) { from, to ->
-        // 列表里只显示当前类型的收藏，下标和完整的收藏列表对不上，按 key 找到对应的模型再移动
-        val ids = (draggingFavoriteOrder ?: settings.value.favoriteModels).toMutableList()
-        val fromPos = ids.indexOfFirst { "favorite:$it" == from.key }
-        val toPos = ids.indexOfFirst { "favorite:$it" == to.key }
-        if (fromPos >= 0 && toPos >= 0) {
-            ids.add(toPos, ids.removeAt(fromPos))
-            draggingFavoriteOrder = ids
+    val lazyListState = rememberLazyListState(initialFirstVisibleItemIndex = selectedModelPosition)
+    val reorderableState =
+        rememberReorderableLazyListState(lazyListState) { from, to ->
+            // 列表里只显示当前类型的收藏，下标和完整的收藏列表对不上，按 key 找到对应的模型再移动
+            val ids = (draggingFavoriteOrder ?: settings.value.favoriteModels).toMutableList()
+            val fromPos = ids.indexOfFirst { "favorite:$it" == from.key }
+            val toPos = ids.indexOfFirst { "favorite:$it" == to.key }
+            if (fromPos >= 0 && toPos >= 0) {
+                ids.add(toPos, ids.removeAt(fromPos))
+                draggingFavoriteOrder = ids
+            }
         }
-    }
     val haptics = rememberKkHaptics()
 
-    val providerPositions = remember(providers, favoriteModels, visibleModelsByProvider) {
-        var currentIndex = 0
-        if (providers.isEmpty()) {
-            currentIndex = 1 // no providers item
-        }
-        if (favoriteModels.isNotEmpty()) {
-            currentIndex += 1 // favorite header
-            currentIndex += favoriteModels.size // favorite models
-        }
+    val providerPositions =
+        remember(providers, favoriteModels, visibleModelsByProvider) {
+            var currentIndex = 0
+            if (providers.isEmpty()) {
+                currentIndex = 1 // no providers item
+            }
+            if (favoriteModels.isNotEmpty()) {
+                currentIndex += 1 // favorite header
+                currentIndex += favoriteModels.size // favorite models
+            }
 
-        providers.map { provider ->
-            val position = currentIndex
-            currentIndex += 1 // provider header
-            currentIndex += visibleModelsByProvider[provider.id].orEmpty().size
-            provider.id to position
-        }.toMap()
-    }
+            providers
+                .map { provider ->
+                    val position = currentIndex
+                    currentIndex += 1 // provider header
+                    currentIndex += visibleModelsByProvider[provider.id].orEmpty().size
+                    provider.id to position
+                }
+                .toMap()
+        }
 
     // 列表独立占用搜索框和供应商筛选条之间的剩余高度。
     val modelList: @Composable (Modifier) -> Unit = { listModifier ->
-        // 行的圆角与行间空隙全部取全局列表卡片样式：收藏组、每个供应商组各自成组，
-        // 组内首项只圆上边、末项只圆下边（MD3 20dp/gap 2dp，Miuix 同组同色/gap 0）。
+        // 每组逐行懒加载；收藏排序需要 LazyItemScope，保留既有分段壳，行内容统一使用 Mochi。
         val cards = listCardStyle()
         LazyColumn(
             state = lazyListState,
-            verticalArrangement = Arrangement.spacedBy(cards.gap),
             contentPadding = PaddingValues(vertical = 8.dp),
             flingBehavior = MochiScrollDefaults.flingBehavior(),
             // U8：长列表底部淡出，和 Mochi 的滚动边缘观感一致（顶部有 sticky 分组标题，不加顶边淡出）。
             modifier = listModifier.fadingEdge(bottom = 8.dp),
         ) {
             if (providers.isEmpty()) {
-                item {
-                    Text(
-                        text = stringResource(R.string.model_list_no_providers),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.extendColors.gray6,
-                        modifier = Modifier.padding(8.dp)
-                    )
-                }
+                item { MochiListSection { MochiListRow(title = stringResource(R.string.model_list_no_providers)) } }
             }
 
             if (favoriteModels.isNotEmpty()) {
                 stickyHeader {
-                    Text(
+                    MochiListSectionHeader(
                         text = stringResource(R.string.model_list_favorite),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier
-                            .padding(bottom = 4.dp, top = 8.dp)
+                        modifier = Modifier.background(MochiTheme.colorScheme.surfaceContainer),
                     )
                 }
 
-                itemsIndexed(
-                    items = favoriteModels,
-                    key = { _, favorite -> "favorite:" + favorite.first.id.toString() }
-                ) { index, (model, provider) ->
-                    ReorderableItem(
-                        state = reorderableState,
-                        key = "favorite:" + model.id.toString()
-                    ) { isDragging ->
-                        // Mochi 分组：每项各包一层分组卡片，非首项在顶边补分隔线（gap > 0 时每项本来就是独立卡片，不画）
+                itemsIndexed(items = favoriteModels, key = { _, favorite -> "favorite:${favorite.first.id}" }) { index, (model, provider) ->
+                    ReorderableItem(state = reorderableState, key = "favorite:${model.id}") { isDragging ->
                         KkGroupedColumn(
-                            modifier = Modifier
-                                .scale(if (isDragging) 0.95f else 1f)
-                                .animateItem(),
                             shape = cards.indexedShape(index, favoriteModels.size),
                             containerColor = MochiListDefaults.colors().container,
-                            topDivider = index > 0 && cards.gap == 0.dp,
+                            topDivider = index > 0,
                         ) {
                             ModelItem(
+                                modifier = Modifier.scale(if (isDragging) 0.95f else 1f),
                                 model = model,
                                 onSelect = onSelect,
                                 providerSetting = provider,
-                                shape = cards.indexedShape(index, favoriteModels.size),
                                 select = model.id == currentModel,
-                                onDismiss = {
-                                    onDismiss()
-                                },
+                                onDismiss = { onDismiss() },
                                 tail = {
                                     MochiIconButton(
                                         onClick = {
                                             coroutineScope.launch {
                                                 settingsStore.update { settings ->
-                                                    settings.copy(
-                                                        favoriteModels = settings.favoriteModels.filter { it != model.id }
-                                                    )
+                                                    settings.copy(favoriteModels = settings.favoriteModels.filter { it != model.id })
                                                 }
                                             }
                                         },
@@ -534,25 +507,24 @@ private fun ColumnScope.ModelList(
                                     Icon(
                                         imageVector = dragIndicator,
                                         contentDescription = null,
-                                        modifier = Modifier.longPressDraggableHandle(
-                                            onDragStarted = {
-                                                haptics.longPress()
-                                            },
-                                            onDragStopped = {
-                                                haptics.confirm()
-                                                // 松手才写回设置：写盘时界面已经收到新设置，这时再撤掉本地顺序不会闪回旧顺序；
-                                                // 写盘期间可能已经开始下一次拖动，那时的本地顺序要留给下一次松手保存
-                                                val order = draggingFavoriteOrder
-                                                if (order != null) {
-                                                    coroutineScope.launch {
-                                                        settingsStore.update { it.copy(favoriteModels = order) }
-                                                        if (draggingFavoriteOrder === order) draggingFavoriteOrder = null
+                                        modifier =
+                                            Modifier.longPressDraggableHandle(
+                                                onDragStarted = { haptics.longPress() },
+                                                onDragStopped = {
+                                                    haptics.confirm()
+                                                    // 松手才写回设置：写盘时界面已经收到新设置，这时再撤掉本地顺序不会闪回旧顺序；
+                                                    // 写盘期间可能已经开始下一次拖动，那时的本地顺序要留给下一次松手保存
+                                                    val order = draggingFavoriteOrder
+                                                    if (order != null) {
+                                                        coroutineScope.launch {
+                                                            settingsStore.update { it.copy(favoriteModels = order) }
+                                                            if (draggingFavoriteOrder === order) draggingFavoriteOrder = null
+                                                        }
                                                     }
-                                                }
-                                            }
-                                        )
+                                                },
+                                            ),
                                     )
-                                }
+                                },
                             )
                         }
                     }
@@ -561,85 +533,42 @@ private fun ColumnScope.ModelList(
 
             providers.fastForEach { providerSetting ->
                 val collapsed = isCollapsed(providerSetting)
-                // 分组标题本身也是「可点的一行」（点一下折叠/展开该供应商），所以同样走
-                // option item：leading 折叠箭头、title 供应商名、trailing 余额。
-                // 底色给 Transparent —— 它是组标题不是一个选项，保持原来「不带卡面」的观感；
-                // 圆角仍按组首项算（标题就是该供应商组的第一行）。
+                // 保留粘性分组标题与折叠行为；行数不变，筛选条与选中项定位仍使用同一索引。
                 stickyHeader(key = "header:${providerSetting.id}") {
-                    MochiOptionItem(
-                        onClick = { toggleCollapsed(providerSetting) },
-                        modifier = Modifier
-                            .fillMaxWidth(),
-                        shape = cards.indexedShape(
-                            index = 0,
-                            count = 1 + visibleModelsByProvider[providerSetting.id].orEmpty().size,
-                        ),
-                        backgroundColor = Color.Transparent,
-                        leadingContent = {
-                            Icon(
-                                imageVector = if (collapsed) chevronRight else keyboardArrowDown,
-                                contentDescription = null,
-                                modifier = Modifier.size(16.dp),
-                                tint = MaterialTheme.colorScheme.primary,
-                            )
-                        },
-                        titleContent = {
-                            Text(
-                                text = providerSetting.name,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.primary,
-                            )
-                        },
-                        trailingContent = {
-                            ProviderBalanceText(
-                                providerSetting = providerSetting,
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.primary,
-                            )
-                        },
-                    )
+                    MochiListSection {
+                        MochiListRow(
+                            title = providerSetting.name,
+                            onClick = { toggleCollapsed(providerSetting) },
+                            leading = { Icon(imageVector = if (collapsed) chevronRight else keyboardArrowDown, contentDescription = null) },
+                            trailing = {
+                                ProviderBalanceText(
+                                    providerSetting = providerSetting,
+                                    style = MochiTheme.textStyles.body,
+                                    color = MochiTheme.colorScheme.primary,
+                                )
+                            },
+                        )
+                    }
                 }
 
-                itemsIndexed(
-                    items = visibleModelsByProvider[providerSetting.id].orEmpty(),
-                    key = { _, model -> model.id }
-                ) { index, model ->
-                    val favorite = settings.value.favoriteModels.contains(model.id)
-                    val groupCount = visibleModelsByProvider[providerSetting.id].orEmpty().size
-                    KkGroupedColumn(
-                        modifier = Modifier.animateItem(),
-                        shape = cards.indexedShape(index = index, count = groupCount),
-                        containerColor = MochiListDefaults.colors().container,
-                        topDivider = index > 0 && cards.gap == 0.dp,
-                    ) {
+                mochiListSection(key = "provider-models:${providerSetting.id}") {
+                    rows(visibleModelsByProvider[providerSetting.id].orEmpty(), key = { it.id }) { model ->
+                        val favorite = settings.value.favoriteModels.contains(model.id)
                         ModelItem(
                             model = model,
                             onSelect = onSelect,
                             providerSetting = providerSetting,
-                            shape = cards.indexedShape(
-                                index = index,
-                                count = visibleModelsByProvider[providerSetting.id].orEmpty().size,
-                            ),
                             select = currentModel == model.id,
-                            onDismiss = {
-                                onDismiss()
-                            },
+                            onDismiss = { onDismiss() },
                             tail = {
                                 MochiIconButton(
                                     onClick = {
                                         coroutineScope.launch {
                                             settingsStore.update { settings ->
                                                 if (favorite) {
-                                                    settings.copy(
-                                                        favoriteModels = settings.favoriteModels.filter { it != model.id }
-                                                    )
-
+                                                    settings.copy(favoriteModels = settings.favoriteModels.filter { it != model.id })
                                                 } else {
-                                                    settings.copy(
-                                                        favoriteModels = settings.favoriteModels + model.id
-                                                    )
+                                                    settings.copy(favoriteModels = settings.favoriteModels + model.id)
                                                 }
                                             }
                                         }
@@ -654,14 +583,10 @@ private fun ColumnScope.ModelList(
                                             tint = MaterialTheme.colorScheme.primary,
                                         )
                                     } else {
-                                        Icon(
-                                            imageVector = favoriteIcon,
-                                            contentDescription = null,
-                                            modifier = Modifier.size(20.dp)
-                                        )
+                                        Icon(imageVector = favoriteIcon, contentDescription = null, modifier = Modifier.size(20.dp))
                                     }
                                 }
-                            }
+                            },
                         )
                     }
                 }
@@ -679,9 +604,7 @@ private fun ColumnScope.ModelList(
             .debounce(100)
             .collect { index ->
                 if (index > 0) {
-                    val currentProvider = providerPositions.entries.findLast {
-                        index > it.value
-                    }
+                    val currentProvider = providerPositions.entries.findLast { index > it.value }
                     val providerIndex = providers.indexOfFirst { it.id == currentProvider?.key }
                     if (providerIndex >= 0) {
                         providerBadgeListState.animateScrollToItem(providerIndex)
@@ -706,9 +629,7 @@ private fun ColumnScope.ModelList(
     if (providers.isNotEmpty()) {
         LazyRow(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
-            modifier = Modifier
-                .fillMaxWidth()
-                .mochiScrollFadeMask(providerBadgeListState, vertical = false),
+            modifier = Modifier.fillMaxWidth().mochiScrollFadeMask(providerBadgeListState, vertical = false),
             state = providerBadgeListState,
             flingBehavior = MochiScrollDefaults.flingBehavior(),
         ) {
@@ -719,9 +640,7 @@ private fun ColumnScope.ModelList(
                         coroutineScope.launch { lazyListState.animateScrollToItem(position) }
                     },
                     label = provider.name,
-                    leadingIcon = {
-                        AutoAIIcon(name = provider.name, modifier = Modifier.size(16.dp))
-                    },
+                    leadingIcon = { AutoAIIcon(name = provider.name, modifier = Modifier.size(16.dp)) },
                 )
             }
         }
@@ -733,63 +652,33 @@ private fun ModelItem(
     model: Model,
     providerSetting: ProviderSetting,
     select: Boolean,
-    shape: Shape,
     onSelect: (Model) -> Unit,
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
     tail: @Composable RowScope.() -> Unit = {},
-    dragHandle: @Composable (RowScope.() -> Unit)? = null
+    dragHandle: @Composable (RowScope.() -> Unit)? = null,
 ) {
     val navController = LocalNavController.current
-    // 与全站其它列表同一套选项行：头像 → leading、模型名 → title、类型/模态/能力标签 →
-    // supporting、收藏按钮与拖拽把手 → trailing。行圆角由调用点按 index/count 传下来，
-    // 组件内不再带圆角默认值。
-    //
-    // 手势保持原样（整行单击 = 选中，长按 = 进该供应商详情），两件事仍由**同一个**
-    // combinedClickable 承担，所以挂在行外层 modifier 上，行组件自身传 onClick = null：
-    // 否则会挂两份点击回调，一次点击触发两次。
-    MochiOptionItem(
+    // Mochi 无长按行 API；只由 combinedClickable 承接选择/长按，避免同一行执行两次选择。
+    MochiListRow(
+        title = model.displayName,
         onClick = null,
-        modifier = modifier.combinedClickable(
-            enabled = true,
-            onLongClick = {
-                onDismiss()
-                navController.navigate(
-                    Screen.SettingProviderDetail(
-                        providerSetting.id.toString()
-                    )
-                )
-            },
-            onClick = { onSelect(model) },
-            interactionSource = remember { MutableInteractionSource() },
-            indication = LocalIndication.current,
-        ),
-        shape = shape,
-        // 选中态沿用改动前的 primaryContainer 底色 + onPrimaryContainer 字色。
-        backgroundColor = if (select) MaterialTheme.colorScheme.primaryContainer else Color.Unspecified,
-        leadingContent = {
-            KkSurface(
-                color = MaterialTheme.colorScheme.secondaryContainer,
-                shape = MaterialTheme.shapes.small,
-            ) {
-                AutoAIIcon(
-                    name = model.modelId,
-                    modifier = Modifier
-                        .padding(4.dp)
-                        .size(32.dp)
-                )
-            }
-        },
-        titleContent = {
-            Text(
-                text = model.displayName,
-                style = MaterialTheme.typography.titleMedium,
-                color = if (select) MaterialTheme.colorScheme.onPrimaryContainer else Color.Unspecified,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        },
-        supportingContent = {
+        checked = select,
+        modifier =
+            modifier.combinedClickable(
+                enabled = true,
+                onLongClick = {
+                    onDismiss()
+                    navController.navigate(Screen.SettingProviderDetail(providerSetting.id.toString()))
+                },
+                onClick = { onSelect(model) },
+                interactionSource = remember { MutableInteractionSource() },
+                indication = LocalIndication.current,
+            ),
+        leadingStyle = MochiListLeadingStyle.Tile,
+        leadingSize = 40.dp,
+        leading = { AutoAIIcon(name = model.modelId, modifier = Modifier.size(40.dp)) },
+        status = {
             FlowRow(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
@@ -802,11 +691,8 @@ private fun ModelItem(
                 ModelAbilityTag(model = model)
             }
         },
-        trailingContent = {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
+        trailing = {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 tail()
                 dragHandle?.invoke(this)
             }
