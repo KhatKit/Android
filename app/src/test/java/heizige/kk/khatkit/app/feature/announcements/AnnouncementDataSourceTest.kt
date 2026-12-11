@@ -14,6 +14,7 @@ import java.io.IOException
 
 class AnnouncementDataSourceTest {
     private val base = "https://hub.example"
+    private val receiptKey = "$base/api/khatkit/app/announcements"
     private val once = AppAnnouncement(1u, "Service notice", "Details", "once", true, 10, 10)
     private val always = once.copy(id = 2u, displayMode = "always", createdAt = 20)
 
@@ -34,7 +35,7 @@ class AnnouncementDataSourceTest {
 
     @Test
     fun alwaysNoticeReturnsOnNextStartupEvenWhenItsIdWasPreviouslyRead() = runBlocking {
-        val receipts = mutableMapOf(base to setOf(once.id.toString()))
+        val receipts = mutableMapOf(receiptKey to setOf(once.id.toString()))
         val changedMode = once.copy(displayMode = "always")
         val session = source(receipts, listOf(changedMode))
         assertEquals(listOf(changedMode), session.pending(base))
@@ -48,7 +49,7 @@ class AnnouncementDataSourceTest {
         val second = once.copy(id = 3u)
         val session = source(receipts, listOf(once, second))
         repeat(2) { session.confirm(base, once) }
-        assertEquals(setOf("1"), receipts[base])
+        assertEquals(setOf("1"), receipts[receiptKey])
         assertEquals(listOf(second), session.pending(base))
     }
 
@@ -59,7 +60,18 @@ class AnnouncementDataSourceTest {
         session.confirm("  $base///  ", once)
         assertTrue(session.pending("$base/").isEmpty())
         assertEquals(listOf(once), session.pending("https://another-hub.example"))
-        assertEquals(setOf(base), receipts.keys)
+        assertEquals(setOf(receiptKey), receipts.keys)
+    }
+
+    @Test
+    fun legacyCommunityReceiptDoesNotHideAnIndependentKhatKitNoticeWithTheSameId() = runBlocking {
+        val receipts = mutableMapOf(base to setOf("1"))
+        val session = source(receipts, listOf(once))
+        assertEquals(listOf(once), session.pending(base))
+        session.confirm(base, once)
+        assertTrue(session.pending(base).isEmpty())
+        assertEquals(setOf("1"), receipts[receiptKey])
+        assertEquals(setOf("1"), receipts[base])
     }
 
     @Test
@@ -77,7 +89,7 @@ class AnnouncementDataSourceTest {
     }
 
     @Test
-    fun usesExistingPublicEndpointAndAcceptsTheServerWireFormat() = runBlocking {
+    fun usesKhatKitPublicEndpointAndAcceptsTheServerWireFormat() = runBlocking {
         var requested = ""
         val session = AnnouncementDataSource(
             readSeen = { emptySet() },
@@ -88,16 +100,16 @@ class AnnouncementDataSourceTest {
             },
         )
         val announcement = session.pending("  $base/  ").single()
-        assertEquals("$base/api/app/announcements", requested)
+        assertEquals("$base/api/khatkit/app/announcements", requested)
         assertEquals(UInt.MAX_VALUE, announcement.id)
         assertEquals("第一行\n第二行", announcement.content)
     }
 
     @Test
     fun emptyResponseDoesNotEraseExistingReceipts() = runBlocking {
-        val receipts = mutableMapOf(base to setOf("1"))
+        val receipts = mutableMapOf(receiptKey to setOf("1"))
         assertTrue(source(receipts, emptyList()).pending(base).isEmpty())
-        assertEquals(setOf("1"), receipts[base])
+        assertEquals(setOf("1"), receipts[receiptKey])
     }
 
     @Test
