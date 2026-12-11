@@ -42,6 +42,7 @@ import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -103,6 +104,12 @@ import ui.feice.mochi.list.MochiListSectionHeader
 import ui.feice.mochi.list.mochiListSection
 import ui.feice.mochi.list.rows
 import ui.feice.mochi.theme.MochiTheme
+import ui.feice.mochi.basic.MochiContextMenu
+import ui.feice.mochi.basic.MochiItem
+import ui.feice.mochi.icons.MochiLucideIcon
+import heizige.kk.khatkit.app.core.ui.components.ui.ItemContextPreview
+import heizige.kk.khatkit.app.core.util.writeClipboardText
+import heizige.kk.khatkit.uikit.mochi.rememberKkReduceMotion
 
 
 
@@ -669,45 +676,80 @@ private fun ModelItem(
     dragHandle: @Composable (RowScope.() -> Unit)? = null,
 ) {
     val navController = LocalNavController.current
-    // Mochi 无长按行 API；只由 combinedClickable 承接选择/长按，避免同一行执行两次选择。
-    MochiListRow(
-        title = model.displayName,
-        onClick = null,
-        checked = select,
-        modifier =
-            modifier.combinedClickable(
-                enabled = true,
-                onLongClick = {
-                    onDismiss()
-                    navController.navigate(Screen.SettingProviderDetail(providerSetting.id.toString()))
+    val context = LocalContext.current
+    val reduceMotion = rememberKkReduceMotion()
+    val openProvider = {
+        onDismiss()
+        navController.navigate(Screen.SettingProviderDetail(providerSetting.id.toString()))
+    }
+    // Favorites reserve long press for their drag handle; preview stays on ordinary provider rows.
+    val previewEnabled = !reduceMotion && dragHandle == null
+    MochiContextMenu(
+        enabled = previewEnabled,
+        modifier = modifier,
+        shape = MochiTheme.shapes.extraLarge,
+        items = listOf(
+            MochiItem(stringResource(R.string.copy), icon = { MochiLucideIcon("copy", tint = it) }),
+            MochiItem(stringResource(R.string.setting_provider_page_title), icon = { MochiLucideIcon("settings", tint = it) }),
+        ),
+        onItemClick = {
+            if (it == 0) context.writeClipboardText(model.modelId) else openProvider()
+        },
+        onPreviewClick = { onSelect(model) },
+        preview = {
+            ItemContextPreview(
+                title = model.displayName,
+                subtitle = model.modelId,
+                details = listOf(providerSetting.name),
+                footer = {
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        ModelTypeTag(model)
+                        ModelModalityTag(model)
+                        ModelAbilityTag(model)
+                    }
                 },
-                onClick = { onSelect(model) },
-                interactionSource = remember { MutableInteractionSource() },
-                indication = LocalIndication.current,
-            ),
-        leadingStyle = MochiListLeadingStyle.Tile,
-        leadingSize = 40.dp,
-        leading = { AutoAIIcon(name = model.modelId, modifier = Modifier.size(40.dp)) },
-        status = {
-            FlowRow(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
-                verticalArrangement = Arrangement.spacedBy(2.dp),
-            ) {
-                ModelTypeTag(model = model)
-
-                ModelModalityTag(model = model)
-
-                ModelAbilityTag(model = model)
-            }
+            )
         },
-        trailing = {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                tail()
-                dragHandle?.invoke(this)
-            }
-        },
-    )
+    ) {
+        MochiListRow(
+            title = model.displayName,
+            onClick = if (previewEnabled) ({ onSelect(model) }) else null,
+            checked = select,
+            modifier = if (previewEnabled) Modifier else
+                Modifier.combinedClickable(
+                    enabled = true,
+                    onLongClick = { openProvider() },
+                    onClick = { onSelect(model) },
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = LocalIndication.current,
+                ),
+            leadingStyle = MochiListLeadingStyle.Tile,
+            leadingSize = 40.dp,
+            leading = { AutoAIIcon(name = model.modelId, modifier = Modifier.size(40.dp)) },
+            status = {
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                ) {
+                    ModelTypeTag(model = model)
+
+                    ModelModalityTag(model = model)
+
+                    ModelAbilityTag(model = model)
+                }
+            },
+            trailing = {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    tail()
+                    dragHandle?.invoke(this)
+                }
+            },
+        )
+    }
 }
 
 @Composable

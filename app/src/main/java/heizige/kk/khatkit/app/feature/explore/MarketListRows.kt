@@ -61,6 +61,13 @@ import ui.feice.mochi.theme.LocalContentColor
 import heizige.kk.khatkit.app.feature.explore.data.McpCardStatus
 import heizige.kk.khatkit.app.feature.explore.helper.mcpCardStatus
 import heizige.kk.khatkit.app.feature.explore.helper.maskMcpUrl
+import ui.feice.mochi.basic.MochiContextMenu
+import ui.feice.mochi.basic.MochiItem
+import ui.feice.mochi.icons.MochiLucideIcon
+import androidx.compose.ui.platform.LocalContext
+import heizige.kk.khatkit.app.core.ui.components.ui.ItemContextPreview
+import heizige.kk.khatkit.app.core.util.writeClipboardText
+import heizige.kk.khatkit.uikit.mochi.rememberKkReduceMotion
 
 /** 数字类信息（版本号、票数、体积、哈希）统一走等宽数字，避免上下行对不齐。 */
 internal fun TextStyle.tabular(): TextStyle = copy(fontFeatureSettings = "tnum")
@@ -436,45 +443,64 @@ internal fun MarketCardRow(
     val installState = installedVersion?.let { cardInstallState(it, entry.version) }
     val meta = cardMetaLine(entry = entry, triggers = triggers, hubInfo = hubInfo, stateLabel = null)
     val locales = rememberToolLocales()
-    MochiListRow(
-        // 本地化字段缺失时，标题与简介会回退到卡片名称 / 原始简介。
-        title = entry.toolTitle(locales),
+    val context = LocalContext.current
+    MochiContextMenu(
         modifier = modifier,
-        // 简介与元信息各占一行，副标题最多两行。
-        subtitle = listOf(entry.toolDescription(locales).ifBlank { entry.summary }, meta)
-            .filter { it.isNotBlank() }
-            .joinToString("\n")
-            .takeIf { it.isNotBlank() },
-        leading = { MochiIonicon(entry.toolCategory().icon, tint = MochiTheme.colorScheme.primary) },
-        leadingStyle = MochiListLeadingStyle.Symbol,
-        onClick = onClick,
-        loading = busy,
-        trailing = if (busy) {
-            null
-        } else {
-            {
-                when (installState) {
-                    // 已安装是纯状态位：Tonal + `enabled = false` 拿掉点击与无障碍焦点。卸载入口在详情面板里。
-                    CardInstallState.INSTALLED -> RowActionButton(
-                        icon = check,
-                        contentDescription = stringResource(R.string.explore_market_state_installed),
-                        onClick = {},
-                        enabled = false,
-                    )
-                    CardInstallState.UPDATE -> RowActionButton(
-                        icon = downloadForOffline,
-                        contentDescription = stringResource(R.string.explore_market_state_update),
-                        onClick = onUpdate,
-                        style = MochiButtonStyle.Filled,
-                    )
-                    else -> RowActionButton(
-                        icon = downloadForOffline,
-                        contentDescription = stringResource(R.string.explore_market_cd_download_named, entry.name),
-                        onClick = onInstall,
-                        style = MochiButtonStyle.Filled,
-                    )
-                }
-            }
+        enabled = !rememberKkReduceMotion(),
+        shape = MochiTheme.shapes.extraLarge,
+        items = listOf(
+            MochiItem(stringResource(R.string.explore_market_detail_section_info), icon = { MochiLucideIcon("info", tint = it) }),
+            MochiItem(stringResource(R.string.copy), icon = { MochiLucideIcon("copy", tint = it) }),
+        ),
+        onItemClick = { if (it == 0) onClick() else context.writeClipboardText(entry.name) },
+        onPreviewClick = onClick,
+        preview = {
+            ItemContextPreview(
+                title = entry.toolTitle(locales),
+                subtitle = entry.toolDescription(locales).ifBlank { entry.summary },
+                details = listOf(entry.name, entry.version, meta),
+            )
         },
-    )
+    ) {
+        MochiListRow(
+            // 本地化字段缺失时，标题与简介会回退到卡片名称 / 原始简介。
+            title = entry.toolTitle(locales),
+            // 简介与元信息各占一行，副标题最多两行。
+            subtitle = listOf(entry.toolDescription(locales).ifBlank { entry.summary }, meta)
+                .filter { it.isNotBlank() }
+                .joinToString("\n")
+                .takeIf { it.isNotBlank() },
+            leading = { MochiIonicon(entry.toolCategory().icon, tint = MochiTheme.colorScheme.primary) },
+            leadingStyle = MochiListLeadingStyle.Symbol,
+            onClick = onClick,
+            loading = busy,
+            trailing = if (busy) {
+                null
+            } else {
+                {
+                    when (installState) {
+                        // 已安装是纯状态位：Tonal + `enabled = false` 拿掉点击与无障碍焦点。卸载入口在详情面板里。
+                        CardInstallState.INSTALLED -> RowActionButton(
+                            icon = check,
+                            contentDescription = stringResource(R.string.explore_market_state_installed),
+                            onClick = {},
+                            enabled = false,
+                        )
+                        CardInstallState.UPDATE -> RowActionButton(
+                            icon = downloadForOffline,
+                            contentDescription = stringResource(R.string.explore_market_state_update),
+                            onClick = onUpdate,
+                            style = MochiButtonStyle.Filled,
+                        )
+                        else -> RowActionButton(
+                            icon = downloadForOffline,
+                            contentDescription = stringResource(R.string.explore_market_cd_download_named, entry.name),
+                            onClick = onInstall,
+                            style = MochiButtonStyle.Filled,
+                        )
+                    }
+                }
+            },
+        )
+    }
 }

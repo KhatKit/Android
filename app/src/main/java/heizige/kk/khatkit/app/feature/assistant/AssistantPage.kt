@@ -84,6 +84,10 @@ import ui.feice.mochi.effect.glass.rememberMochiBackdrop
 import heizige.kk.khatkit.app.core.ui.components.ai.ReasoningSettingRow
 import ui.feice.mochi.basic.MochiListTextFieldRow
 import ui.feice.mochi.list.MochiListSection
+import ui.feice.mochi.theme.MochiTheme
+import ui.feice.mochi.basic.MochiContextMenu
+import heizige.kk.khatkit.app.core.ui.components.ui.ItemContextPreview
+import heizige.kk.khatkit.uikit.mochi.rememberKkReduceMotion
 
 @Composable
 fun AssistantPage(vm: AssistantViewModel = hiltViewModel()) {
@@ -93,6 +97,7 @@ fun AssistantPage(vm: AssistantViewModel = hiltViewModel()) {
     }
     val navController = LocalNavController.current
     val mochiNavController = LocalKkNavController.current
+    val reduceMotion = rememberKkReduceMotion()
 
     // 搜索关键词状态
     var searchQuery by remember { mutableStateOf("") }
@@ -150,42 +155,77 @@ fun AssistantPage(vm: AssistantViewModel = hiltViewModel()) {
             val isCurrent = assistant.id == settings.assistantId
             val sourceKey = "role-nameplate:" +
                 (if (searchResults) "search:" else "list:") + assistant.id
-            AssistantRoleNameplate(
-                assistant = assistant,
-                settings = settings,
-                memoryCount = memoryCount,
-                isCurrent = isCurrent,
-                sourceKey = sourceKey,
-                onClick = {
-                    val screen = Screen.AssistantDetail(id = assistant.id.toString())
-                    if (mochiNavController != null) {
-                        mochiNavController.navigate(screen, source = sourceKey)
-                    } else {
-                        navController.navigate(screen)
+            // Preview contains metadata only; the live nameplate owns swipe/actions/source registration.
+            val editAssistant = { navController.navigate(Screen.AssistantDetail(id = assistant.id.toString())) }
+            MochiContextMenu(
+                enabled = !reduceMotion,
+                shape = MochiTheme.shapes.extraLarge,
+                items = listOf(
+                    MochiItem(stringResource(R.string.assistant_page_edit_role), icon = { MochiLucideIcon("pencil", tint = it) }),
+                    MochiItem(
+                        stringResource(if (isCurrent) R.string.assistant_page_current_assistant else R.string.assistant_page_set_current),
+                        enabled = !isCurrent,
+                        icon = { MochiLucideIcon("user-check", tint = it) },
+                    ),
+                    MochiItem(stringResource(R.string.assistant_page_clone), icon = { MochiLucideIcon("copy", tint = it) }),
+                ),
+                onItemClick = {
+                    when (it) {
+                        0 -> editAssistant()
+                        1 -> if (!isCurrent) vm.setCurrentAssistant(assistant)
+                        2 -> vm.copyAssistant(assistant)
                     }
                 },
-                onDelete = { deleteTarget = assistant },
-                actions = {
-                    AssistantRoleActions(
-                        isCurrent = isCurrent,
-                        canMoveUp = assistantIndex > 0,
-                        canMoveDown = assistantIndex >= 0 && assistantIndex < settings.assistants.lastIndex,
-                        onAction = { action ->
-                            when (action) {
-                                0 -> if (!isCurrent) vm.setCurrentAssistant(assistant)
-                                1 -> navController.navigate(
-                                    Screen.AssistantDetail(id = assistant.id.toString())
-                                )
-                                2 -> vm.copyAssistant(assistant)
-                                3 -> vm.copyAssistant(assistant, copyMemories = true)
-                                4 -> vm.moveAssistant(assistant, -1)
-                                5 -> vm.moveAssistant(assistant, 1)
-                                6 -> deleteTarget = assistant
-                            }
+                onPreviewClick = { editAssistant() },
+                preview = {
+                    ItemContextPreview(
+                        title = assistant.name.ifBlank { stringResource(R.string.assistant_page_default_assistant) },
+                        subtitle = assistant.description,
+                        details = buildList {
+                            if (isCurrent) add(stringResource(R.string.assistant_page_current_assistant))
+                            if (assistant.enableMemory) add(stringResource(R.string.assistant_page_memory_count, memoryCount))
+                            addAll(assistant.tags.mapNotNull { id -> settings.assistantTags.find { it.id == id }?.name })
                         },
                     )
                 },
-            )
+            ) {
+                AssistantRoleNameplate(
+                    assistant = assistant,
+                    settings = settings,
+                    memoryCount = memoryCount,
+                    isCurrent = isCurrent,
+                    sourceKey = sourceKey,
+                    onClick = {
+                        val screen = Screen.AssistantDetail(id = assistant.id.toString())
+                        if (mochiNavController != null) {
+                            mochiNavController.navigate(screen, source = sourceKey)
+                        } else {
+                            navController.navigate(screen)
+                        }
+                    },
+                    onDelete = { deleteTarget = assistant },
+                    actions = {
+                        AssistantRoleActions(
+                            isCurrent = isCurrent,
+                            canMoveUp = assistantIndex > 0,
+                            canMoveDown = assistantIndex >= 0 && assistantIndex < settings.assistants.lastIndex,
+                            onAction = { action ->
+                                when (action) {
+                                    0 -> if (!isCurrent) vm.setCurrentAssistant(assistant)
+                                    1 -> navController.navigate(
+                                        Screen.AssistantDetail(id = assistant.id.toString())
+                                    )
+                                    2 -> vm.copyAssistant(assistant)
+                                    3 -> vm.copyAssistant(assistant, copyMemories = true)
+                                    4 -> vm.moveAssistant(assistant, -1)
+                                    5 -> vm.moveAssistant(assistant, 1)
+                                    6 -> deleteTarget = assistant
+                                }
+                            },
+                        )
+                    },
+                )
+            }
         }
     }
 

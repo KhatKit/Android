@@ -53,6 +53,9 @@ import heizige.kk.khatkit.uikit.mochi.MochiSnackbarHost
 import heizige.kk.khatkit.uikit.mochi.MochiSnackbarResult
 import kotlinx.collections.immutable.persistentListOf
 import ui.feice.mochi.basic.MochiDialog
+import ui.feice.mochi.basic.MochiContextMenu
+import ui.feice.mochi.basic.MochiItem
+import heizige.kk.khatkit.app.core.ui.components.ui.ItemContextPreview
 import ui.feice.mochi.basic.MochiDialogAction
 import ui.feice.mochi.basic.MochiDialogActionRole
 import ui.feice.mochi.list.MochiListDefaults
@@ -223,20 +226,40 @@ private fun ConversationRow(
         leadingActions = listOf(pinAction),
         dividerInset = MochiListDefaults.RowPadding,
     ) {
-        MochiListRow(
-            // 空标题（新对话还没生成标题）用资源兜底，别让行看起来只剩日期。
-            title = conversation.title.ifBlank { stringResource(R.string.history_page_new_conversation) },
-            subtitle = buildConversationSubtitle(conversation),
-            leading = {
-                Icon(
-                    imageVector = chat,
-                    contentDescription = null,
-                    modifier = Modifier.size(MochiListDefaults.LeadingSize),
-                    tint = if (conversation.isPinned) MochiTheme.colorScheme.primary else MochiTheme.colorScheme.onSurfaceVariant,
+        MochiContextMenu(
+            enabled = !rememberKkReduceMotion(),
+            shape = MochiTheme.shapes.extraLarge,
+            items = listOf(
+                MochiItem(stringResource(R.string.floating_open_conversation), icon = { tint -> Icon(chat, null, tint = tint) }),
+                MochiItem(
+                    stringResource(if (conversation.isPinned) R.string.history_page_unpin else R.string.history_page_pin),
+                    icon = { tint -> Icon(pushPin, null, tint = tint) },
+                ),
+            ),
+            onItemClick = { if (it == 0) onClick() else onTogglePin() },
+            onPreviewClick = onClick,
+            preview = {
+                ItemContextPreview(
+                    title = conversation.title.ifBlank { stringResource(R.string.history_page_new_conversation) },
+                    details = listOf(buildConversationSubtitle(conversation)),
                 )
             },
-            onClick = onClick,
-        )
+        ) {
+            MochiListRow(
+                // 空标题（新对话还没生成标题）用资源兜底，别让行看起来只剩日期。
+                title = conversation.title.ifBlank { stringResource(R.string.history_page_new_conversation) },
+                subtitle = buildConversationSubtitle(conversation),
+                leading = {
+                    Icon(
+                        imageVector = chat,
+                        contentDescription = null,
+                        modifier = Modifier.size(MochiListDefaults.LeadingSize),
+                        tint = if (conversation.isPinned) MochiTheme.colorScheme.primary else MochiTheme.colorScheme.onSurfaceVariant,
+                    )
+                },
+                onClick = onClick,
+            )
+        }
     }
 }
 

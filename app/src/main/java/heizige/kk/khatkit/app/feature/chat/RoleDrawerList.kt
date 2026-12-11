@@ -29,6 +29,11 @@ import heizige.kk.khatkit.app.core.data.model.Assistant
 import heizige.kk.khatkit.app.core.data.model.Conversation
 import heizige.kk.khatkit.app.core.data.model.GroupChat
 import heizige.kk.khatkit.app.core.ui.components.ui.UIAvatar
+import heizige.kk.khatkit.app.core.ui.components.ui.ItemContextPreview
+import ui.feice.mochi.basic.MochiContextMenu
+import ui.feice.mochi.basic.MochiItem
+import ui.feice.mochi.icons.MochiLucideIcon
+import ui.feice.mochi.shape.MochiCapsule
 import heizige.kk.khatkit.app.core.ui.icons.navigation.arrowForward
 import heizige.kk.khatkit.app.core.ui.icons.utility.check
 import heizige.kk.khatkit.app.core.ui.icons.chat.groups
@@ -63,10 +68,12 @@ internal fun RoleDrawerList(
     keyword: String,
     contentPadding: PaddingValues,
     onRole: (Assistant) -> Unit,
+    onEditRole: (Assistant) -> Unit,
     providerName: (Assistant) -> String?,
     onManage: () -> Unit,
     header: @Composable () -> Unit,
 ) {
+    val reduceMotion = rememberKkReduceMotion()
     val visibleRoles = remember(roles, keyword) {
         roles.filter {
             keyword.isBlank() || it.name.contains(keyword, true) || it.description.contains(keyword, true)
@@ -140,67 +147,89 @@ internal fun RoleDrawerList(
             val active = role.id in activeRoles
             item("role-${role.id}") {
                 val displayName = role.name.ifBlank { stringResource(R.string.assistant_page_default_assistant) }
-                MochiSidebarItem(
-                    title = displayName,
-                    onClick = { onRole(role) },
-                    selected = role.id == selected,
-                    leading = {
-                        // UI-3：头像按 MochiSidebarItem 度量给 40dp（原来 28dp，比行高小一半，
-                        // 圆点像「状态点」不像头像）。形状 / 底色 / 默认供应商图标与角色设置页
-                        // 的 AssistantItem 同一套参数，两处头像长得一样。
-                        UIAvatar(
-                            name = displayName,
-                            value = role.avatar,
-                            avatarShape = role.avatarShape,
-                            defaultIconName = providerName(role),
-                            avatarColor = role.avatarColor,
-                            modifier = Modifier.size(40.dp),
+                MochiContextMenu(
+                    enabled = !reduceMotion,
+                    shape = MochiCapsule,
+                    cornerRadius = 28.dp,
+                    items = listOf(
+                        MochiItem(stringResource(R.string.assistant_page_set_current), icon = { MochiLucideIcon("user-check", tint = it) }),
+                        MochiItem(stringResource(R.string.assistant_page_edit_role), icon = { MochiLucideIcon("pencil", tint = it) }),
+                    ),
+                    onItemClick = { if (it == 0) onRole(role) else onEditRole(role) },
+                    onPreviewClick = { onRole(role) },
+                    preview = {
+                        ItemContextPreview(
+                            title = displayName,
+                            subtitle = role.description,
+                            details = listOfNotNull(
+                                recent?.title?.takeIf { it.isNotBlank() },
+                                recent?.updateAt?.atZone(ZoneId.systemDefault())?.format(RoleDateFormatter),
+                            ),
                         )
                     },
-                    trailing = {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            // UI-3：行尾只留「状态/时间 + 当前勾」。原来这里还塞了会话标题或
-                            // 角色描述（96dp 上限），一行里同时出现名称、描述、时间、勾，
-                            // 主次不分（见 artifacts/ui-review/2026-10-31/sidebar-roles.jpg）。
-                            if (active) {
-                                Text(
-                                    text = stringResource(R.string.role_drawer_replying),
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.primary,
-                                    maxLines = 1,
-                                )
+                ) {
+                    MochiSidebarItem(
+                        title = displayName,
+                        onClick = { onRole(role) },
+                        selected = role.id == selected,
+                        leading = {
+                            // UI-3：头像按 MochiSidebarItem 度量给 40dp（原来 28dp，比行高小一半，
+                            // 圆点像「状态点」不像头像）。形状 / 底色 / 默认供应商图标与角色设置页
+                            // 的 AssistantItem 同一套参数，两处头像长得一样。
+                            UIAvatar(
+                                name = displayName,
+                                value = role.avatar,
+                                avatarShape = role.avatarShape,
+                                defaultIconName = providerName(role),
+                                avatarColor = role.avatarColor,
+                                modifier = Modifier.size(40.dp),
+                            )
+                        },
+                        trailing = {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                // UI-3：行尾只留「状态/时间 + 当前勾」。原来这里还塞了会话标题或
+                                // 角色描述（96dp 上限），一行里同时出现名称、描述、时间、勾，
+                                // 主次不分（见 artifacts/ui-review/2026-10-31/sidebar-roles.jpg）。
+                                if (active) {
+                                    Text(
+                                        text = stringResource(R.string.role_drawer_replying),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.primary,
+                                        maxLines = 1,
+                                    )
+                                }
+                                recent?.let {
+                                    val local = it.updateAt.atZone(ZoneId.systemDefault())
+                                    val today = LocalDate.now()
+                                    Text(
+                                        text = when (local.toLocalDate()) {
+                                            today -> local.format(RoleTimeFormatter)
+                                            today.minusDays(1) -> stringResource(R.string.common_yesterday)
+                                            else -> local.format(RoleDateFormatter)
+                                        },
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 1,
+                                    )
+                                }
+                                // 注意：这里不能写 `if (selected)` —— 外层的 `selected` 是 Uuid 参数，
+                                // 名字与 MochiSidebarItem 的 selected 形参同一个词，必须显式比较。
+                                if (role.id == selected) {
+                                    Icon(
+                                        imageVector = check,
+                                        contentDescription = stringResource(R.string.role_drawer_current_role),
+                                        tint = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.size(18.dp),
+                                    )
+                                }
                             }
-                            recent?.let {
-                                val local = it.updateAt.atZone(ZoneId.systemDefault())
-                                val today = LocalDate.now()
-                                Text(
-                                    text = when (local.toLocalDate()) {
-                                        today -> local.format(RoleTimeFormatter)
-                                        today.minusDays(1) -> stringResource(R.string.common_yesterday)
-                                        else -> local.format(RoleDateFormatter)
-                                    },
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    maxLines = 1,
-                                )
-                            }
-                            // 注意：这里不能写 `if (selected)` —— 外层的 `selected` 是 Uuid 参数，
-                            // 名字与 MochiSidebarItem 的 selected 形参同一个词，必须显式比较。
-                            if (role.id == selected) {
-                                Icon(
-                                    imageVector = check,
-                                    contentDescription = stringResource(R.string.role_drawer_current_role),
-                                    tint = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.size(18.dp),
-                                )
-                            }
-                        }
-                    },
-                    modifier = Modifier.testTag("role_${role.id}"),
-                )
+                        },
+                        modifier = Modifier.testTag("role_${role.id}"),
+                    )
+                }
             }
         }
         item("manage-role") {
