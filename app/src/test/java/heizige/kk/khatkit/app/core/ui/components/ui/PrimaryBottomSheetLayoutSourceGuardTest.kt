@@ -61,7 +61,9 @@ class PrimaryBottomSheetLayoutSourceGuardTest {
 
     @Test
     fun libraryNonScrollingContentSubtractsInsetsAndKeepsOriginalScrollingOverload() {
-        assertTrue(libraryPatch.contains("source.count(old) != 1"))
+        // Executable script tests also verify zero writes on missing/duplicate anchors.
+        assertTrue(libraryPatch.contains("count = source.count(old)"))
+        assertTrue(libraryPatch.contains("if not old or count != 1:"))
         assertTrue(libraryPatch.contains("scrollable = true,"))
         assertTrue(libraryPatch.contains(".then(if (scrollable) Modifier.verticalScroll(rememberScrollState()) else Modifier)"))
         assertTrue(libraryPatch.contains("val horizontal = sheetStableHorizontalInset(metrics, corner)"))

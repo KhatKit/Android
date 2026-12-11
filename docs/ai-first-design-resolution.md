@@ -1,6 +1,6 @@
 # AI 优先的产品设计与实施方案
 
-日期：2026-12-11。状态：方案确定，业务代码待实施。本次交付为方案文档，下面的目标行为、文件拆分和验收项均不表示已经完成。
+方案日期：2026-12-11。实施更新：2026-12-12。A1–A8 的客户端代码已完成，编译、JVM 测试和固定 revision 的 Mochi 依赖重建已通过；设备上的视觉、交互和首轮对话耗时仍待人工验收。实现、删除清单及检查结果见 [实施与验收记录](ai-first-implementation.md)。下文保留设计依据与验收标准。
 
 最新产品决定：**KhatKit 专注 AI 对话与任务执行，撤掉独立工具箱前台。工具作为助手的可选执行能力。**
 
@@ -119,11 +119,11 @@ MCP 客户端连接归“助手与扩展”；对外提供 MCP 的内嵌服务�
 - 新助手关闭云端卡片发现时，不向模型下发云端发现工具，也不为普通对话查询卡片 Hub。
 - 用户启用云端发现后，AI 可以按需求搜索和调用；缺必要配置时回到当前会话补齐。
 
-当前 [ChatToolFactory.kt](../app/src/main/java/heizige/kk/khatkit/app/feature/chat/helper/ChatToolFactory.kt) 会调用 `provider.tools(model, conversationId)`。实施时在这里落实助手范围和启用规则，不能只隐藏界面入口。
+[ChatToolFactory.kt](../app/src/main/java/heizige/kk/khatkit/app/feature/chat/helper/ChatToolFactory.kt) 已在组装本轮工具时传入助手范围、卡片选择及云端发现开关；下述要求也由执行层落实。
 
 ### 4.2 普通对话独立于扩展服务
 
-当前 [KhatKitTools.kt](../app/src/main/java/heizige/kk/khatkit/app/core/data/ai/tools/KhatKitTools.kt) 的 `tools()` 会读远端索引并同步已安装卡片。调整为：
+[KhatKitTools.kt](../app/src/main/java/heizige/kk/khatkit/app/core/data/ai/tools/KhatKitTools.kt) 的 `tools()` 已委托目录与包管理实现，遵循以下规则：
 
 1. 组装工具时只读取本轮已启用能力的本地状态和可用缓存。
 2. 普通对话不等待 Hub 索引刷新、市场请求或卡片批量更新。

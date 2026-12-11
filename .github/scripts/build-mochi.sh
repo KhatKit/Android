@@ -10,6 +10,8 @@ checkout="$(mktemp -d)"
 git -C "$checkout" init -q
 git -C "$checkout" fetch --depth 1 "$source" "$revision"
 git -C "$checkout" checkout --detach FETCH_HEAD
+printf 'Mochi candidate: revision=%s version=%s checkout=%s\n' "$revision" "$version" "$checkout"
+python3 .github/scripts/test-patch-mochi.py "$checkout"
 python3 .github/scripts/patch-mochi.py "$checkout"
 "$checkout/gradlew" -p "$checkout" \
     :mochi-compose:publishToMavenLocal :mochi-ios:publishToMavenLocal :mochi-icons:publishToMavenLocal \

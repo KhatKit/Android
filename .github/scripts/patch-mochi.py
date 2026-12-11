@@ -1,23 +1,60 @@
 #!/usr/bin/env python3
-"""Apply KhatKit's UI compatibility patches to pinned Mochi."""
-import sys
+"""Apply the registered compatibility patches after validating every unique anchor."""
+import argparse
+import hashlib
+import json
 from pathlib import Path
 
-root = Path(sys.argv[1]) / "mochi-compose/src/main/java/ui/feice/mochi/basic"
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument("checkout", type=Path, help="clean Mochi checkout at build-mochi.sh's revision")
+parser.add_argument("--check", action="store_true", help="validate all anchors without writing source")
+parser.add_argument("--json", action="store_true", help="print the component registry and anchor report")
+args = parser.parse_args()
+checkout = args.checkout.resolve()
+root = checkout / "mochi-compose/src/main/java/ui/feice/mochi/basic"
 pending = {}
+groups = {}
+current_group = None
+
+
+def component(name, *, purpose, callers, verification, remove_when):
+    """A patch may only be added inside a documented component group."""
+    global current_group
+    if name in groups or not all((name, purpose, callers, verification, remove_when)):
+        raise SystemExit(f"invalid component registry entry: {name}")
+    groups[name] = dict(
+        purpose=purpose, callers=callers, verification=verification,
+        remove_when=remove_when, anchors=[],
+    )
+    current_group = name
 
 
 def patch(path, old, new):
-    file = root / path
-    source = pending.get(file, file.read_text(encoding="utf-8"))
-    if source.count(old) != 1:
-        raise SystemExit(f"anchor mismatch in {path}: {old}")
+    if current_group is None:
+        raise SystemExit(f"unregistered patch: {path}")
+    file = (root / path).resolve()
+    relative = file.relative_to(checkout).as_posix()
+    source = pending[file] if file in pending else file.read_text(encoding="utf-8")
+    count = source.count(old)
+    if not old or count != 1:
+        raise SystemExit(f"anchor mismatch in {current_group}/{relative}: expected 1, found {count}")
     pending[file] = source.replace(old, new)
+    groups[current_group]["anchors"].append(dict(
+        file=relative,
+        sha256=hashlib.sha256(old.encode("utf-8")).hexdigest(),
+    ))
 
 
-# Role avatars apply their user-selected shape and color to the whole Mochi control.
-# Keep the default button path unchanged; arbitrary avatar outlines do not participate
-# in capsule-only glass deformation or button-group fusion.
+# Register each component next to its ordered patches. Verification below describes
+# the required checks, not a claim of device validation. Removal requires migrating
+# callers to an equivalent API, then rebuilding at the newly pinned revision.
+component(
+    "selection-frame",
+    purpose="Give appearance previews a spoken accessibility label.",
+    callers=["app/feature/settings/MochiThemePreviews.kt", "app/feature/assistant/components/ui/AvatarShapeSheet.kt"],
+    verification="Compile app; manually check TalkBack labels and preview selection.",
+    remove_when="Upstream SelectFrame exposes equivalent label semantics and callers have migrated.",
+)
 patch(
     "MochiSelectFrame.kt",
     "import androidx.compose.ui.semantics.Role\n",
@@ -40,6 +77,17 @@ patch(
                 if (label != null) contentDescription = label
             }.selectable(""",
 )
+
+component(
+    "avatar-shapes",
+    purpose="Apply the assistant avatar shape to the complete control and its press outline.",
+    callers=["app/feature/assistant", "app/core/ui/components/ai/AssistantRow.kt", "app/feature/chat/ChatDrawer.kt"],
+    verification="Compile app; manually check custom shapes, press cancellation and glass on/off.",
+    remove_when="Upstream avatar and icon button accept a shared arbitrary shape without capsule-only fusion.",
+)
+# Role avatars apply their user-selected shape and color to the whole Mochi control.
+# Keep the default button path unchanged; arbitrary avatar outlines do not participate
+# in capsule-only glass deformation or button-group fusion.
 patch(
     "MochiButton.kt",
     "import androidx.compose.ui.Modifier\n",
@@ -193,6 +241,13 @@ patch(
 }""",
 )
 
+component(
+    "overscroll-viewport",
+    purpose="Publish actual viewport size without lookahead measurement feedback.",
+    callers=["app/RouteActivity.kt", "app/feature/explore/ExploreMarketPage.kt"],
+    verification="Compile app; manually collapse/expand toolbars while overscrolling lists.",
+    remove_when="Upstream overscroll measurement excludes lookahead and avoids subscribing measure to its own writes.",
+)
 patch(
     "../effect/overscroll/cresto/OffsetOverscrollEffect.kt",
     """            val nextViewport = Size(placeable.width.toFloat(), placeable.height.toFloat())
@@ -204,6 +259,13 @@ patch(
             }""",
 )
 
+component(
+    "chip-content",
+    purpose="Keep rich reasoning labels inside the library chip's interaction and layout.",
+    callers=["app/core/ui/components/ai/ReasoningPicker.kt"],
+    verification="Compile app; manually switch reasoning values and check disabled chip interaction.",
+    remove_when="Upstream Chip provides equivalent label and trailing content slots.",
+)
 patch(
     "MochiChip.kt",
     """    leadingIcon: (@Composable () -> Unit)? = null,
@@ -226,6 +288,13 @@ patch(
                 trailingContent()
             }""",
 )
+component(
+    "dropdown-enabled",
+    purpose="Pass actual enabled state to menu items instead of only dimming their content.",
+    callers=["app/core/ui/components/ui/ItemActionMenu.kt", "khatkit-ui/uikit/NodeTreeRenderer.kt"],
+    verification="Compile app; manually check disabled menu items, tap and drag selection.",
+    remove_when="Upstream DropdownItem has an enabled constructor parameter used by item interaction.",
+)
 patch(
     "MochiDropdownDefaults.kt",
     """    public val panel: (@Composable ColumnScope.(close: () -> Unit) -> Unit)? = null,
@@ -240,6 +309,13 @@ patch(
     "internal var itemEnabled: Boolean = enabled",
 )
 
+component(
+    "menu-ime-insets",
+    purpose="Keep dropdown and popover content above the visible keyboard.",
+    callers=["app/core/ui/components/ui/Select.kt", "app/feature/workspace/WorkspaceDetailPage.kt"],
+    verification="Compile app; manually open bottom-edge menus with IME open and closed.",
+    remove_when="Upstream menu safe-bottom includes IME insets in both dropdown and popover.",
+)
 for path in ("menu/DropdownOverlay.kt", "MochiPopover.kt"):
     if "import androidx.compose.foundation.layout.ime\n" not in (root / path).read_text(encoding="utf-8"):
         patch(
@@ -257,6 +333,13 @@ for path in ("menu/DropdownOverlay.kt", "MochiPopover.kt"):
         ).toFloat()""",
     )
 
+component(
+    "sheet-viewport",
+    purpose="Use the visible finite sheet viewport, support caller-owned lazy bodies and consume handled IME.",
+    callers=["app/core/ui/components/ui/PrimaryBottomSheet.kt", "khatkit-ui/uikit/mochi/MochiSheets.kt"],
+    verification="Compile app and run sheet source guards; manually test lazy scrolling, IME and nested back.",
+    remove_when="Upstream sheets supply equivalent visible measurement, non-scrolling body and IME consumption.",
+)
 patch(
     "MochiSheet.kt",
     """        // 正文的固定测量高度：按最高一档算，铺满至窗口物理底边，换档、拖动都不变（半屏时下面一截被面板裁掉）""",
@@ -409,6 +492,13 @@ patch(
 )
 
 # Keep the upstream picker body; consumers may supply transactional header/footer actions.
+component(
+    "color-picker-actions",
+    purpose="Support transactional color selection without duplicating the upstream picker body.",
+    callers=["app/core/ui/components/theme/ThemePickers.kt", "khatkit-ui/uikit/mochi/KkCompat2.kt"],
+    verification="Compile app; manually preview a color, cancel, reopen and confirm.",
+    remove_when="Upstream ColorPickerSheet supports equivalent header/footer action slots.",
+)
 patch(
     "../picker/MochiColorPicker.kt",
     """    recents: List<Color> = emptyList(),
@@ -447,6 +537,13 @@ patch(
 )
 
 # Expose the exact Depth implementation already used by MochiTabScaffold.
+component(
+    "peer-depth-transition",
+    purpose="Expose the same Depth transition for assistant tabs and card UI pages.",
+    callers=["app/core/ui/shell/MochiNavPages.kt", "khatkit-ui/uikit/PagedNodeTreePage.kt"],
+    verification="Compile app; manually tap/swipe tabs, remove retained pages and check reduced motion.",
+    remove_when="Upstream exposes an equivalent peer transition with matching retention and swipe semantics.",
+)
 patch(
     "../navigation/MochiTabPageTransition.kt",
     "import androidx.compose.runtime.Composable\n",
@@ -546,6 +643,13 @@ public fun <T : Any> MochiPeerTransition(
 
 # Both solid and glass tab bars use this frame. Collapsing must dock at the
 # navigation viewport's left edge, even when the expanded capsule is narrower.
+component(
+    "tabbar-collapse",
+    purpose="Dock the collapsed tab control at the navigation viewport's left edge.",
+    callers=["app/feature/explore/ExploreMarketPage.kt", "app/feature/assistant/detail/AssistantExtensionsPage.kt"],
+    verification="Compile app; manually collapse/expand tab bars with and without accessories in all appearances.",
+    remove_when="Upstream collapsed tab geometry docks at the viewport edge in both solid and glass renderers.",
+)
 patch(
     "MochiTabBar.kt",
     """    // 收起：有附件条时小圆贴左、搜索贴右、附件条填满中间；没有附件条时小圆留在原来的左端
@@ -556,6 +660,13 @@ patch(
 
 # Keep the application's TextFieldState (IME composition, cursor, rich paste and
 # completions) inside the upstream composer's platter, layout and glass renderer.
+component(
+    "composer-content",
+    purpose="Preserve the app TextFieldState, attachments and trailing action inside the library composer.",
+    callers=["app/feature/chat/components/ai/ChatInput.kt"],
+    verification="Compile app and run draft tests; manually check IME composition, cursor, attachments and send.",
+    remove_when="Upstream composer accepts equivalent text-field and trailing-action slots or TextFieldState.",
+)
 patch(
     "MochiComposerBar.kt",
     """    attachmentTray: (@Composable () -> Unit)? = null,
@@ -586,6 +697,13 @@ patch(
 )
 
 # Preserve long-press speech input on the demo's glass microphone button.
+component(
+    "composer-long-press",
+    purpose="Use library microphone controls for long-press speech input in solid and glass modes.",
+    callers=["app/feature/chat/components/ai/ChatInput.kt"],
+    verification="Compile app; manually check tap/hold/cancel microphone with permission granted and denied.",
+    remove_when="Upstream composer button exposes long-click handling in both renderers.",
+)
 patch(
     "MochiComposerBarDefaults.kt",
     "import androidx.compose.foundation.clickable\n",
@@ -636,6 +754,13 @@ patch(
 
 # Keep the largest slider's geometry and reuse the intensity slider's actual
 # shader, stars and burst. Other consumers retain the original appearance.
+component(
+    "reasoning-slider",
+    purpose="Reuse intensity effects on the largest reasoning step, respecting visibility and reduced motion.",
+    callers=["app/core/ui/components/ai/ReasoningPicker.kt"],
+    verification="Compile app; manually drag/step reasoning, disable it, cover its page and reduce animation.",
+    remove_when="Upstream step slider offers equivalent optional effects, disabled semantics and motion handling.",
+)
 for old, new in (
     ("private fun high(v: Float)", "internal fun high(v: Float)"),
     ("private fun DrawScope.drawHighField(", "internal fun DrawScope.drawHighField("),
@@ -812,6 +937,17 @@ patch(
 
 # Search integrations keep focus, disabled state and localization in the real
 # Mochi controls instead of duplicating their layout inside application wrappers.
+component(
+    "search-focus-and-strings",
+    purpose="Keep search focus, disabled input and localized overlay actions in library controls.",
+    callers=[
+        "app/core/ui/components/ui/KkSearchBar.kt",
+        "app/core/ui/components/ui/KkSearchHost.kt",
+        "khatkit-ui/uikit/mochi/MochiSearchAndBar.kt",
+    ],
+    verification="Compile app and run settings search tests; manually check focus, disabled actions and EN/ZH strings.",
+    remove_when="Upstream search bar/overlay provides focus control, enabled propagation and localized actions.",
+)
 patch(
     "MochiSearchBar.kt",
     "import androidx.compose.ui.focus.FocusRequester\n",
@@ -944,6 +1080,17 @@ patch(
 )
 
 # Consumers must be able to use the same G2 drawing primitive as library controls.
+component(
+    "g2-shapes",
+    purpose="Share library G2 primitives and logical/percentage corners with app-drawn editor surfaces.",
+    callers=[
+        "app/feature/chat/components/ai/ChatInput.kt",
+        "app/core/ui/components/ai/MochiRichTextEditor.kt",
+        "app/core/ui/components/message/ChatMessageNerdLine.kt",
+    ],
+    verification="Compile app; manually check editor outlines, RTL corners, resizing and reduced motion.",
+    remove_when="Upstream publicly exposes equivalent draw primitives and logical/percentage corner factories.",
+)
 patch(
     "../shape/G2Shape.kt",
     """internal fun DrawScope.drawG2RoundRect(
@@ -992,5 +1139,23 @@ public fun MochiRoundedRectangle(percent: Int): ContinuousRoundedRectangle =
     ContinuousRoundedRectangle(percent, MochiContinuity)""",
 )
 
-for file, source in pending.items():
-    file.write_text(source, encoding="utf-8")
+# No source is touched until every registered patch has checked exactly one anchor.
+if any(not group["anchors"] for group in groups.values()):
+    raise SystemExit("component registry contains a group without patches")
+if not args.check:
+    for file, source in pending.items():
+        file.write_text(source, encoding="utf-8")
+
+report = dict(
+    mode="check" if args.check else "apply",
+    components=groups,
+    files=len(pending),
+    anchors=sum(len(group["anchors"]) for group in groups.values()),
+)
+if args.json:
+    print(json.dumps(report, ensure_ascii=False, indent=2))
+else:
+    print(f"Mochi {report['mode']}: {len(groups)} components, {report['files']} files, "
+          f"{report['anchors']} unique anchors validated")
+    for name, group in groups.items():
+        print(f"  {name}: {len(group['anchors'])} anchors; {group['purpose']}")
