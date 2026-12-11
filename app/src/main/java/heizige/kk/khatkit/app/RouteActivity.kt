@@ -55,6 +55,7 @@ import heizige.kk.khatkit.app.navigation.ScreenRoutes
 import kotlin.coroutines.cancellation.CancellationException
 import ui.feice.mochi.navigation.MochiNavHost
 import ui.feice.mochi.navigation.MochiNavigator
+import ui.feice.mochi.navigation.LocalMochiPredictiveBack
 import kotlinx.coroutines.flow.collect
 import kotlinx.serialization.Serializable
 import heizige.kk.khatkit.app.core.data.datastore.Settings
@@ -421,12 +422,16 @@ class RouteActivity : ComponentActivity() {
                         CompositionLocalProvider(
                             LocalNavigationEventDispatcherOwner provides pageBackOwner,
                             LocalPageRoute provides route,
+                            // 宿主为浮层暂停 route 预览，不应连带关闭 Sheet 等子组件的预览。
+                            LocalMochiPredictiveBack provides settings.displaySetting.mochiPredictiveBack,
                         ) {
-                        if (isTopPage) {
-                            PageBackGuard(route, predictiveBackEnabled = settings.displaySetting.mochiPredictiveBack) {
+                            PageBackGuard(
+                                route = route,
+                                enabled = isTopPage,
+                                predictiveBackEnabled = settings.displaySetting.mochiPredictiveBack,
+                            ) {
                                 if (!kkNav.popBackStack()) finish()
                             }
-                        }
                         when (val screen = ScreenRoutes.screenOf(route)) {
                             // 未知 route（旧版本恢复/脏数据）：不画，交给 Mochi 栈回退，别崩。
                             null -> Unit
@@ -646,7 +651,12 @@ private class MochiBackedNavStack(private val kkNav: KkNavController) : Abstract
  * 避免局部处理器与 route 返回处理器竞争同一个系统返回手势。
  */
 @Composable
-private fun PageBackGuard(route: String, predictiveBackEnabled: Boolean, onPop: () -> Unit) {
+private fun PageBackGuard(
+    route: String,
+    enabled: Boolean,
+    predictiveBackEnabled: Boolean,
+    onPop: () -> Unit,
+) {
     // 只统计「本页」登记的浮层；下层页面的登记不算（否则会把本页第一次返回吞掉）。
     val hasOverlay = PageBackInterceptor.hasHandlersFor(route)
     val hasPredictiveOverlay = PageBackInterceptor.hasPredictiveHandlersFor(route)
@@ -660,14 +670,14 @@ private fun PageBackGuard(route: String, predictiveBackEnabled: Boolean, onPop: 
     //  - 跟手效果：progress 只驱动浮层自己的本地进度，不驱动 route 过渡；route 过渡仍由
     //    MochiNavHost 内部持有（本函数只在「没有浮层」时由宿主接管手势）。
     //  - 终态幅度：浮层把 event.progress 归一化到 0..1 后映射自己的终态，不读取额外字段。
-    PredictiveBackHandler(enabled = predictiveBackEnabled && hasPredictiveOverlay) { events ->
+    PredictiveBackHandler(enabled = enabled && predictiveBackEnabled && hasPredictiveOverlay) { events ->
         val handled = PageBackInterceptor.interceptPredictiveFor(route, events)
         if (!handled) {
             events.collect {}
             if (!PageBackInterceptor.interceptFor(route)) onPop()
         }
     }
-    BackHandler(enabled = hasOverlay && (!predictiveBackEnabled || !hasPredictiveOverlay)) {
+    BackHandler(enabled = enabled && hasOverlay && (!predictiveBackEnabled || !hasPredictiveOverlay)) {
         if (!PageBackInterceptor.interceptFor(route)) onPop()
     }
 }
@@ -966,6 +976,7 @@ internal object PageBackInterceptor {
 
     /** 带归属页的登记：返回接管只问本页登记的浮层。后登记者优先。 */
     fun push(token: Any, ownerRoute: String?, handler: () -> Boolean) {
+        predictiveHandlers.remove(token)
         handlers[token] = handler
         owners[token] = ownerRoute
         order[token] = nextOrder++
@@ -989,24 +1000,24 @@ internal object PageBackInterceptor {
         order.remove(token)
     }
 
+    /** 只有最上层拦截器可以预览；普通确认框不能被下面的编辑器/搜索抢走手势。 */
     fun hasPredictiveHandlersFor(route: String?): Boolean =
-        handlers.keys.any { token ->
-            predictiveHandlers.containsKey(token) && (owners[token] == null || owners[token] == route)
-        }
+        latestTokenFor(route)?.let { predictiveHandlers.containsKey(it) } == true
 
     suspend fun interceptPredictiveFor(
         route: String?,
         events: kotlinx.coroutines.flow.Flow<androidx.activity.BackEventCompat>,
     ): Boolean {
-        val pending = handlers.keys.filter {
-            (owners[it] == null || owners[it] == route) && predictiveHandlers.containsKey(it)
-        }
-        val token = pending.maxByOrNull { order[it] ?: Long.MIN_VALUE } ?: return false
-        val entry = handlers.entries.first { it.key == token }
-        val predictiveHandler = predictiveHandlers[entry.key] ?: return false
+        val token = latestTokenFor(route) ?: return false
+        val predictiveHandler = predictiveHandlers[token] ?: return false
         predictiveHandler(events)
         return true
     }
+
+    private fun latestTokenFor(route: String?): Any? =
+        handlers.keys
+            .filter { owners[it] == null || owners[it] == route }
+            .maxByOrNull { order[it] ?: Long.MIN_VALUE }
 
     /** 从最新登记的往回问（全部页），任一消费即返回 true。 */
     fun intercept(): Boolean = interceptWhere(null)
