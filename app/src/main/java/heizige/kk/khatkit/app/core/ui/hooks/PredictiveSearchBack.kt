@@ -1,7 +1,6 @@
 package heizige.kk.khatkit.app.core.ui.hooks
 
 import heizige.kk.khatkit.app.LocalPageRoute
-import androidx.activity.compose.PredictiveBackHandler
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FiniteAnimationSpec
 import androidx.compose.animation.core.tween
@@ -9,11 +8,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.State
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
 import heizige.kk.khatkit.app.PageBackInterceptor
-import kotlin.coroutines.cancellation.CancellationException
 
 /**
  * 顶栏搜索展开状态，暴露一个 0f（标题态）→ 1f（搜索态）的跟手进度。
@@ -24,8 +25,7 @@ import kotlin.coroutines.cancellation.CancellationException
  * - 手势提交（松手返回）时调用 [onCollapse]，由调用方把展开布尔置为 false；
  * - 手势取消时进度弹回展开态。
  *
- * 注意：必须在需要抢占返回手势的层级调用（例如 ModalDrawerSheet 的 content 内），
- * 使组合顺序晚于抽屉自身的预测返回处理器，保证搜索展开时搜索优先响应返回。
+ * 返回事件由页面宿主统一分发，搜索只在展开时登记自己的关闭与预览动作。
  */
 @Composable
 fun rememberSearchExpandState(
@@ -37,43 +37,44 @@ fun rememberSearchExpandState(
     // 手势是否正在进行。调用方据此判断该跟手 [progress] 还是用自己补间，
     // 否则手势进度归零的一帧会误判为「没在拖动」而闪回。
     val dragging = remember { mutableStateOf(false) }
+    val settleGeneration = remember { mutableIntStateOf(0) }
+    val currentOnCollapse by rememberUpdatedState(onCollapse)
 
-    LaunchedEffect(expanded) {
-        progress.animateTo(if (expanded) 1f else 0f, animationSpec)
-    }
-
-    // 预测返回跟手：展开时挂一条 PredictiveBackHandler，手势进度 0→1 映射成收起进度 1→0；
-    // 提交（松手返回）才调 onCollapse，取消则弹回展开态。
-    // PageBackInterceptor 仍然登记（只在展开时），负责吃掉「非手势」的返回（三键导航 / 旧版本），
-    // 两者分工：手势走下面这条，按键走拦截器。
-    // 登记时带上所在页：只拦本页的返回，压在下面的页里还开着的浮层不会吞掉栈顶页的返回
-    // 手势进行中直接读 progress（不做自己的补间），调用方据此避免与手势打架。
-    PredictiveBackHandler(enabled = progress.value > 0.02f) { backEvents ->
-        try {
-            backEvents.collect { event ->
-                dragging.value = true
-                progress.snapTo((1f - event.progress).coerceIn(0f, 1f))
-            }
-            // 手势提交：松手返回 → 收起（progress 由 LaunchedEffect 补间到 0）
-            dragging.value = false
-            onCollapse()
-        } catch (e: CancellationException) {
-            // 手势取消：回弹到展开态
-            dragging.value = false
-            progress.animateTo(1f, animationSpec)
+    LaunchedEffect(expanded, dragging.value, settleGeneration.intValue) {
+        if (!dragging.value) {
+            progress.animateTo(if (expanded) 1f else 0f, animationSpec)
         }
     }
 
     val expandBackTokenRoute = LocalPageRoute.current
     val expandBackToken = remember { Any() }
-    DisposableEffect(expanded) {
+    DisposableEffect(expanded, expandBackTokenRoute) {
         if (expanded) {
-            PageBackInterceptor.push(expandBackToken, expandBackTokenRoute) {
-                onCollapse()
-                true
-            }
-        } else {
-            PageBackInterceptor.pop(expandBackToken)
+            // 以业务展开状态保持登记，拖到进度 1 时也不能中途撤销返回处理器。
+            PageBackInterceptor.pushPredictive(
+                token = expandBackToken,
+                ownerRoute = expandBackTokenRoute,
+                handler = {
+                    currentOnCollapse()
+                    true
+                },
+                predictiveHandler = { backEvents ->
+                    val startProgress = progress.value
+                    dragging.value = true
+                    try {
+                        backEvents.collect { event ->
+                            progress.snapTo(startProgress * (1f - event.progress.coerceIn(0f, 1f)))
+                        }
+                        currentOnCollapse()
+                    } finally {
+                        // commit 后续播到收起态；cancel 保持 expanded，由同一动画恢复展开态。
+                        // 不吞 CancellationException，也不在已取消的手势协程里启动恢复动画。
+                        dragging.value = false
+                        // 极短手势可能在同一帧开始/取消，仍需重新启动被 snapTo 中断的补间。
+                        settleGeneration.intValue++
+                    }
+                },
+            )
         }
         onDispose { PageBackInterceptor.pop(expandBackToken) }
     }
