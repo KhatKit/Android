@@ -41,14 +41,13 @@ import heizige.kk.khatkit.app.core.ui.components.ui.SliderValueInputDialog
 import heizige.kk.khatkit.app.feature.assistant.components.ui.TagsInput
 import heizige.kk.khatkit.app.core.ui.components.ui.UIAvatar
 import heizige.kk.khatkit.app.core.ui.components.ui.RoleAvatar
-import heizige.kk.khatkit.app.core.ui.components.ui.roleAvatarColor
+import heizige.kk.khatkit.app.core.ui.components.ui.roleAvatarColors
 import heizige.kk.khatkit.app.core.ui.components.ui.roleAvatarShape
 import heizige.kk.khatkit.app.core.ui.components.ui.roleAvatarShapeLabel
 import heizige.kk.khatkit.app.core.ui.components.ui.sliderValueText
 import heizige.kk.khatkit.app.core.ui.hooks.heroAnimation
 import heizige.kk.khatkit.app.core.util.toFixed
 import heizige.kk.khatkit.app.core.ui.components.theme.ThemeCustomColorSheet
-import heizige.kk.khatkit.app.core.ui.components.theme.parseHexColor
 import heizige.kk.khatkit.app.feature.assistant.components.ui.AvatarShapeSheet
 import kotlinx.collections.immutable.toImmutableList
 import ui.feice.mochi.basic.MochiButtonStyle
@@ -103,6 +102,7 @@ internal fun AssistantBasicContent(
 ) {
     val avatarShapeSheet = rememberMochiSheetState()
     val avatarName = assistant.name.ifBlank { stringResource(R.string.assistant_page_default_assistant) }
+    val avatarColors = roleAvatarColors(assistant.avatarColor)
     var showAvatarColorSheet by remember { mutableStateOf(false) }
     val chatModelState = rememberModelListState(
         modelId = assistant.chatModelId,
@@ -188,19 +188,18 @@ internal fun AssistantBasicContent(
                     },
                 )
                 // 整行打开 Mochi 原生选色面板；确认写回 "#AARRGGBB"，重置清回 null。
-                // 非法旧值不会崩 —— 预览与初值都走 parseHexColor，解析失败时退回角色名派生色。
+                // 预览、选色初值与实际头像共用配色；未设置或非法旧值跟随当前主题。
                 MochiListRow(
                     title = stringResource(R.string.assistant_page_avatar_color),
                     subtitle = assistant.avatarColor?.takeIf { it.isNotBlank() }
                         ?: stringResource(R.string.assistant_page_avatar_color_default),
                     onClick = { showAvatarColorSheet = true },
                     trailing = {
-                        // 当前颜色预览：画的就是头像实际会用的那个色（含未设置时的派生色）。
                         Box(
                             modifier = Modifier
                                 .size(24.dp)
                                 .clip(roleAvatarShape(assistant.avatarShape))
-                                .background(roleAvatarColor(avatarName, assistant.avatarColor))
+                                .background(avatarColors.container)
                         )
                     },
                 )
@@ -613,8 +612,7 @@ internal fun AssistantBasicContent(
 
     ThemeCustomColorSheet(
         visible = showAvatarColorSheet,
-        initialColor = parseHexColor(assistant.avatarColor.orEmpty())
-            ?: roleAvatarColor(avatarName, null),
+        initialColor = avatarColors.container,
         history = emptyList(),
         onDismiss = { showAvatarColorSheet = false },
         onClear = {

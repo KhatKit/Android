@@ -26,6 +26,7 @@ import androidx.compose.ui.unit.dp
 import heizige.kk.khatkit.app.R
 import heizige.kk.khatkit.app.core.data.model.Assistant
 import heizige.kk.khatkit.app.core.ui.components.ui.RoleAvatar
+import heizige.kk.khatkit.app.core.ui.components.ui.normalizeRoleAvatarShape
 import heizige.kk.khatkit.app.core.ui.components.ui.roleAvatarShapeLabel
 import heizige.kk.khatkit.app.core.ui.components.ui.roleAvatarShapeNames
 import heizige.kk.khatkit.uikit.mochi.rememberKkHaptics
@@ -51,7 +52,7 @@ internal fun AvatarShapeSheet(
 ) {
     val haptics = rememberKkHaptics()
     val gridState = rememberLazyGridState()
-    val selectedShape = assistant.avatarShape.takeIf { it in roleAvatarShapeNames } ?: "Circle"
+    val selectedShape = normalizeRoleAvatarShape(assistant.avatarShape)
     LaunchedEffect(state.isVisible) {
         if (state.isVisible) {
             gridState.scrollToItem(roleAvatarShapeNames.indexOf(selectedShape))

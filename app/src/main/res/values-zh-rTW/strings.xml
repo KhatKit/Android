@@ -1393,7 +1393,7 @@
   <string name="error_fast_model_not_found">找不到快速模型。請在設定中選擇一個。</string>
   <string name="error_fast_model_provider_not_found">找不到快速模型的供應商</string>
   <string name="assistant_page_avatar_color">頭像背景色</string>
-  <string name="assistant_page_avatar_color_default">預設（依角色名取色）</string>
+  <string name="assistant_page_avatar_color_default">預設（跟隨主題）</string>
   <string name="avatar_take_photo">拍攝照片</string>
   <string name="avatar_camera_permission_denied">需要相機權限才能拍照</string>
   <string name="avatar_pick_icon_file">選擇圖示檔（含 SVG）</string>

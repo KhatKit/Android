@@ -37,10 +37,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.layout.ContentScale
@@ -378,14 +377,7 @@ fun RoleAvatar(
 ) {
     val shape = roleAvatarShape(avatarShape)
     val avatarLabel = name.ifBlank { stringResource(R.string.assistant_page_default_assistant) }
-    val backgroundColor = remember(avatarLabel, avatarColor) { roleAvatarColor(avatarLabel, avatarColor) }
-    val surface = MochiTheme.colorScheme.surface
-    // Contrast is based on the user's color (including alpha), independently of theme mode.
-    val foregroundColor = if (backgroundColor.compositeOver(surface).luminance() > 0.179f) {
-        Color.Black
-    } else {
-        Color.White
-    }
+    val colors = roleAvatarColors(avatarColor)
     BoxWithConstraints(
         modifier = modifier.then(Modifier.size(if (onClick != null) 44.dp else 32.dp)),
         contentAlignment = Alignment.Center,
@@ -398,7 +390,7 @@ fun RoleAvatar(
                 value = value,
                 iconName = defaultIconName,
                 size = imageSize,
-                contentColor = foregroundColor,
+                contentColor = colors.content,
                 imageRequestRevision = imageRequestRevision,
             )
         }
@@ -410,8 +402,8 @@ fun RoleAvatar(
                 size = diameter,
                 shape = shape,
                 colors = MochiButtonDefaults.barColors().copy(
-                    container = backgroundColor,
-                    content = foregroundColor,
+                    container = colors.container,
+                    content = colors.content,
                 ),
                 content = avatarContent,
             )
@@ -420,7 +412,7 @@ fun RoleAvatar(
                 modifier = semantics,
                 size = diameter,
                 shape = shape,
-                frameColor = backgroundColor,
+                frameColor = colors.container,
                 content = avatarContent,
             )
         }
@@ -510,6 +502,7 @@ private fun BoxScope.DefaultRoleAvatar(
             AsyncImage(
                 model = model,
                 contentDescription = null,
+                colorFilter = ColorFilter.tint(contentColor),
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(size * 0.18f),
