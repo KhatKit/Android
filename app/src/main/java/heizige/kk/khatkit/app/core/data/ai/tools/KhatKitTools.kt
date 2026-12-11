@@ -155,11 +155,7 @@ import kotlin.math.roundToLong
  * 卡片工具描述：可能来自本地已安装（[card]），也可能只在 Hub 索引里（[entry]）。
  * 云端卡片在真正被调用时才下载/更新，之后命中本地缓存不再重复下载。
  */
-private data class CardToolSpec(
-    val name: String,
-    val entry: CardIndexEntry?,
-    val card: LoadedCard?,
-)
+private typealias CardToolSpec = AiCardSpec
 
 private fun CardToolSpec.descriptionText(): String {
     val base = entry?.summary?.takeIf { it.isNotBlank() }
@@ -325,11 +321,20 @@ class KhatKitToolProvider(
 
     @Volatile
     private var indexFetchedAt: Long = 0L
+    private var aiIndexRefresh: Job? = null
     private val indexMutex = Mutex()
-    private val catalogueRefreshMutex = Mutex()
-    @Volatile
-    private var catalogueRefreshAt: Long = 0L
     private val activeUserCards = ConcurrentHashMap.newKeySet<String>()
+    private val aiCatalogue = AiCardCatalogueRepository(
+        installed = ::loadInstalledCards,
+        cachedCloud = { indexCache },
+        scheduleRefresh = {
+            synchronized(indexMutex) {
+                if (aiIndexRefresh?.isActive != true) {
+                    aiIndexRefresh = scope.launch(Dispatchers.IO) { remoteCards() }
+                }
+            }
+        },
+    )
 
     override val uiRequest = uiHost.request
 
@@ -547,35 +552,8 @@ class KhatKitToolProvider(
     private val _cardCatalogueRevision = MutableStateFlow(0L)
     val cardCatalogueRevision = _cardCatalogueRevision.asStateFlow()
 
-    suspend fun chatCards(): List<LoadedCard> {
-        // Return the local catalogue immediately. The previous implementation waited for
-        // the Hub index (up to 3 seconds) before the welcome page could render anything.
-        val installed = withContext(Dispatchers.IO) { loadInstalledCards() }
-        scheduleCatalogueRefresh()
-        return installed
-    }
-
-    /** Refresh remote versions off the UI path; a changed package triggers one catalogue reload. */
-    private fun scheduleCatalogueRefresh() {
-        scope.launch(Dispatchers.IO) {
-            if (!catalogueRefreshMutex.tryLock()) return@launch
-            try {
-                val now = System.currentTimeMillis()
-                if (now - catalogueRefreshAt < INDEX_TTL_MS) return@launch
-                catalogueRefreshAt = now
-                val before = cache.installedVersions()
-                runCatching {
-                    val remote = HubFilters.byCapability(remoteCards(), capabilities())
-                    syncInstalledCardUpdates(remote)
-                }.onFailure { Log.w(TAG, "欢迎页工具版本检查失败，继续使用本地缓存", it) }
-                if (before != cache.installedVersions()) {
-                    _cardCatalogueRevision.update { it + 1 }
-                }
-            } finally {
-                catalogueRefreshMutex.unlock()
-            }
-        }
-    }
+    /** Installed state only; management pages never update packages implicitly. */
+    suspend fun chatCards(): List<LoadedCard> = withContext(Dispatchers.IO) { loadInstalledCards() }
 
     fun widgetEnabled(card: LoadedCard): Boolean =
         widgetEnabled(card.manifest.name, card.manifest.widget?.autostart == true)
@@ -1163,40 +1141,27 @@ class KhatKitToolProvider(
     suspend fun tools(
         model: Model? = null,
         conversationId: kotlin.uuid.Uuid? = null,
+        cloudDiscovery: Boolean = true,
+        enabledCards: Set<String>? = null,
     ): List<Tool> = withContext(Dispatchers.IO) {
         // 内置卡片先落地（已存在的跳过），保证随版本新增的示例卡片可见
         if (!builtinsInstalled) {
             runCatching { BuiltinCards.install(appContext, cache) }
             builtinsInstalled = true
         }
-        // 云端优先：索引里有什么，AI 就能看到什么；真正被调用时才下载。
-        // 硬过滤（设计 9.1）：设备不具备的 bridge 对应卡片直接不可见。
-        val remote = HubFilters.byCapability(remoteCards(), capabilities())
-        // 云端版本是唯一可信来源：已安装卡片只要版本号不同就立即覆盖本地版本，
-        // 这样工具描述、参数和实际执行脚本在同一轮生成中保持一致。
-        syncInstalledCardUpdates(remote)
-        val installed = loadInstalledCards()
-        val installedNames = installed.mapTo(mutableSetOf()) { it.manifest.name }
-        val specs = buildList {
-            installed.forEach { card ->
-                add(
-                    CardToolSpec(
-                        name = card.manifest.name,
-                        entry = remote.firstOrNull { it.name == card.manifest.name },
-                        card = card,
-                    )
-                )
-            }
-            remote.filterNot { it.name in installedNames }.forEach { entry ->
-                add(CardToolSpec(name = entry.name, entry = entry, card = null))
-            }
-        }
+        val specs = aiCatalogue.snapshot(cloudDiscovery, enabledCards)
+        val available = if (specs.any { it.entry != null }) capabilities() else emptySet()
         // 云端卡片超过候选上限时，search_cloud_cards 工具仍能让 AI 搜索并指定卡片运行
         val vflowReady = vflowConfigured()
         val cardTools = specs
-            .filter { it.supportsAi() && !(isVflowCard(it.name) && !vflowReady) }
+            .filter {
+                it.supportsAi() && !(isVflowCard(it.name) && !vflowReady) &&
+                    (it.entry == null || HubFilters.byCapability(listOf(it.entry), available).isNotEmpty())
+            }
             .take(TOOL_CANDIDATE_LIMIT)
-            .map { spec -> spec.toTool(conversationId) } + cloudScriptsTool(conversationId) + runFlowTool()
+            .map { spec -> spec.toTool(conversationId) } +
+            (if (cloudDiscovery) listOf(cloudScriptsTool(conversationId, enabledCards)) else emptyList()) +
+            runFlowTool(specs.associateBy { it.name }, conversationId)
         // 无障碍可用时挂宿主专用内置工具（overlay/screen_state/unlock）；
         // 看屏幕与基本动作已外置为 a11y_screen / a11y_act / a11y_visual_act 卡片
         if (AccessibilityBridgeHolder.current() == null) {
@@ -1243,34 +1208,17 @@ class KhatKitToolProvider(
         }
     }
 
-    /**
-     * 启动/刷新工具列表时同步已安装卡片。
-     * 不依赖本地版本高低，只要云端版本与本地不同就以云端为准覆盖。
-     */
-    private suspend fun syncInstalledCardUpdates(remote: List<CardIndexEntry>) {
-        val installed = cache.installedVersions()
-        if (installed.isEmpty() || remote.isEmpty()) return
-        remote.asSequence()
-            .filter { entry -> installed[entry.name]?.let { it != entry.version } == true }
-            .forEach { entry ->
-                runCatching {
-                    cache.ensure(entry, hub(), force = true)
-                }.onFailure { error ->
-                    Log.w(TAG, "云端工具更新失败：${entry.name}", error)
-                }
-            }
-    }
-
     /** 用到时才下载：没下过→下载一次；有新版→更新一次；否则直接读本地缓存。 */
     private suspend fun resolveCard(spec: CardToolSpec): LoadedCard? = withContext(Dispatchers.IO) {
-        val entry = spec.entry ?: remoteCards().firstOrNull { it.name == spec.name }
-            ?: return@withContext spec.card
-        val installedVersion = spec.card?.manifest?.version ?: cache.installedVersions()[spec.name]
-        val needsUpdate = installedVersion != null && installedVersion != entry.version
+        // A local implementation was pinned while schemas were assembled. Never update it mid-run.
+        spec.card?.let { return@withContext it }
+        val entry = spec.entry ?: return@withContext null
         runCatching {
-            // cache.ensure 负责下载卡片包；随后执行时 CardExecutor 会自动下载 requires.dependencies
-            cache.load(cache.ensure(entry, hub(), force = needsUpdate))
-        }.getOrNull() ?: spec.card
+            cache.load(cache.ensure(entry, hub())).also { card ->
+                require(card.manifest.version == entry.version) { "CARD_VERSION_CHANGED" }
+                require(card.manifest.parameters == entry.parameters) { "CARD_SCHEMA_CHANGED" }
+            }
+        }.getOrNull()
     }
 
     private fun CardToolSpec.toTool(conversationId: kotlin.uuid.Uuid?): Tool {
@@ -1343,7 +1291,7 @@ class KhatKitToolProvider(
      * 卡片候选超过 [TOOL_CANDIDATE_LIMIT] 时，仍可用 run 参数指定卡片名，
      * 自动安装（含 requires.dependencies 原生依赖）后运行。
      */
-    private fun cloudScriptsTool(conversationId: kotlin.uuid.Uuid?): Tool = Tool(
+    private fun cloudScriptsTool(conversationId: kotlin.uuid.Uuid?, enabledCards: Set<String>?): Tool = Tool(
         name = "khatkit__search_cloud_cards",
         description = "云端卡片脚本（非 vFlow）——可按需安装并运行；vFlow 是另一个 App，仅通过 vflow_* 卡片联动。" +
             "用 query 搜索云端卡片（按名称/描述/标签/用途，如：翻译、抠图、下载、PDF、快递、网盘、视频、无障碍），" +
@@ -1376,7 +1324,9 @@ class KhatKitToolProvider(
             val params = jsonToMap(args)
             val runName = params.str("run")?.trim().orEmpty()
             if (runName.isNotBlank()) {
-                if (isVflowCard(runName) && !vflowConfigured()) {
+                if (enabledCards != null && runName !in enabledCards) {
+                    listOf(UIMessagePart.Text("""{"error":"EXTENSION_NOT_ENABLED"}"""))
+                } else if (isVflowCard(runName) && !vflowConfigured()) {
                     listOf(UIMessagePart.Text("""{"error":"${VFLOW_NOT_CONFIGURED_HINT}"}"""))
                 } else {
                     val entry = runCatching { searchCloudCards(runName, CLOUD_SEARCH_LIMIT) }
@@ -1428,7 +1378,8 @@ class KhatKitToolProvider(
                 val vflowReady = vflowConfigured()
                 val entries = runCatching { searchCloudCards(query, CLOUD_SEARCH_LIMIT) }
                     .getOrDefault(emptyList())
-                    .filter { !isVflowCard(it.name) || vflowReady }
+                    .filter { "ai" in it.triggers && (enabledCards == null || it.name in enabledCards) &&
+                        (!isVflowCard(it.name) || vflowReady) }
                 val installed = cache.installedVersions()
                 val prices = runCatching { hubMarketCards().associate { it.name to it.priceCents } }
                     .getOrDefault(emptyMap())
@@ -1477,7 +1428,10 @@ class KhatKitToolProvider(
      * 流授权通过后写入会话授权，后续每步的用户授权闸门自动放行（不会重复询问）。
      * 返回中文摘要 + 每步结果 JSON，结果里的本机图片路径会随聊天消息渲染缩略图。
      */
-    private fun runFlowTool(): Tool = Tool(
+    private fun runFlowTool(
+        cards: Map<String, CardToolSpec>,
+        conversationId: kotlin.uuid.Uuid?,
+    ): Tool = Tool(
         name = "khatkit__run_flow",
         description = "把多个卡片/工具操作按顺序合成一个流（Flow），只需授权一次，适合「截图→OCR→抠图→水印」等多步任务。" +
             "steps 是 JSON 数组字符串，每步形如 {\"card\":\"卡片名\",\"args\":{...},\"continue_on_error\":false}；" +
@@ -1507,10 +1461,14 @@ class KhatKitToolProvider(
                 required = listOf("steps"),
             )
         },
-        execute = { args -> runFlow(jsonToMap(args)) },
+        execute = { args -> runFlow(jsonToMap(args), cards, conversationId) },
     )
 
-    private suspend fun runFlow(params: Map<String, Any?>): List<UIMessagePart> {
+    private suspend fun runFlow(
+        params: Map<String, Any?>,
+        cards: Map<String, CardToolSpec>,
+        conversationId: kotlin.uuid.Uuid?,
+    ): List<UIMessagePart> {
         val stepsRaw = params.str("steps")
             ?: return flowErrorParts("缺少参数：steps（JSON 数组字符串）")
         val spec = parseFlowSpec(stepsRaw, params.bool("stop_on_error", true), json)
@@ -1542,7 +1500,7 @@ class KhatKitToolProvider(
             AutomationManager.update("流步骤 ${index + 1}/${spec.steps.size}：${step.card}")
             val resolvedArgs = resolveFlowArgs(step.args, stepOutputs)
             val result = try {
-                runFlowStep(step.card, resolvedArgs)
+                runFlowStep(step.card, resolvedArgs, cards, conversationId)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Throwable) {
@@ -1585,7 +1543,12 @@ class KhatKitToolProvider(
     }
 
     /** 执行流中的一步：内置工具直接调用，卡片统一收敛到 [runCardWithStatus] 中央路径。 */
-    private suspend fun runFlowStep(name: String, args: Map<String, Any?>): EngineResult {
+    private suspend fun runFlowStep(
+        name: String,
+        args: Map<String, Any?>,
+        cards: Map<String, CardToolSpec>,
+        conversationId: kotlin.uuid.Uuid?,
+    ): EngineResult {
         val normalized = name.removePrefix("khatkit__").trim()
         when (normalized) {
             "device_screen" -> {
@@ -1601,7 +1564,9 @@ class KhatKitToolProvider(
 
             "device_act" -> return builtinStepResult(deviceAct(args))
         }
-        val card = resolveCardByName(normalized)
+        val selected = cards[normalized]
+            ?: return EngineResult.Err("EXTENSION_NOT_ENABLED", "Extension is not enabled: $normalized")
+        val card = resolveCard(selected)
             ?: return EngineResult.Err("CARD_UNAVAILABLE", "卡片未安装且 Hub 不可达：$normalized")
         if (!card.manifest.supportsAi()) {
             return EngineResult.Err("TRIGGER_DENIED", "卡片未启用 ai 触发：$normalized")
@@ -1610,7 +1575,7 @@ class KhatKitToolProvider(
         if (isVflowCard(card.manifest.name) && !vflowConfigured()) {
             return EngineResult.Err("VFLOW_NOT_CONFIGURED", VFLOW_NOT_CONFIGURED_HINT)
         }
-        return runCardWithStatus(card, args, trigger = "flow")
+        return runCardWithStatus(card, args, trigger = "flow", conversationId = conversationId)
     }
 
     /** 已安装优先，其次 Hub 索引；云端卡片沿用 [resolveCard] 的按需下载/更新。 */

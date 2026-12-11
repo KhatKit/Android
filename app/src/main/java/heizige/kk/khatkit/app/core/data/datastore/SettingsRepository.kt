@@ -46,6 +46,7 @@ import heizige.kk.khatkit.app.core.data.datastore.migration.PreferenceStoreV4Mig
 import heizige.kk.khatkit.app.core.data.datastore.migration.PreferenceStoreV5Migration
 import heizige.kk.khatkit.app.core.data.datastore.migration.PreferenceStoreV6Migration
 import heizige.kk.khatkit.app.core.data.datastore.migration.PreferenceStoreV7Migration
+import heizige.kk.khatkit.app.core.data.datastore.migration.PreferenceStoreV8Migration
 import heizige.kk.khatkit.app.core.data.datastore.migration.migrateRetiredProviders
 import heizige.kk.khatkit.app.core.data.model.Assistant
 import heizige.kk.khatkit.app.core.data.model.Avatar
@@ -109,6 +110,7 @@ private fun createSettingsDataStore(context: Context): DataStore<Preferences> {
             PreferenceStoreV5Migration(),
             PreferenceStoreV6Migration(),
             PreferenceStoreV7Migration(),
+            PreferenceStoreV8Migration(),
         ),
         produceFile = { file },
     )

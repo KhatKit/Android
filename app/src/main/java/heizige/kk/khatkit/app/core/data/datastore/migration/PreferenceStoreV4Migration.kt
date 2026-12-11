@@ -24,7 +24,7 @@ class PreferenceStoreV4Migration : DataMigration<Preferences> {
         val assistantsJson = prefs[SettingsRepository.ASSISTANTS]
         if (assistantsJson != null) {
             runCatching {
-                JsonInstant.decodeFromString<List<Assistant>>(assistantsJson)
+                JsonInstant.decodeFromString<List<Assistant>>(migrateAssistantExtensions(assistantsJson))
             }.getOrNull()?.let { assistants ->
                 val migrated = assistants.map { assistant ->
                     if (assistant.id == DEFAULT_ASSISTANT_ID) {

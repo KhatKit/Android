@@ -61,6 +61,10 @@ data class Assistant(
     // 导入的酒馆角色卡原文。导出时以此回写，超集字段只透传。
     val tavernCardJson: String? = null,
     val enableSubagentTeam: Boolean = false,
+    /** New assistants opt in; old persisted assistants are migrated explicitly. */
+    val enableCloudCardDiscovery: Boolean = false,
+    /** null keeps all installed AI extensions enabled; an empty set disables them all. */
+    val enabledCardNames: Set<String>? = null,
 )
 
 @Serializable
