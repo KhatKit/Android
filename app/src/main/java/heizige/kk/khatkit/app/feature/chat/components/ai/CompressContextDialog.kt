@@ -5,12 +5,9 @@ import heizige.kk.khatkit.uikit.mochi.KkLoadingSkeleton
 import heizige.kk.khatkit.uikit.mochi.Md3OutlinedTextFieldWithSlots
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -19,6 +16,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -27,11 +25,12 @@ import kotlinx.coroutines.Job
 import heizige.kk.khatkit.app.R
 import heizige.kk.khatkit.app.core.ui.components.ui.OutlinedNumberInput
 import heizige.kk.khatkit.uikit.mochi.KkSingleChoiceSegmentedRow
-import heizige.kk.khatkit.uikit.mochi.KkMultiChoiceSegmentedRow
 import heizige.kk.khatkit.uikit.mochi.SegmentedItem
 import ui.feice.mochi.basic.MochiDialog
 import ui.feice.mochi.basic.MochiDialogAction
 import ui.feice.mochi.basic.MochiDialogActionRole
+import ui.feice.mochi.icons.MochiIonicon
+import ui.feice.mochi.theme.MochiTheme
 
 @Composable
 fun CompressContextDialog(
@@ -109,7 +108,7 @@ fun CompressContextDialog(
                     // Token size selector
                     Text(
                         text = stringResource(R.string.chat_page_compress_target_tokens),
-                        style = MaterialTheme.typography.bodyMedium
+                        style = MochiTheme.textStyles.subhead
                     )
                     KkSingleChoiceSegmentedRow(
                         modifier = Modifier.fillMaxWidth(),
@@ -142,15 +141,25 @@ fun CompressContextDialog(
                         },
                         modifier = Modifier.fillMaxWidth(),
                         maxLines = 4,
-                        shape = RoundedCornerShape(16.dp)
+                        shape = MochiTheme.shapes.medium
                     )
 
-                    // Warning text
-                    Text(
-                        text = stringResource(R.string.chat_page_compress_warning),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.error
-                    )
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.Top,
+                    ) {
+                        MochiIonicon(
+                            "warning-outline",
+                            modifier = Modifier.size(20.dp),
+                            tint = MochiTheme.colorScheme.error,
+                        )
+                        Text(
+                            text = stringResource(R.string.chat_page_compress_warning),
+                            modifier = Modifier.weight(1f),
+                            style = MochiTheme.textStyles.subhead,
+                            color = MochiTheme.colorScheme.error,
+                        )
+                    }
                 }
             }
     }

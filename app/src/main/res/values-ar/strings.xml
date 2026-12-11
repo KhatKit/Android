@@ -300,7 +300,7 @@
   <string name="chat_page_compress_keep_recent">الاحتفاظ بالرسائل الأخيرة</string>
   <string name="chat_page_compress_not_enough_messages">لا توجد رسائل كافية للضغط. قلّل عدد الرسائل المراد الاحتفاظ بها أو أضف المزيد من الرسائل.</string>
   <string name="chat_page_compress_target_tokens">حجم Token المستهدف</string>
-  <string name="chat_page_compress_warning">⚠️ سيؤدي ضغط السياق إلى إعادة تعيين جميع الرسائل في المحادثة الحالية</string>
+  <string name="chat_page_compress_warning">سيؤدي ضغط السياق إلى إعادة تعيين جميع الرسائل في المحادثة الحالية</string>
   <string name="chat_page_compressing">جارٍ الضغط...</string>
   <string name="chat_page_conversation_system_prompt">مطالبة نظام المحادثة</string>
   <string name="chat_page_conversation_system_prompt_clear">مسح</string>
