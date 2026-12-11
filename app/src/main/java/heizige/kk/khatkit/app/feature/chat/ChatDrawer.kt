@@ -1,6 +1,8 @@
 package heizige.kk.khatkit.app.feature.chat
 
 import ui.feice.mochi.effect.overscroll.MochiScrollDefaults
+import ui.feice.mochi.effect.scroll.mochiVelocityBlur
+import heizige.kk.khatkit.uikit.mochi.rememberKkReduceMotion
 import ui.feice.mochi.shape.MochiRoundedRectangle
 import ui.feice.mochi.navigation.MochiSidebarHeader
 import ui.feice.mochi.navigation.MochiSidebarHeaderButton
@@ -394,7 +396,11 @@ private fun DrawerMessageSearchList(
 
     val listState = rememberLazyListState()
     LazyColumn(
-        modifier = Modifier.fillMaxSize().testTag(listTag).kkScrollEdgeFade(listState),
+        modifier = Modifier
+            .fillMaxSize()
+            .testTag(listTag)
+            .kkScrollEdgeFade(listState)
+            .mochiVelocityBlur(listState, enabled = !rememberKkReduceMotion()),
         state = listState,
         contentPadding = contentPadding,
         verticalArrangement = Arrangement.spacedBy(2.dp),

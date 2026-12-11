@@ -1,6 +1,8 @@
 package heizige.kk.khatkit.app.feature.chat
 
 import ui.feice.mochi.effect.overscroll.MochiScrollDefaults
+import ui.feice.mochi.effect.scroll.mochiVelocityBlur
+import heizige.kk.khatkit.uikit.mochi.rememberKkReduceMotion
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -108,7 +110,11 @@ internal fun RoleDrawerList(
     // 「探索市场 / 下载中心」—— 会一直被顶边的固定渐隐 + 模糊糊住。
     val listState = rememberLazyListState()
     LazyColumn(
-        modifier = Modifier.fillMaxSize().testTag("drawer_role_list").kkScrollEdgeFade(listState),
+        modifier = Modifier
+            .fillMaxSize()
+            .testTag("drawer_role_list")
+            .kkScrollEdgeFade(listState)
+            .mochiVelocityBlur(listState, enabled = !rememberKkReduceMotion()),
         state = listState,
         contentPadding = contentPadding,
         flingBehavior = MochiScrollDefaults.flingBehavior(),

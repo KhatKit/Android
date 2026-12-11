@@ -1,6 +1,8 @@
 package heizige.kk.khatkit.app.feature.history;
 
 import ui.feice.mochi.effect.overscroll.MochiScrollDefaults
+import ui.feice.mochi.effect.scroll.mochiVelocityBlur
+import heizige.kk.khatkit.uikit.mochi.rememberKkReduceMotion
 import androidx.compose.material3.MaterialTheme
 import heizige.kk.khatkit.uikit.mochi.MochiTextButton
 import heizige.kk.khatkit.uikit.mochi.MochiIconButton
@@ -118,7 +120,9 @@ fun HistoryPage(vm: HistoryViewModel = hiltViewModel()) {
                 }
             } else {
                 LazyColumn(
-                    modifier = Modifier.fillMaxSize(),
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .mochiVelocityBlur(listState, enabled = !rememberKkReduceMotion()),
                     state = listState,
                     contentPadding = contentPadding,
                     verticalArrangement = Arrangement.spacedBy(MochiListDefaults.SectionSpacing),

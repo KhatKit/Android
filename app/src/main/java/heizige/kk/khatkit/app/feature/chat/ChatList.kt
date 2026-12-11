@@ -1,6 +1,8 @@
 package heizige.kk.khatkit.app.feature.chat
 
 import ui.feice.mochi.effect.overscroll.MochiScrollDefaults
+import ui.feice.mochi.effect.scroll.mochiVelocityBlur
+import heizige.kk.khatkit.uikit.mochi.rememberKkReduceMotion
 import heizige.kk.khatkit.app.core.ui.components.ui.KkScrollEdgeExtent
 import heizige.kk.khatkit.app.core.ui.components.ui.kkScrollEdgeFade
 import heizige.kk.khatkit.uikit.mochi.MochiTooltipIconButton
@@ -481,7 +483,8 @@ private fun ChatListNormal(
                         state = state,
                         top = 0.dp,
                         bottom = innerPadding.calculateBottomPadding() + KkScrollEdgeExtent,
-                    ),
+                    )
+                    .mochiVelocityBlur(state, enabled = !rememberKkReduceMotion()),
                 flingBehavior = MochiScrollDefaults.flingBehavior(),
             ) {
             itemsIndexed(
@@ -806,7 +809,8 @@ private fun ChatListPreview(
             verticalArrangement = Arrangement.spacedBy(8.dp),
             modifier = Modifier
                 .fillMaxWidth()
-                .weight(1f),
+                .weight(1f)
+                .mochiVelocityBlur(state, enabled = !rememberKkReduceMotion()),
             flingBehavior = MochiScrollDefaults.flingBehavior(),
         ) {
             itemsIndexed(

@@ -143,6 +143,8 @@ import ui.feice.mochi.icons.MochiIonicon
 import ui.feice.mochi.list.MochiListLeadingStyle
 import heizige.kk.khatkit.uikit.mochi.MochiPageTitleBar
 import ui.feice.mochi.navigation.MochiScrollEdgeDefaults
+import ui.feice.mochi.effect.scroll.mochiVelocityBlur
+import heizige.kk.khatkit.uikit.mochi.rememberKkReduceMotion
 import kotlin.math.abs
 import ui.feice.mochi.basic.MochiButton
 import ui.feice.mochi.basic.MochiIconButton
@@ -492,7 +494,7 @@ fun ExploreMarketPage() {
         CompositionLocalProvider(LocalMochiListItemSpacing provides MochiListDefaults.SectionSpacing) {
         LazyColumn(
             state = currentListState,
-            modifier = listModifier,
+            modifier = listModifier.mochiVelocityBlur(currentListState, enabled = !rememberKkReduceMotion()),
             // 回弹和下拉刷新共用同一个 effect，刷新状态才读得到手指的越界位移。
             overscrollEffect = overscroll,
             flingBehavior = MochiScrollDefaults.flingBehavior(),
@@ -1300,7 +1302,7 @@ private fun cardsList(
     CompositionLocalProvider(LocalMochiListItemSpacing provides 0.dp) {
         LazyColumn(
             state = listState,
-            modifier = modifier,
+            modifier = modifier.mochiVelocityBlur(listState, enabled = !rememberKkReduceMotion()),
             contentPadding = contentPadding + PaddingValues(horizontal = 16.dp),
             flingBehavior = MochiScrollDefaults.flingBehavior(),
         ) {

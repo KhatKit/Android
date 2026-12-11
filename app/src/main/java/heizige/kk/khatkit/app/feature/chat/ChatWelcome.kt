@@ -14,6 +14,8 @@ import heizige.kk.khatkit.ai.provider.Modality
 import heizige.kk.khatkit.app.R
 import ui.feice.mochi.effect.content.MochiBlurVisibility
 import ui.feice.mochi.effect.overscroll.MochiScrollDefaults
+import ui.feice.mochi.effect.scroll.mochiVelocityBlur
+import heizige.kk.khatkit.uikit.mochi.rememberKkReduceMotion
 import ui.feice.mochi.list.MochiListDefaults
 import ui.feice.mochi.list.MochiListRow
 import ui.feice.mochi.list.MochiListSection
@@ -38,7 +40,9 @@ internal fun ChatWelcomeHost(
     MochiBlurVisibility(visible = visible, modifier = modifier) {
         LazyColumn(
             state = listState,
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier
+                .fillMaxSize()
+                .mochiVelocityBlur(listState, enabled = !rememberKkReduceMotion()),
             contentPadding = PaddingValues(
                 start = MochiListDefaults.RowPadding,
                 end = MochiListDefaults.RowPadding,

@@ -1,6 +1,7 @@
 # 更新日志
 
 ## 未发布
+- **快速滚动运动模糊**：沿用 Mochi「模糊特效 → 快速滚动」的 `mochiVelocityBlur`，应用到聊天消息、消息预览、欢迎页、侧栏角色与搜索结果、聊天历史、探索市场和卡片列表。超过 650dp/s 后沿纵轴渐进模糊，最大 6dp；慢滚、按停、减速及系统减弱动效时恢复清晰。验收见 `docs/manual-verification.md` §4.3。
 - **聊天输入栏收尾**：More 展开区使用 Mochi 芯片并自动换行；删除全屏编辑器、上滑展开手势、Genie 动画及专用格式工具栏，保留草稿、附件、命令补全、消息队列和语音／发送流程。验收见 `docs/chat-editor-verification.md`。
 - **探索市场顶栏恢复「栏下渐进模糊」**：`MochiPageScaffold` 的滚动边缘模糊是 opt-in（`scrollUnderTopBar`），11-23 的 `8df465588` 只给聊天 / 设置 / 下载中心开了，探索市场漏了 → 骨架走 Column 分支（栏是固定表头），列表永远滚不到栏下，顶栏没有背景模糊。现在补上 `scrollUnderTopBar = MochiScrollEdgeDefaults.progress(marketListState)`，内容压在栏下滚、栏按进度出底色并做 Mochi scroll edge 渐进模糊（`ExploreMarketPage.kt`）。
 - **探索市场改用 Mochi 示例的下拉刷新**：原来的 Material3 `PullToRefreshBox` 换成 Mochi 的 UIRefreshControl 样式 —— 列表显式拿 `rememberMochiOverscrollEffect()`，`rememberMochiRefreshState` 读越界位移，拉过阈值轻震开始刷新，辐条随下拉逐根显形，刷新中内容停在转圈下方（`mochiRefreshHold`），结束后弹簧收回；转圈按顶栏高度下移，停在栏底与被拉下来的内容之间。刷新等待改走新加的 `ExploreMarketViewModel.refreshAndAwait()`（`ExploreMarketPage.kt`、`ExploreMarketViewModel.kt`）。
