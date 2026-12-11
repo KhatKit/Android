@@ -75,6 +75,7 @@ private val WEB_PAGE_HEIGHT = 480.dp
  * 命不中时返回 null：顶栏只放图标按钮，没有图标的动作退回内容区文字按钮，
  * 避免出现无图标的空按钮。
  */
+@Composable
 private fun sheetIcon(name: String): ImageVector? = when (name.trim().lowercase()) {
     "key", "key_round", "vpn_key", "login", "password" -> vpnKey
     "save", "save_cookie", "download" -> save
@@ -86,6 +87,7 @@ private fun sheetIcon(name: String): ImageVector? = when (name.trim().lowercase(
     else -> null
 }
 
+@Composable
 private fun SheetAction.toPageAction(): KhatKitPageAction? {
     val vector = sheetIcon(icon)
     if (vector == null || event.isBlank() || label.isBlank()) return null

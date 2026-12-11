@@ -26,6 +26,8 @@ import ui.feice.mochi.sound.MochiSoundSpec
 import ui.feice.mochi.theme.LocalMochiLiquidThumbs
 import ui.feice.mochi.navigation.LocalMochiFloatingTopBarControls
 import ui.feice.mochi.theme.LocalMochiControlPalette
+import ui.feice.mochi.theme.LocalMochiIconProvider
+import ui.feice.mochi.icons.MochiLucide
 import ui.feice.mochi.theme.defaultTextStyles
 import ui.feice.mochi.theme.withSerifDisplay
 import ui.feice.mochi.ios.iosColorScheme
@@ -265,6 +267,7 @@ fun KhatKitTheme(
     val reveal = outerReveal ?: ownReveal
     val themed: @Composable () -> Unit = {
     CompositionLocalProvider(
+        LocalMochiIconProvider provides MochiLucide.Provider,
         LocalMochiControlPalette provides controlPalette,
         LocalMochiLiquidThumbs provides (appearance == MochiAppearance.IOS),
         LocalMochiFloatingTopBarControls provides display.mochiFloatingControlsOnly,

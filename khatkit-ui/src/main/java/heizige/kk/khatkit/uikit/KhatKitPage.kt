@@ -1,5 +1,7 @@
 package heizige.kk.khatkit.uikit
 
+import heizige.kk.khatkit.uikit.mochi.rememberKkIcon
+
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -24,8 +26,6 @@ import kotlinx.collections.immutable.toPersistentList
 import ui.feice.mochi.basic.MochiButton
 import ui.feice.mochi.basic.MochiDropdown
 import ui.feice.mochi.basic.MochiItem
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.MoreHoriz
 import ui.feice.mochi.navigation.MochiBackButton
 import ui.feice.mochi.basic.MochiBarIconButton
 import heizige.kk.khatkit.uikit.mochi.NavigationBarScrim
@@ -211,7 +211,7 @@ fun KhatKitPage(
                             navId = "card.action.${item.event}", contentKey = item.icon ?: item.event,
                         ) {
                             Icon(
-                                UiIconVectors.vector(item.icon ?: "more") ?: Icons.Default.MoreHoriz,
+                                UiIconVectors.vector(item.icon ?: "more") ?: rememberKkIcon("ellipsis"),
                                 contentDescription = item.label,
                             )
                         }
@@ -232,7 +232,7 @@ fun KhatKitPage(
                                 expanded = false
                                 overflowActions.getOrNull(index)?.let(onAction)
                             },
-                        ) { Icon(Icons.Default.MoreHoriz, contentDescription = stringResource(R.string.khatkit_sheet_more_actions)) }
+                        ) { Icon(rememberKkIcon("ellipsis"), contentDescription = stringResource(R.string.khatkit_sheet_more_actions)) }
                     }
                 }
                 if (collapsibleTitle) {

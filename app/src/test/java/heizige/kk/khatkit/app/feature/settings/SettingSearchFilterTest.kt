@@ -1,8 +1,8 @@
 package heizige.kk.khatkit.app.feature.settings
 
 import heizige.kk.khatkit.app.Screen
-import heizige.kk.khatkit.app.core.ui.icons.utility.search
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.unit.dp
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -18,6 +18,13 @@ import heizige.kk.khatkit.app.feature.settings.data.SettingSearchEntry
  * 用真实中文标题（与 strings.xml 同字）构造条目，不依赖资源系统 —— 单测没有 Android 资源。
  */
 class SettingSearchFilterTest {
+    // 过滤测试只需要条目数据；不在 JVM 数据测试里启动依赖 Android assets 的图标组合。
+    private val testIcon = ImageVector.Builder(
+        defaultWidth = 24.dp,
+        defaultHeight = 24.dp,
+        viewportWidth = 24f,
+        viewportHeight = 24f,
+    ).build()
 
     private fun entry(
         title: String,
@@ -30,7 +37,7 @@ class SettingSearchFilterTest {
         title = title,
         description = description,
         keywords = keywords,
-        icon = search as ImageVector,
+        icon = testIcon,
         destination = destination,
         anchor = anchor,
         pageTitle = pageTitle,

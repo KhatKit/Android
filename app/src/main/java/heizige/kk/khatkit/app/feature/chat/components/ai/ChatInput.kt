@@ -6,6 +6,7 @@ import heizige.kk.khatkit.uikit.mochi.MochiDialog
 import heizige.kk.khatkit.uikit.mochi.rememberKkHaptics
 import heizige.kk.khatkit.uikit.mochi.rememberKkReduceMotion
 import heizige.kk.khatkit.uikit.mochi.MochiIconButton
+import heizige.kk.khatkit.uikit.mochi.rememberKkIcon
 import heizige.kk.khatkit.uikit.mochi.KkSurface
 import ui.feice.mochi.theme.MochiTheme
 import android.os.Build
@@ -1099,7 +1100,7 @@ private fun CompletionPopup(
                     ) {
                         item.icon?.let { icon ->
                             Icon(
-                                imageVector = icon,
+                                imageVector = rememberKkIcon(icon),
                                 contentDescription = null,
                                 modifier = Modifier.size(18.dp),
                                 tint = MaterialTheme.colorScheme.primary,

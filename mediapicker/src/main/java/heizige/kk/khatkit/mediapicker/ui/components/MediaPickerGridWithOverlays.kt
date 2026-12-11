@@ -5,6 +5,8 @@
 
 package heizige.kk.khatkit.mediapicker.ui.components
 
+import ui.feice.mochi.icons.rememberMochiLucideIcon
+
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 
@@ -29,11 +31,6 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.sizeIn
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Deselect
-import androidx.compose.material.icons.outlined.FilterAlt
-import androidx.compose.material.icons.outlined.Search
-import androidx.compose.material.icons.outlined.SearchOff
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -186,7 +183,7 @@ internal fun MediaPickerGridWithOverlays(
                         modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
                     )
                     Icon(
-                        imageVector = Icons.Outlined.SearchOff,
+                        imageVector = checkNotNull(rememberMochiLucideIcon("search-x")),
                         contentDescription = null,
                         modifier = Modifier
                             .weight(2f)
@@ -274,7 +271,7 @@ internal fun MediaPickerGridWithOverlays(
                                         if (canPick) {
                                             MochiBarIconButton(onClick = { selectedMedia.clear() }) {
                                                 Icon(
-                                                    imageVector = Icons.Outlined.Deselect,
+                                                    imageVector = checkNotNull(rememberMochiLucideIcon("square-dashed")),
                                                     contentDescription = clearSelectionLabel,
                                                     tint = LocalContentColor.current,
                                                 )
@@ -321,7 +318,7 @@ internal fun MediaSearchAndFilterButtons(
             onClick = onSearch,
         ) {
             Icon(
-                imageVector = Icons.Outlined.Search,
+                imageVector = checkNotNull(rememberMochiLucideIcon("search")),
                 contentDescription = stringResource(R.string.media_picker_search),
             )
         }
@@ -329,7 +326,7 @@ internal fun MediaSearchAndFilterButtons(
             onClick = onFilter,
         ) {
             Icon(
-                imageVector = Icons.Outlined.FilterAlt,
+                imageVector = checkNotNull(rememberMochiLucideIcon("list-filter")),
                 contentDescription = stringResource(R.string.media_picker_filter),
             )
         }

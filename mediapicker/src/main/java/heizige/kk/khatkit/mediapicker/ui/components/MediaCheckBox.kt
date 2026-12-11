@@ -7,6 +7,8 @@
 
 package heizige.kk.khatkit.mediapicker.ui.components
 
+import ui.feice.mochi.icons.rememberMochiLucideIcon
+
 import androidx.compose.material3.IconButton
 import ui.feice.mochi.basic.MochiIconButton
 import androidx.compose.material3.Button
@@ -23,9 +25,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.outlined.Circle
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
@@ -48,12 +47,12 @@ fun MediaCheckBox(
     isChecked: Boolean,
     selectionIndex: Int = -1,
     onCheck: (() -> Unit)? = null,
-    checkedIcon: ImageVector = Icons.Filled.CheckCircle,
+    checkedIcon: ImageVector = checkNotNull(rememberMochiLucideIcon("circle-check")),
     checkedColor: Color = MaterialTheme.colorScheme.primary,
     uncheckedColor: Color = MaterialTheme.colorScheme.onSurface,
     addContainer: Boolean = false,
 ) {
-    val image = if (isChecked) checkedIcon else Icons.Outlined.Circle
+    val image = if (isChecked) checkedIcon else checkNotNull(rememberMochiLucideIcon("circle"))
     val color by animateColorAsState(
         targetValue = if (isChecked) checkedColor else uncheckedColor,
         label = "mediaCheckBoxColor",

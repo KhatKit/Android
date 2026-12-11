@@ -57,6 +57,7 @@ interface ToolUIRenderer {
     val toolName: String
 
     /** 折叠步骤的图标 */
+    @Composable
     fun icon(context: ToolUIContext): ImageVector = build
 
     /** 折叠步骤的标题 */

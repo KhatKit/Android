@@ -52,6 +52,7 @@ object EditFileToolUI : ToolUIRenderer {
 
     override val toolName: String = "workspace_edit_file"
 
+    @Composable
     override fun icon(context: ToolUIContext): ImageVector = editDocument
 
     @Composable
@@ -154,6 +155,7 @@ object EditFileToolUI : ToolUIRenderer {
 object ReadFileToolUI : ToolUIRenderer {
     override val toolName: String = "workspace_read_file"
 
+    @Composable
     override fun icon(context: ToolUIContext): ImageVector = preview
 
     @Composable
@@ -194,6 +196,7 @@ object ReadFileToolUI : ToolUIRenderer {
 object WriteFileToolUI : ToolUIRenderer {
     override val toolName: String = "workspace_write_file"
 
+    @Composable
     override fun icon(context: ToolUIContext): ImageVector = noteAdd
 
     @Composable
@@ -285,6 +288,7 @@ object ShellToolUI : ToolUIRenderer {
 
     override val toolName: String = "workspace_shell"
 
+    @Composable
     override fun icon(context: ToolUIContext): ImageVector = terminal
 
     @Composable

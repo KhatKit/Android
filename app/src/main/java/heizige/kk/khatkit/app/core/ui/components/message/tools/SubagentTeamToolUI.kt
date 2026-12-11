@@ -25,6 +25,7 @@ import ui.feice.mochi.theme.MochiTheme
 
 internal object SubagentTeamToolUI : ToolUIRenderer {
     override val toolName = DELEGATE_TEAM_TASKS
+    @Composable
     override fun icon(context: ToolUIContext) = groups
 
     @Composable

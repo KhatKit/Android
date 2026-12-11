@@ -1,5 +1,7 @@
 package heizige.kk.khatkit.uikit
 
+import heizige.kk.khatkit.uikit.mochi.rememberKkIcon
+
 import heizige.kk.khatkit.uikit.mochi.Md3OutlinedTextField
 import heizige.kk.khatkit.uikit.mochi.MochiTextButton
 import heizige.kk.khatkit.uikit.mochi.KkSwitch
@@ -12,9 +14,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Lock
-import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -46,7 +45,7 @@ fun KhatKitSecretsDialog(
     KkSheetShell(
         visible = true,
         title = stringResource(R.string.khatkit_secrets_title, cardName),
-        imageVector = Icons.Filled.Lock,
+        imageVector = rememberKkIcon("lock-keyhole"),
         onDismiss = onDismiss,
         scrollable = true,
     ) { _ ->
@@ -103,7 +102,7 @@ fun KhatKitSettingsDialog(
     KkSheetShell(
         visible = true,
         title = stringResource(R.string.khatkit_settings_title),
-        imageVector = Icons.Filled.Settings,
+        imageVector = rememberKkIcon("settings"),
         confirmText = stringResource(R.string.khatkit_action_save),
         onConfirm = {
             controller.hubBaseUrl = hubUrl

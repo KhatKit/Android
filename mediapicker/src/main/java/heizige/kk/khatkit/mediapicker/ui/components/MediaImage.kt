@@ -10,6 +10,8 @@
 
 package heizige.kk.khatkit.mediapicker.ui.components
 
+import ui.feice.mochi.icons.rememberMochiLucideIcon
+
 import androidx.compose.animation.animateColor
 import androidx.compose.animation.core.animateDp
 import androidx.compose.animation.core.animateFloat
@@ -24,10 +26,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.BrokenImage
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.Error
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -148,7 +146,7 @@ fun MediaImage(
                             ),
                     ) {
                         Icon(
-                            imageVector = Icons.Filled.BrokenImage,
+                            imageVector = checkNotNull(rememberMochiLucideIcon("image-off")),
                             contentDescription = null,
                             modifier = Modifier.fillMaxSize(0.5f),
                             tint = MaterialTheme.colorScheme.onErrorContainer.copy(0.8f),
@@ -199,7 +197,7 @@ fun MediaImage(
                     } else {
                         MaterialTheme.colorScheme.primary
                     },
-                    checkedIcon = if (isImageError) Icons.Filled.Error else Icons.Filled.CheckCircle,
+                    checkedIcon = if (isImageError) checkNotNull(rememberMochiLucideIcon("circle-exclamation-point")) else checkNotNull(rememberMochiLucideIcon("circle-check")),
                     selectionIndex = selectionIndex,
                     modifier = Modifier
                         .clip(CircleShape)

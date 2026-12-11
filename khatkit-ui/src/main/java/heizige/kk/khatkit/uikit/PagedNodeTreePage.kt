@@ -1,5 +1,7 @@
 package heizige.kk.khatkit.uikit
 
+import heizige.kk.khatkit.uikit.mochi.rememberKkIcon
+
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -9,8 +11,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Edit
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -217,7 +217,7 @@ internal fun PagedNodeTreePage(
     CompositionLocalProvider(LocalKhatKitPageNavigationSelection provides activeId) {
         KhatKitPage(
         title = title,
-        imageVector = Icons.Default.Edit,
+        imageVector = rememberKkIcon("pencil"),
         // Load-more is observed here with stable per-page state instead of one tab's collector
         // being left active behind all retained peer pages.
         options = options.copy(loadMoreEvent = null),

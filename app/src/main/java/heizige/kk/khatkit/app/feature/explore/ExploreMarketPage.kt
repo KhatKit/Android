@@ -202,13 +202,13 @@ private enum class ExploreFilter {
 
 private enum class CardFilter(
     @StringRes val labelRes: Int,
-    val icon: ImageVector,
+    val icon: @Composable () -> ImageVector,
 ) {
-    ALL(R.string.explore_market_card_filter_all, dashboard),
-    INSTALLED(R.string.explore_market_card_filter_installed, downloadForOffline),
-    FREE(R.string.explore_market_card_filter_free, payments),
-    PREFERRED(R.string.explore_market_card_filter_preferred, rocketLaunch),
-    AI(R.string.explore_market_card_filter_ai, bolt),
+    ALL(R.string.explore_market_card_filter_all, { dashboard }),
+    INSTALLED(R.string.explore_market_card_filter_installed, { downloadForOffline }),
+    FREE(R.string.explore_market_card_filter_free, { payments }),
+    PREFERRED(R.string.explore_market_card_filter_preferred, { rocketLaunch }),
+    AI(R.string.explore_market_card_filter_ai, { bolt }),
 }
 
 /**
@@ -222,18 +222,18 @@ private enum class MarketChip(
     @StringRes val labelRes: Int,
     val filter: ExploreFilter,
     val cardFilter: CardFilter,
-    val icon: ImageVector,
+    val icon: @Composable () -> ImageVector,
 ) {
-    ALL(R.string.explore_market_chip_all, ExploreFilter.ALL, CardFilter.ALL, dashboard),
-    CARDS(R.string.explore_market_chip_cards, ExploreFilter.CARDS, CardFilter.ALL, extension),
-    SKILLS(R.string.explore_market_chip_skills, ExploreFilter.SKILLS, CardFilter.ALL, school),
-    MCP(R.string.explore_market_chip_mcp, ExploreFilter.MCP, CardFilter.ALL, dns),
-    BUNDLES(R.string.explore_market_chip_bundles, ExploreFilter.BUNDLES, CardFilter.ALL, package2),
-    MODELS(R.string.explore_market_chip_models, ExploreFilter.MODELS, CardFilter.ALL, memory),
-    INSTALLED(R.string.explore_market_chip_installed, ExploreFilter.CARDS, CardFilter.INSTALLED, downloadForOffline),
-    FREE(R.string.explore_market_chip_free, ExploreFilter.CARDS, CardFilter.FREE, payments),
-    PREFERRED(R.string.explore_market_chip_preferred, ExploreFilter.CARDS, CardFilter.PREFERRED, rocketLaunch),
-    AI(R.string.explore_market_chip_ai, ExploreFilter.CARDS, CardFilter.AI, bolt),
+    ALL(R.string.explore_market_chip_all, ExploreFilter.ALL, CardFilter.ALL, { dashboard }),
+    CARDS(R.string.explore_market_chip_cards, ExploreFilter.CARDS, CardFilter.ALL, { extension }),
+    SKILLS(R.string.explore_market_chip_skills, ExploreFilter.SKILLS, CardFilter.ALL, { school }),
+    MCP(R.string.explore_market_chip_mcp, ExploreFilter.MCP, CardFilter.ALL, { dns }),
+    BUNDLES(R.string.explore_market_chip_bundles, ExploreFilter.BUNDLES, CardFilter.ALL, { package2 }),
+    MODELS(R.string.explore_market_chip_models, ExploreFilter.MODELS, CardFilter.ALL, { memory }),
+    INSTALLED(R.string.explore_market_chip_installed, ExploreFilter.CARDS, CardFilter.INSTALLED, { downloadForOffline }),
+    FREE(R.string.explore_market_chip_free, ExploreFilter.CARDS, CardFilter.FREE, { payments }),
+    PREFERRED(R.string.explore_market_chip_preferred, ExploreFilter.CARDS, CardFilter.PREFERRED, { rocketLaunch }),
+    AI(R.string.explore_market_chip_ai, ExploreFilter.CARDS, CardFilter.AI, { bolt }),
 }
 
 /**
@@ -248,17 +248,17 @@ private data class LocalToolInfo(
     val seed: String,
     @StringRes val titleRes: Int,
     @StringRes val descRes: Int,
-    val icon: ImageVector,
+    val icon: @Composable () -> ImageVector,
 )
 
 private val localToolCatalog = listOf(
-    LocalToolInfo(LocalToolOption.JavascriptEngine, "javascript_engine", R.string.explore_market_tool_javascript_engine_title, R.string.explore_market_tool_javascript_engine_desc, code),
-    LocalToolInfo(LocalToolOption.TimeInfo, "time_info", R.string.explore_market_tool_time_info_title, R.string.explore_market_tool_time_info_desc, schedule),
-    LocalToolInfo(LocalToolOption.Clipboard, "clipboard", R.string.explore_market_tool_clipboard_title, R.string.explore_market_tool_clipboard_desc, contentPaste),
-    LocalToolInfo(LocalToolOption.Tts, "tts", R.string.explore_market_tool_tts_title, R.string.explore_market_tool_tts_desc, volumeUp),
-    LocalToolInfo(LocalToolOption.AskUser, "ask_user", R.string.explore_market_tool_ask_user_title, R.string.explore_market_tool_ask_user_desc, questionAnswer),
-    LocalToolInfo(LocalToolOption.ScreenTime, "screen_time", R.string.explore_market_tool_screen_time_title, R.string.explore_market_tool_screen_time_desc, timer),
-    LocalToolInfo(LocalToolOption.Calendar, "calendar", R.string.explore_market_tool_calendar_title, R.string.explore_market_tool_calendar_desc, calendarMonth),
+    LocalToolInfo(LocalToolOption.JavascriptEngine, "javascript_engine", R.string.explore_market_tool_javascript_engine_title, R.string.explore_market_tool_javascript_engine_desc, { code }),
+    LocalToolInfo(LocalToolOption.TimeInfo, "time_info", R.string.explore_market_tool_time_info_title, R.string.explore_market_tool_time_info_desc, { schedule }),
+    LocalToolInfo(LocalToolOption.Clipboard, "clipboard", R.string.explore_market_tool_clipboard_title, R.string.explore_market_tool_clipboard_desc, { contentPaste }),
+    LocalToolInfo(LocalToolOption.Tts, "tts", R.string.explore_market_tool_tts_title, R.string.explore_market_tool_tts_desc, { volumeUp }),
+    LocalToolInfo(LocalToolOption.AskUser, "ask_user", R.string.explore_market_tool_ask_user_title, R.string.explore_market_tool_ask_user_desc, { questionAnswer }),
+    LocalToolInfo(LocalToolOption.ScreenTime, "screen_time", R.string.explore_market_tool_screen_time_title, R.string.explore_market_tool_screen_time_desc, { timer }),
+    LocalToolInfo(LocalToolOption.Calendar, "calendar", R.string.explore_market_tool_calendar_title, R.string.explore_market_tool_calendar_desc, { calendarMonth }),
 )
 
 // Stable extension identity: this mirrors KodeHeap's avatar palette hashing.
@@ -711,7 +711,7 @@ fun ExploreMarketPage() {
                         MarketFilterChip(
                             selected = chip == selectedChip,
                             label = stringResource(chip.labelRes),
-                            icon = chip.icon,
+                            icon = chip.icon(),
                             onClick = {
                                 filter = chip.filter.name
                                 cardFilter = chip.cardFilter.name
@@ -1411,7 +1411,7 @@ private fun cardsList(
                                 )
                                 else -> stringResource(option.labelRes)
                             },
-                            icon = option.icon,
+                            icon = option.icon(),
                             onClick = { onCardFilter(option.name) },
                         )
                     }
@@ -1693,7 +1693,7 @@ private fun ToolRow(
     MochiListRow(
         title = stringResource(tool.titleRes),
         subtitle = stringResource(tool.descRes),
-        leading = { RowIcon(tool.icon) },
+        leading = { RowIcon(tool.icon()) },
         status = {
             if (enabled) {
                 StatusChip(text = stringResource(R.string.explore_market_enabled), accent = true)
@@ -1770,6 +1770,7 @@ private fun McpRow(
 }
 
 /** 服务端给的图标语义名 -> 本机图标；认不出就退回该 kind 的默认图标。 */
+@Composable
 private fun resourceIcon(name: String, kind: String): ImageVector = when (name) {
     "travel_explore", "travelExplore" -> travelExplore
     "psychology", "research", "science" -> psychology

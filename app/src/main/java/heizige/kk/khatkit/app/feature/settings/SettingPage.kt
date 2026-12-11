@@ -520,7 +520,7 @@ private data class QQGroup(
     @androidx.annotation.StringRes val name: Int,
     val key: String? = null,
     val number: String? = null,
-    val icon: ImageVector = TencentQQIcon,
+    val icon: @Composable () -> ImageVector = { TencentQQIcon },
 )
 
 private val QQ_GROUPS = listOf(
@@ -558,7 +558,7 @@ internal fun QQGroupBottomSheet(
                     },
                     leadingContent = {
                         Icon(
-                            imageVector = group.icon,
+                            imageVector = group.icon(),
                             contentDescription = null,
                             tint = MaterialTheme.colorScheme.secondary
                         )

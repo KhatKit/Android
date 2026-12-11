@@ -37,9 +37,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.material.icons.Icons
 import ui.feice.mochi.list.MochiListDefaults
-import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ProvideTextStyle
 import androidx.compose.foundation.shape.CircleShape
@@ -73,12 +71,7 @@ import androidx.compose.ui.unit.dp
 import ui.feice.mochi.basic.Text
 import ui.feice.mochi.theme.MochiTheme
 import ui.feice.mochi.theme.MochiDefaults
-import ui.feice.mochi.theme.MochiIcon
-import androidx.compose.foundation.Canvas
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.StrokeJoin
-import androidx.compose.ui.graphics.drawscope.Stroke
+import ui.feice.mochi.icons.MochiLucideIcon
 
 /**
  * P4b：Kedge 按钮/标签/表单族的 Mochi 版。
@@ -649,7 +642,7 @@ fun MochiOptionItem(
             if (selected) {
                 Spacer(Modifier.width(12.dp))
                 Icon(
-                    imageVector = Icons.Rounded.Check,
+                    imageVector = rememberKkIcon("check"),
                     contentDescription = null,
                     tint = MochiTheme.colorScheme.primary,
                     modifier = Modifier.size(20.dp),
@@ -662,28 +655,18 @@ fun MochiOptionItem(
 /**
  * 行尾「下一级」箭头 ›：所有「点了进二级页」的行共用这一枚，字形/大小/颜色只在这里定。
  *
- * 照搬 Mochi 的 `MochiGlyphs.Chevron(colors.chevron, size = 14.dp)`（Mochi 里是 internal，拿不到）：
- * 先找 `LocalMochiIconProvider` 里的同名图标（`chevron-forward`），没有才手画 2dp 圆头折线，
- * 颜色取 `MochiListDefaults.colors().chevron`（次要色 70%）。只做指示，不接点击（点击归整行）。
+ * 图形来自 Mochi Lucide，颜色取 `MochiListDefaults.colors().chevron`。
+ * 只做指示，不接点击（点击归整行）。
  */
 @Composable
 fun KkChevron(modifier: Modifier = Modifier) {
     val tint = MochiListDefaults.colors().chevron
-    MochiIcon("chevron-forward", modifier.size(14.dp), tint = tint) { slot ->
-        Canvas(slot) {
-            val w = 2.dp.toPx()
-            val cx = size.width / 2f
-            val cy = size.height / 2f
-            val hh = size.height * 0.36f
-            val hw = hh * 0.55f
-            val p = Path().apply {
-                moveTo(cx - hw, cy - hh)
-                lineTo(cx + hw, cy)
-                lineTo(cx - hw, cy + hh)
-            }
-            drawPath(p, tint, style = Stroke(w, cap = StrokeCap.Round, join = StrokeJoin.Round))
-        }
-    }
+    MochiLucideIcon(
+        name = "chevron-right",
+        modifier = modifier,
+        size = 14.dp,
+        tint = tint,
+    )
 }
 
 /** 可展开选项行：标题行 + 展开内容。 */

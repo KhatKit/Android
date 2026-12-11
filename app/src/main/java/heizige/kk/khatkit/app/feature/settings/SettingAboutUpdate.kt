@@ -166,6 +166,7 @@ internal fun AboutUpdateCard(
     }
 }
 
+@Composable
 private fun leadingIcon(state: AboutUpdateState): ImageVector = when (state) {
     AboutUpdateState.Idle -> refresh
     AboutUpdateState.Checking -> refresh

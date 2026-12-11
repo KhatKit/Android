@@ -37,6 +37,7 @@ import heizige.kk.khatkit.app.feature.settings.data.SettingSearchEntry
  */
 /** 选项级结果的行图标：按归属页面给一个同类图标即可（图标不是信息重点）。 */
 
+@Composable
 internal fun Screen.leafIcon(): ImageVector = when (this) {
     Screen.SettingPreferencesNotification -> notifications
     Screen.SettingPreferencesNetwork -> language

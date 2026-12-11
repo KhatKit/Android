@@ -1,5 +1,7 @@
 package heizige.kk.khatkit.uikit
 
+import heizige.kk.khatkit.uikit.mochi.rememberKkIcon
+
 import androidx.compose.material3.MaterialTheme
 import ui.feice.mochi.basic.MochiButton as MochiRealButton
 import ui.feice.mochi.basic.MochiButtonDefaults
@@ -22,8 +24,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.Text
@@ -139,7 +139,7 @@ fun NodeTreePage(
     }
     KhatKitPage(
         title = title,
-        imageVector = Icons.Default.Edit,
+        imageVector = rememberKkIcon("pencil"),
         options = options,
         dismissText = stringResource(if (readOnly) R.string.khatkit_close else R.string.khatkit_form_cancel),
         confirmText = if (form && !hasSubmit) stringResource(R.string.khatkit_form_submit) else null,
@@ -422,7 +422,7 @@ fun UiNode.Render(
                 modifier = m,
                 leadingContent = if (leading.isBlank()) null else ({
                     Icon(
-                        imageVector = UiIconVectors.vector(leading) ?: Icons.Filled.Edit,
+                        imageVector = UiIconVectors.vector(leading) ?: rememberKkIcon("pencil"),
                         contentDescription = null,
                         // KhatKit 设置页的行：前导图标用正文色（不是弱化色），只有显式 tone 才着色。
                         tint = labelColor,
@@ -784,6 +784,7 @@ private fun ChipRowControl(
 }
 
 /** chip 的前导图标槽：图标名为空或未知时返回 null（chip 不画图标）。 */
+@Composable
 private fun chipIcon(name: String?): (@Composable () -> Unit)? {
     val key = name?.takeIf { it.isNotBlank() } ?: return null
     val vector = UiIconVectors.vector(key) ?: return null

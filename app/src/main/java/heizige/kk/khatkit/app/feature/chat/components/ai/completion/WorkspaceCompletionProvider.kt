@@ -6,8 +6,6 @@ import heizige.kk.khatkit.app.core.data.repository.WorkspaceRepository
 import heizige.kk.khatkit.workspace.WorkspaceFileEntry
 import heizige.kk.khatkit.workspace.WorkspaceStorageArea
 import kotlin.math.max
-import heizige.kk.khatkit.app.core.ui.icons.files.folder
-import heizige.kk.khatkit.app.core.ui.icons.files.insertDriveFile
 
 class WorkspaceCompletionProvider(
     private val workspaceId: String?,
@@ -35,7 +33,7 @@ class WorkspaceCompletionProvider(
                 ChatCompletionItem(
                     label = path,
                     insertText = if (entry.isDirectory) "@$path/" else "@$path ",
-                    icon = if (entry.isDirectory) folder else insertDriveFile,
+                    icon = if (entry.isDirectory) "folder" else "file",
                     sortScore = score,
                 )
             }

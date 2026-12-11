@@ -34,8 +34,6 @@ dependencies {
     // 全屏预览的缩放/翻页（app 的 ImagePreviewDialog 用的是同一个库）
     implementation(libs.image.viewer)
     implementation(libs.kotlinx.coroutines.core)
-    // 图标：khatkit-ui 已把 material-icons-extended 带进最终 APK，这里不额外增大包体
-    implementation(libs.androidx.material.icons.extended)
 
     testImplementation(libs.junit)
 }

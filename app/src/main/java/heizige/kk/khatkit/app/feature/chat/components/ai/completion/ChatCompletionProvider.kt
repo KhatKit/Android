@@ -1,6 +1,5 @@
 package heizige.kk.khatkit.app.feature.chat.components.ai.completion
 
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.TextRange
 
 data class ChatCompletionContext(
@@ -21,7 +20,7 @@ data class ChatCompletionItem(
     val label: String,
     val insertText: String,
     val detail: String? = null,
-    val icon: ImageVector? = null,
+    val icon: String? = null,
     val sortScore: Int = 0,
 )
 

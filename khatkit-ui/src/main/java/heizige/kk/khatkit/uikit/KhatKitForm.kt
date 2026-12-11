@@ -1,5 +1,7 @@
 package heizige.kk.khatkit.uikit
 
+import heizige.kk.khatkit.uikit.mochi.rememberKkIcon
+
 import heizige.kk.khatkit.uikit.mochi.Md3OutlinedTextField
 import heizige.kk.khatkit.uikit.mochi.Md3Checkbox
 import heizige.kk.khatkit.uikit.mochi.Md3RadioButton
@@ -17,8 +19,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -81,7 +81,7 @@ fun KhatKitForm(
 
     KhatKitPage(
         title = title,
-        imageVector = Icons.Filled.Edit,
+        imageVector = rememberKkIcon("pencil"),
         options = options,
         confirmText = stringResource(R.string.khatkit_form_confirm),
         onConfirm = { onSubmit(values.toMap()) },

@@ -8,6 +8,8 @@
 
 package heizige.kk.khatkit.mediapicker.ui.components
 
+import ui.feice.mochi.icons.rememberMochiLucideIcon
+
 import androidx.compose.material3.Surface
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.animation.AnimatedVisibility
@@ -29,8 +31,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -47,9 +47,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.sp
 import heizige.kk.khatkit.mediapicker.ui.MediaPickerDialog
 import coil3.compose.rememberAsyncImagePainter
@@ -173,7 +175,9 @@ private fun MediaImagePagerContent(
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
                 Icon(
-                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                    imageVector = checkNotNull(rememberMochiLucideIcon(
+                        if (LocalLayoutDirection.current == LayoutDirection.Rtl) "arrow-right" else "arrow-left"
+                    )),
                     contentDescription = stringResource(R.string.media_picker_exit),
                     tint = Color.White,
                     modifier = Modifier

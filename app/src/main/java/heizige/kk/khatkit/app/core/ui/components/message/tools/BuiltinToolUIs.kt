@@ -107,6 +107,7 @@ object MemoryToolUI : ToolUIRenderer {
     private fun action(context: ToolUIContext): String? =
         context.arguments.getStringContent("action")
 
+    @Composable
     override fun icon(context: ToolUIContext): ImageVector = when (action(context)) {
         ACTION_DELETE -> inkEraser
         else -> editNote
@@ -175,6 +176,7 @@ object MemoryToolUI : ToolUIRenderer {
 object SearchWebToolUI : ToolUIRenderer {
     override val toolName: String = "search_web"
 
+    @Composable
     override fun icon(context: ToolUIContext): ImageVector = search
 
     @Composable
@@ -236,6 +238,7 @@ object SearchWebToolUI : ToolUIRenderer {
 object ScrapeWebToolUI : ToolUIRenderer {
     override val toolName: String = "scrape_web"
 
+    @Composable
     override fun icon(context: ToolUIContext): ImageVector = travelExplore
 
     @Composable
@@ -271,6 +274,7 @@ object ScrapeWebToolUI : ToolUIRenderer {
 object GetTimeInfoToolUI : ToolUIRenderer {
     override val toolName: String = "get_time_info"
 
+    @Composable
     override fun icon(context: ToolUIContext): ImageVector = timer
 
     @Composable
@@ -287,6 +291,7 @@ object ClipboardToolUI : ToolUIRenderer {
 
     override val toolName: String = "clipboard_tool"
 
+    @Composable
     override fun icon(context: ToolUIContext): ImageVector = contentPaste
 
     @Composable
@@ -304,6 +309,7 @@ object ClipboardToolUI : ToolUIRenderer {
 object TextToSpeechToolUI : ToolUIRenderer {
     override val toolName: String = "text_to_speech"
 
+    @Composable
     override fun icon(context: ToolUIContext): ImageVector = volumeUp
 
     @Composable
@@ -357,6 +363,7 @@ object TextToSpeechToolUI : ToolUIRenderer {
 object UseSkillToolUI : ToolUIRenderer {
     override val toolName: String = "use_skill"
 
+    @Composable
     override fun icon(context: ToolUIContext): ImageVector = autoFixHigh
 
     @Composable
@@ -373,6 +380,7 @@ object UseSkillToolUI : ToolUIRenderer {
 object RecentChatsToolUI : ToolUIRenderer {
     override val toolName: String = "recent_chats"
 
+    @Composable
     override fun icon(context: ToolUIContext): ImageVector = sms
 
     @Composable
@@ -404,6 +412,7 @@ object RecentChatsToolUI : ToolUIRenderer {
 object ConversationSearchToolUI : ToolUIRenderer {
     override val toolName: String = "conversation_search"
 
+    @Composable
     override fun icon(context: ToolUIContext): ImageVector = search
 
     @Composable
@@ -438,6 +447,7 @@ object GetScreenTimeToolUI : ToolUIRenderer {
 
     override val toolName: String = "get_screen_time"
 
+    @Composable
     override fun icon(context: ToolUIContext): ImageVector = smartphone
 
     @Composable
@@ -525,6 +535,7 @@ object GetScreenTimeToolUI : ToolUIRenderer {
 object PhoneUseToolUI : ToolUIRenderer {
     override val toolName: String = "phone_use"
 
+    @Composable
     override fun icon(context: ToolUIContext): ImageVector = smartphone
 
     @Composable
@@ -535,6 +546,7 @@ object PhoneUseToolUI : ToolUIRenderer {
 object CalendarQueryToolUI : ToolUIRenderer {
     override val toolName: String = "calendar_query"
 
+    @Composable
     override fun icon(context: ToolUIContext): ImageVector = calendarMonth
 
     @Composable
@@ -575,6 +587,7 @@ object CalendarQueryToolUI : ToolUIRenderer {
 object CalendarCreateToolUI : ToolUIRenderer {
     override val toolName: String = "calendar_create"
 
+    @Composable
     override fun icon(context: ToolUIContext): ImageVector = calendarAddOn
 
     @Composable
@@ -587,6 +600,7 @@ object CalendarCreateToolUI : ToolUIRenderer {
 object ChartDisplayToolUI : ToolUIRenderer {
     override val toolName: String = CHART_DISPLAY_TOOL_NAME
 
+    @Composable
     override fun icon(context: ToolUIContext): ImageVector =
         when (context.arguments.getStringContent("style")) {
             "bar" -> barChart

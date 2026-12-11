@@ -3,6 +3,7 @@ import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 import org.jetbrains.kotlin.gradle.tasks.KotlinCompile
 import java.io.FileInputStream
 import java.util.Properties
+import java.util.zip.ZipFile
 
 plugins {
     alias(libs.plugins.android.application)
@@ -11,6 +12,62 @@ plugins {
     alias(libs.plugins.ksp)
     alias(libs.plugins.hilt)
     alias(libs.plugins.baselineprofile)
+}
+
+/** Android 系统入口需要 Drawable 资源，直接从当前 Mochi 依赖生成，不维护另一套路径。 */
+abstract class GenerateMochiSystemIcons : DefaultTask() {
+    @get:InputFile
+    @get:PathSensitive(PathSensitivity.NONE)
+    abstract val iconsArchive: RegularFileProperty
+
+    @get:OutputDirectory
+    abstract val outputDirectory: DirectoryProperty
+
+    @TaskAction
+    fun generate() {
+        val icons = mapOf(
+            "ic_lucide_camera" to ("camera" to "#FF000000"),
+            "ic_translate" to ("languages" to "#FF000000"),
+            "ic_image_generation" to ("image-plus" to "#FF000000"),
+            "ic_trigger_tile" to ("zap" to "#FFFFFFFF"),
+        )
+        val paths = ZipFile(iconsArchive.get().asFile).use { archive ->
+            archive.getInputStream(archive.getEntry("assets/mochi-icons/lucide.txt"))
+                .bufferedReader().use { reader ->
+                    reader.lineSequence().filter { it.substringBefore('\t') in icons.values.map { it.first } }
+                        .associate { it.substringBefore('\t') to it.substringAfter('\t') }
+                }
+        }
+        val drawable = outputDirectory.dir("drawable").get().asFile.apply { mkdirs() }
+        icons.forEach { (resource, icon) ->
+            val (name, color) = icon
+            val data = checkNotNull(paths[name]) { "Missing Mochi system icon: $name" }
+            val xml = buildString {
+                appendLine("""<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">""")
+                data.split('\t').forEach { segment ->
+                    val metadata = segment.substringBefore('|').split(',')
+                    // 这四个图形均为圆线头、圆拐角的描边路径；数据变化时显式失败，避免静默画错。
+                    check(metadata.size == 2 && metadata[0] == "42") { "Unsupported Mochi path format: $name" }
+                    val path = segment.substringAfter('|').replace("&", "&amp;").replace("\"", "&quot;")
+                    appendLine("""  <path android:fillColor="#00000000" android:strokeColor="$color" android:strokeWidth="${metadata[1]}" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="$path" />""")
+                }
+                appendLine("</vector>")
+            }
+            drawable.resolve("$resource.xml").writeText(xml)
+        }
+    }
+}
+
+val mochiIconAssets by configurations.creating {
+    isCanBeConsumed = false
+    isTransitive = false
+}
+val generateMochiSystemIcons = tasks.register<GenerateMochiSystemIcons>("generateMochiSystemIcons") {
+    iconsArchive.set(layout.file(providers.provider { mochiIconAssets.singleFile }))
+    outputDirectory.set(layout.buildDirectory.dir("generated/res/mochiSystemIcons"))
+}
+androidComponents.onVariants { variant ->
+    variant.sources.res?.addGeneratedSourceDirectory(generateMochiSystemIcons, GenerateMochiSystemIcons::outputDirectory)
 }
 
 val ciVersionCode = providers.gradleProperty("VERSION_CODE").orNull
@@ -350,6 +407,7 @@ dependencies {
     implementation(libs.mochi.ios)
     implementation(libs.mochi.nothing)
     implementation(libs.mochi.icons)
+    mochiIconAssets(libs.mochi.icons)
     implementation(fileTree(mapOf("dir" to "libs", "include" to listOf("*.jar", "*.aar"))))
 
     // Leak Canary

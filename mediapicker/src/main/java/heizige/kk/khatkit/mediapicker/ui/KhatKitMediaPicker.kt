@@ -8,6 +8,8 @@
 
 package heizige.kk.khatkit.mediapicker.ui
 
+import ui.feice.mochi.icons.rememberMochiLucideIcon
+
 import androidx.compose.foundation.background
 
 import androidx.compose.material3.Scaffold
@@ -28,9 +30,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.rounded.BrokenImage
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -45,10 +44,12 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.sp
 import androidx.core.net.toUri
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -198,7 +199,9 @@ internal fun MediaPickerRootContent(
                             onClick = onDismiss,
                         ) {
                             Icon(
-                                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                                imageVector = checkNotNull(rememberMochiLucideIcon(
+                                    if (LocalLayoutDirection.current == LayoutDirection.Rtl) "arrow-right" else "arrow-left"
+                                )),
                                 contentDescription = stringResource(R.string.media_picker_close),
                             )
                         }
@@ -290,7 +293,7 @@ private fun PermissionRationale(
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Icon(
-            imageVector = Icons.Rounded.BrokenImage,
+            imageVector = checkNotNull(rememberMochiLucideIcon("image-off")),
             contentDescription = null,
             modifier = Modifier.size(108.dp),
         )
