@@ -7,7 +7,7 @@
 - `core/ui/components/message/ChatMessage.kt:635`：只在稳定消息正文安装选择容器。
 - `core/ui/components/message/ChatMessageSelection.kt:32`：作用域内替换 TextToolbar，新版文本菜单转发到同一底栏；通过本次平台复制的 Clipboard 写入取得选中文字，不读取旧剪贴板。
 - `core/ui/components/richtext/HighlightCodeBlock.kt:110`：嵌套代码选择恢复平台菜单，不继承引用工具栏。
-- `feature/chat/ChatSelectionBar.kt:27`、`feature/chat/ChatPage.kt:426`：输入栏上方的引用 / 复制 / 全选胶囊；高度纳入原输入栏实测。
+- `feature/chat/ChatSelectionBar.kt:31`、`feature/chat/ChatPage.kt:423`：输入栏上方的引用 / 复制 / 全选胶囊；高度纳入原输入栏实测。
 - `feature/chat/hooks/ChatInputState.kt:15`、`feature/chat/components/ai/ChatInput.kt:295`：引用状态、回复横幅、关闭、发送时逐行 Markdown 引用与发送后清除。
 
 **复现路径**：启动 → 聊天 → 已有含多段文字与代码的会话 → 等待生成结束 → 长按普通正文 → 拖动选取部分文字。
@@ -34,7 +34,7 @@
 
 | 要求 | 本次接入 |
 |---|---|
-| 根主题、材质与颜色 | 已接入：`ChatSelectionBar.kt:36` 使用主题驱动的 MochiGlassCapsule，无外观分支 |
+| 根主题、材质与颜色 | 已接入：`ChatSelectionBar.kt:40` 使用主题驱动的 MochiGlassCapsule，无外观分支 |
 | 连续圆角、安全区与遮挡 | 已接入：库胶囊、按钮默认触摸高度；`ChatPage.kt:596` 原输入栏高度计算；底栏登记 mochiNavOccluder |
 | 禁用、触感、减弱动效与显隐 | 已接入：MochiButton 真 enabled、默认按压触感；MochiBlurVisibility 管显隐 |
 | 标题、侧推、顶栏 ID、标签栏、多页面板 | 不适用：引用为正文上下文操作，没有新增导航或面板 |
@@ -42,3 +42,41 @@
 | Overscroll、刷新与搜索 | 不适用：未更改消息列表滚动与搜索 |
 | 可选效果、废弃接口 | 无新增 HDR、共享元素、依赖或绘制原语 |
 | 文案与验证 | 英文 / 简中文成对资源化；无渐变、emoji 或口号；设备项未验证 |
+
+## B. 极简首页
+
+**改动点**（同上路径前缀）：
+
+- `feature/chat/ChatWelcome.kt:55`：问候使用用户昵称，缺失时用助手名，再缺失用通用问候；主题大标题与灰色副标题居中，无分组卡片。
+- `feature/chat/ChatWelcome.kt:60`：根据顶部安全区与输入栏实测高度留白，保留 LazyListState、velocity blur、Mochi 惯性与键盘避让；大字号 / 横屏内容超高时可滚动。
+- `feature/chat/ChatWelcome.kt:109`：底部横滑 MochiChipGroup，未连模型时首项为连接入口；文档、图片 / 配置图片模型、写作保留原回调。
+- `feature/chat/ChatPage.kt:700`、`:1001`：传入现有昵称 / 助手名；顶栏持续显示角色与模型，问候只出现在正文中央。
+
+**复现路径**：启动 → 聊天 → 新会话；分别使用已连接文本模型、可输入图片模型、未连接模型的设置。
+设置 → 显示 → 用户昵称，填写昵称后返回新会话；清空昵称并切换有名 / 无名助手。
+
+**预期结果**：
+
+- [ ] 默认字号问候为一行，灰色能力说明位于其下；页面留白，无原分组 / 多行设置列表。
+- [ ] 问候优先显示昵称，否则助手名，否则「你好」；长名字先适度缩字再省略，不撑出屏幕。
+- [ ] 底部为 3 个建议 chip；未连接模型时增加首个「连接模型」chip，可进入提供商设置。
+- [ ] 文档 chip 填入原文档草稿并开附件选择；写作 chip 只填草稿，不发送。
+- [ ] 支持图片的模型显示图片建议，填草稿并开图片选择；不支持时显示配置图片模型入口。
+- [ ] 横向 chip 可滑动，两端按滚动位置渐隐；大字号仍能点击完整按钮。
+- [ ] 键盘弹出、输入多行、添加附件后，chip 保持在输入栏上方；高度不足时能纵向滚动查看问候。
+- [ ] 发送第一条消息后欢迎层退出，消息列表滚动 / 自动跟随不增加虚假消息项；返回空会话可再次看到欢迎层。
+
+**边界**：浅色 / 深色、玻璃开 / 关、三种外观、减弱动效、系统最大字号、超长昵称、窄屏 / 宽屏 / 横屏；
+空会话与已有消息会话、键盘开 / 关、多行草稿、附件、模型切换。确认返回 / 预测性返回仍走原导航。
+
+**Mochi 接入核对**：已接入根部唯一主题（`ChatWelcome.kt:94`），无页面材质分支；
+问候与说明用 MochiBlurText，整层用 MochiBlurVisibility；chip 用库组件、主题 token、默认按压 / 触感及 ≥44dp 触摸高度。
+LazyColumn 继续使用 MochiScrollDefaults 与现有 velocity blur / reduce motion；ChipGroup 自带边缘渐隐。
+标题骨架、侧推顶栏 ID、来源转场、标签栏和多页面板不适用：这是现有聊天页的空态，没有新增导航。
+无新卡片、高度动画、HDR 或废弃接口。安全区 / 底部遮挡沿用 ChatPage 实测，设备视觉与手势仍待验收。
+
+**最终自动检查**：均通过指定 `kkbuild.sh` 执行 `:app:compileDebugKotlin`、`:app:testDebugUnitTest`；
+共 1322 个 JVM 用例，1316 通过、6 跳过、0 失败 / 错误，含本次新增 4 个引用用例。
+`git diff --check` 通过，5 个新增资源 key 在英文 / 简中文各出现一次。
+使用 `locale-tui-localization` 工具添加文案；自动翻译返回 401，改用其 set 命令补齐英文 / 简中文，
+并清除工具产生的无关 XML 格式变化。其它语言回落默认英文。
