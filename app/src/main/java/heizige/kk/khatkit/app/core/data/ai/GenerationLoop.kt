@@ -4,12 +4,9 @@ import android.content.Context
 import android.util.Log
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.async
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
-import kotlinx.coroutines.awaitAll
-import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flow
@@ -74,6 +71,8 @@ sealed interface GenerationChunk {
     ) : GenerationChunk
 }
 
+enum class GenerationStopReason { FINISHED, WAITING_APPROVAL, STEP_LIMIT }
+
 class GenerationLoop(
     private val context: Context,
     private val providerManager: ProviderManager,
@@ -97,6 +96,11 @@ class GenerationLoop(
         conversationLorebookIds: Set<Uuid> = emptySet(),
         workspaceCwd: String? = null,
         onAutoCompress: (suspend (List<UIMessage>) -> List<UIMessage>)? = null,
+        onToolStarting: suspend (UIMessagePart.Tool) -> Boolean = { true },
+        onToolFinished: suspend (UIMessagePart.Tool) -> Unit = {},
+        onStopped: suspend (GenerationStopReason) -> Unit = {},
+        onContextOverflow: (suspend (List<UIMessage>) -> List<UIMessage>)? = null,
+        onCheckpoint: suspend (List<UIMessage>) -> Unit = {},
     ): Flow<GenerationChunk> = flow {
         val provider = model.findProvider(settings.providers) ?: error("Provider not found")
         val providerImpl = providerManager.getProviderByType(provider)
@@ -104,8 +108,9 @@ class GenerationLoop(
 
         var messages: List<UIMessage> = messages
         var autoCompressedAssistantId: Uuid? = null
+        var overflowCompressed = false
 
-        for (stepIndex in 0 until maxSteps) {
+        stepLoop@ for (stepIndex in 0 until maxSteps) {
             Log.i(TAG, "streamText: start step #$stepIndex (${model.id})")
 
             // Check if we have tool calls ready to continue after user interaction.
@@ -170,6 +175,17 @@ class GenerationLoop(
                     } catch (error: CancellationException) {
                         throw error
                     } catch (error: Throwable) {
+                        if (!overflowCompressed && onContextOverflow != null && error.isContextBudgetFailure()) {
+                            overflowCompressed = true
+                            val original = messagesForCandidate.withoutLocalImagePathHints()
+                            val compressed = onContextOverflow(original)
+                            if (compressed != original) {
+                                messages = compressed
+                                emit(GenerationChunk.Messages(messages))
+                                if (stepIndex == maxSteps - 1) onStopped(GenerationStopReason.STEP_LIMIT)
+                                continue@stepLoop
+                            }
+                        }
                         val hasNext = chainIndex < failoverChain.lastIndex &&
                             settings.networkSetting.enableAutoRetry
                         TaskRoutes.router.reportFailure(
@@ -218,7 +234,8 @@ class GenerationLoop(
 
                 val toolCalls = messages.last().getTools().filter { !it.isExecuted }
                 if (toolCalls.isEmpty()) {
-                    // no tool calls, break
+                    onCheckpoint(messages)
+                    onStopped(GenerationStopReason.FINISHED)
                     break
                 }
 
@@ -260,6 +277,8 @@ class GenerationLoop(
                 // If there are pending approvals, break and wait for user
                 if (hasPendingApproval) {
                     Log.i(TAG, "generateText: waiting for tool approval")
+                    onCheckpoint(messages)
+                    onStopped(GenerationStopReason.WAITING_APPROVAL)
                     break
                 }
 
@@ -270,13 +289,15 @@ class GenerationLoop(
                 toolsToProcess = messages.last().getTools().filter { it.canResumeExecution }
             }
 
-            // Handle tools concurrently. A card call may wait on network/UI for a long time;
-            // keeping the batch parallel prevents one cloud card from serializing the others.
-            // `awaitAll` preserves input order, so message/tool-call correlation remains stable.
-            val executedTools = coroutineScope {
-                toolsToProcess.map { tool ->
-                    async(Dispatchers.Default) {
-                        when (tool.approvalState) {
+            // Persist the exact call IDs/arguments before claiming or running any effect.
+            onCheckpoint(messages)
+            val executedTools = executeToolsInOrder(
+                items = toolsToProcess,
+                parallelSafe = { call ->
+                    tools.find { it.name == call.toolName }?.parallelSafe == true
+                },
+                execute = { tool ->
+                        val executed = when (tool.approvalState) {
                             is ToolApprovalState.Denied -> {
                                 // Tool was denied by user.
                                 val reason = (tool.approvalState as ToolApprovalState.Denied).reason
@@ -308,6 +329,13 @@ class GenerationLoop(
                             }
 
                             else -> {
+                                if (!onToolStarting(tool)) {
+                                    return@executeToolsInOrder tool.copy(
+                                        output = listOf(UIMessagePart.Text(
+                                            """{"error":"execution_not_replayed","execution_not_replayed":true,"message":"This call already has a durable execution record. Inspect its original result and current state; do not repeat its effect."}"""
+                                        )),
+                                    )
+                                }
                                 // Auto or Approved - execute the tool.
                                 val toolStartedAt = Clock.System.now()
                                 runCatching {
@@ -318,16 +346,15 @@ class GenerationLoop(
                                     }.getOrElse {
                                         error("Invalid tool arguments JSON for ${tool.toolName}: ${it.message}")
                                     }
-                                    Log.i(TAG, "generateText: executing tool ${toolDef.name} with args: $args")
+                                    Log.i(TAG, "generateText: executing tool ${toolDef.name}")
                                     val hookedArgs = heizige.kk.khatkit.app.core.data.ai.toolpkg.ToolPkgHooks.prepareToolArgs(
                                         enabled = settings.featureFlags.pluginHooksEnabled,
                                         toolName = tool.toolName,
                                         args = args,
                                     )
                                     val result = toolDef.execute(hookedArgs)
-                                    val hasShellAccess = tools.any { it.name == "workspace_shell" }
                                     tool.copy(
-                                        output = maybeTruncateToolOutput(tool.toolCallId, result, hasShellAccess),
+                                        output = result,
                                         startedAt = toolStartedAt,
                                         finishedAt = Clock.System.now(),
                                     )
@@ -343,46 +370,48 @@ class GenerationLoop(
                                                         put(
                                                             "error",
                                                             JsonPrimitive(buildString {
-                                                                append("[${it.javaClass.name}] ${it.message}")
-                                                                append("\n${it.stackTraceToString()}")
+                                                                append("[${it.javaClass.simpleName}] ${it.message}")
                                                             })
                                                         )
                                                     }
                                                 )
                                             )
-                                        )
+                                        ),
+                                        startedAt = toolStartedAt,
+                                        finishedAt = Clock.System.now(),
                                     )
                                 }
                             }
                         }
-                    }
-                }.awaitAll().filterNotNull()
-            }
+                        executed?.let {
+                            // Keep exit codes and file/session references before presentation limits.
+                            onToolFinished(it)
+                            it.copy(output = maybeTruncateToolOutput(
+                                it.toolCallId, it.output,
+                                tools.any { definition ->
+                                    definition.name == "workspace_shell" || definition.name == "workspace_read_file"
+                                },
+                            ))
+                        }
+                },
+                onCompleted = { batch ->
+                    val completed = batch.filterNotNull()
+                    val last = messages.last()
+                    messages = messages.dropLast(1) + last.copy(parts = last.parts.map { part ->
+                        if (part is UIMessagePart.Tool) {
+                            completed.find { it.toolCallId == part.toolCallId } ?: part
+                        } else part
+                    })
+                    // The durable request remains available even if result persistence is interrupted.
+                    onCheckpoint(messages)
+                    emit(GenerationChunk.Messages(messages))
+                },
+            ).filterNotNull()
 
             if (executedTools.isEmpty()) {
-                // No results to add (all tools were pending)
+                onStopped(GenerationStopReason.WAITING_APPROVAL)
                 break
             }
-
-            // Update last message with executed tools (NOT create TOOL message)
-            val lastMessage = messages.last()
-            val updatedParts = lastMessage.parts.map { part ->
-                if (part is UIMessagePart.Tool) {
-                    executedTools.find { it.toolCallId == part.toolCallId } ?: part
-                } else part
-            }
-            messages = messages.dropLast(1) + lastMessage.copy(parts = updatedParts)
-            emit(
-                GenerationChunk.Messages(
-                    messages.transforms(
-                        transformers = outputTransformers,
-                        context = context,
-                        model = model,
-                        assistant = assistant,
-                        settings = settings
-                    )
-                )
-            )
 
             // 工具执行后通常会继续下一次模型请求；如果这一轮已经达到上下文阈值，
             // 先让上层压缩并替换本地消息，再进入下一步，避免把超长历史继续发送出去。
@@ -410,6 +439,7 @@ class GenerationLoop(
                     )
                 }
             }
+            if (stepIndex == maxSteps - 1) onStopped(GenerationStopReason.STEP_LIMIT)
         }
 
     }.flowOn(Dispatchers.IO)
@@ -703,13 +733,15 @@ class GenerationLoop(
         val fullText = textParts.joinToString("\n") { it.text }
         val preview = fullText.take(TOOL_OUTPUT_PREVIEW_CHARS)
 
-        val fileName = "${toolCallId}.txt"
+        val fileName = java.security.MessageDigest.getInstance("SHA-256")
+            .digest(toolCallId.toByteArray()).joinToString("") { "%02x".format(it) } + ".txt"
         val outputDir = File(context.filesDir, FileFolders.TOOL_OUTPUTS).apply { mkdirs() }
         File(outputDir, fileName).writeText(fullText)
 
         return listOf(
             UIMessagePart.Text(
-                buildString {
+                boundedToolOutputJson(fullText, "/tool_outputs/$fileName", totalChars)
+                    ?: buildString {
                     appendLine("[Tool output truncated: $totalChars characters total]")
                     appendLine("Full output saved to: /tool_outputs/$fileName")
                     appendLine("Use shell to read: `cat /tool_outputs/$fileName`")

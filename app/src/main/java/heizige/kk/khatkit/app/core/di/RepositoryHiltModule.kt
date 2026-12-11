@@ -51,6 +51,8 @@ object RepositoryHiltModule {
         filesManager: FilesManager,
         messageFtsManager: MessageFtsManager,
         settings: dagger.Lazy<SettingsRepository>,
+        codingRuns: dagger.Lazy<heizige.kk.khatkit.app.feature.chat.helper.CodingRunManager>,
+        codingChanges: dagger.Lazy<heizige.kk.khatkit.app.feature.chat.data.CodingChangeRepository>,
     ): ConversationRepository = ConversationRepository(
         conversationDAO,
         messageNodeDAO,
@@ -58,6 +60,7 @@ object RepositoryHiltModule {
         filesManager,
         messageFtsManager,
         forgetTeam = { chat ->
+            codingRuns.get().deleteConversationHistory(chat.toString(), codingChanges.get())
             settings.get().update { current ->
                 if (chat in current.conversationTeams) current.copy(conversationTeams = current.conversationTeams - chat) else current
             }

@@ -1,6 +1,10 @@
 package heizige.kk.khatkit.app.feature.chat.helper
 
 import heizige.kk.khatkit.app.core.data.ai.tools.createWorkspaceTools
+import heizige.kk.khatkit.app.core.data.ai.tools.createCodingTaskTools
+import heizige.kk.khatkit.app.core.data.ai.tools.createCodingRecoveryTools
+import heizige.kk.khatkit.app.feature.chat.data.CodingRunRepository
+import heizige.kk.khatkit.app.feature.chat.data.CodingChangeRepository
 
 import heizige.kk.khatkit.app.core.data.ai.tools.createPluginTools
 
@@ -121,6 +125,9 @@ class ChatToolFactory(
     private val settingsRepository: SettingsRepository? = null,
     private val roleMemoryRepository: RoleMemoryRepository? = null,
     private val subagentTeamManager: SubagentTeamManager? = null,
+    private val codingRunRepository: CodingRunRepository? = null,
+    private val codingChangeRepository: CodingChangeRepository? = null,
+    private val codingSubagentManager: CodingSubagentManager? = null,
 ) {
     suspend fun createTools(
         settings: Settings,
@@ -129,6 +136,7 @@ class ChatToolFactory(
         workspaceCwd: String? = null,
         groupMemory: GroupMemoryScope? = null,
         conversationId: kotlin.uuid.Uuid? = null,
+        codingRunId: String? = null,
     ): List<Tool> = buildList {
         // C1-M：群聊时四个记忆工具一律用 `group:<conv>:role:<role>`，无全局/助手回退。
         val memoryScope = MemoryToolScopeResolver.resolve(
@@ -224,7 +232,12 @@ class ChatToolFactory(
                 addAll(createConversationTools(conversationRepository, assistant.id))
             }
         }
-        addAll(createWorkspaceToolsIfReady(assistant.workspaceId?.toString(), workspaceCwd))
+        addAll(createWorkspaceToolsIfReady(assistant.workspaceId?.toString(), workspaceCwd, codingRunId))
+        if (codingRunId != null && codingRunRepository != null && codingChangeRepository != null) {
+            addAll(createCodingTaskTools(codingRunId, codingRunRepository, codingChangeRepository, workspaceRepository))
+            addAll(createCodingRecoveryTools(codingRunId, codingRunRepository, codingChangeRepository, workspaceRepository))
+            codingSubagentManager?.let { add(it.tool(codingRunId, settings, assistant, model)) }
+        }
         khatKitToolProvider?.let { provider ->
             addAll(provider.tools(model, conversationId))
         }
@@ -258,7 +271,7 @@ class ChatToolFactory(
         }
     }
 
-    private suspend fun createWorkspaceToolsIfReady(workspaceId: String?, cwd: String?): List<Tool> {
+    private suspend fun createWorkspaceToolsIfReady(workspaceId: String?, cwd: String?, runId: String?): List<Tool> {
         if (workspaceId.isNullOrBlank()) return emptyList()
         val workspace = workspaceRepository.getById(workspaceId) ?: return emptyList()
         if (workspace.shellStatus != WorkspaceShellStatus.READY.name) {
@@ -268,6 +281,9 @@ class ChatToolFactory(
             )
             return emptyList()
         }
-        return createWorkspaceTools(workspaceId, workspaceRepository, filesManager, cwd)
+        return createWorkspaceTools(
+            workspaceId, workspaceRepository, filesManager, cwd,
+            runId = runId, changeRepository = codingChangeRepository,
+        )
     }
 }

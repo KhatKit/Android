@@ -7,7 +7,16 @@ import java.util.concurrent.TimeUnit
 
 interface WorkspaceShellRunner {
     fun execute(context: WorkspaceShellContext): WorkspaceCommandResult
+
+    /** A session must own a real process; an execute-only adapter cannot invent one. */
+    fun startProcess(context: WorkspaceShellContext): Process =
+        throw UnsupportedOperationException("This shell runner does not support command sessions")
 }
+
+class WorkspaceProcessStartException(
+    val failure: WorkspaceCommandFailure,
+    message: String,
+) : IllegalStateException(message)
 
 data class WorkspaceShellContext(
     val root: String,
@@ -25,12 +34,14 @@ data class WorkspaceShellContext(
 
 class HostShellRunner : WorkspaceShellRunner {
     override fun execute(context: WorkspaceShellContext): WorkspaceCommandResult {
-        val process = ProcessBuilder(defaultShell(), "-c", context.command)
+        return startProcess(context).readResult(context.timeoutMillis, context.stdin)
+    }
+
+    override fun startProcess(context: WorkspaceShellContext): Process =
+        ProcessBuilder(isolatedWorkspaceCommand(listOf(defaultShell(), "-c", context.command)))
             .directory(context.workingDir)
             .redirectErrorStream(false)
             .start()
-        return process.readResult(context.timeoutMillis, context.stdin)
-    }
 
     private fun defaultShell(): String =
         if (File("/system/bin/sh").exists()) "/system/bin/sh" else "/bin/sh"
@@ -55,7 +66,7 @@ fun Process.readResult(timeoutMillis: Long, stdin: ByteArray? = null): Workspace
     try {
         val finished = waitFor(timeoutMillis, TimeUnit.MILLISECONDS)
         if (!finished) {
-            destroyForcibly()
+            terminateWorkspaceTree()
         }
         stdinWriter?.join(1_000)
         stdout.join(1_000)
@@ -69,7 +80,7 @@ fun Process.readResult(timeoutMillis: Long, stdin: ByteArray? = null): Workspace
         )
     } catch (e: InterruptedException) {
         // 调用方线程被中断（如协程取消时的 runInterruptible），杀掉进程避免命令继续执行
-        destroyForcibly()
+        terminateWorkspaceTree()
         // 进程被杀后 stdout/stderr 会关闭, 这里 join 回收两个采集线程, 避免每次取消泄漏一对线程
         stdinWriter?.join(1_000)
         stdout.join(1_000)

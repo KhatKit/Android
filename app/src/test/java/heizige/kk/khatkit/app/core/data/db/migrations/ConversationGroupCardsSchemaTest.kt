@@ -158,9 +158,8 @@ class ConversationGroupCardsSchemaTest {
             importBlock.contains("Migration_34_35"),
         )
         assertTrue("文本产物迁移必须注册 Migration_35_36", importBlock.contains("Migration_35_36"))
-        // US1 曾把版本推进到 37；HEAD（855da8f5f 起）AppDatabase.kt:70 已推进到 38。
-        // 这里只守住「最新版本必须与 AppDatabase 一致」的意图，不做版本号判死；来源：HEAD 的 AppDatabase.kt。
-        assertTrue("AppDatabase 版本必须是 38（来源：HEAD AppDatabase.kt:70 version = 38）", database.contains("version = 38"))
+        // Coding tasks add explicit 38→39 DDL; earlier FTS/group/card migrations remain registered.
+        assertTrue("AppDatabase 必须使用当前 schema 39", database.contains("version = 39"))
         assertFalse(
             "31→32 **刻意不用 AutoMigration**：Room 的 DROP TABLE 会删掉三个 FTS5 触发器",
             Regex("AutoMigration\\(from = 31").containsMatchIn(database),

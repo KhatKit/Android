@@ -159,6 +159,7 @@ import heizige.kk.khatkit.app.core.ui.icons.navigation.menu
 import heizige.kk.khatkit.app.core.ui.shell.MochiPageScaffold
 import heizige.kk.khatkit.app.feature.chat.data.isArchivedGroupConversation
 import heizige.kk.khatkit.app.feature.chat.data.VoicePhase
+import heizige.kk.khatkit.app.feature.chat.components.ui.CodingRunPanel
 import heizige.kk.khatkit.app.LocalPageRoute
 import heizige.kk.khatkit.app.PageBackInterceptor
 
@@ -464,7 +465,9 @@ internal fun ChatScaffold(
                         .windowInsetsPadding(WindowInsets.navigationBarsIgnoringVisibility)
                         .padding(16.dp),
                 )
-            } else ChatInput(
+            } else Column {
+                CodingRunPanel(vm = vm, generating = loadingJob != null)
+                ChatInput(
                 editorRevealState = editorReveal,
                 onStartVoiceMode = onStartVoiceMode,
                 voiceState = voiceState,
@@ -582,7 +585,7 @@ internal fun ChatScaffold(
                 },
                 attachmentActions = attachmentPickerActions,
             )
-
+            }
         }
         var inputBarHeightPx by remember { mutableIntStateOf(0) }
         val inputBarHeight = with(LocalDensity.current) { inputBarHeightPx.toDp() }
