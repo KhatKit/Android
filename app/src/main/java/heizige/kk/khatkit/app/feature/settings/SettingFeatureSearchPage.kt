@@ -2,14 +2,12 @@ package heizige.kk.khatkit.app.feature.settings
 
 import ui.feice.mochi.effect.overscroll.MochiScrollDefaults
 import heizige.kk.khatkit.app.feature.settings.data.SettingLeafEntries
-import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material3.Icon
-import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -19,44 +17,21 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.res.stringResource
 import heizige.kk.khatkit.app.R
-import heizige.kk.khatkit.app.Screen
-import heizige.kk.khatkit.app.core.ui.components.ui.CardGroup
 import heizige.kk.khatkit.app.core.ui.components.ui.SettingFocusController
 import heizige.kk.khatkit.app.navigation.ScreenRoutes
 import heizige.kk.khatkit.app.core.ui.components.ui.mochi.MochiSettingsPageScaffold
 import heizige.kk.khatkit.app.core.ui.context.LocalNavController
-import heizige.kk.khatkit.app.core.ui.icons.ai.autoAwesome
-import heizige.kk.khatkit.app.core.ui.icons.settings.barChart
-import heizige.kk.khatkit.app.core.ui.icons.automation.bolt
-import heizige.kk.khatkit.app.core.ui.icons.utility.campaign
-import heizige.kk.khatkit.app.core.ui.icons.utility.celebration
-import heizige.kk.khatkit.app.core.ui.icons.settings.database
-import heizige.kk.khatkit.app.core.ui.icons.utility.dns
-import heizige.kk.khatkit.app.core.ui.icons.settings.favorite
-import heizige.kk.khatkit.app.core.ui.icons.files.inventory2
-import heizige.kk.khatkit.app.core.ui.icons.settings.language
-import heizige.kk.khatkit.app.core.ui.icons.settings.memory
-import heizige.kk.khatkit.app.core.ui.icons.settings.notifications
-import heizige.kk.khatkit.app.core.ui.icons.settings.palette
-import heizige.kk.khatkit.app.core.ui.icons.ai.psychology
-import heizige.kk.khatkit.app.core.ui.icons.utility.search
-import heizige.kk.khatkit.app.core.ui.icons.settings.settings
-import heizige.kk.khatkit.app.core.ui.icons.files.shelves
-import heizige.kk.khatkit.app.core.ui.icons.utility.travelExplore
-import heizige.kk.khatkit.app.core.ui.icons.utility.verifiedUser
-import heizige.kk.khatkit.app.core.util.plus
 import heizige.kk.khatkit.app.core.ui.components.ui.KkSearchBar
-import heizige.kk.khatkit.app.core.ui.components.ui.rememberKkSearchBarState
+import heizige.kk.khatkit.app.core.ui.components.ui.KkSearchHost
 import heizige.kk.khatkit.app.feature.settings.data.SettingSearchEntry
-import heizige.kk.khatkit.app.core.data.model.Assistant
-
-
-
+import ui.feice.mochi.basic.MochiEmptyState
+import ui.feice.mochi.icons.MochiIonicon
+import ui.feice.mochi.list.MochiListRow
+import ui.feice.mochi.list.mochiListSection
+import ui.feice.mochi.list.rows
 @Composable
 fun SettingFeatureSearchPage() {
-    val navController = LocalNavController.current
     var query by remember { mutableStateOf("") }
-    val searchBarState = rememberKkSearchBarState(query, onQueryChange = { query = it })
     val entries = rememberSettingSearchEntries()
     // 选项级结果（「最小选项」）跟页面级结果一起筛：同一份过滤口径，页面级排在前面，
     // 选项级按归属页分组接在后面（见 filteredSettingResults）。
@@ -65,57 +40,62 @@ fun SettingFeatureSearchPage() {
         filteredSettingResults(query, entries, leafEntries)
     }
 
-    MochiSettingsPageScaffold(
-        title = stringResource(R.string.search_picker_title),
-        scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior(),
-    ) { innerPadding ->
-        LazyColumn(
-            modifier = Modifier.fillMaxSize(),
-            contentPadding = innerPadding + PaddingValues(
-                start = 8.dp,
-                top = 12.dp,
-                end = 8.dp,
-                bottom = 8.dp,
-            ),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-            flingBehavior = MochiScrollDefaults.flingBehavior(),
-        ) {
-            item("search") {
+    KkSearchHost(
+        query = query,
+        onQueryChange = { query = it },
+        placeholder = stringResource(R.string.search_picker_title),
+        searchResults = { SettingSearchResults(filteredEntries, Modifier.weight(1f)) },
+    ) { openSearch, searching ->
+        MochiSettingsPageScaffold(
+            title = stringResource(R.string.search_picker_title),
+            scrollUnderTopBar = false,
+            edgeFade = false,
+        ) { innerPadding ->
+            Column(Modifier.fillMaxSize().padding(innerPadding)) {
                 KkSearchBar(
                     query = query,
                     onQueryChange = { query = it },
-                    state = searchBarState,
-                    modifier = Modifier.padding(horizontal = 8.dp),
+                    enabled = !searching,
+                    onFocusChange = { if (it.isFocused) openSearch() },
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
                     placeholder = stringResource(R.string.search_picker_title),
                 )
+                SettingSearchResults(filteredEntries)
             }
-            item("results") {
-                CardGroup(
-                    modifier = Modifier.padding(horizontal = 8.dp),
-                ) {
-                    filteredEntries.forEach { entry ->
-                        item(
-                            onClick = {
-                                entry.anchor?.let { anchor ->
-                                    SettingFocusController.request(
-                                        route = ScreenRoutes.routeOf(entry.destination),
-                                        anchor = anchor,
-                                    )
-                                }
-                                navController.navigate(entry.destination)
-                            },
-                            chevron = true,
-                            leadingContent = {
-                                Icon(
-                                    imageVector = entry.icon,
-                                    contentDescription = null,
-                                )
-                            },
-                            supportingContent = entry.supportingLine()
-                                ?.let { line -> { Text(line) } },
-                            headlineContent = { Text(entry.title) },
-                        )
-                    }
+        }
+    }
+}
+
+@Composable
+internal fun SettingSearchResults(entries: List<SettingSearchEntry>, modifier: Modifier = Modifier.fillMaxSize()) {
+    val nav = LocalNavController.current
+    LazyColumn(
+        modifier = modifier.fillMaxSize(),
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+        flingBehavior = MochiScrollDefaults.flingBehavior(),
+    ) {
+        if (entries.isEmpty()) {
+            item("empty") {
+                MochiEmptyState(
+                    title = stringResource(R.string.search_page_no_results),
+                    icon = { MochiIonicon("search") },
+                )
+            }
+        } else {
+            mochiListSection(key = "settings-results") {
+                rows(entries) { entry ->
+                    MochiListRow(
+                        title = entry.title,
+                        subtitle = entry.supportingLine(),
+                        leading = { Icon(entry.icon, contentDescription = null) },
+                        chevron = true,
+                        onClick = {
+                            entry.anchor?.let { anchor ->
+                                SettingFocusController.request(ScreenRoutes.routeOf(entry.destination), anchor)
+                            }
+                            nav.navigate(entry.destination)
+                        },
+                    )
                 }
             }
         }

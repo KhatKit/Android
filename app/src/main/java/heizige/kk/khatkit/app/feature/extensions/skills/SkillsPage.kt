@@ -167,8 +167,8 @@ fun SkillsPage() {
         query = searchQuery,
         onQueryChange = { searchQuery = it },
         placeholder = stringResource(R.string.skills_page_search_placeholder),
-        searchResults = { skillsList(Modifier.fillMaxSize()) },
-    ) { openSearch ->
+        searchResults = { skillsList(Modifier.weight(1f)) },
+    ) { openSearch, searching ->
     MochiSettingsPageScaffold(
         scrollUnderTopBar = false,
         // 正文里有固定的搜索栏 / 工具条 / 全屏视图，骨架级的交界渐隐会糊到它们
@@ -202,6 +202,7 @@ fun SkillsPage() {
                 query = searchQuery,
                 onQueryChange = { searchQuery = it },
                 placeholder = stringResource(R.string.skills_page_search_placeholder),
+                enabled = !searching,
                 onFocusChange = { if (it.isFocused) openSearch() },
                 modifier = Modifier
                     .fillMaxWidth()
