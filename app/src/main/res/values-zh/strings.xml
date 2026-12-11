@@ -46,6 +46,7 @@
     <string name="chat_welcome_writing_draft">请帮我整理下面这段文字：\n</string>
     <string name="chat_welcome_image_configure">选择支持图片的模型</string>
     <string name="chat_welcome_image_requirement">图片提问需要选择支持图片输入的模型。</string>
+    <string name="chat_shared_attachment_unavailable">部分分享文件无法读取，请重新添加这些文件。草稿已保留。</string>
   <string name="dialog_announcement_title">公告</string>
   <string name="dialog_announcement_hold_to_confirm">长按确认已读</string>
   <string name="about_page_github">Github</string>

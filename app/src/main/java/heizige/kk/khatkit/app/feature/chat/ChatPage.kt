@@ -101,11 +101,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import heizige.kk.khatkit.uikit.mochi.Toast
 import heizige.kk.khatkit.ai.provider.BuiltInTools
 import heizige.kk.khatkit.ai.provider.Model
@@ -118,7 +116,6 @@ import heizige.kk.khatkit.app.core.data.datastore.findProvider
 import heizige.kk.khatkit.app.core.data.datastore.getCurrentAssistant
 import heizige.kk.khatkit.app.core.data.datastore.getCurrentChatModel
 import heizige.kk.khatkit.app.core.data.datastore.getSelectedASRProvider
-import heizige.kk.khatkit.app.core.data.files.FilesManager
 import heizige.kk.khatkit.app.core.data.model.Assistant
 import heizige.kk.khatkit.app.core.data.model.Conversation
 import heizige.kk.khatkit.app.core.data.model.GroupChat
@@ -144,7 +141,6 @@ import heizige.kk.khatkit.app.feature.chat.hooks.ChatInputState
 import heizige.kk.khatkit.app.core.ui.hooks.rememberSearchExpandState
 import heizige.kk.khatkit.app.core.data.datastore.ChatSidebarStyle
 import ui.feice.mochi.shape.MochiCapsule
-import heizige.kk.khatkit.app.core.util.base64Decode
 import heizige.kk.khatkit.app.core.util.navigateToChatPage
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import heizige.kk.khatkit.app.core.di.rememberAppEntryPoint
@@ -180,7 +176,6 @@ fun ChatPage(id: Uuid, text: String?, files: List<Uri>, nodeId: Uuid? = null, me
         key = "chat-${id}",
         creationCallback = { it.create(id.toString()) },
     )
-    val filesManager: FilesManager = rememberAppEntryPoint().filesManager()
     val navController = LocalNavController.current
     val scope = rememberCoroutineScope()
 
@@ -228,35 +223,7 @@ fun ChatPage(id: Uuid, text: String?, files: List<Uri>, nodeId: Uuid? = null, me
 
     // 初始化输入状态（处理传入的 files 和 text 参数）
     LaunchedEffect(files, text) {
-        if (!vm.incomingDraftGate.claim(text, files.map { it.toString() })) return@LaunchedEffect
-        if (files.isNotEmpty()) {
-            // 分享进来的附件复制与 MIME 查询都是磁盘 IO，不能在主线程做
-            val (localFiles, contentTypes) = withContext(Dispatchers.IO) {
-                filesManager.createChatFilesByContents(files) to files.map { file ->
-                    filesManager.getFileMimeType(file)
-                }
-            }
-            val parts = buildList {
-                localFiles.forEachIndexed { index, file ->
-                    val type = contentTypes.getOrNull(index)
-                    if (type?.startsWith("image/") == true) {
-                        add(UIMessagePart.Image(url = file.toString()))
-                    } else if (type?.startsWith("video/") == true) {
-                        add(UIMessagePart.Video(url = file.toString()))
-                    } else if (type?.startsWith("audio/") == true) {
-                        add(UIMessagePart.Audio(url = file.toString()))
-                    } else {
-                        add(UIMessagePart.Document(url = file.toString(), fileName = file.lastPathSegment.orEmpty(), mime = type ?: "application/octet-stream"))
-                    }
-                }
-            }
-            inputState.messageContent = parts
-        }
-        text?.base64Decode()?.let { decodedText ->
-            if (decodedText.isNotEmpty()) {
-                inputState.setMessageText(decodedText)
-            }
-        }
+        vm.importDraft(text, files)
     }
 
     val chatListState = rememberLazyListState()

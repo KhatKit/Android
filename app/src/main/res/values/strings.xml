@@ -46,6 +46,7 @@
     <string name="chat_welcome_writing_draft">Help me organize the following text:\n</string>
     <string name="chat_welcome_image_configure">Choose a model for images</string>
     <string name="chat_welcome_image_requirement">Image questions require a model that accepts images.</string>
+    <string name="chat_shared_attachment_unavailable">Some shared files could not be read. Add those files again; your draft has been kept.</string>
   <string name="dialog_announcement_title">Announcement</string>
   <string name="dialog_announcement_hold_to_confirm">Hold to confirm</string>
   <string name="about_page_github">Github</string>

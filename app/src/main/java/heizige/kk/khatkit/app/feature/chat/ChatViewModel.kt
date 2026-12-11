@@ -6,6 +6,7 @@ import dagger.assisted.AssistedInject
 import dagger.hilt.android.lifecycle.HiltViewModel
 import android.app.Application
 import android.content.Context
+import android.net.Uri
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
@@ -47,6 +48,8 @@ import heizige.kk.khatkit.app.feature.chat.helper.ChatManager
 import heizige.kk.khatkit.app.core.ui.hooks.writeStringPreference
 import heizige.kk.khatkit.app.feature.chat.hooks.ChatInputState
 import heizige.kk.khatkit.app.core.util.UiState
+import heizige.kk.khatkit.app.core.util.base64Decode
+import heizige.kk.khatkit.uikit.mochi.Toast
 import heizige.kk.khatkit.app.core.util.UpdateChecker
 import java.util.Locale
 import kotlin.uuid.Uuid
@@ -236,7 +239,39 @@ class ChatViewModel @AssistedInject constructor(
 
     // 聊天输入状态 - 保存在 ViewModel 中避免 TransactionTooLargeException
     val inputState = ChatInputState()
-    internal val incomingDraftGate = heizige.kk.khatkit.app.feature.chat.helper.IncomingDraftGate()
+    private val incomingDraftGate = heizige.kk.khatkit.app.feature.chat.helper.IncomingDraftGate()
+
+    /** Attachment IO belongs to the conversation, including while model configuration is open. */
+    fun importDraft(text: String?, files: List<Uri>) = incomingDraftGate.launchOnce(
+        viewModelScope, text, files.map(Uri::toString),
+    ) {
+        runCatching { text?.base64Decode() }.getOrNull()?.takeIf(String::isNotEmpty)?.let(inputState::appendText)
+        if (files.isEmpty()) return@launchOnce
+        try {
+            val parts = withContext(Dispatchers.IO) {
+                files.mapNotNull { source ->
+                    // Copy individually so a failed URI cannot shift MIME metadata onto the next file.
+                    val local = filesManager.createChatFilesByContents(listOf(source)).firstOrNull()
+                        ?: return@mapNotNull null
+                    val mime = runCatching { filesManager.getFileMimeType(local) }.getOrNull()
+                    when {
+                        mime?.startsWith("image/") == true -> UIMessagePart.Image(local.toString())
+                        mime?.startsWith("video/") == true -> UIMessagePart.Video(local.toString())
+                        mime?.startsWith("audio/") == true -> UIMessagePart.Audio(local.toString())
+                        else -> UIMessagePart.Document(
+                            local.toString(), local.lastPathSegment.orEmpty(), mime ?: "application/octet-stream",
+                        )
+                    }
+                }
+            }
+            inputState.messageContent += parts
+            if (parts.size != files.size) Toast.show(context.getString(R.string.chat_shared_attachment_unavailable), true)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            Toast.show(context.getString(R.string.chat_shared_attachment_unavailable), true)
+        }
+    }
 
     val voiceSession = VoiceSessionManager(viewModelScope, context::getString) {
         chatService.enqueueVoiceMessage(_conversationId, it)
