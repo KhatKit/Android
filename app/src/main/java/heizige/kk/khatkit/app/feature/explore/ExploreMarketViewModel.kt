@@ -20,7 +20,6 @@ import heizige.kk.khatkit.localization.localizedMessage
 import heizige.kk.khatkit.hub.HubResourceEntry
 import heizige.kk.khatkit.hub.CardIndexEntry
 import heizige.kk.khatkit.card.CardManifest
-import heizige.kk.khatkit.uikit.CardRunResult
 import heizige.kk.khatkit.app.core.data.ocr.OcrPluginInstaller
 import heizige.kk.khatkit.app.core.data.ocr.OcrPluginLoader
 import heizige.kk.khatkit.app.core.data.ocr.OcrPluginRecord
@@ -318,22 +317,6 @@ class ExploreMarketViewModel @Inject constructor(
 
     fun uninstall(name: String, onResult: (Boolean) -> Unit = {}) =
         cardAction(name) { onResult(provider.uninstallCard(name)) }
-
-    fun run(name: String, onResult: (CardRunResult) -> Unit = {}) {
-        _busyCard.value = name
-        provider.startCard(name) { result ->
-            _busyCard.value = null
-            onResult(result)
-            // Refresh only the view model's derived lists; the actual run is
-            // owned by AppScope and continues after this page is closed.
-            viewModelScope.launch {
-                withContext(Dispatchers.IO) {
-                    reloadInstalled()
-                    reloadDependencies()
-                }
-            }
-        }
-    }
 
     fun vote(name: String, onResult: (HubActionResult) -> Unit = {}) =
         cardAction(name) { onResult(provider.voteCard(name)) }

@@ -171,6 +171,7 @@ class KhatKitToolProvider(
     internal val apiHealth = heizige.kk.khatkit.app.feature.tools.data.ToolApiHealthRepository(appContext)
     private val rootDir = File(appContext.filesDir, "khatkit").apply { mkdirs() }
     private val cache = CardCache(rootDir)
+    private val packages = CardPackageRepository(cache, ::hub)
     /** 卡片 lanshare bridge：和「设置 → 局域网共享」页共用同一个单例。 */
     private val lanShareBridge: heizige.kk.khatkit.bridge.LanShareBridge by lazy {
         val entry = dagger.hilt.android.EntryPointAccessors.fromApplication(
@@ -1143,10 +1144,7 @@ class KhatKitToolProvider(
         spec.card?.let { return@withContext it }
         val entry = spec.entry ?: return@withContext null
         runCatching {
-            cache.load(cache.ensure(entry, hub())).also { card ->
-                require(card.manifest.version == entry.version) { "CARD_VERSION_CHANGED" }
-                require(card.manifest.parameters == entry.parameters) { "CARD_SCHEMA_CHANGED" }
-            }
+            packages.resolve(entry)
         }.getOrNull()
     }
 
@@ -1309,7 +1307,7 @@ class KhatKitToolProvider(
                     .getOrDefault(emptyList())
                     .filter { "ai" in it.triggers && (enabledCards == null || it.name in enabledCards) &&
                         (!isVflowCard(it.name) || vflowReady) }
-                val installed = cache.installedVersions()
+                val installed = packages.installedVersions()
                 val prices = runCatching { hubMarketCards().associate { it.name to it.priceCents } }
                     .getOrDefault(emptyMap())
                 val payload = buildJsonObject {
@@ -2158,15 +2156,11 @@ class KhatKitToolProvider(
             }.getOrDefault(emptyList())
         }
 
-    /** 使用同一个 Hub 客户端及能力声明，保留 HTTP 失败给工具目录显示重试。 */
-    suspend fun userToolPage(offset: Int): heizige.kk.khatkit.hub.CardIndex =
-        withContext(Dispatchers.IO) { hub().fetchUserToolPage(capabilities(), offset) }
-
     /** 按需下载并安装卡片；force=true 用于更新覆盖。安装后下一次 [tools] 即可被 AI 调用。 */
     override suspend fun installCard(entry: CardIndexEntry, force: Boolean): Boolean =
         withContext(Dispatchers.IO) {
             runCatching {
-                cache.ensure(entry, hub(), force)
+                packages.install(entry, force)
                 _cardCatalogueRevision.update { it + 1 }
                 true
             }.getOrDefault(false)
@@ -2174,7 +2168,7 @@ class KhatKitToolProvider(
 
     /** 卸载卡片（删掉其所有版本目录）。 */
     override suspend fun uninstallCard(name: String): Boolean = withContext(Dispatchers.IO) {
-        val ok = cache.uninstall(name)
+        val ok = packages.uninstall(name)
         if (ok) {
             cancelScheduledCardJobs(name)
             settings.edit().remove("chat_widget.$name").remove("chat_widget_size.$name").apply()
@@ -2210,7 +2204,7 @@ class KhatKitToolProvider(
 
     /** 已安装卡片 name -> version，市场页据此显示"更新"。 */
     override suspend fun installedCardVersions(): Map<String, String> = withContext(Dispatchers.IO) {
-        cache.installedVersions()
+        packages.installedVersions()
     }
 
     suspend fun dependencyCacheEntries(): List<DependencyCacheEntry> = withContext(Dispatchers.IO) {
@@ -2578,7 +2572,7 @@ class KhatKitToolProvider(
      * `installedVersions()` 是目录列举出来的 map，ext4 上是哈希序，卡片更新一次换个 inode
      * 就会整体跳位。
      */
-    private fun loadInstalledCards(): List<LoadedCard> = cache.installedCards()
+    private fun loadInstalledCards(): List<LoadedCard> = packages.installedCards()
 
     companion object {
         /** 卡片 Hub 默认指向 KodeHeadServer；可在卡片市场设置里改。 */

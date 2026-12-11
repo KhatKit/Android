@@ -667,7 +667,7 @@ fun ExploreMarketPage() {
             // 按下时上下两条一起淡出。组内要跨过列表的项间距，所以外层 LazyColumn 提供了
             // LocalMochiListItemSpacing（见下面的 CompositionLocalProvider）。
             //
-            // 行形态与「工具台」（ToolCataloguePage 列表视图）完全同形：行首工具分类符号图标
+            // 行首使用扩展分类符号图标，名称与安装操作分别展示。
             // （MochiListLeadingStyle.Symbol，不铺底块），行尾安装 / 更新动作。
             //
             // 不再有「外部脚本卡片」这类分区标题：内容类型由每行前置图标自报
@@ -1366,7 +1366,7 @@ private fun cardsList(
 }
 
 /**
- * 当前语言列表，与工具台（ToolCataloguePage）取的是同一份口径（配置里的 locales，
+ * 当前语言列表，优先使用配置里的 locales，
  * 按优先级展开成 BCP-47 标签）—— 同一个工具在两个页面解析出的标题 / 简介因此一致。
  */
 @Composable

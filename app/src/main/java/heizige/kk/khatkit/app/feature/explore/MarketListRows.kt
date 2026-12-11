@@ -413,10 +413,8 @@ internal fun DependencyRow(
 }
 
 /**
- * 卡片市场的一行，**与工具台（ToolCataloguePage 的列表视图）逐项同形**：
- * 行首是工具分类符号图标（[MochiListLeadingStyle.Symbol]，不铺底块，工具台就是这个样子），
- * 标题走 [toolTitle]、副标题走 [toolDescription] —— 和工具台读同一份本地化字段，
- * 所以同一个工具在两页显示的名字、简介完全一致；行尾保留安装 / 更新 / 已装动作。
+ * 扩展目录的一行：
+ * 行首以符号图标表示分类，标题与简介优先使用本地化字段；行尾保留安装 / 更新 / 已装动作。
  *
  * 一级页的预览区与二级「卡片市场」全量列表共用这一行。
  */
@@ -439,10 +437,10 @@ internal fun MarketCardRow(
     val meta = cardMetaLine(entry = entry, triggers = triggers, hubInfo = hubInfo, stateLabel = null)
     val locales = rememberToolLocales()
     MochiListRow(
-        // 工具台用「本地化标题 + 本地化简介」；本地化缺失时两者都会退回名称 / 原始简介。
+        // 本地化字段缺失时，标题与简介会回退到卡片名称 / 原始简介。
         title = entry.toolTitle(locales),
         modifier = modifier,
-        // 简介一行、元信息一行（副标题最多两行），与工具台同字段。
+        // 简介与元信息各占一行，副标题最多两行。
         subtitle = listOf(entry.toolDescription(locales).ifBlank { entry.summary }, meta)
             .filter { it.isNotBlank() }
             .joinToString("\n")

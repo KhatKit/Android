@@ -1,7 +1,7 @@
 package heizige.kk.khatkit.app.feature.extensions
 
 import heizige.kk.khatkit.app.core.data.terminal.TerminalPluginInfo
-import androidx.compose.ui.res.stringResource
+
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -16,13 +16,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.imeAnimationTarget
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -35,104 +31,53 @@ import com.termux.terminal.TerminalSessionClient
 import com.termux.view.TerminalView
 import com.termux.view.TerminalViewClient
 import heizige.kk.khatkit.app.R
-import heizige.kk.khatkit.app.core.di.rememberAppEntryPoint
-import heizige.kk.khatkit.app.core.ui.components.ui.PrimaryBottomSheet
-import heizige.kk.khatkit.app.core.ui.icons.settings.settings
-import heizige.kk.khatkit.app.core.ui.theme.ColorMode
-import heizige.kk.khatkit.app.core.ui.theme.KhatKitTheme
 import heizige.kk.khatkit.app.core.ui.shell.MochiSettingsPageScaffold
-import heizige.kk.khatkit.uikit.mochi.KkSwitch
-import heizige.kk.khatkit.uikit.mochi.kkBarButtonColors
-import ui.feice.mochi.basic.MochiBarIconButton
-import ui.feice.mochi.list.MochiListRow
-import ui.feice.mochi.list.MochiListSection
 
-private const val TERMINAL_WIDGET_NAME = "__khatkit_terminal"
-
-/** 独立终端插件页面。终端绘制、输入、选区和软键盘全部交给 Termux TerminalView， 宿主只负责页面壳和插件设置，不再维护另一套 Compose 终端模拟器。 */
+/**
+ * 独立终端插件页面。终端绘制、输入、选区和软键盘全部交给 Termux TerminalView，
+ * 宿主只负责页面壳，不再维护另一套 Compose 终端模拟器。
+ */
 @Composable
 fun TerminalPluginPage() {
     val context = LocalContext.current
-    val provider = rememberAppEntryPoint().khatKitToolProvider()
     val textSize = with(LocalDensity.current) { 12.sp.roundToPx() }
-    var showSettings by remember { mutableStateOf(false) }
-    var shortcutEnabled by remember { mutableStateOf(provider.widgetEnabled(TERMINAL_WIDGET_NAME)) }
     val terminal = remember(context) { StandaloneTermuxSession(context) }
 
     DisposableEffect(terminal) { onDispose { terminal.close() } }
 
-    KhatKitTheme(colorMode = ColorMode.DARK) {
-        MochiSettingsPageScaffold(
-            scrollUnderTopBar = false,
-            title = TerminalPluginInfo.DISPLAY_NAME,
-            actions = {
-                MochiBarIconButton(onClick = { showSettings = true }, navId = "terminal.settings", colors = kkBarButtonColors()) {
-                    Icon(settings, contentDescription = stringResource(R.string.extensions_terminal_settings))
+    MochiSettingsPageScaffold(
+        scrollUnderTopBar = false,
+        title = TerminalPluginInfo.DISPLAY_NAME,
+    ) { innerPadding ->
+        AndroidView(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(innerPadding)
+                .consumeWindowInsets(innerPadding)
+                .windowInsetsPadding(WindowInsets.imeAnimationTarget),
+            factory = { viewContext ->
+                TerminalView(viewContext, null).apply {
+                    isFocusable = true
+                    isFocusableInTouchMode = true
+                    setTextSize(textSize)
+                    setTypeface(terminal.typeface)
+                    setTerminalViewClient(terminal)
+                    attachSession(terminal.session)
+                    terminal.view = this
+                    post { terminal.focusAndShowKeyboard() }
                 }
             },
-        ) { innerPadding ->
-            AndroidView(
-                modifier =
-                    Modifier.fillMaxSize()
-                        .padding(innerPadding)
-                        .consumeWindowInsets(innerPadding)
-                        .windowInsetsPadding(WindowInsets.imeAnimationTarget),
-                factory = { viewContext ->
-                    TerminalView(viewContext, null).apply {
-                        isFocusable = true
-                        isFocusableInTouchMode = true
-                        setTextSize(textSize)
-                        setTypeface(terminal.typeface)
-                        setTerminalViewClient(terminal)
-                        attachSession(terminal.session)
-                        terminal.view = this
-                        post { terminal.focusAndShowKeyboard() }
-                    }
-                },
-                update = { view ->
-                    view.isFocusable = true
-                    view.isFocusableInTouchMode = true
-                    view.setTextSize(textSize)
-                    view.setTypeface(terminal.typeface)
-                    view.setTerminalViewClient(terminal)
-                    terminal.view = view
-                    view.attachSession(terminal.session)
-                    view.onScreenUpdated()
-                },
-            )
-        }
-
-        PrimaryBottomSheet(
-            visible = showSettings,
-            title = stringResource(R.string.extensions_terminal_settings),
-            imageVector = settings,
-            onDismiss = { showSettings = false },
-        ) { _ ->
-            MochiListSection {
-                MochiListRow(
-                    title = stringResource(R.string.extensions_welcome_shortcut),
-                    subtitle =
-                        stringResource(
-                            if (shortcutEnabled) R.string.extensions_terminal_shortcut_shown else R.string.extensions_terminal_shortcut_add
-                        ),
-                    onClick = {
-                        val next = !shortcutEnabled
-                        shortcutEnabled = next
-                        provider.setWidgetEnabled(TERMINAL_WIDGET_NAME, next)
-                    },
-                    leading = { Icon(settings, null) },
-                    trailing = {
-                        KkSwitch(
-                            checked = shortcutEnabled,
-                            onCheckedChange = {
-                                shortcutEnabled = it
-                                provider.setWidgetEnabled(TERMINAL_WIDGET_NAME, it)
-                            },
-                        )
-                    },
-                )
-            }
-        }
+            update = { view ->
+                view.isFocusable = true
+                view.isFocusableInTouchMode = true
+                view.setTextSize(textSize)
+                view.setTypeface(terminal.typeface)
+                view.setTerminalViewClient(terminal)
+                terminal.view = view
+                view.attachSession(terminal.session)
+                view.onScreenUpdated()
+            },
+        )
     }
 }
 

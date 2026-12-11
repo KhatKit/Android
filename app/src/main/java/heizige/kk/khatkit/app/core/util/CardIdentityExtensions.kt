@@ -1,11 +1,8 @@
 package heizige.kk.khatkit.app.core.util
 
-import heizige.kk.khatkit.app.R
 import heizige.kk.khatkit.hub.CardIndexEntry
 import heizige.kk.khatkit.hub.LocaleMapResolver
 import heizige.kk.khatkit.app.core.data.model.ToolCategory
-
-
 
 internal fun CardIndexEntry.toolTitle(locales: List<String>): String =
     LocaleMapResolver.resolve(displayName, locales).ifBlank {

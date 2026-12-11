@@ -63,3 +63,42 @@ JVM 测试覆盖协议门控、重看不循环、消费后不重复导航，以�
 - 边界：交互超时后禁止自动重跑脚本或自动生成下一轮。迟到提交仅向原会话报告上下文失效；之前的副作用可能已发生，用户检查后明确继续。活动上下文中的正常提交和审批仍沿原机制恢复。文件丢失、原会话删除、并发不同会话、取消与进程重建、主题/字号/返回待人工验收。
 
 保留 `CardRunManager`、`CardExecutor`、`CardArtifactEntity` 和原文件分享实现，没有新建执行器或结果数据库。JVM 检查验证迁移列可空、索引与 Room schema 一致，之前的手动输入重试、结果索引及运行时交互并发测试继续保留。
+
+## A7：前台清理与职责拆分
+
+- 改动点：目录/推荐/网格编辑不再保留前台实现。`ExploreMarketFilters.kt`、`MarketListRows.kt`、`MarketResourceDetail.kt` 分别承接筛选、列表与资源详情，卡片整页详情继续在 `ExploreCardDetailPage.kt`。安装后的 AI 扩展进入当前助手能力配置；仅手动卡片可查看和卸载，不提供独立运行按钮。终端移除失效的欢迎页快捷开关和多余主题，继承根主题。
+- 复现路径：扩展管理 → 添加 AI 扩展 → 安装/更新 → 能力扩展；离线查看已装包 → 卸载；打开终端、旧桌面快捷方式及执行审计。
+- 预期结果：市场列表、详情和安装状态一致；助手开关限定后续对话；旧入口迁移不运行；AI 表单/审批、MCP、触发器和下载继续使用原执行层。终端无欢迎页设置，已有终端偏好不被改写。
+- 边界：无市场网络、旧手动包、卡片无详情、模型切换、卸载正在使用的包、Mochi 标签切换/返回、主题/字号/窄宽屏待人工验收。没有新增导航主机、弹层或主题分支；列表惯性、稳定标题 ID 和来源跳转保持原接入。
+
+目录快照由 `AiCardCatalogueRepository` 提供；`CardPackageRepository` 承接 AI 与扩展管理共用的安装/版本/解析/卸载入口，仍使用 `CardCache` 和 `HubClient`。`CardToolSchema.kt` 承接工具描述与 schema。Provider 保留 AI/MCP/自动化/下载的原接口与执行编排。
+
+### 引用与数据归属核对
+
+以下路径相对 `app/src/main/java/heizige/kk/khatkit/app/`。删除仅涉及版本控制中的代码，可由 Git 恢复；不清理任何设备用户数据。
+
+| 删除文件 | 原调用方与本次核对 | 数据处理 |
+| --- | --- | --- |
+| `feature/tools/ToolCataloguePage.kt` | 原 `ToolCatalogue` 路由；该路由已改为迁移页 | 收藏、最近使用、目录缓存偏好保留 |
+| `feature/tools/ToolCatalogueViewModel.kt` | 原目录页与旧欢迎页；均无引用 | 仅派生内存状态 |
+| `feature/tools/ToolCatalogueWidget.kt` | 原目录页 | 不涉及卡片包和运行时 widget 协议 |
+| `feature/tools/ToolEntryIcon.kt` | 原目录页 | 市场仍用共享分类图标 |
+| `feature/tools/data/ToolCatalogueRepository.kt` | 原目录 ViewModel | 原 SharedPreferences 不删除 |
+| `feature/tools/data/ToolCatalogueState.kt` | 原目录仓库与页面 | 仅前台派生状态 |
+| `feature/tools/helper/ToolGridZoomManager.kt` | 原目录网格 | 缩放偏好保留 |
+| `feature/chat/helper/WidgetResizeManager.kt` | 原欢迎页 Tile | 大小偏好保留 |
+| `feature/chat/helper/WidgetGridExtensions.kt` | 原欢迎页网格与尺寸编辑 | 布局偏好保留 |
+| `feature/chat/data/WidgetGridModels.kt` | 上述网格/尺寸计算 | 仅前台计算模型 |
+| `feature/tools/data/ToolIconRepository.kt` | 原目录读取、CardWidget 写入；目录删除后无读方 | 原图标缓存偏好保留，停止无用写入 |
+| `feature/chat/helper/ToolHeaderExtensions.kt` | 上述图标缓存唯一生产者 | 仅节点树图标推断 |
+
+`ToolCatalogueExtensions.kt` 移为 `CardIdentityExtensions.kt`，保留市场实际使用的标题、描述和分类；删除推荐/手动工具查询函数。旧网格及头图提取测试随被删除功能移除，共享分类测试保留。`ToolShortcutHelper` 只保留带原 token 校验的迁移解析，不再新建桌面工具快捷方式。
+
+| 保留实现 | 当前调用方 | 数据归属 |
+| --- | --- | --- |
+| `CardInteractionPage`、`CardWidgetPage`、`UiBridgeHost` | AI 真实交互、兼容路由、运行时页面请求 | 活动执行上下文，不统一拦截 |
+| `CardRunManager`、`CardExecutor`、Provider | AI、MCP、触发器、定时任务、下载与手动确认重试 | 同一运行时、审批和取消流程 |
+| `ToolApiHealthRepository`、`ToolApiHealthPage` | Provider 记录实际网络请求，设置中查看 | 原执行观测数据；行点击去扩展管理 |
+| `CardCache`、依赖缓存、卡片 store、数据库 | AI、MCP 与已配置自动化 | 安装包/KV/数据库/文件保留 |
+| widget 加载/偏好接口、`CardManifest.widget` | 已发布卡片协议与兼容调用方 | 仅删除首页消费，不改协议 |
+| 触发器、下载中心、工作区与终端 | 原 AI 与自动化调用方、管理入口 | 不暂停、不重放、不删除现有任务 |

@@ -35,7 +35,6 @@ import heizige.kk.khatkit.app.feature.chat.components.khatkit.CardPageStackPage
 import heizige.kk.khatkit.app.core.ui.components.khatkit.KhatKitTreeRequest
 import heizige.kk.khatkit.app.feature.chat.components.khatkit.isCardPage
 import heizige.kk.khatkit.app.core.ui.components.ui.mochi.MochiSettingsPageScaffold
-import heizige.kk.khatkit.app.feature.chat.helper.toolHeaderIcon
 import heizige.kk.khatkit.ui.UiRequest
 import heizige.kk.khatkit.ui.UiSheetOptions
 import heizige.kk.khatkit.uikit.CardRunResult
@@ -51,11 +50,11 @@ import ui.feice.mochi.effect.content.MochiBlurCrossfade
 import ui.feice.mochi.theme.MochiTheme
 
 /**
- * 欢迎页小组件点开的卡片整页。页面从小组件那一格长出来（Mochi 来源容器变形，
- * 来源 key 见 [widgetSourceKey]），进来就以用户身份运行卡片，卡片的节点树请求
+ * 保留兼容路由的卡片整页。旧桌面入口单独迁移，本页继续作为卡片 UI 宿主。
+ * 进入后以用户身份运行卡片，卡片的节点树请求
  * （ui.screen / ui.form / ui.show）铺在页里；确认框使用 Mochi 对话框，其他交互请求继续进入卡片页面。
  *
- * - 运行结束且没有可留的内容：自动返回，缩回小组件；
+ * - 运行结束且没有可留的内容：自动返回；
  * - 最后一屏是 ui.show 的只读结果：留在页面上，用户自己返回；
  * - 用户返回：收掉本卡片还开着的那一屏，脚本按「取消」继续。
  */
@@ -70,13 +69,6 @@ internal fun CardWidgetPage(name: String, title: String) {
     val screen = Screen.CardWidget(name, title)
     val active = nav?.current == screen
     val closePage: () -> Unit = { if (nav?.current == screen) nav.popBackStack() }
-    var recordedHeader by remember(name) { mutableStateOf(false) }
-    LaunchedEffect(active, owned) {
-        if (active && !recordedHeader) owned?.toolHeaderIcon()?.let { icon ->
-            entryPoint.toolIconRepository().rememberHeader(name, icon)
-            recordedHeader = true
-        }
-    }
     SideEffect { if (active && owned != null) shown = owned }
     var result by remember { mutableStateOf<CardRunResult?>(null) }
     var started by rememberSaveable(name) { mutableStateOf(false) }
@@ -273,4 +265,3 @@ internal fun CardWidgetPage(name: String, title: String) {
 private enum class PageBody { Loading, Content, Failed }
 
 /** 小组件格子登记的 `mochiNavSource` key；同一个导航主机里不能和别的来源重名。 */
-internal fun widgetSourceKey(name: String) = "welcome_widget:$name"

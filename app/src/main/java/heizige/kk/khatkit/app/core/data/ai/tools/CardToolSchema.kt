@@ -1,4 +1,5 @@
 package heizige.kk.khatkit.app.core.data.ai.tools
+
 import heizige.kk.khatkit.card.CardManifest
 import heizige.kk.khatkit.card.CardStrings
 import kotlinx.serialization.json.JsonArray
