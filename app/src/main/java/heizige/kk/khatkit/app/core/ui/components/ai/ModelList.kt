@@ -110,6 +110,7 @@ import ui.feice.mochi.icons.MochiLucideIcon
 import heizige.kk.khatkit.app.core.ui.components.ui.ItemContextPreview
 import heizige.kk.khatkit.app.core.util.writeClipboardText
 import heizige.kk.khatkit.uikit.mochi.rememberKkReduceMotion
+import ui.feice.mochi.effect.content.MochiMorphIcon
 
 
 
@@ -550,7 +551,12 @@ private fun ColumnScope.ModelList(
                         MochiListRow(
                             title = providerSetting.name,
                             onClick = { toggleCollapsed(providerSetting) },
-                            leading = { Icon(imageVector = if (collapsed) chevronRight else keyboardArrowDown, contentDescription = null) },
+                            leading = {
+                                MochiMorphIcon(
+                                    icon = if (collapsed) chevronRight else keyboardArrowDown,
+                                    tint = MochiTheme.colorScheme.primary,
+                                )
+                            },
                             trailing = {
                                 ProviderBalanceText(
                                     providerSetting = providerSetting,

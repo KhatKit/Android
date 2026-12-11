@@ -34,6 +34,8 @@ import ui.feice.mochi.basic.MochiContextMenu
 import ui.feice.mochi.basic.MochiItem
 import ui.feice.mochi.icons.MochiLucideIcon
 import ui.feice.mochi.shape.MochiCapsule
+import ui.feice.mochi.effect.content.MochiBlurText
+import ui.feice.mochi.theme.MochiTheme
 import heizige.kk.khatkit.app.core.ui.icons.navigation.arrowForward
 import heizige.kk.khatkit.app.core.ui.icons.utility.check
 import heizige.kk.khatkit.app.core.ui.icons.chat.groups
@@ -193,28 +195,22 @@ internal fun RoleDrawerList(
                                 // UI-3：行尾只留「状态/时间 + 当前勾」。原来这里还塞了会话标题或
                                 // 角色描述（96dp 上限），一行里同时出现名称、描述、时间、勾，
                                 // 主次不分（见 artifacts/ui-review/2026-10-31/sidebar-roles.jpg）。
-                                if (active) {
-                                    Text(
-                                        text = stringResource(R.string.role_drawer_replying),
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.primary,
-                                        maxLines = 1,
-                                    )
-                                }
-                                recent?.let {
+                                val recentTime = recent?.let {
                                     val local = it.updateAt.atZone(ZoneId.systemDefault())
                                     val today = LocalDate.now()
-                                    Text(
-                                        text = when (local.toLocalDate()) {
-                                            today -> local.format(RoleTimeFormatter)
-                                            today.minusDays(1) -> stringResource(R.string.common_yesterday)
-                                            else -> local.format(RoleDateFormatter)
-                                        },
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        maxLines = 1,
-                                    )
-                                }
+                                    when (local.toLocalDate()) {
+                                        today -> local.format(RoleTimeFormatter)
+                                        today.minusDays(1) -> stringResource(R.string.common_yesterday)
+                                        else -> local.format(RoleDateFormatter)
+                                    }
+                                }.orEmpty()
+                                // One content transition owns both status replacement and its changing width.
+                                MochiBlurText(
+                                    text = if (active) stringResource(R.string.role_drawer_replying) else recentTime,
+                                    style = MochiTheme.textStyles.footnote,
+                                    color = if (active) MochiTheme.colorScheme.primary else MochiTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                )
                                 // 注意：这里不能写 `if (selected)` —— 外层的 `selected` 是 Uuid 参数，
                                 // 名字与 MochiSidebarItem 的 selected 形参同一个词，必须显式比较。
                                 if (role.id == selected) {

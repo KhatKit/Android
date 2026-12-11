@@ -19,7 +19,7 @@
 | MochiMorphIcon | 图标状态原位变形 | `app/core/ui/components/ai/ModelList.kt:556`；`app/feature/download/DownloadCenterPage.kt:146` | 本次应用 E6；下载中心已用 |
 | MochiBlurText | 状态文字替换 | `app/feature/chat/RoleDrawerList.kt:187`；`app/feature/settings/SettingAboutUpdate.kt:126` | 本次应用 E7；关于页已用 |
 | MochiBlurVisibility | 显隐及占位过渡 | `app/feature/automation/TriggerCardEditor.kt:138`；`app/feature/extensions/PromptPage.kt:431` | 已用；本次不改表单与其它任务负责的文件 |
-| MochiBlurCrossfade | 不同内容的原位替换 | `app/feature/chat/RoleDrawerList.kt:186`；`app/feature/assistant/AssistantRoleNameplate.kt:124` | 本次应用 E7；角色铭牌已用 |
+| MochiBlurCrossfade | 不同内容的原位替换 | `app/feature/assistant/AssistantRoleNameplate.kt:124` | 已用；本次状态文案统一交 BlurText，不叠加两层尺寸过渡 |
 | MochiCounterText | 数字逐位滚动，保留整串读屏语义 | `app/feature/workspace/WorkspaceDetailPage.kt:727`；`app/feature/stats/StatsPage.kt:160` | 本次应用 E8；统计已用 |
 | MochiDigitWheel | CounterText 的内部数字滚轮实现 | `app/feature/stats/StatsPage.kt:160` | 跳过直接调用：源码无名为 MochiDigitWheel 的公开组件，CounterWheel 是 internal；选择数字应使用 WheelPicker/Stepper |
 | mochiPressGlow / mochiPressDeform | 按压光与跟手形变，滚动让行 | `app/feature/explore/ExploreMarketPage.kt:1580`；`khatkit-ui/.../mochi/KkInteraction.kt:117` | 已用；不叠加第二套按压/触感 |
@@ -51,7 +51,7 @@
 | E4 | `ModelList.kt`：模型 ID、供应商、能力标签预览，复制 ID/供应商设置 | 区分显示名与真实请求 ID；原长按跳设置仍可从菜单到达；不展示 API Key/自定义请求体 | 复制得到完整 modelId；轻点仍选模型；收藏手柄仍排序 |
 | E5 | `MarketListRows.kt`：目录条目详情摘要与详情/复制名称菜单 | 一级市场和全量目录共用行，长描述可在进入详情前查看；预览不发起安装 | 长按显示本地化简介/版本；详情跳原页面；行尾安装与 busy 行为保留 |
 | E6 | `ModelList.kt`：供应商折叠箭头使用 MorphIcon | 折叠方向有连续状态反馈，不增加额外动效容器 | 连点展开/折叠时从当前形状继续，分组数量与定位不变 |
-| E7 | `RoleDrawerList.kt`：回复中/最近时间共用 BlurCrossfade，时间使用 BlurText | 流程结束和跨日期更新时文字不瞬切；避免同排同时堆回复与时间 | 回复开始/结束只显示对应状态，时间变化过渡，无双份清晰文字 |
+| E7 | `RoleDrawerList.kt`：回复中/最近时间共用 BlurText | 流程结束和跨日期更新时文字不瞬切；避免同排同时堆回复与时间 | 回复开始/结束只显示对应状态，时间变化过渡，无双份清晰文字 |
 | E8 | `WorkspaceDetailPage.kt`：已选择数量与导出进度文字使用 CounterText | 离散选择和导出完成数变化有反馈；不是连续拖动读数 | 增减选择/批量导出数字改变，按钮仍按原条件启用，整数读屏完整 |
 
 共享只读预览放 `core/ui/components/ui/ItemContextPreview.kt`，因为至少五个功能复用。
