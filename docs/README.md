@@ -2,9 +2,10 @@
 
 ## 当前规划
 
+- [AI 优先的设计与实施方案](ai-first-design-resolution.md)：最新产品决定；撤掉独立工具箱前台，细化首次对话、能力扩展、设置分类、代码收缩及验收顺序。业务代码待实施。
 - [任务清单与交付状态](task-tracker.md)：汇总对话 Todo、已合入修复、部分完成和暂缓项。
-- [Toolbox Agent 易用性提升规划](toolbox-agent-usability-plan.md)：按工具箱定位规划发现、直接运行、agent 执行、任务状态、结果与复用，包含两端职责、依赖和验收。
-- [市场探索页调整](market-exploration-adjustment-plan.md)：市场协议、配置、图标和来源同步。
+- [旧 Toolbox Agent 规划](toolbox-agent-usability-plan.md)：工具箱定位和三入口方案已被 AI 优先方案替代；运行记录、结果复用等内容保留作参考。
+- [市场探索页调整](market-exploration-adjustment-plan.md)：市场协议、配置、图标和来源同步；后续仅按 AI 扩展所需采用，范围以 AI 优先方案为准。
 - [工作区模板与备份](workspace-templates-and-backup-design.md)、[唤醒词](wakeword-design.md)、[体积优化](apk-size-reduction.md)：仍含待实施或待决策内容。
 - [总体升级路线](beyond-operit-upgrade.md)、[客户端范围](beyond-operit-client-changes.md)、[服务端范围](beyond-operit-server-changes.md)：混合了已完成与未完成内容，结合 [实施台账](beyond-operit-implementation-status.md) 阅读，不能按旧勾选框重复施工。
 
