@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.weight
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import ui.feice.mochi.navigation.MochiScrollEdgeDefaults
@@ -48,6 +49,7 @@ import heizige.kk.khatkit.app.feature.settings.provider.ProviderReorderListScope
 import heizige.kk.khatkit.app.feature.settings.provider.ProviderSectionKey
 import heizige.kk.khatkit.app.feature.settings.provider.providerLazyKey
 import heizige.kk.khatkit.app.core.ui.components.ui.KkSearchBar
+import heizige.kk.khatkit.app.core.ui.components.ui.KkSearchHost
 import heizige.kk.khatkit.app.core.ui.components.ui.rememberKkSearchBarState
 import heizige.kk.khatkit.uikit.mochi.KkLoadingSkeleton
 import sh.calvin.reorderable.rememberReorderableLazyListState
@@ -71,6 +73,7 @@ fun SettingProviderPage(vm: SettingViewModel = hiltViewModel()) {
     var searchQuery by rememberSaveable { mutableStateOf("") }
     val searchBarState = rememberKkSearchBarState(searchQuery, onQueryChange = { searchQuery = it })
     val listState = rememberLazyListState()
+    val searchListState = rememberLazyListState()
     val filteredProviders = remember(settings.providers, searchQuery) {
         settings.providers.filter { searchQuery.isBlank() || it.name.contains(searchQuery, ignoreCase = true) }
     }
@@ -88,25 +91,18 @@ fun SettingProviderPage(vm: SettingViewModel = hiltViewModel()) {
     val reorder = rememberReorderableLazyListState(listState) { from, to ->
         moveProvider(from.key, to.key)
     }
+    val searchReorder = rememberReorderableLazyListState(searchListState) { _, _ -> }
     val dragEnabled = filteredProviders.size > 1
     val moveUpLabel = stringResource(R.string.assistant_page_move_up)
     val moveDownLabel = stringResource(R.string.assistant_page_move_down)
     val reorderDescription = stringResource(R.string.setting_provider_page_reorder)
     val reorderHint = stringResource(R.string.setting_provider_page_reorder_hint)
 
-    MochiSettingsPageScaffold(
-        title = stringResource(R.string.setting_provider_page_title),
-        scrollEdgeProgress = MochiScrollEdgeDefaults.progress(listState),
-        scrollBehavior = scrollBehavior,
-        actions = {
-            AddButton(enabled = !settings.init) { added ->
-                vm.updateSettings { current -> current.copy(providers = listOf(added) + current.providers) }
-            }
-        },
-    ) { innerPadding ->
+    val providerList: @Composable (Modifier, PaddingValues, Boolean, () -> Unit, Boolean) -> Unit =
+        { modifier, innerPadding, searching, openSearch, searchEnabled ->
         LazyColumn(
-            modifier = Modifier.fillMaxSize().imePadding(),
-            state = listState,
+            modifier = modifier.fillMaxSize().imePadding(),
+            state = if (searching) searchListState else listState,
             flingBehavior = MochiScrollDefaults.flingBehavior(),
             contentPadding = PaddingValues(
                 start = 16.dp,
@@ -115,11 +111,13 @@ fun SettingProviderPage(vm: SettingViewModel = hiltViewModel()) {
                 bottom = innerPadding.calculateBottomPadding() + PageMetrics.BottomContentPadding,
             ),
         ) {
-            item(key = "provider-search") {
+            if (!searching) item(key = "provider-search") {
                 KkSearchBar(
                     query = searchQuery,
                     onQueryChange = { searchQuery = it },
                     state = searchBarState,
+                    enabled = searchEnabled,
+                    onFocusChange = { if (it.isFocused) openSearch() },
                     placeholder = stringResource(R.string.setting_provider_page_search_providers),
                     modifier = Modifier.fillMaxWidth().padding(bottom = MochiListDefaults.SectionSpacing),
                 )
@@ -138,7 +136,7 @@ fun SettingProviderPage(vm: SettingViewModel = hiltViewModel()) {
                         icon = { MochiIonicon(if (searchQuery.isBlank()) "server" else "search", size = 36.dp) },
                     )
                 }
-            } else ProviderReorderListScope(this, reorder, dragEnabled).mochiListSection(
+            } else ProviderReorderListScope(this, if (searching) searchReorder else reorder, dragEnabled && !searching).mochiListSection(
                 key = ProviderSectionKey,
             ) {
                 rows(count = filteredProviders.size, key = { filteredProviders[it].id }) { index ->
@@ -179,7 +177,7 @@ fun SettingProviderPage(vm: SettingViewModel = hiltViewModel()) {
                                 else MochiTheme.colorScheme.onErrorContainer,
                             )
                         },
-                        trailing = if (dragEnabled) {
+                        trailing = if (dragEnabled && !searching) {
                             {
                                 Box(
                                     modifier = LocalProviderDragHandle.current
@@ -199,11 +197,31 @@ fun SettingProviderPage(vm: SettingViewModel = hiltViewModel()) {
                 }
             }
             // Keep the instructional footer outside the last draggable segment.
-            if (dragEnabled) {
+            if (dragEnabled && !searching) {
                 item(key = "providers-reorder-hint") {
                     MochiListSectionFooter(reorderHint)
                 }
             }
+        }
+    }
+
+    KkSearchHost(
+        query = searchQuery,
+        onQueryChange = { searchQuery = it },
+        placeholder = stringResource(R.string.setting_provider_page_search_providers),
+        searchResults = { providerList(Modifier.weight(1f), PaddingValues.Zero, true, {}, false) },
+    ) { openSearch, searching ->
+        MochiSettingsPageScaffold(
+            title = stringResource(R.string.setting_provider_page_title),
+            scrollEdgeProgress = MochiScrollEdgeDefaults.progress(listState),
+            scrollBehavior = scrollBehavior,
+            actions = {
+                AddButton(enabled = !settings.init) { added ->
+                    vm.updateSettings { current -> current.copy(providers = listOf(added) + current.providers) }
+                }
+            },
+        ) { innerPadding ->
+            providerList(Modifier, innerPadding, false, openSearch, !searching)
         }
     }
 }

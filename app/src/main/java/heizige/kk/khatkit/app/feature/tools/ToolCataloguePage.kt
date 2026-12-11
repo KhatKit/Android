@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.weight
 import heizige.kk.khatkit.app.core.ui.components.ui.kkScrollEdgeFade
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
@@ -63,6 +64,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import heizige.kk.khatkit.app.LocalKkNavController
 import heizige.kk.khatkit.app.Screen
 import heizige.kk.khatkit.app.core.ui.components.nav.BackButton
+import heizige.kk.khatkit.app.core.ui.components.ui.KkSearchBar
+import heizige.kk.khatkit.app.core.ui.components.ui.KkSearchHost
 import heizige.kk.khatkit.app.core.data.model.ToolCategory
 import heizige.kk.khatkit.app.feature.tools.helper.ToolGridZoomManager
 import heizige.kk.khatkit.app.feature.tools.helper.ToolShortcutHelper
@@ -88,7 +91,6 @@ import ui.feice.mochi.basic.MochiDropdownDefaults
 import ui.feice.mochi.basic.MochiItem
 import ui.feice.mochi.basic.MochiRefreshIndicator
 import ui.feice.mochi.basic.Text
-import ui.feice.mochi.basic.MochiSearchBar
 import ui.feice.mochi.basic.mochiRefreshHold
 import ui.feice.mochi.basic.rememberMochiRefreshState
 import ui.feice.mochi.effect.content.MochiBlurCrossfade
@@ -181,17 +183,46 @@ internal fun ToolCataloguePage() {
             selectedCategory = categories.firstOrNull()?.name.orEmpty()
         }
     }
-    val open: (CardIndexEntry) -> Unit = { entry ->
+    fun open(entry: CardIndexEntry, source: String? = toolSource(entry.name)) {
         vm.open(entry) {
             // 下载期间用户可能已经返回，完成时不能把运行页推到别的页面上。
             if (nav?.current == Screen.ToolCatalogue) {
-                nav.navigate(Screen.CardWidget(entry.name, entry.toolTitle(locales)), source = toolSource(entry.name))
+                nav.navigate(Screen.CardWidget(entry.name, entry.toolTitle(locales)), source = source)
             }
         }
     }
     val gridState = rememberLazyGridState()
     val listState = rememberLazyListState()
+    val searchListState = rememberLazyListState()
+    val searchGridState = rememberLazyGridState()
 
+    KkSearchHost(
+        query = query,
+        onQueryChange = { query = it },
+        placeholder = stringResource(R.string.tools_search_placeholder),
+        searchResults = {
+            ToolResults(
+                cards = scoped, state = state, headerIcons = headerIcons,
+                locales = locales, query = query, scope = scope,
+                view = ToolView(false), selectedCategory = selectedCategory,
+                gridColumnOffset = gridColumnOffset,
+                onGridColumnOffsetChange = { gridColumnOffset = it },
+                categoryRequest = 0,
+                onCategorySelected = {},
+                onOpen = { open(it, source = null) }, onFavorite = vm::toggleFavorite,
+                onClear = { query = "" },
+                onRefresh = vm::refresh,
+                onRefreshAwait = vm::refreshAndAwait,
+                onLoadMore = vm::loadMore,
+                gridState = searchGridState,
+                listState = searchListState,
+                topInset = 0.dp,
+                sourceEnabled = false,
+                modifier = Modifier.weight(1f),
+                header = {},
+            )
+        },
+    ) { openSearch, searching ->
     MochiPageScaffold(
         containerColor = MochiDefaults.groupedBackground(),
         scrollUnderTopBar = true,
@@ -234,6 +265,8 @@ internal fun ToolCataloguePage() {
                 ToolCatalogueHeader(
                     query = query,
                     onQueryChange = { query = it },
+                    searchEnabled = !searching,
+                    onOpenSearch = openSearch,
                     scope = scope,
                     onScopeChange = { option ->
                         scopeName = option.name
@@ -284,7 +317,7 @@ internal fun ToolCataloguePage() {
                         onGridColumnOffsetChange = { gridColumnOffset = it },
                         categoryRequest = categoryRequest,
                         onCategorySelected = { selectedCategory = it },
-                        onOpen = open, onFavorite = vm::toggleFavorite,
+                        onOpen = { open(it) }, onFavorite = vm::toggleFavorite,
                         onClear = {
                             query = ""
                             scopeName = ToolScope.ALL.name
@@ -301,6 +334,7 @@ internal fun ToolCataloguePage() {
                 }
             }
         }
+    }
     }
 }
 
@@ -357,6 +391,8 @@ private fun ToolResults(
     gridState: LazyGridState,
     listState: LazyListState,
     topInset: Dp,
+    modifier: Modifier = Modifier.fillMaxSize(),
+    sourceEnabled: Boolean = true,
     header: @Composable () -> Unit,
 ) {
     val groups = remember(cards) {
@@ -398,7 +434,7 @@ private fun ToolResults(
                     if (lastVisible >= gridState.layoutInfo.totalItemsCount - 8) onLoadMore()
                 }
         }
-        BoxWithConstraints(Modifier.fillMaxSize()) {
+        BoxWithConstraints(modifier) {
             // Match Adaptive's default and keep the available densities relative to the window width.
             val available = maxWidth.value - 28f + 10f // content padding, then recover the last gap
             val defaultColumns = (available / 122f).toInt().coerceAtLeast(1)
@@ -503,7 +539,7 @@ private fun ToolResults(
                     if (lastVisible >= cards.size - 8) onLoadMore()
                 }
         }
-        Box(Modifier.fillMaxSize()) {
+        Box(modifier) {
             LazyColumn(
                 modifier = Modifier.fillMaxSize()
                     .mochiRefreshHold(refresh).mochiContainedScroll(overscroll),
@@ -525,7 +561,9 @@ private fun ToolResults(
                                     title = entry.toolTitle(locales),
                                     subtitle = entry.toolDescription(locales).ifBlank { entry.name },
                                     onClick = { if (state.opening == null) onOpen(entry) },
-                                    modifier = Modifier.mochiNavSource(toolSource(entry.name), MochiListDefaults.SectionCorner, MochiDefaults.groupedContainer()),
+                                    modifier = if (sourceEnabled) {
+                                        Modifier.mochiNavSource(toolSource(entry.name), MochiListDefaults.SectionCorner, MochiDefaults.groupedContainer())
+                                    } else Modifier,
                                     leading = { ToolEntryIcon(entry, headerIcons[entry.name], 24.dp, MochiTheme.colorScheme.primary) },
                                     leadingStyle = MochiListLeadingStyle.Symbol,
                                     loading = state.opening == entry.name,
@@ -556,6 +594,8 @@ private fun ToolResults(
 private fun ToolCatalogueHeader(
     query: String,
     onQueryChange: (String) -> Unit,
+    onOpenSearch: () -> Unit,
+    searchEnabled: Boolean,
     scope: ToolScope,
     onScopeChange: (ToolScope) -> Unit,
     categories: List<ToolCategory>,
@@ -568,9 +608,11 @@ private fun ToolCatalogueHeader(
     onNavigate: (Screen) -> Unit,
 ) {
     Column(Modifier.fillMaxWidth()) {
-        MochiSearchBar(
+        KkSearchBar(
             query = query,
             onQueryChange = onQueryChange,
+            enabled = searchEnabled,
+            onFocusChange = { if (it.isFocused) onOpenSearch() },
             placeholder = stringResource(R.string.tools_search_placeholder),
             modifier = Modifier.padding(vertical = 8.dp),
         )
