@@ -40,7 +40,7 @@ import ui.feice.mochi.list.MochiListSection
 import ui.feice.mochi.theme.MochiTheme
 import heizige.kk.khatkit.uikit.mochi.kkBarButtonColors
 
-private data class ApiCard(val name: String, val title: String, val hosts: List<String>, val canOpen: Boolean)
+private data class ApiCard(val name: String, val title: String, val hosts: List<String>)
 
 @Composable
 internal fun ToolApiHealthPage() {
@@ -56,7 +56,6 @@ internal fun ToolApiHealthPage() {
             val declared = manifest.network.allow
             if (declared.isEmpty()) null else ApiCard(
                 manifest.name, CardStrings(manifest).name, declared.mapNotNull(::apiHost).distinct().sorted(),
-                manifest.supportsUser() && manifest.widget != null,
             )
         }
     }
@@ -100,7 +99,7 @@ internal fun ToolApiHealthPage() {
                     MochiListRow(
                         title = card.title,
                         subtitle = pluralStringResource(R.plurals.tools_request_status_count, rows.size, rows.size),
-                        onClick = if (card.canOpen) ({ nav?.navigate(Screen.CardWidget(card.name, card.title)) }) else null,
+                        onClick = { nav?.navigate(Screen.Extensions) },
                     )
                     for (entry in rows) {
                         val label = when (entry.status) {

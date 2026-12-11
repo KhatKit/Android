@@ -44,6 +44,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import heizige.kk.khatkit.app.R
+import heizige.kk.khatkit.app.core.data.datastore.getCurrentAssistant
 import heizige.kk.khatkit.app.Screen
 import heizige.kk.khatkit.app.core.di.rememberAppEntryPoint
 import heizige.kk.khatkit.app.core.ui.components.nav.BackButton
@@ -111,6 +112,7 @@ fun ExploreCardDetailPage(name: String) {
     val navController = LocalNavController.current
     val vm = hiltViewModel<ExploreMarketViewModel>()
     val scope = rememberCoroutineScope()
+    val settings by vm.settings.collectAsStateWithLifecycle()
 
     val cards by vm.cards.collectAsStateWithLifecycle()
     val focusCards by vm.focusCards.collectAsStateWithLifecycle()
@@ -140,8 +142,6 @@ fun ExploreCardDetailPage(name: String) {
     val toastPublishFailed = stringResource(R.string.explore_market_toast_publish_failed)
     val toastForkSubmitted = stringResource(R.string.explore_market_toast_fork_submitted)
     val toastForkFailed = stringResource(R.string.explore_market_toast_fork_failed)
-    val toastRanNamed = stringResource(R.string.explore_market_toast_ran_named)
-    val toastRunFailed = stringResource(R.string.explore_market_toast_run_failed)
     val toastVotedNamed = stringResource(R.string.explore_market_toast_voted_named)
     val toastVoteFailed = stringResource(R.string.explore_market_toast_vote_failed)
     val toastAccountRequired = stringResource(R.string.explore_market_toast_account_required)
@@ -200,12 +200,8 @@ fun ExploreCardDetailPage(name: String) {
                 scope.launch { Toast.show(if (ok) toastUpdatedNamed.format(entry.name) else toastUpdateFailed, !ok) }
             }
         }
-        val onRun: () -> Unit = {
-            vm.run(entry.name) { r ->
-                scope.launch {
-                    Toast.show(r.message.ifBlank { if (r.ok) toastRanNamed.format(entry.name) else toastRunFailed }, !r.ok)
-                }
-            }
+        val onConfigureAssistant: () -> Unit = {
+            navController.navigate(Screen.AssistantInjections(settings.getCurrentAssistant().id.toString()))
         }
         val onVote: () -> Unit = {
             if (!activated) {
@@ -237,7 +233,7 @@ fun ExploreCardDetailPage(name: String) {
                     busy = busy,
                     onInstall = onInstall,
                     onUpdate = onUpdate,
-                    onRun = onRun,
+                    onConfigureAssistant = onConfigureAssistant,
                 )
             }
 
@@ -417,7 +413,7 @@ private val HeroCorner = 32.dp
  *
  * 身份色、身份形与轮播卡同源（包名哈希），同一张卡从轮播点进来看到的是同一张「脸」。
  * 自上而下：徽标 + 版本胶囊 → 大标题 → 作者 → 摘要 → 统计条 → 主操作。
- * 主操作按状态给：没装 = 安装；有新版 = 更新（能手动运行时旁边再给一个运行）；装着最新版 = 运行。
+ * 主操作按状态提供安装、更新与当前助手的能力配置。
  */
 @Composable
 private fun CardDetailHero(
@@ -428,7 +424,7 @@ private fun CardDetailHero(
     busy: Boolean,
     onInstall: () -> Unit,
     onUpdate: () -> Unit,
-    onRun: () -> Unit,
+    onConfigureAssistant: () -> Unit,
 ) {
     val identityIndex = abs(entry.name.hashCode()) % roleAvatarPalette.size
     val poster = posterBase(roleAvatarColor(entry.name), MochiTheme.colorScheme)
@@ -439,7 +435,7 @@ private fun CardDetailHero(
     val onPoster = Color.White
 
     val installState = cardInstallState(installedVersion, entry.version)
-    val canRun = installedVersion != null && CardManifest.TRIGGER_USER in triggers
+    val canConfigureAssistant = installedVersion != null && CardManifest.TRIGGER_AI in triggers
     val canUpdate = installState == CardInstallState.UPDATE && entry.url.isNotBlank()
     val canInstall = installState == CardInstallState.INSTALL && entry.url.isNotBlank()
 
@@ -522,7 +518,7 @@ private fun CardDetailHero(
                 HeroStats(stats)
             }
 
-            if (busy || canInstall || canUpdate || canRun) {
+            if (busy || canInstall || canUpdate || canConfigureAssistant) {
                 Spacer(Modifier.height(20.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     when {
@@ -541,12 +537,12 @@ private fun CardDetailHero(
                             modifier = Modifier.weight(1f),
                         )
                         canUpdate -> {
-                            if (canRun) {
+                            if (canConfigureAssistant) {
                                 HeroButton(
-                                    text = stringResource(R.string.explore_market_run_card),
+                                    text = stringResource(R.string.assistant_page_tab_extensions),
                                     poster = poster,
                                     primary = false,
-                                    onClick = onRun,
+                                    onClick = onConfigureAssistant,
                                     modifier = Modifier.weight(1f),
                                 )
                             }
@@ -558,9 +554,9 @@ private fun CardDetailHero(
                             )
                         }
                         else -> HeroButton(
-                            text = stringResource(R.string.explore_market_run_card),
+                            text = stringResource(R.string.assistant_page_tab_extensions),
                             poster = poster,
-                            onClick = onRun,
+                            onClick = onConfigureAssistant,
                             modifier = Modifier.weight(1f),
                         )
                     }

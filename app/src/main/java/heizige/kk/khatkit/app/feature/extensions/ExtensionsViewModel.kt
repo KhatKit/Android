@@ -41,9 +41,6 @@ class ExtensionsViewModel @Inject constructor(
     private val _cards = MutableStateFlow<List<LoadedCard>>(emptyList())
     val cards: StateFlow<List<LoadedCard>> = _cards.asStateFlow()
 
-    private val _terminalShortcutEnabled = MutableStateFlow(false)
-    val terminalShortcutEnabled: StateFlow<Boolean> = _terminalShortcutEnabled.asStateFlow()
-
     private val _busy = MutableStateFlow(false)
     val busy: StateFlow<Boolean> = _busy.asStateFlow()
 
@@ -60,7 +57,6 @@ class ExtensionsViewModel @Inject constructor(
         SshPluginLoader.updateRecord(record)
         _sshPlugin.value = record
         _terminalPlugin.value = TerminalPluginRepository(appContext).read()
-        _terminalShortcutEnabled.value = provider.widgetEnabled(TERMINAL_WIDGET_NAME)
         _cards.value = provider.chatCards()
     }
 
@@ -107,12 +103,6 @@ class ExtensionsViewModel @Inject constructor(
         _message.value = null
     }
 
-    fun setTerminalShortcutEnabled(enabled: Boolean) {
-        if (_terminalPlugin.value == null) return
-        provider.setWidgetEnabled(TERMINAL_WIDGET_NAME, enabled)
-        _terminalShortcutEnabled.value = enabled
-    }
-
     fun uninstallCard(name: String) {
         if (_busy.value) return
         _busy.value = true
@@ -138,11 +128,6 @@ class ExtensionsViewModel @Inject constructor(
             result.fold(
                 onSuccess = { record ->
                     TerminalPluginLoader.invalidate()
-                    // Notify an already visible welcome page that the optional widget is now available.
-                    provider.setWidgetEnabled(
-                        TERMINAL_WIDGET_NAME,
-                        provider.widgetEnabled(TERMINAL_WIDGET_NAME),
-                    )
                     _terminalPlugin.value = record
                     _message.value = appContext.getString(R.string.extensions_terminal_installed, record.version)
                 },
@@ -159,8 +144,6 @@ class ExtensionsViewModel @Inject constructor(
             _busy.value = false
             if (ok) {
                 TerminalPluginLoader.invalidate()
-                provider.setWidgetEnabled(TERMINAL_WIDGET_NAME, false)
-                _terminalShortcutEnabled.value = false
                 _terminalPlugin.value = null
                 _message.value = appContext.getString(R.string.extensions_terminal_uninstalled)
             } else {
@@ -169,5 +152,3 @@ class ExtensionsViewModel @Inject constructor(
         }
     }
 }
-
-private const val TERMINAL_WIDGET_NAME = "__khatkit_terminal"

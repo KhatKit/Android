@@ -23,7 +23,6 @@ import heizige.kk.khatkit.app.core.data.repository.MemoryRepository
 import heizige.kk.khatkit.app.core.data.repository.WorkspaceRepository
 import heizige.kk.khatkit.app.feature.automation.helper.TriggerManager
 import heizige.kk.khatkit.app.feature.balance.data.ProviderBalanceRepository
-import heizige.kk.khatkit.app.feature.tools.data.ToolIconRepository
 import heizige.kk.khatkit.app.feature.workflow.data.WorkflowRepository
 import heizige.kk.khatkit.app.feature.workspace.helper.WorkspaceTerminalSessionManager
 import heizige.kk.khatkit.app.core.util.EmojiData
@@ -77,7 +76,6 @@ interface AppEntryPoint {
     fun emojiData(): EmojiData
     fun skillManager(): SkillManager
     fun khatKitToolProvider(): KhatKitToolProvider
-    fun toolIconRepository(): ToolIconRepository
     fun updateChecker(): UpdateChecker
     fun hubAccountRepository(): HubAccountRepository
     fun ttsManager(): TTSManager
