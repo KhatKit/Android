@@ -2,7 +2,6 @@ package heizige.kk.khatkit.app.core.ui.components.ui
 
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.imePadding
@@ -15,6 +14,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import heizige.kk.khatkit.app.core.ui.context.NoHeroTransition
@@ -22,9 +22,7 @@ import heizige.kk.khatkit.app.core.ui.hooks.SearchBackInterceptor
 import ui.feice.mochi.basic.MochiSearchOverlay
 import ui.feice.mochi.effect.glass.mochiBackdropSource
 import ui.feice.mochi.effect.glass.rememberMochiBackdrop
-import ui.feice.mochi.theme.MochiDefaults
 import ui.feice.mochi.theme.MochiTheme
-import androidx.compose.ui.graphics.Color
 
 /** 页面只提供搜索结果；背景模糊、下拉收起和进退场统一交给 Mochi。 */
 @Composable
@@ -45,25 +43,17 @@ fun KkSearchHost(
         expanded = false
         if (query.isNotEmpty()) onQueryChange("")
     }
-    LaunchedEffect(expanded) {
-        if (expanded) focusManager.clearFocus()
-    }
+    LaunchedEffect(expanded) { if (expanded) focusManager.clearFocus() }
 
     Box(modifier.fillMaxSize()) {
         Box(
-            Modifier
-                .fillMaxSize()
+            Modifier.fillMaxSize()
                 .mochiBackdropSource(backdrop)
-                .focusProperties {
-                    onEnter = { if (expanded) cancelFocusChange() }
-                }
+                .focusProperties { onEnter = { if (expanded) cancelFocusChange() } }
                 .focusGroup()
-                .then(if (expanded) Modifier.clearAndSetSemantics {} else Modifier),
+                .then(if (expanded) Modifier.clearAndSetSemantics {} else Modifier)
         ) {
-            content(
-                { expanded = true },
-                expanded,
-            )
+            content({ expanded = true }, expanded)
         }
         SearchBackInterceptor(enabled = expanded, onDismiss = dismissSearch)
         MochiSearchOverlay(
@@ -76,9 +66,10 @@ fun KkSearchHost(
             onSearch = onSearch,
             backdrop = backdrop,
         ) {
+            val overlayScope = this
             NoHeroTransition {
-                Column(Modifier.fillMaxSize().navigationBarsPadding().imePadding()) {
-                    searchResults()
+                Box(Modifier.fillMaxSize().navigationBarsPadding().imePadding()) {
+                    with(overlayScope) { searchResults() }
                 }
             }
         }

@@ -105,6 +105,31 @@
 `./gradlew :app:compileDebugKotlin :app:testDebugUnitTest --console=plain` 通过；
 1322 个 JVM 用例，1319 个通过、3 个跳过、0 个失败；`git diff --check` 通过。
 
+### 4.2 页内搜索背景模糊（待手动验收）
+
+**改动点**：
+
+- `app/src/main/java/heizige/kk/khatkit/app/core/ui/components/ui/KkSearchHost.kt`：统一接入 Mochi 搜索浮层、背景模糊与下拉收起。
+- `SettingPage.kt`、`SettingFeatureSearchPage.kt`、`SettingProviderPage.kt`、`SearchPage.kt`、
+  `SkillsPage.kt`、`ToolCataloguePage.kt`、`ExploreMarketPage.kt`：搜索栏聚焦后打开搜索结果层。
+- 助手页和搜索服务设置页原先已经使用 Mochi 搜索浮层，本次保留其实现。
+
+**复现路径**：依次进入设置首页、设置项搜索、提供商、聊天记录搜索、技能、工具台与探索市场，
+聚焦搜索栏并输入关键词；再进入助手页和搜索服务设置页检查现有搜索浮层。
+
+**预期结果**：
+
+- [ ] 聚焦搜索栏后打开独立搜索层，底层页面出现 Mochi 背景模糊，结果随输入更新。
+- [ ] 取消、点击遮罩、下拉或系统返回均可收起搜索层，筛选词清空，原列表滚动位置保持。
+- [ ] 结果行可正常滚动和导航；搜索打开时原页面搜索栏不抢焦点或重复处理返回。
+- [ ] 市场与工具条目进入详情不触发重复的来源转场。
+
+**边界**：Android 12+ 与 Android 11 及以下、浅色 / 深色、玻璃开 / 关、减弱动效、大字号；
+窄屏 / 宽屏（包含工具台列表 / 网格布局）。预测性返回与系统返回均需检查；设备验收待主人完成。
+
+**验证方式与未验证项**：`:app:compileDebugKotlin`、`:app:testDebugUnitTest` 与 `git diff --check` 均通过；
+1327 个 JVM 用例，1324 个通过、3 个跳过、0 个失败。未操作设备，视觉与手势验收待主人完成。
+
 ## 5. 页面冒烟（每页进/退一次，看空白、错位、崩溃）
 
 - [ ] **P1** 首页（聊天欢迎页）· **P2** 聊天会话页 · **P3** 设置首页与各子页

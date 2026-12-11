@@ -71,8 +71,8 @@ import ui.feice.mochi.list.MochiListSection
 
 /**
  * 输入栏「+」弹出的面板。上下两块：
- * - 附件：一排（多了就两排）等宽的方块，图标坐在主色淡底的圆里，按下是 Mochi 的按压形变； 相机 / 照片 / 文件常驻，视频和音频只在当前模型是 Gemini 时出现，语音模式在 ASR 支持时出现。
- * - 会话工具：一张分组卡片（和设置页同一套 option item），主管、工作区、工作目录、MCP、扩展、压缩历史， 条目按当前条件增减，整组圆角跟着首末行走。
+ * - 附件：MochiChipGroup 内的附件快捷操作，按模型与语音能力显示。
+ * - 会话工具：MochiListSection 内的原生行，工作区、目录、MCP、扩展和压缩历史按条件显示。
  */
 @Composable
 internal fun FilesPicker(

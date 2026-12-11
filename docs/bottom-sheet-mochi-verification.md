@@ -17,7 +17,7 @@
 | `core/ui/components/message/ChatMessageActions.kt:360` | 消息操作改为原生分组行，时间与模型信息放组说明，删除单独危险色分组。 |
 | `core/ui/components/message/ChatMessageCopySheet.kt:35`、`ChatMessageTranslation.kt:91`、`ChatMessageEditedFiles.kt:136` | 文本阅读、语言选择、文件导出/分享接入统一标题栏及原生分组。 |
 | `core/ui/components/ai/AssistantRow.kt:23`、`AssistantPicker.kt:168`、`core/ui/activity/SafeModeActivity.kt:391`、`feature/chat/ChatDrawer.kt:273` | 助手选择共用原生行、头像和勾选态，保留标签筛选、编辑入口和安全模式多选。 |
-| `core/ui/components/ai/ModelList.kt` 的 `ModelList`、`ModelItem`，`feature/chat/ChatSkillSheet.kt:55` | 模型选择、供应商折叠和空态改原生行，保留能力标签、收藏排序及长按配置；技能懒加载组内移除额外间距。 |
+| `core/ui/components/ai/ModelList.kt:315`、`feature/chat/ChatSkillSheet.kt:55` | 模型选择、供应商折叠和空态改原生行，保留能力标签、收藏排序及长按配置；技能懒加载组内移除额外间距。 |
 | `feature/chat/components/ai/SearchPicker.kt:135` | 搜索模式与服务商改原生行；独立导航器负责子页返回，重新打开回根页。 |
 | `feature/chat/components/ai/FilesPicker.kt:78`、`WorkspaceCwdPicker.kt:77`、`WorkspaceSelectSheet.kt:37` | 附件工具、扩展快捷设置、工作区与目录选择统一原生分组；懒加载分组显式隔离/提供项间距。 |
 | `core/ui/components/ui/AvatarEditSheet.kt:76`、`feature/assistant/components/ui/AvatarShapeSheet.kt:54`、`TextArea.kt:210` | 头像多页、形状网格、长文本编辑接入共享标题；保留草稿、保存和多页返回。 |
@@ -54,10 +54,10 @@
 | 聊天 → 编码任务行 / 更新卡片 | 有任务计划、命令日志和文件改动时打开详情；存在更新信息时打开长更新说明。 |
 | 助手管理 → 新建 / 助手详情 | 新建助手；点头像进入 URL 子页、Emoji 和形状网格；展开多行文本编辑。 |
 | 设置 → 模型与连接 → 服务商 / 默认模型 / 语音 / 搜索 | 分别新增和编辑服务商、模型、TTS、ASR；模型服务商覆盖、连接失败详情；添加搜索源并搜索。 |
-| 设置 → 界面与交互 / 数据与存储 | 进入主题、文件、赞助；创建与编辑主题、选色、清理上传文件、放大二维码；设置 → 交流群。模型设置内打开提示词编辑。 |
+| 设置 → 界面与使用 / 数据与应用 | 进入主题、文件、赞助；创建与编辑主题、选色、清理上传文件、放大二维码；设置 → 关于行右侧 QQ 图标 → 加入群聊。模型设置内打开提示词编辑。 |
 | 设置 → 助手与扩展 → MCP / 扩展 / 技能 | 编辑 MCP 名称/传输/请求头与工具审批，导入错误 JSON；扩展 → 提示注入编辑模式和世界书；技能三种导入入口；扩展 → 终端插件设置。 |
-| 设置 → 任务与工作区 → 触发器编辑 | 准备多类事件；展开、禁用、删除、加事件、重试、非法字段保存、恢复默认。 |
-| 设置 → 数据与存储 → 备份 → WebDAV / S3 → 备份文件 | 已配置测试存储并有多个文件，覆盖加载/失败/恢复中；恢复与删除仅使用可丢弃的测试备份。 |
+| 设置 → 任务与自动化 → 触发器编辑 | 准备多类事件；展开、禁用、删除、加事件、重试、非法字段保存、恢复默认。 |
+| 设置 → 数据与应用 → 备份 → WebDAV / S3 → 备份文件 | 已配置测试存储并有多个文件，覆盖加载/失败/恢复中；恢复与删除仅使用可丢弃的测试备份。 |
 | 设置 → 高级 → 请求日志 → 请求详情 → JSON 字符串 | 准备带请求头、请求体、响应头及错误的日志；复制请求体，展开 JSON 和长字符串。 |
 | HTML 预览 → 更多 → 控制台 | 空日志、一般/警告/错误消息与大量日志分别打开；长文本可选择复制。 |
 | 图片生成 → 参数 / 媒体选择器 → 筛选 | 切图片数量、预设/自定义尺寸；媒体分组、时间粒度、排序与升降序。 |
