@@ -9,7 +9,6 @@ import ui.feice.mochi.navigation.MochiTitleBarDefaults
 import ui.feice.mochi.navigation.MochiScrollEdgeDefaults
 import ui.feice.mochi.basic.MochiBarIconButton
 import ui.feice.mochi.basic.MochiButtonDefaults
-import heizige.kk.khatkit.uikit.mochi.KkSkeleton as MochiSkeleton
 import ui.feice.mochi.effect.content.MochiBlurCrossfade
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.PaddingValues
@@ -134,7 +133,6 @@ import heizige.kk.khatkit.app.core.ui.components.message.ChatMessageSelectionMan
 import heizige.kk.khatkit.app.core.ui.components.message.LocalChatMessageSelectionManager
 import heizige.kk.khatkit.app.core.ui.hooks.rememberSearchExpandState
 import heizige.kk.khatkit.app.core.data.datastore.ChatSidebarStyle
-import ui.feice.mochi.shape.MochiCapsule
 import heizige.kk.khatkit.app.core.util.navigateToChatPage
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import heizige.kk.khatkit.app.core.di.rememberAppEntryPoint
@@ -847,55 +845,6 @@ private fun ChatFilesPickerSheet(
         )
         }
     }
-}
-
-/**
- * 顶栏角色信息还在从 DataStore 恢复时的轻量骨架。
- *
- * 宽高与真实标题区保持一致，避免启动时角色数据到达后发生横向跳动。
- */
-@Composable
-private fun RoleTitlePlaceholder(largeRow: Boolean) {
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(if (largeRow) 12.dp else 8.dp),
-    ) {
-        MochiSkeleton(loading = true, shape = MochiCapsule) {
-            Box(Modifier.size(32.dp))
-        }
-        MochiSkeleton(loading = true, shape = MochiCapsule) {
-            Box(
-                Modifier
-                    .width(if (largeRow) 128.dp else 88.dp)
-                    .height(if (largeRow) 20.dp else 16.dp),
-            )
-        }
-    }
-}
-
-/**
- * Miuix 顶栏底色覆写：把 Miuix 主题里的 `surface` 换成透明，让正文那张角色背景透上来。
- *
- * 为什么在页面侧覆主题色、而不是给顶栏传颜色：`KedgeMiuixMorphingTitleBar` 没有颜色入参，
- * 底色在组件内部按 `LocalKedgePageBackdrop` 决定 —— 有 backdrop（毛玻璃开着，本页由
- * `MochiPageScaffold` 建立）时用 `Color.Transparent`，否则退回
- * `MochiTheme.colorScheme.surface`。**关掉毛玻璃时 backdrop 为 null**，顶栏就是一块实色，
- * 角色自定义背景被它盖住 —— 这里只在「角色有自定义背景」时把 `surface` 换成透明。
- *
- * 只改 `surface` 一个槽位，`onSurface` / `primary` / `textStyles` 全部沿用当前主题
- * （`textStyles` 显式透传，避免 MiuixTheme 重载退化成默认字阶），因此字色、字阶与栏高
- * 都不受影响；`transparent = false` 时直接透传，不引入任何额外节点。
- */
-@Composable
-private fun MiuixMorphingBarSurface(
-    transparent: Boolean,
-    content: @Composable () -> Unit,
-) {
-    if (!transparent) {
-        content()
-        return
-    }
-    content()
 }
 
 @OptIn(ExperimentalMaterial3Api::class)

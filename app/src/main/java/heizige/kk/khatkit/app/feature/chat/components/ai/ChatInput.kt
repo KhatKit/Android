@@ -44,12 +44,14 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.structuralEqualityPolicy
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -607,12 +609,17 @@ private fun TextInputRow(
         }
 
         fun commandContext() = ChatCompletionContext(state.textContent.text.toString(), state.textContent.selection)
-        val commandMatches = if (isFocused && !state.isEditing() && commands.isNotEmpty()) {
-            commands.suggestCommands(commandContext())
-        } else emptyList()
-        if (commandMatches.isNotEmpty()) {
+        val commandItems by remember(state, commands) {
+            derivedStateOf(structuralEqualityPolicy()) {
+                if (state.isEditing() || commands.isEmpty()) emptyList()
+                else commands.suggestCommands(commandContext()).map {
+                    ChatCompletionItem("/${it.name}", it.name, detail = it.label)
+                }
+            }
+        }
+        if (isFocused && commandItems.isNotEmpty()) {
             CompletionPopup(
-                items = commandMatches.map { ChatCompletionItem("/${it.name}", it.name, detail = it.label) },
+                items = commandItems,
                 onItemClick = { item ->
                     // Validate against the live text before replacing what may now be a different draft.
                     if (!state.isEditing()) {

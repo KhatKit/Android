@@ -124,7 +124,6 @@ import heizige.kk.khatkit.app.RouteActivity
 
 
 
-private const val TAG = "ChatList"
 private const val LoadingIndicatorKey = "LoadingIndicator"
 private const val ScrollBottomKey = "ScrollBottomKey"
 
@@ -815,7 +814,8 @@ private fun ChatListPreview(
         ) {
             itemsIndexed(
                 items = filteredMessages,
-                key = { index, item -> item.second.id },
+                key = { _, item -> item.second.id },
+                contentType = { _, item -> item.second.currentMessage.role },
             ) { _, (originalIndex, node) ->
                 val message = node.currentMessage
                 val isUser = message.role == heizige.kk.khatkit.ai.core.MessageRole.USER

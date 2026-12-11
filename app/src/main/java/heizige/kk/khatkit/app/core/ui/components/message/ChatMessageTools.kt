@@ -146,19 +146,23 @@ fun ChainOfThoughtScope.ChatMessageToolStep(
     }
 
     val renderer = remember(tool.toolName) { ToolUIRegistry.resolve(tool.toolName) }
+    val arguments = remember(tool.input) { tool.inputAsJson() }
+    val content = remember(tool.output) {
+        if (tool.isExecuted) {
+            runCatching {
+                JsonInstant.parseToJsonElement(
+                    tool.output.filterIsInstance<UIMessagePart.Text>().joinToString("\n") { it.text }
+                )
+            }.getOrElse { JsonObject(emptyMap()) }
+        } else {
+            null
+        }
+    }
     val context = remember(tool, loading) {
         ToolUIContext(
             tool = tool,
-            arguments = tool.inputAsJson(),
-            content = if (tool.isExecuted) {
-                runCatching {
-                    JsonInstant.parseToJsonElement(
-                        tool.output.filterIsInstance<UIMessagePart.Text>().joinToString("\n") { it.text }
-                    )
-                }.getOrElse { JsonObject(emptyMap()) }
-            } else {
-                null
-            },
+            arguments = arguments,
+            content = content,
             loading = loading,
         )
     }
@@ -168,7 +172,7 @@ fun ChainOfThoughtScope.ChatMessageToolStep(
     var expanded by remember { mutableStateOf(true) }
     val isPending = tool.isPending
     val isDenied = tool.approvalState is ToolApprovalState.Denied
-    val images = tool.output.filterIsInstance<UIMessagePart.Image>()
+    val images = remember(tool.output) { tool.output.filterIsInstance<UIMessagePart.Image>() }
 
     // 摘要由注册的渲染器决定; 图片输出与拒绝原因为所有工具通用
     val awaitingResult = loading && !isPending && !isDenied && context.content == null
@@ -317,13 +321,11 @@ private fun ChainOfThoughtScope.AskUserToolStep(
     onToolAnswer: ((toolCallId: String, answer: String) -> Unit)?,
 ) {
     val isPending = tool.isPending
-    val isAnswered = tool.approvalState is ToolApprovalState.Answered
-    val arguments = tool.inputAsJson()
 
     // Parse questions from arguments
-    val questions = remember(arguments) {
+    val questions = remember(tool.input) {
         runCatching {
-            arguments.jsonObject["questions"]?.jsonArray?.map { q ->
+            tool.inputAsJson().jsonObject["questions"]?.jsonArray?.map { q ->
                 val obj = q.jsonObject
                 AskUserQuestion(
                     id = obj["id"]?.jsonPrimitive?.contentOrNull ?: "",
@@ -333,6 +335,10 @@ private fun ChainOfThoughtScope.AskUserToolStep(
                 )
             } ?: emptyList()
         }.getOrElse { emptyList() }
+    }
+    val answeredState = tool.approvalState as? ToolApprovalState.Answered
+    val answerJson = remember(answeredState?.answer) {
+        answeredState?.let { runCatching { JsonInstant.parseToJsonElement(it.answer) }.getOrNull() }
     }
 
     // Track answers for text/single questions
@@ -460,12 +466,8 @@ private fun ChainOfThoughtScope.AskUserToolStep(
                                 maxLines = 3,
                                 clearButton = false,
                             )
-                        } else if (isAnswered) {
+                        } else if (answeredState != null) {
                             // 已答：按 Mochi 的「值」处理，次要色、和问题同一基线组
-                            val answeredState = tool.approvalState as ToolApprovalState.Answered
-                            val answerJson = runCatching {
-                                JsonInstant.parseToJsonElement(answeredState.answer)
-                            }.getOrNull()
                             val answerText = answerJson?.jsonObject?.get("answers")
                                 ?.jsonObject?.get(q.id)?.jsonPrimitive?.contentOrNull
                                 ?: answeredState.answer

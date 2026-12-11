@@ -495,7 +495,11 @@ private fun DrawerMessageSearchList(
                                     )
                                 }
                             }
-                            items(hits, key = { "hit-${it.conversationId}-${it.nodeId}-${it.messageId}" }) { hit ->
+                            items(
+                                hits,
+                                key = { "hit-${it.conversationId}-${it.nodeId}-${it.messageId}" },
+                                contentType = { "message-hit" },
+                            ) { hit ->
                                 DrawerSearchHitRow(
                                     hit = hit,
                                     showTitle = false,
@@ -508,6 +512,7 @@ private fun DrawerMessageSearchList(
                         items(
                             state.hits,
                             key = { "hit-${it.conversationId}-${it.nodeId}-${it.messageId}" },
+                            contentType = { "message-hit" },
                         ) { hit ->
                             DrawerSearchHitRow(
                                 hit = hit,
@@ -531,7 +536,11 @@ private fun DrawerMessageSearchList(
                             modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 4.dp),
                         )
                     }
-                    items(state.titleFallback, key = { "title-${it.id}" }) { conversation ->
+                    items(
+                        state.titleFallback,
+                        key = { "title-${it.id}" },
+                        contentType = { "title-fallback" },
+                    ) { conversation ->
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
