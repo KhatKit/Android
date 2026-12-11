@@ -2,6 +2,7 @@ package heizige.kk.khatkit.app.core.ui.components.message
 
 import heizige.kk.khatkit.ai.ui.ServerToolStatus
 import heizige.kk.khatkit.ai.ui.UIMessagePart
+import heizige.kk.khatkit.app.feature.genui.data.GENERATIVE_UI_TOOL_NAME
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -56,6 +57,19 @@ class MessageMediaGroupingTest {
 
         assertTrue(blocks[1] is MessagePartBlock.ChartBlock)
         assertEquals(original, blocks.flatMap { it.originalParts() })
+    }
+
+    @Test
+    fun `executed generative UI stays inline including errors while pending calls stay in thinking`() {
+        val pending = UIMessagePart.Tool("pending", GENERATIVE_UI_TOOL_NAME, "{}")
+        val complete = pending.copy(toolCallId = "complete", output = listOf(UIMessagePart.Text("""{"success":true}""")))
+        val failed = pending.copy(toolCallId = "error", output = listOf(UIMessagePart.Text("""{"success":false}""")))
+        val parts = listOf(pending, complete, failed, UIMessagePart.Text("After UI"))
+        val blocks = parts.groupMessageParts()
+
+        assertTrue(blocks[0] is MessagePartBlock.ThinkingBlock)
+        assertEquals(listOf(complete, failed), blocks.drop(1).take(2).map { (it as MessagePartBlock.ContentBlock).part })
+        assertEquals(parts, blocks.flatMap { it.originalParts() })
     }
 
     @Test

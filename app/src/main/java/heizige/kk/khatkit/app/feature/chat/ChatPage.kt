@@ -69,6 +69,7 @@ import androidx.compose.material3.adaptive.currentWindowDpSize
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import heizige.kk.khatkit.app.feature.genui.LocalGenerativeUiAction
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
@@ -606,7 +607,11 @@ internal fun ChatScaffold(
                 // 角色由本函数 :315 解析好的 `assistant`（= getAssistantById(会话角色) ?: 当前角色）
                 // 传入，与顶栏、ChatInput 全部同源。背景图/流光不再自己解析全局 currentAssistant。
                 AssistantBackground(assistant = assistant, modifier = Modifier)
-                ChatList(
+                CompositionLocalProvider(
+                    LocalGenerativeUiAction provides
+                        if (archived || previewMode || loadingJob != null) null else vm::handleGenerativeUiAction,
+                ) {
+                    ChatList(
                 // U3b：列表底部补输入栏高度，滚到底时最后一条完整可见。
                 // U3b2：底部留白**恰好等于悬浮输入栏实测高度**（onSizeChanged 量出来的值），
                 // 不再叠加 scaffold 的 innerPadding.bottom，否则会多出一份空隙；
@@ -681,6 +686,7 @@ internal fun ChatScaffold(
                     vm.handleToolAnswer(toolCallId, answer)
                 },
                 )
+                }
 
                 // 空会话欢迎层：发出第一条消息（messageNodes 变非空）就整层淡出。
                 // 盖在 ChatList 之上，而不是塞进它的 LazyColumn 当一个 item ——

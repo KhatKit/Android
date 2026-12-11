@@ -2,6 +2,7 @@ import com.android.build.api.dsl.Packaging
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 import org.jetbrains.kotlin.gradle.tasks.KotlinCompile
 import java.io.FileInputStream
+import java.io.File
 import java.util.Properties
 import java.util.zip.ZipFile
 
@@ -223,6 +224,19 @@ configurations.matching { it.name.endsWith("UnitTestRuntimeClasspath") }.configu
         substitute(module("io.github.dokar3:quickjs-kt-android"))
             .using(module("io.github.dokar3:quickjs-kt-jvm:${libs.versions.quickjs.get()}"))
     }
+}
+
+// 与 :khatkit 一样，显式指定桌面 JNI 路径，才能用既有引擎验证内置 MoonBit 产物。
+tasks.withType<org.gradle.api.tasks.testing.Test>().configureEach {
+    System.getenv("KHATKIT_NATIVE_LIB")?.let { nativePath ->
+        val nativeFile = file(nativePath).absoluteFile
+        systemProperty("java.library.path",
+            nativeFile.parent + File.pathSeparator + System.getProperty("java.library.path", ""))
+        inputs.file(nativeFile).withPropertyName("generativeUiNativeLibrary")
+    }
+    inputs.dir(layout.projectDirectory.dir("src/main/assets/genui"))
+        .withPropertyName("generativeUiAssets")
+        .withPathSensitivity(PathSensitivity.RELATIVE)
 }
 
 // 统一 exifinterface / guava 的版本，保证 --offline 构建能取到 artifact。
