@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -21,6 +22,7 @@ import heizige.kk.khatkit.app.core.ui.context.NoHeroTransition
 import heizige.kk.khatkit.app.core.ui.hooks.SearchBackInterceptor
 import ui.feice.mochi.basic.MochiSearchOverlay
 import ui.feice.mochi.effect.glass.mochiBackdropSource
+import ui.feice.mochi.effect.glass.LocalMochiBackdrop
 import ui.feice.mochi.effect.glass.rememberMochiBackdrop
 import ui.feice.mochi.theme.MochiTheme
 
@@ -56,20 +58,23 @@ fun KkSearchHost(
             content({ expanded = true }, expanded)
         }
         SearchBackInterceptor(enabled = expanded, onDismiss = dismissSearch)
-        MochiSearchOverlay(
-            expanded = expanded,
-            enabled = expanded,
-            onExpandedChange = { if (!it) dismissSearch() },
-            query = query,
-            onQueryChange = onQueryChange,
-            placeholder = placeholder,
-            onSearch = onSearch,
-            backdrop = backdrop,
-        ) {
-            val overlayScope = this
-            NoHeroTransition {
-                Box(Modifier.fillMaxSize().navigationBarsPadding().imePadding()) {
-                    with(overlayScope) { searchResults() }
+        // 浮层在页面录制之后绘制；只给浮层这份来源，避免正文搜索框取样到自己。
+        CompositionLocalProvider(LocalMochiBackdrop provides backdrop) {
+            MochiSearchOverlay(
+                expanded = expanded,
+                enabled = expanded,
+                onExpandedChange = { if (!it) dismissSearch() },
+                query = query,
+                onQueryChange = onQueryChange,
+                placeholder = placeholder,
+                onSearch = onSearch,
+                backdrop = backdrop,
+            ) {
+                val overlayScope = this
+                NoHeroTransition {
+                    Box(Modifier.fillMaxSize().navigationBarsPadding().imePadding()) {
+                        with(overlayScope) { searchResults() }
+                    }
                 }
             }
         }

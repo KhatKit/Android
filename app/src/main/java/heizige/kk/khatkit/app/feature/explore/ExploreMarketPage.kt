@@ -115,6 +115,9 @@ import heizige.kk.khatkit.hub.HubCardMarketInfo
 import heizige.kk.khatkit.hub.HubResourceEntry
 import kotlinx.coroutines.launch
 import heizige.kk.khatkit.app.core.ui.shell.LocalKkBarBackdrop
+import ui.feice.mochi.effect.glass.LocalMochiBackdrop
+import ui.feice.mochi.effect.glass.LocalMochiGlassShadow
+import ui.feice.mochi.navigation.mochiNavOccluder
 import heizige.kk.khatkit.app.core.ui.shell.MochiPageScaffold
 import heizige.kk.khatkit.uikit.mochi.KkBarIconScope
 import heizige.kk.khatkit.uikit.mochi.kkBarButtonColors
@@ -261,14 +264,6 @@ internal fun TagChip(
     }
 }
 
-/**
- * 探索市场两页共用的搜索顶栏（一级探索页 / 二级卡片市场）。
- *
- * 形态照 ChatPage：折叠态是一行大标题（+ 可选副标题），右上角一枚 search↔close 图标； 点开后**标题槽位** morph 成输入框，字号字色与标题逐项相等 —— 输入框是**替换**标题， 两者不同字阶时展开会看到「标题跳了一下」。展开进度由
- * [rememberSearchExpandState] 提供 （含预测性返回跟手收起）。
- *
- * 抽成一份的原因：两页的手感必须逐帧同形。此前二级页用的是常驻搜索药丸（Md3SearchBar）， 一级页是顶栏 morph，同一个市场两种搜索形态。
- */
 /**
  * 页面顶栏：Mochi 的紧凑标题栏。
  *
@@ -459,8 +454,8 @@ fun ExploreMarketPage() {
     //
     // 本机内容（本机卡片 / 本地工具 / 已装技能与 MCP）不再平铺在这一页：这一页只负责
     // **发现与下载**，本机有什么去「本地」二级页看。
-    val marketList: @Composable (Modifier, PaddingValues, MochiOverscrollEffect, LazyListState, Boolean, () -> Unit, Boolean) -> Unit =
-        { listModifier, listPadding, overscroll, currentListState, showSearchBar, openSearch, searchEnabled ->
+    val marketList: @Composable (Modifier, PaddingValues, MochiOverscrollEffect, LazyListState) -> Unit =
+        { listModifier, listPadding, overscroll, currentListState ->
         // 左右内边距**统一由列表的 contentPadding 给**（和工具台的列表同一个做法）：
         // 懒加载分组（mochiListSection）的行是 LazyColumn 的直接子项，拿不到逐项 Modifier，
         // 若还像以前那样逐项塞 sectionPad，分组卡片会从屏幕左边缘铺到右边缘、和其它分区不对齐。
@@ -504,24 +499,6 @@ fun ExploreMarketPage() {
             contentPadding = listPadding + PaddingValues(horizontal = 16.dp),
             verticalArrangement = Arrangement.spacedBy(MochiListDefaults.SectionSpacing),
         ) {
-            if (showSearchBar) item(key = "page_search") {
-                Column(
-                    modifier = sectionPad,
-                ) {
-                    KkSearchBar(
-                        query = query,
-                        onQueryChange = { new ->
-                            if (query.isNotBlank() && new.isEmpty()) vm.refresh("")
-                            query = new
-                        },
-                        onSearch = { vm.refresh(it) },
-                        enabled = searchEnabled,
-                        onFocusChange = { if (it.isFocused) openSearch() },
-                        placeholder = stringResource(R.string.explore_market_search),
-                    )
-                }
-            }
-
             val skillsVisible = selectedFilter == ExploreFilter.ALL || selectedFilter == ExploreFilter.SKILLS
             val mcpVisible = selectedFilter == ExploreFilter.ALL || selectedFilter == ExploreFilter.MCP
             val bundlesVisible = selectedFilter == ExploreFilter.ALL || selectedFilter == ExploreFilter.BUNDLES
@@ -1004,12 +981,13 @@ fun ExploreMarketPage() {
             searchResults = {
                 marketList(
                     Modifier.weight(1f), PaddingValues(bottom = 16.dp),
-                    searchOverscroll, searchListState, false, {}, true,
+                    searchOverscroll, searchListState,
                 )
             },
         ) { openSearch, searching ->
         MochiPageScaffold(
             topBar = {
+                Column {
                 // 「本地」入口：一级页唯一一条本机内容入口（图标按钮 + 本机卡片数角标）。
                 MarketTopBar(
                     title = stringResource(R.string.explore_market_title),
@@ -1036,6 +1014,26 @@ fun ExploreMarketPage() {
                         }
                     },
                 )
+                CompositionLocalProvider(
+                    LocalMochiBackdrop provides LocalKkBarBackdrop.current,
+                    LocalMochiGlassShadow provides MochiScrollEdgeDefaults.progress(marketListState),
+                ) {
+                    KkSearchBar(
+                        query = query,
+                        onQueryChange = { new ->
+                            if (query.isNotBlank() && new.isEmpty()) vm.refresh("")
+                            query = new
+                        },
+                        onSearch = { vm.refresh(it) },
+                        enabled = !searching,
+                        onFocusChange = { if (it.isFocused) openSearch() },
+                        placeholder = stringResource(R.string.explore_market_search),
+                        modifier = Modifier.fillMaxWidth()
+                            .mochiNavOccluder()
+                            .padding(horizontal = 16.dp, vertical = 8.dp),
+                    )
+                }
+                }
             },
             containerColor = MochiDefaults.groupedBackground(),
             // 内容压在顶栏下面滚：栏按滚动进度出底色 + Mochi 的 scroll edge 渐进模糊，
@@ -1050,9 +1048,6 @@ fun ExploreMarketPage() {
                     innerPadding + PaddingValues(top = 8.dp, bottom = 32.dp),
                     marketOverscroll,
                     marketListState,
-                    true,
-                    openSearch,
-                    !searching,
                 )
                 // 列表用 contentPadding 让内容压在顶栏下面，转圈按顶栏高度下移，
                 // 才正好停在被拉下来的内容和栏底之间。

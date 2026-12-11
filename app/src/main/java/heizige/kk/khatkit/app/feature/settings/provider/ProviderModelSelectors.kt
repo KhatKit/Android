@@ -2,6 +2,7 @@ package heizige.kk.khatkit.app.feature.settings.provider
 
 import androidx.compose.material3.MaterialTheme
 import heizige.kk.khatkit.app.core.ui.components.ui.KkSearchBar
+import heizige.kk.khatkit.app.core.ui.components.ui.KkSearchBarLayout
 import heizige.kk.khatkit.uikit.mochi.MochiTextButton
 import heizige.kk.khatkit.uikit.mochi.MochiIconButton
 import heizige.kk.khatkit.uikit.mochi.KkCard
@@ -144,11 +145,30 @@ internal fun ModelPicker(
                     }
                 }
 
+                KkSearchBarLayout(
+                    modifier = Modifier.fillMaxWidth().weight(1f),
+                    searchBar = {
+                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text(
+                                text = stringResource(R.string.setting_provider_page_filter_placeholder),
+                                style = MochiTheme.textStyles.footnote,
+                                color = MochiTheme.colorScheme.onSurfaceVariant,
+                            )
+                            KkSearchBar(
+                                query = filterText,
+                                onQueryChange = { filterText = it },
+                                modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
+                                placeholder = stringResource(R.string.setting_provider_page_filter_example),
+                            )
+                        }
+                    },
+                ) { padding ->
                 LazyColumn(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .weight(1f),
-                    contentPadding = PaddingValues(vertical = 8.dp),
+                    modifier = Modifier.fillMaxWidth().fillMaxHeight(),
+                    contentPadding = PaddingValues(
+                        top = padding.calculateTopPadding() + 8.dp,
+                        bottom = 8.dp,
+                    ),
                     flingBehavior = MochiScrollDefaults.flingBehavior(),
                 ) {
                     if (loading && models.isNotEmpty()) {
@@ -180,6 +200,7 @@ internal fun ModelPicker(
                         }
                     }
                 }
+                }
                 if (loadFailed) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -196,19 +217,6 @@ internal fun ModelPicker(
                         }
                     }
                 }
-                Text(
-                    text = stringResource(R.string.setting_provider_page_filter_placeholder),
-                    style = MochiTheme.textStyles.footnote,
-                    color = MochiTheme.colorScheme.onSurfaceVariant,
-                )
-                KkSearchBar(
-                    query = filterText,
-                    onQueryChange = {
-                        filterText = it
-                    },
-                    modifier = Modifier.fillMaxWidth(),
-                    placeholder = stringResource(R.string.setting_provider_page_filter_example),
-                )
             }
         }
     trigger { showModal = true }

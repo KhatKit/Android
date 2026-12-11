@@ -95,8 +95,8 @@ fun SettingProviderPage(vm: SettingViewModel = hiltViewModel()) {
     val reorderDescription = stringResource(R.string.setting_provider_page_reorder)
     val reorderHint = stringResource(R.string.setting_provider_page_reorder_hint)
 
-    val providerList: @Composable (Modifier, PaddingValues, Boolean, () -> Unit, Boolean) -> Unit =
-        { modifier, innerPadding, searching, openSearch, searchEnabled ->
+    val providerList: @Composable (Modifier, PaddingValues, Boolean) -> Unit =
+        { modifier, innerPadding, searching ->
         LazyColumn(
             modifier = modifier.fillMaxSize().imePadding(),
             state = if (searching) searchListState else listState,
@@ -108,17 +108,6 @@ fun SettingProviderPage(vm: SettingViewModel = hiltViewModel()) {
                 bottom = innerPadding.calculateBottomPadding() + PageMetrics.BottomContentPadding,
             ),
         ) {
-            if (!searching) item(key = "provider-search") {
-                KkSearchBar(
-                    query = searchQuery,
-                    onQueryChange = { searchQuery = it },
-                    state = searchBarState,
-                    enabled = searchEnabled,
-                    onFocusChange = { if (it.isFocused) openSearch() },
-                    placeholder = stringResource(R.string.setting_provider_page_search_providers),
-                    modifier = Modifier.fillMaxWidth().padding(bottom = MochiListDefaults.SectionSpacing),
-                )
-            }
             if (settings.init) {
                 item(key = "providers-loading") {
                     KkLoadingSkeleton(Modifier.fillMaxWidth(), rows = 5)
@@ -206,18 +195,29 @@ fun SettingProviderPage(vm: SettingViewModel = hiltViewModel()) {
         query = searchQuery,
         onQueryChange = { searchQuery = it },
         placeholder = stringResource(R.string.setting_provider_page_search_providers),
-        searchResults = { providerList(Modifier.weight(1f), PaddingValues.Zero, true, {}, false) },
+        searchResults = { providerList(Modifier.weight(1f), PaddingValues.Zero, true) },
     ) { openSearch, searching ->
         MochiSettingsPageScaffold(
             title = stringResource(R.string.setting_provider_page_title),
             scrollEdgeProgress = MochiScrollEdgeDefaults.progress(listState),
+            searchBar = {
+                KkSearchBar(
+                    query = searchQuery,
+                    onQueryChange = { searchQuery = it },
+                    state = searchBarState,
+                    enabled = !searching,
+                    onFocusChange = { if (it.isFocused) openSearch() },
+                    placeholder = stringResource(R.string.setting_provider_page_search_providers),
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+                )
+            },
             actions = {
                 AddButton(enabled = !settings.init) { added ->
                     vm.updateSettings { current -> current.copy(providers = listOf(added) + current.providers) }
                 }
             },
         ) { innerPadding ->
-            providerList(Modifier, innerPadding, false, openSearch, !searching)
+            providerList(Modifier, innerPadding, false)
         }
     }
 }

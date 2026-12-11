@@ -61,6 +61,7 @@ import heizige.kk.khatkit.app.core.data.datastore.findProvider
 import heizige.kk.khatkit.app.core.di.rememberAppEntryPoint
 import heizige.kk.khatkit.app.core.ui.components.ui.AutoAIIcon
 import heizige.kk.khatkit.app.core.ui.components.ui.KkSearchBar
+import heizige.kk.khatkit.app.core.ui.components.ui.KkSearchBarLayout
 import heizige.kk.khatkit.app.core.ui.components.ui.PrimaryBottomSheet
 import heizige.kk.khatkit.app.core.ui.components.ui.Tag
 import heizige.kk.khatkit.app.core.ui.components.ui.TagType
@@ -448,12 +449,15 @@ private fun ColumnScope.ModelList(
         }
 
     // 列表独立占用搜索框和供应商筛选条之间的剩余高度。
-    val modelList: @Composable (Modifier) -> Unit = { listModifier ->
+    val modelList: @Composable (Modifier, PaddingValues) -> Unit = { listModifier, padding ->
         // 每组逐行懒加载；收藏排序需要 LazyItemScope，保留既有分段壳，行内容统一使用 Mochi。
         val cards = listCardStyle()
         LazyColumn(
             state = lazyListState,
-            contentPadding = PaddingValues(vertical = 8.dp),
+            contentPadding = PaddingValues(
+                top = padding.calculateTopPadding() + 8.dp,
+                bottom = padding.calculateBottomPadding() + 8.dp,
+            ),
             flingBehavior = MochiScrollDefaults.flingBehavior(),
             // U8：长列表底部淡出，和 Mochi 的滚动边缘观感一致（顶部有 sticky 分组标题，不加顶边淡出）。
             modifier = listModifier.fadingEdge(bottom = 8.dp),
@@ -618,14 +622,20 @@ private fun ColumnScope.ModelList(
     }
 
     val focusManager = LocalFocusManager.current
-    KkSearchBar(
-        query = searchKeywords,
-        onQueryChange = { searchKeywords = it },
-        placeholder = stringResource(R.string.model_list_search_placeholder),
-        modifier = Modifier.fillMaxWidth(),
-        onSearch = { focusManager.clearFocus() },
-    )
-    modelList(Modifier.weight(1f).fillMaxWidth())
+    KkSearchBarLayout(
+        modifier = Modifier.weight(1f).fillMaxWidth(),
+        searchBar = {
+            KkSearchBar(
+                query = searchKeywords,
+                onQueryChange = { searchKeywords = it },
+                placeholder = stringResource(R.string.model_list_search_placeholder),
+                modifier = Modifier.fillMaxWidth(),
+                onSearch = { focusManager.clearFocus() },
+            )
+        },
+    ) { padding ->
+        modelList(Modifier.fillMaxSize(), padding)
+    }
     if (providers.isNotEmpty()) {
         LazyRow(
             horizontalArrangement = Arrangement.spacedBy(8.dp),

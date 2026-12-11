@@ -48,6 +48,7 @@ import ui.feice.mochi.basic.MochiDropdownDefaults
 import ui.feice.mochi.basic.MochiEmptyState
 import ui.feice.mochi.basic.MochiItem
 import heizige.kk.khatkit.app.core.ui.components.ui.KkSearchBar
+import heizige.kk.khatkit.app.core.ui.components.ui.KkSearchBarLayout
 import heizige.kk.khatkit.app.core.ui.components.ui.KkSearchHost
 import ui.feice.mochi.basic.MochiSegmentedControl
 import ui.feice.mochi.icons.MochiIonicon
@@ -137,7 +138,10 @@ fun SearchPage(vm: SearchViewModel = hiltViewModel()) {
                 .fillMaxSize()
                 .padding(contentPadding),
         ) {
-            KkSearchBar(
+            MessageSearchContent(
+                vm, onOpenResult, Modifier.weight(1f),
+                searchBar = {
+                KkSearchBar(
                 query = vm.searchQuery,
                 onQueryChange = { vm.onQueryChange(it) },
                 placeholder = placeholder,
@@ -148,7 +152,8 @@ fun SearchPage(vm: SearchViewModel = hiltViewModel()) {
                     .padding(horizontal = 16.dp),
                 onSearch = { vm.search() },
             )
-            MessageSearchContent(vm, onOpenResult, Modifier.weight(1f))
+                },
+            )
         }
     }
     }
@@ -159,8 +164,12 @@ private fun MessageSearchContent(
     vm: SearchViewModel,
     onOpen: (MessageSearchResult) -> Unit,
     modifier: Modifier = Modifier.fillMaxSize(),
+    searchBar: (@Composable () -> Unit)? = null,
 ) {
-    Column(modifier.fillMaxSize()) {
+    KkSearchBarLayout(
+        modifier = modifier.fillMaxSize(),
+        searchBar = {
+        searchBar?.invoke()
         MochiSegmentedControl(
             selectedIndex = vm.mode.ordinal,
             onSelect = { MessageSearchMode.entries.getOrNull(it)?.let(vm::onModeChange) },
@@ -171,7 +180,10 @@ private fun MessageSearchContent(
             ),
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
         )
-        SearchResultSection(vm = vm, onOpen = onOpen, modifier = Modifier.weight(1f))
+        SearchScopeSelector(vm)
+        },
+    ) { padding ->
+        SearchResultSection(vm = vm, onOpen = onOpen, contentPadding = padding)
     }
 }
 
@@ -219,14 +231,9 @@ private fun SortMenuButton(
     )
 }
 
-/** 范围切换 + 结果列表。 */
+/** 固定筛选栏；与搜索框共用背景来源，结果可以滚过它们背后。 */
 @Composable
-private fun SearchResultSection(
-    vm: SearchViewModel,
-    onOpen: (MessageSearchResult) -> Unit,
-    modifier: Modifier = Modifier.fillMaxSize(),
-) {
-    Column(modifier = modifier.fillMaxSize()) {
+private fun SearchScopeSelector(vm: SearchViewModel) {
         // 范围切换用 Mochi 分段控件，跟设置页的其它分段选择一致。
         MochiSegmentedControl(
             selectedIndex = MessageSearchScope.entries.indexOf(vm.searchScope),
@@ -248,8 +255,19 @@ private fun SearchResultSection(
                 .padding(horizontal = 16.dp)
                 .padding(top = 8.dp, bottom = 8.dp),
         )
+}
 
-        Column(modifier = Modifier.weight(1f)) {
+@Composable
+private fun SearchResultSection(
+    vm: SearchViewModel,
+    onOpen: (MessageSearchResult) -> Unit,
+    contentPadding: PaddingValues,
+) {
+        Column(modifier = Modifier.fillMaxSize().then(
+            if (vm.results.isEmpty() || vm.isRebuilding || vm.searchQuery.isBlank() || vm.searchError != null) {
+                Modifier.padding(contentPadding)
+            } else Modifier,
+        )) {
             when {
                 vm.isRebuilding -> {
                     MochiEmptyState(
@@ -301,7 +319,8 @@ private fun SearchResultSection(
                                 contentPadding = PaddingValues(
                                     start = 16.dp,
                                     end = 16.dp,
-                                    bottom = 16.dp,
+                                    top = contentPadding.calculateTopPadding(),
+                                    bottom = contentPadding.calculateBottomPadding() + 16.dp,
                                 ),
                                 verticalArrangement = Arrangement.spacedBy(MochiListDefaults.SectionSpacing),
                                 flingBehavior = MochiScrollDefaults.flingBehavior(),
@@ -320,7 +339,6 @@ private fun SearchResultSection(
                 }
             }
         }
-    }
 }
 
 /** 一条搜索结果：标题 + 命中片段 + 时间，跟历史记录同一套 MochiListRow。 */

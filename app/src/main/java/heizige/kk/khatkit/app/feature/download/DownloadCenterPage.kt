@@ -11,7 +11,6 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -38,9 +37,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -65,16 +61,14 @@ import kotlinx.collections.immutable.persistentListOf
 import ui.feice.mochi.basic.MochiDialog
 import ui.feice.mochi.basic.MochiDialogAction
 import ui.feice.mochi.basic.MochiDialogActionRole
-import ui.feice.mochi.basic.MochiButtonDefaults
 import ui.feice.mochi.basic.MochiEmptyState
 import ui.feice.mochi.basic.MochiProgressRing
-import ui.feice.mochi.navigation.MochiTitleBarDefaults
+import ui.feice.mochi.basic.MochiSearchBar
 import ui.feice.mochi.navigation.MochiScrollEdgeDefaults
 import ui.feice.mochi.effect.content.MochiMorphIcon
 import ui.feice.mochi.effect.content.mochiBlurReveal
 import ui.feice.mochi.icons.MochiIonicon
 import ui.feice.mochi.list.MochiListDefaults
-import androidx.compose.foundation.layout.statusBarsPadding
 import ui.feice.mochi.list.MochiListLeadingStyle
 import ui.feice.mochi.list.MochiListRow
 import ui.feice.mochi.list.MochiListSection
@@ -92,8 +86,7 @@ fun DownloadCenterPage(vm: DownloadCenterViewModel = hiltViewModel()) {
     var query by remember { mutableStateOf("") }
     var searchActive by remember { mutableStateOf(false) }
     var showClearDialog by remember { mutableStateOf(false) }
-    // 搜索动效照 ChatPage：rememberSearchExpandState 驱动进度，mochiBlurReveal 淡入上移，
-    // 文字用 navTitle 字阶（不是药丸输入框），返回键收起。
+    // 保留搜索开关和返回收起进度；输入框的焦点与玻璃外观交给 Mochi。
     val searchExpand = rememberSearchExpandState(
         expanded = searchActive,
         onCollapse = {
@@ -104,8 +97,8 @@ fun DownloadCenterPage(vm: DownloadCenterViewModel = hiltViewModel()) {
     val searchProgress = searchExpand.progress
     val searchVisible by remember { derivedStateOf { searchProgress.value > 0.001f } }
     val searchFocus = remember { FocusRequester() }
-    LaunchedEffect(searchActive) {
-        if (searchActive) {
+    LaunchedEffect(searchActive, searchVisible) {
+        if (searchActive && searchVisible) {
             kotlinx.coroutines.delay(100)
             searchFocus.requestFocus()
         }
@@ -136,8 +129,6 @@ fun DownloadCenterPage(vm: DownloadCenterViewModel = hiltViewModel()) {
     MochiSettingsPageScaffold(
         title = stringResource(R.string.download_center_title),
         scrollEdgeProgress = MochiScrollEdgeDefaults.progress(listState),
-        // 搜索时标题让位给输入框；平时标题常显、底色跟滚动淡入。
-        titleProgress = { 1f - searchProgress.value },
         actions = {
             // 图标变化走 Mochi 的内容变换（MochiMorphIcon 原位变形），不是直接换一张图。
             MochiBarIconButton(
@@ -172,42 +163,21 @@ fun DownloadCenterPage(vm: DownloadCenterViewModel = hiltViewModel()) {
                 }
             }
         },
-        // 搜索框直接盖在栏标题的位置（ChatPage 同款：navTitle 字阶 + mochiBlurReveal 淡入上移）。
-        overlayTitle = {
+        searchBar = {
             if (searchVisible) {
-                val navTitle = MochiTheme.textStyles.navTitle
-                Box(
+                MochiSearchBar(
+                    query = query,
+                    onQueryChange = { query = it },
+                    placeholder = stringResource(R.string.download_search_placeholder),
+                    focusRequester = searchFocus,
+                    onCancel = { searchActive = false },
+                    enabled = searchActive,
+                    height = 44.dp,
                     modifier = Modifier
-                        .align(Alignment.TopCenter)
-                        .statusBarsPadding()
                         .fillMaxWidth()
-                        .height(MochiTitleBarDefaults.Height)
-                        .padding(horizontal = MochiButtonDefaults.BarHorizontalPadding + 64.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .mochiBlurReveal({ searchProgress.value }, rise = 6.dp),
-                        contentAlignment = Alignment.CenterStart,
-                    ) {
-                        if (query.isBlank()) {
-                            Text(
-                                text = stringResource(R.string.download_search_placeholder),
-                                style = navTitle,
-                                color = MochiTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
-                            )
-                        }
-                        BasicTextField(
-                            value = query,
-                            onValueChange = { query = it },
-                            singleLine = true,
-                            textStyle = navTitle.copy(color = MochiTheme.colorScheme.onSurface),
-                            cursorBrush = SolidColor(MochiTheme.colorScheme.primary),
-                            modifier = Modifier.fillMaxWidth().focusRequester(searchFocus),
-                        )
-                    }
-                }
+                        .padding(horizontal = 16.dp, vertical = 8.dp)
+                        .mochiBlurReveal({ searchProgress.value }, rise = 6.dp),
+                )
             }
         },
     ) { innerPadding ->

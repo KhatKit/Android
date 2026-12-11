@@ -78,9 +78,7 @@ fun SettingPage(vm: SettingViewModel = hiltViewModel()) {
         titleProgress = { 1f },
         scrollUnderTopBar = true,
         scrollEdgeProgress = MochiScrollEdgeDefaults.progress(gridState),
-    ) { padding ->
-        SettingsGroupGrid(padding, gridState) {
-            item("settingsSearch", span = { GridItemSpan(maxLineSpan) }) {
+        searchBar = {
                 KkSearchBar(
                     query = query,
                     onQueryChange = { query = it },
@@ -88,9 +86,11 @@ fun SettingPage(vm: SettingViewModel = hiltViewModel()) {
                     enabled = !searching,
                     onFocusChange = { if (it.isFocused) openSearch() },
                     placeholder = stringResource(R.string.search_picker_title),
-                    modifier = Modifier.padding(horizontal = 8.dp),
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
                 )
-            }
+        },
+    ) { padding ->
+        SettingsGroupGrid(padding, gridState) {
                 if (settings.getCurrentChatModel() == null) {
                     item("connectModel", span = { GridItemSpan(maxLineSpan) }) {
                         MochiListSection(

@@ -243,6 +243,7 @@ fun MochiSettingsPageScaffold(
     edgeFade: Boolean = true,
     scrollUnderTopBar: Boolean = true,
     scrollEdgeProgress: (() -> Float)? = null,
+    searchBar: (@Composable () -> Unit)? = null,
     content: @Composable (PaddingValues) -> Unit,
 ) {
     heizige.kk.khatkit.app.core.ui.components.ui.mochi.MochiSettingsPageScaffold(
@@ -259,6 +260,7 @@ fun MochiSettingsPageScaffold(
         edgeFade = edgeFade,
         scrollUnderTopBar = scrollUnderTopBar,
         scrollEdgeProgress = scrollEdgeProgress,
+        searchBar = searchBar,
         content = content,
     )
 }

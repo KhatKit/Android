@@ -97,9 +97,13 @@ fun EmojiPicker(
                         }
                     }
                 }
-                val emojiGrid: @Composable (Modifier) -> Unit = { gridModifier ->
+                val emojiGrid: @Composable (Modifier, PaddingValues) -> Unit = { gridModifier, padding ->
                     EmojiGrid(
                         modifier = gridModifier,
+                        contentPadding = PaddingValues(
+                            start = 4.dp, end = 4.dp, bottom = 4.dp,
+                            top = padding.calculateTopPadding() + 4.dp,
+                        ),
                         variants = filteredEmojiVariants,
                         gridState = lazyListState,
                         onEmojiSelected = onEmojiSelected,
@@ -119,16 +123,23 @@ fun EmojiPicker(
                     )
                 }
 
-                if (showSearch) {
-                    KkSearchBar(
-                        query = searchQuery,
-                        onQueryChange = { searchQuery = it },
-                        placeholder = stringResource(R.string.emoji_picker_search_placeholder),
-                        modifier = Modifier.fillMaxWidth(),
-                    )
+                KkSearchBarLayout(
+                    modifier = Modifier.weight(1f).fillMaxWidth(),
+                    background = MochiTheme.colorScheme.surface,
+                    searchBar = {
+                        if (showSearch) {
+                            KkSearchBar(
+                                query = searchQuery,
+                                onQueryChange = { searchQuery = it },
+                                placeholder = stringResource(R.string.emoji_picker_search_placeholder),
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                        }
+                        categoryRow()
+                    },
+                ) { padding ->
+                    emojiGrid(Modifier.fillMaxSize(), padding)
                 }
-                categoryRow()
-                emojiGrid(Modifier.weight(1f).fillMaxWidth())
             }
 
             // Modifier picker popup
@@ -228,12 +239,13 @@ private fun EmojiGrid(
     onEmojiSelected: (Emoji) -> Unit,
     onRequestModifierPicker: (Emoji, List<Emoji>) -> Unit,
     modifier: Modifier = Modifier,
+    contentPadding: PaddingValues = PaddingValues(4.dp),
 ) {
     LazyVerticalGrid(
         columns = GridCells.Adaptive(minSize = 40.dp),
         state = gridState,
         modifier = modifier,
-        contentPadding = PaddingValues(4.dp),
+        contentPadding = contentPadding,
         verticalArrangement = Arrangement.spacedBy(4.dp),
         horizontalArrangement = Arrangement.spacedBy(4.dp),
         flingBehavior = MochiScrollDefaults.flingBehavior(),
