@@ -52,6 +52,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.util.lerp
 import heizige.kk.khatkit.app.BuildConfig
 import heizige.kk.khatkit.app.R
+import heizige.kk.khatkit.app.core.ui.components.ui.appendBlob
 import heizige.kk.khatkit.app.feature.splash.theme.GoogleSansFlex
 import heizige.kk.khatkit.app.feature.splash.SplashGlyph.drawSplashGlyph
 import ui.feice.mochi.theme.MochiTheme
@@ -60,7 +61,6 @@ import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.math.PI
-import kotlin.math.cos
 import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.roundToInt
@@ -380,26 +380,3 @@ private fun farthestCorner(center: Offset, size: Size): Float = max(
     max(hypot(center.x, center.y), hypot(size.width - center.x, center.y)),
     max(hypot(center.x, size.height - center.y), hypot(size.width - center.x, size.height - center.y)),
 )
-
-/**
- * 往 [this] 里追加一个闭合的"水波圆"：半径按两组正弦起伏（[amplitude] 为相对半径的幅度），
- * 点之间用二次贝塞尔过中点连接，边缘是光滑的。
- */
-private fun Path.appendBlob(center: Offset, radius: Float, amplitude: Float, phase: Float) {
-    val count = 72
-    val points = Array(count) { i ->
-        val theta = 2f * PI.toFloat() * i / count
-        val wave = 0.6f * sin(3f * theta + phase) + 0.4f * sin(5f * theta - 1.7f * phase)
-        val rr = radius * (1f + amplitude * wave)
-        Offset(center.x + rr * cos(theta), center.y + rr * sin(theta))
-    }
-    fun mid(a: Offset, b: Offset) = Offset((a.x + b.x) / 2f, (a.y + b.y) / 2f)
-    val start = mid(points[count - 1], points[0])
-    moveTo(start.x, start.y)
-    for (i in 0 until count) {
-        val control = points[i]
-        val end = mid(control, points[(i + 1) % count])
-        quadraticTo(control.x, control.y, end.x, end.y)
-    }
-    close()
-}

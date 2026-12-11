@@ -36,12 +36,14 @@ import androidx.compose.material3.Text
 import heizige.kk.khatkit.app.core.ui.components.ui.KkFilterChip
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.movableContentOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -61,6 +63,7 @@ import heizige.kk.khatkit.app.core.ui.components.message.tools.ToolUIRegistry
 import heizige.kk.khatkit.app.core.ui.components.richtext.ZoomableAsyncImage
 import heizige.kk.khatkit.app.core.ui.components.ui.ChainOfThoughtScope
 import heizige.kk.khatkit.app.core.ui.components.ui.DotLoading
+import heizige.kk.khatkit.app.core.ui.components.ui.ToolWaveLoadingIcon
 import heizige.kk.khatkit.uikit.mochi.KkLoadingSkeleton
 import heizige.kk.khatkit.app.core.util.JsonInstant
 import ui.feice.mochi.basic.MochiDialog
@@ -81,19 +84,16 @@ internal const val ASK_USER_TOOL_NAME = "ask_user"
 @Composable
 fun ChainOfThoughtScope.ChatMessageServerToolStep(tool: UIMessagePart.ServerTool) {
     val loading = !tool.isFinished
+    // loading 内容消失时行从可展开切到普通项，移动同一图标实例以保留退场进度。
+    val toolIcon = remember {
+        movableContentOf { running: Boolean, icon: ImageVector ->
+            ToolWaveLoadingIcon(loading = running, icon = icon)
+        }
+    }
     // 选项行（MochiOptionItem）皮：与设置页那种圆角底块一致，见 ChainOfThoughtScope.OptionItemStep
     OptionItemStep(
         icon = {
-            if (loading) {
-                DotLoading(size = 10.dp)
-            } else {
-                Icon(
-                    imageVector = build,
-                    contentDescription = null,
-                    modifier = Modifier.size(20.dp),
-                    tint = LocalContentColor.current.copy(alpha = 0.7f),
-                )
-            }
+            toolIcon(loading, build)
         },
         label = {
             Text(
@@ -173,6 +173,11 @@ fun ChainOfThoughtScope.ChatMessageToolStep(
     // 摘要由注册的渲染器决定; 图片输出与拒绝原因为所有工具通用
     val awaitingResult = loading && !isPending && !isDenied && context.content == null
     val hasExtraContent = renderer.hasSummary(context) || isDenied || images.isNotEmpty() || awaitingResult
+    val toolIcon = remember {
+        movableContentOf { running: Boolean, icon: ImageVector ->
+            ToolWaveLoadingIcon(loading = running, icon = icon)
+        }
+    }
 
     // 「调用工具」这一行用 MochiOptionItem 的皮（圆角底块 + 左图标），
     // 时间线/展开内容/批准按钮全部原样保留。
@@ -180,18 +185,7 @@ fun ChainOfThoughtScope.ChatMessageToolStep(
         expanded = expanded,
         onExpandedChange = { expanded = it },
         icon = {
-            if (loading) {
-                DotLoading(
-                    size = 10.dp
-                )
-            } else {
-                Icon(
-                    imageVector = renderer.icon(context),
-                    contentDescription = null,
-                    modifier = Modifier.size(20.dp),
-                    tint = LocalContentColor.current.copy(alpha = 0.7f)
-                )
-            }
+            toolIcon(loading, renderer.icon(context))
         },
         label = {
             Row(verticalAlignment = Alignment.CenterVertically) {
