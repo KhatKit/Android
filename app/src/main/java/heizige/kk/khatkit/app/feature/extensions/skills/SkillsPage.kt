@@ -1,5 +1,7 @@
 package heizige.kk.khatkit.app.feature.extensions.skills
 
+import androidx.compose.foundation.layout.PaddingValues
+
 import ui.feice.mochi.effect.overscroll.MochiScrollDefaults
 import ui.feice.mochi.basic.MochiDropdown
 import ui.feice.mochi.basic.MochiItem
@@ -116,7 +118,7 @@ fun SkillsPage() {
     val listState = rememberLazyListState()
     val searchListState = rememberLazyListState()
     // 技能列表：折叠态挂在页面里，展开态搬进搜索框的全屏槽，所以抽成 lambda 复用。
-    val skillsList: @Composable (Modifier, LazyListState) -> Unit = { listModifier, state ->
+    val skillsList: @Composable (Modifier, LazyListState, PaddingValues) -> Unit = { listModifier, state, padding ->
         // 与助手/提供商列表同款分组：整列看着是一张卡片，圆角按 index/count 逐项算
         // （首项只圆上边、末项只圆下边、中间项直角），项间距取全局列表卡片样式。
         // 不能换成 CardGroup —— 那会把所有项收进一个 Column，就没了「每项一个 lazy item」
@@ -127,6 +129,7 @@ fun SkillsPage() {
             state = state,
             // 搜索栏 / 筛选条是固定的，交界渐隐加在它下面的列表上（这一页骨架级的关了）
             modifier = listModifier,
+            contentPadding = padding,
             verticalArrangement = Arrangement.spacedBy(cards.gap),
             flingBehavior = MochiScrollDefaults.flingBehavior(),
         ) {
@@ -171,55 +174,37 @@ fun SkillsPage() {
         query = searchQuery,
         onQueryChange = { searchQuery = it },
         placeholder = stringResource(R.string.skills_page_search_placeholder),
-        searchResults = { skillsList(Modifier.weight(1f), searchListState) },
+        searchResults = { skillsList(Modifier.weight(1f), searchListState, PaddingValues(horizontal = 16.dp, vertical = 8.dp)) },
     ) { openSearch, searching ->
     MochiSettingsPageScaffold(
         scrollEdgeProgress = MochiScrollEdgeDefaults.progress(listState),
-        scrollUnderTopBar = false,
+        scrollUnderTopBar = true,
         // 正文里有固定的搜索栏 / 工具条 / 全屏视图，骨架级的交界渐隐会糊到它们
         edgeFade = false,
         title = stringResource(R.string.skills_page_title),
-        actions = {
-            MochiBarIconButton(onClick = importSheet::show, navId = "skills.add", contentKey = "plus", colors = kkBarButtonColors()) {
-                Icon(add, contentDescription = stringResource(R.string.skills_page_add_title))
-            }
-        },
-    ) { innerPadding ->
-        // Scaffold 的 innerPadding 挂在**整列**上（助手列表 / 提供商列表 / 搜索页同款），
-        // 不再塞进列表自己的 padding：以前搜索框留在 y=0 被顶栏压住，列表却整体下移了
-        // 一个顶栏高度，于是「搜索框下方到首项」空出一大块（顶栏高 + 16dp）。
-        // 现在只留设计留白：top=8dp，与 ProviderList 的 vertical=8dp 同一口径。
-        val listPadding = Modifier.padding(
-            start = 16.dp,
-            end = 16.dp,
-            top = 8.dp,
-            // 底部 16 + 72 是滚动末端留白，保持原值。
-            bottom = 16.dp + 72.dp,
-        )
-
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding),
-        ) {
+        searchBar = {
             KkSearchBar(
                 query = searchQuery,
                 onQueryChange = { searchQuery = it },
                 placeholder = stringResource(R.string.skills_page_search_placeholder),
                 enabled = !searching,
                 onFocusChange = { if (it.isFocused) openSearch() },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 8.dp),
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
             )
-
-            skillsList(
-                Modifier
-                    .fillMaxSize()
-                    .then(listPadding),
-                listState,
-            )
-        }
+        },
+        actions = {
+            MochiBarIconButton(onClick = importSheet::show, navId = "skills.add", contentKey = "plus", colors = kkBarButtonColors()) {
+                Icon(add, contentDescription = stringResource(R.string.skills_page_add_title))
+            }
+        },
+    ) { innerPadding ->
+        val listPadding = PaddingValues(
+            start = 16.dp,
+            end = 16.dp,
+            top = innerPadding.calculateTopPadding() + 8.dp,
+            bottom = innerPadding.calculateBottomPadding() + 16.dp + 72.dp,
+        )
+        skillsList(Modifier.fillMaxSize(), listState, listPadding)
     }
     }
 

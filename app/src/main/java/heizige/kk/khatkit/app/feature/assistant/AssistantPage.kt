@@ -75,7 +75,9 @@ import androidx.compose.foundation.lazy.items as lazyItems
 import heizige.kk.khatkit.app.core.ui.icons.utility.contentCopy
 import heizige.kk.khatkit.app.core.ui.icons.utility.delete
 import heizige.kk.khatkit.app.core.ui.icons.ai.neurology
-import ui.feice.mochi.basic.MochiSearchBar
+import heizige.kk.khatkit.app.core.ui.components.ui.KkSearchBar
+import ui.feice.mochi.effect.glass.LocalMochiBackdrop
+import androidx.compose.runtime.CompositionLocalProvider
 import ui.feice.mochi.basic.MochiSearchOverlay
 import ui.feice.mochi.effect.glass.mochiBackdropSource
 import ui.feice.mochi.effect.glass.rememberMochiBackdrop
@@ -220,12 +222,11 @@ fun AssistantPage(vm: AssistantViewModel = hiltViewModel()) {
                 .then(if (searchExpanded) Modifier.clearAndSetSemantics {} else Modifier),
             searchBar = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    MochiSearchBar(
+                    KkSearchBar(
                         query = searchQuery,
                         onQueryChange = { searchQuery = it },
                         placeholder = stringResource(R.string.assistant_page_search_placeholder),
                         onFocusChange = { if (it.isFocused) searchExpanded = true },
-                        height = 44.dp,
                         enabled = !searchExpanded,
                         modifier = Modifier.fillMaxWidth(),
                     )
@@ -241,6 +242,7 @@ fun AssistantPage(vm: AssistantViewModel = hiltViewModel()) {
         ) {
             assistantItems(false)
         }
+        CompositionLocalProvider(LocalMochiBackdrop provides searchBackdrop) {
         MochiSearchOverlay(
             expanded = searchExpanded,
             enabled = searchExpanded,
@@ -263,6 +265,7 @@ fun AssistantPage(vm: AssistantViewModel = hiltViewModel()) {
                     }
                 }
             }
+        }
         }
     }
 

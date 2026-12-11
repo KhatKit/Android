@@ -45,11 +45,9 @@ import ui.feice.mochi.basic.rememberMochiRefreshState
 import ui.feice.mochi.effect.overscroll.MochiScrollDefaults
 import ui.feice.mochi.effect.overscroll.mochiContainedScroll
 import ui.feice.mochi.effect.overscroll.rememberMochiOverscrollEffect
-import ui.feice.mochi.effect.glass.MochiBackdrop
 import ui.feice.mochi.effect.mask.mochiScrollEdgeBlur
 import ui.feice.mochi.navigation.MochiScrollEdgeDefaults
 import androidx.compose.foundation.lazy.grid.LazyGridState
-import ui.feice.mochi.effect.glass.mochiBackdropSource
 import ui.feice.mochi.icons.MochiIonicon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -87,8 +85,6 @@ internal fun MediaPickerGrid(
     onScrolled: (Boolean) -> Unit = {},
     /** 栏底渐显进度 0..1（滚进栏下面多少）。 */
     onRefresh: (suspend () -> Unit)? = null,
-    /** 玻璃取样源：录网格自己，给栏 / 底部按钮取样。 */
-    backdrop: MochiBackdrop? = null,
     /** 网格顶部留白（= 栏高 + 状态栏）；内容可以从它下面滚进栏里。 */
     topContentPadding: Dp = Dp.Unspecified,
     gridState: LazyGridState = rememberLazyGridState(),
@@ -186,13 +182,6 @@ internal fun MediaPickerGrid(
     Box(
         Modifier
             .fillMaxSize()
-            .then(
-                if (backdrop != null) {
-                    Modifier.mochiBackdropSource(backdrop)
-                } else {
-                    Modifier
-                },
-            )
             .mochiScrollEdgeBlur(if (topContentPadding == Dp.Unspecified) 0.dp else topContentPadding, edgeProgress),
     ) {
     LazyVerticalGrid(

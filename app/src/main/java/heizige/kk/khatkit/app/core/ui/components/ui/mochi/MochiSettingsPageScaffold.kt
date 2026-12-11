@@ -1,6 +1,7 @@
 package heizige.kk.khatkit.app.core.ui.components.ui.mochi
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
@@ -15,6 +16,9 @@ import heizige.kk.khatkit.app.core.ui.shell.LocalKkBarBackdrop
 import heizige.kk.khatkit.uikit.mochi.KkBarIconScope
 import ui.feice.mochi.navigation.MochiTitleBar
 import ui.feice.mochi.theme.MochiDefaults
+import ui.feice.mochi.effect.glass.LocalMochiBackdrop
+import ui.feice.mochi.effect.glass.LocalMochiGlassShadow
+import ui.feice.mochi.navigation.mochiNavOccluder
 import heizige.kk.khatkit.uikit.mochi.LocalMochiScrollEdgeProgress
 import heizige.kk.khatkit.app.core.ui.shell.MochiPageScaffold
 
@@ -65,6 +69,8 @@ fun MochiSettingsPageScaffold(
      * 栏里的按钮仍然在上面吃触摸，所以标题区可以放心放输入框。
      */
     overlayTitle: (@Composable androidx.compose.foundation.layout.BoxScope.() -> Unit)? = null,
+    /** 浮在正文之上的搜索栏；正文把 innerPadding 作为列表 contentPadding 使用。 */
+    searchBar: (@Composable () -> Unit)? = null,
     content: @Composable (PaddingValues) -> Unit,
 ) {
     // 设置搜索定位：搜索页在 navigate 之前请求「本页的哪一行」，这里消费掉并下发给组内的行。
@@ -78,19 +84,29 @@ fun MochiSettingsPageScaffold(
         navigationIcon = navigationIcon,
         actions = actions,
         topBar = {
-            Box(Modifier.fillMaxWidth()) {
-                if (showTopBar) {
-                    MochiTitleBar(
-                        title = title,
-                        navigationIcon = { KkBarIconScope { navigationIcon() } },
-                        actions = { KkBarIconScope { actions() } },
-                        background = MochiDefaults.groupedBackground(),
-                        backdrop = LocalKkBarBackdrop.current,
-                        titleProgress = titleProgress ?: { 1f },
-                        backgroundProgress = LocalMochiScrollEdgeProgress.current,
-                    )
+            Column {
+                Box(Modifier.fillMaxWidth()) {
+                    if (showTopBar) {
+                        MochiTitleBar(
+                            title = title,
+                            navigationIcon = { KkBarIconScope { navigationIcon() } },
+                            actions = { KkBarIconScope { actions() } },
+                            background = MochiDefaults.groupedBackground(),
+                            backdrop = LocalKkBarBackdrop.current,
+                            titleProgress = titleProgress ?: { 1f },
+                            backgroundProgress = LocalMochiScrollEdgeProgress.current,
+                        )
+                    }
+                    overlayTitle?.invoke(this)
                 }
-                overlayTitle?.invoke(this)
+                if (searchBar != null) {
+                    CompositionLocalProvider(
+                        LocalMochiBackdrop provides LocalKkBarBackdrop.current,
+                        LocalMochiGlassShadow provides LocalMochiScrollEdgeProgress.current,
+                    ) {
+                        Box(Modifier.fillMaxWidth().mochiNavOccluder()) { searchBar() }
+                    }
+                }
             }
         },
         bottomBar = bottomBar,

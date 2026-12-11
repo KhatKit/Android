@@ -1,5 +1,7 @@
 package heizige.kk.khatkit.app.feature.settings
 
+import androidx.compose.runtime.CompositionLocalProvider
+
 import ui.feice.mochi.basic.MochiBarIconButton
 
 import heizige.kk.khatkit.uikit.mochi.KkGroupedColumn
@@ -87,7 +89,6 @@ import heizige.kk.khatkit.app.feature.settings.helper.addSearchService
 import heizige.kk.khatkit.app.feature.settings.helper.moveSearchService
 import heizige.kk.khatkit.app.feature.settings.helper.removeSearchService
 import heizige.kk.khatkit.app.core.ui.hooks.SearchBackInterceptor
-import ui.feice.mochi.basic.MochiSearchBar
 import ui.feice.mochi.basic.MochiSearchOverlay
 import ui.feice.mochi.effect.glass.mochiBackdropSource
 import ui.feice.mochi.effect.glass.rememberMochiBackdrop
@@ -95,6 +96,8 @@ import ui.feice.mochi.effect.overscroll.MochiScrollDefaults
 import ui.feice.mochi.list.MochiListRow
 import ui.feice.mochi.list.mochiListSection
 import ui.feice.mochi.list.rows
+import ui.feice.mochi.effect.glass.LocalMochiBackdrop
+import heizige.kk.khatkit.app.core.ui.components.ui.KkSearchBarLayout
 
 @Composable
 fun SettingSearchPage(vm: SettingViewModel = hiltViewModel()) {
@@ -151,10 +154,20 @@ fun SettingSearchPage(vm: SettingViewModel = hiltViewModel()) {
                 }
                 .focusGroup()
                 .then(if (searchExpanded) Modifier.clearAndSetSemantics {} else Modifier),
-            scrollUnderTopBar = false,
+            scrollUnderTopBar = true,
             // 正文里有固定的搜索栏 / 工具条 / 全屏视图，骨架级的交界渐隐会糊到它们
             edgeFade = false,
             title = stringResource(R.string.setting_page_search_title),
+            searchBar = {
+                KkSearchBar(
+                    query = searchQuery,
+                    onQueryChange = { searchQuery = it },
+                    placeholder = stringResource(R.string.setting_page_search_search_engine),
+                    onFocusChange = { if (it.isFocused) searchExpanded = true },
+                    enabled = !searchExpanded,
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+                )
+            },
             actions = {
                 MochiBarIconButton(
                     navId = "search.add",
@@ -168,21 +181,6 @@ fun SettingSearchPage(vm: SettingViewModel = hiltViewModel()) {
                 }
             },
         ) { innerPadding ->
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(top = innerPadding.calculateTopPadding())
-            ) {
-                MochiSearchBar(
-                    query = searchQuery,
-                    onQueryChange = { searchQuery = it },
-                    placeholder = stringResource(R.string.setting_page_search_search_engine),
-                    onFocusChange = { if (it.isFocused) searchExpanded = true },
-                    enabled = !searchExpanded,
-                    height = 44.dp,
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-                )
-
                 SearchServiceList(
                     services = filteredServices,
                     settings = settings,
@@ -199,12 +197,15 @@ fun SettingSearchPage(vm: SettingViewModel = hiltViewModel()) {
                     bottomPadding = innerPadding.calculateBottomPadding() +
                         PageMetrics.BottomContentPadding,
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .weight(1f)
+                        .fillMaxSize()
                         .imePadding(),
+                    contentPadding = PaddingValues(
+                        start = 16.dp, end = 16.dp,
+                        top = innerPadding.calculateTopPadding() + 16.dp,
+                    ),
                 )
-            }
         }
+        CompositionLocalProvider(LocalMochiBackdrop provides searchBackdrop) {
         MochiSearchOverlay(
             expanded = searchExpanded,
             enabled = searchExpanded,
@@ -235,6 +236,7 @@ fun SettingSearchPage(vm: SettingViewModel = hiltViewModel()) {
                     )
                 }
             }
+        }
         }
     }
 
@@ -377,8 +379,12 @@ internal fun AddProviderSheet(sheetState: MochiSheetState, onDismiss: () -> Unit
             }
 
         // 搜索框按字号自然增高，唯一的结果列表使用正文剩余高度。
-        val engineList: @Composable (Modifier) -> Unit = { listModifier ->
-            LazyColumn(modifier = listModifier.fillMaxWidth(), flingBehavior = MochiScrollDefaults.flingBehavior()) {
+        val engineList: @Composable (Modifier, PaddingValues) -> Unit = { listModifier, padding ->
+            LazyColumn(
+                modifier = listModifier.fillMaxWidth(),
+                contentPadding = padding,
+                flingBehavior = MochiScrollDefaults.flingBehavior(),
+            ) {
                 if (types.isEmpty()) {
                     item {
                         Text(
@@ -404,14 +410,18 @@ internal fun AddProviderSheet(sheetState: MochiSheetState, onDismiss: () -> Unit
             }
         }
 
-        Column(modifier = Modifier.fillMaxWidth().fillMaxHeight()) {
-            KkSearchBar(
-                query = searchQuery,
-                onQueryChange = { searchQuery = it },
-                placeholder = stringResource(R.string.setting_page_search_search_engine),
-                modifier = Modifier.fillMaxWidth(),
-            )
-            engineList(Modifier.weight(1f).fillMaxWidth())
+        KkSearchBarLayout(
+            modifier = Modifier.fillMaxWidth().fillMaxHeight(),
+            searchBar = {
+                KkSearchBar(
+                    query = searchQuery,
+                    onQueryChange = { searchQuery = it },
+                    placeholder = stringResource(R.string.setting_page_search_search_engine),
+                    modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
+                )
+            },
+        ) { padding ->
+            engineList(Modifier.fillMaxSize(), padding)
         }
     }
 }

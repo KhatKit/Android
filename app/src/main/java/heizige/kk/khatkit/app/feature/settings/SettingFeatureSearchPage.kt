@@ -53,10 +53,9 @@ fun SettingFeatureSearchPage() {
         MochiSettingsPageScaffold(
             scrollEdgeProgress = MochiScrollEdgeDefaults.progress(listState),
             title = stringResource(R.string.search_picker_title),
-            scrollUnderTopBar = false,
+            scrollUnderTopBar = true,
             edgeFade = false,
-        ) { innerPadding ->
-            Column(Modifier.fillMaxSize().padding(innerPadding)) {
+            searchBar = {
                 KkSearchBar(
                     query = query,
                     onQueryChange = { query = it },
@@ -65,8 +64,9 @@ fun SettingFeatureSearchPage() {
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
                     placeholder = stringResource(R.string.search_picker_title),
                 )
-                SettingSearchResults(filteredEntries, listState = listState)
-            }
+            },
+        ) { innerPadding ->
+            SettingSearchResults(filteredEntries, listState = listState, contentPadding = innerPadding)
         }
     }
 }
@@ -76,12 +76,17 @@ internal fun SettingSearchResults(
     entries: List<SettingSearchEntry>,
     modifier: Modifier = Modifier.fillMaxSize(),
     listState: LazyListState = rememberLazyListState(),
+    contentPadding: PaddingValues = PaddingValues.Zero,
 ) {
     val nav = LocalNavController.current
     LazyColumn(
         state = listState,
         modifier = modifier.fillMaxSize(),
-        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+        contentPadding = PaddingValues(
+            start = 16.dp, end = 16.dp,
+            top = contentPadding.calculateTopPadding() + 8.dp,
+            bottom = contentPadding.calculateBottomPadding() + 8.dp,
+        ),
         flingBehavior = MochiScrollDefaults.flingBehavior(),
     ) {
         if (entries.isEmpty()) {

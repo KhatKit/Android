@@ -1,7 +1,6 @@
 package heizige.kk.khatkit.app.core.ui.components.ui
 
 import androidx.compose.ui.platform.LocalResources
-import heizige.kk.khatkit.uikit.mochi.MochiIconButton
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -11,16 +10,15 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
@@ -47,6 +45,11 @@ import heizige.kk.khatkit.app.R
 import heizige.kk.khatkit.app.core.data.files.FilesManager
 import heizige.kk.khatkit.app.core.di.rememberAppEntryPoint
 import heizige.kk.khatkit.app.core.ui.icons.files.download
+import ui.feice.mochi.basic.MochiBarIconButton
+import ui.feice.mochi.effect.glass.LocalMochiBackdrop
+import ui.feice.mochi.effect.glass.mochiBackdropSource
+import ui.feice.mochi.effect.glass.rememberMochiBackdrop
+import androidx.compose.foundation.layout.navigationBarsPadding
 
 @Composable
 fun ImagePreviewDialog(
@@ -69,9 +72,10 @@ fun ImagePreviewDialog(
             usePlatformDefaultWidth = false
         )
     ) {
+        val imageBackdrop = rememberMochiBackdrop(background = MochiTheme.colorScheme.background)
         Box {
             ImagePager(
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier.fillMaxSize().mochiBackdropSource(imageBackdrop),
                 pagerState = state,
                 imageLoader = { index ->
                     val painter = rememberAsyncImagePainter(images[index])
@@ -116,10 +120,12 @@ fun ImagePreviewDialog(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .zIndex(1f)
-                    .padding(8.dp),
+                    .navigationBarsPadding()
+                    .padding(24.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                MochiIconButton(
+                CompositionLocalProvider(LocalMochiBackdrop provides imageBackdrop) {
+                MochiBarIconButton(
                     onClick = {
                         lifecycleOwner.lifecycleScope.launch {
                             // 保存完成前一直显示这条「进行中」提示，结束后先收起再给结果
@@ -144,9 +150,9 @@ fun ImagePreviewDialog(
                             }
                         }
                     },
-                    shapes = IconButtonDefaults.shapes(),
                 ) {
-                    Icon(download, stringResource(R.string.image_preview_save), tint = Color.White)
+                    Icon(download, stringResource(R.string.image_preview_save))
+                }
                 }
             }
         }

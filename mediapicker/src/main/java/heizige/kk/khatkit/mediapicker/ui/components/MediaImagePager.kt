@@ -9,15 +9,12 @@
 package heizige.kk.khatkit.mediapicker.ui.components
 
 import ui.feice.mochi.icons.rememberMochiLucideIcon
-import androidx.compose.material3.Surface
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -29,7 +26,6 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -48,6 +44,9 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.LayoutDirection
@@ -58,6 +57,13 @@ import com.jvziyaoyao.scale.zoomable.pager.PagerGestureScope
 import com.jvziyaoyao.scale.zoomable.pager.rememberZoomablePagerState
 import heizige.kk.khatkit.mediapicker.R
 import heizige.kk.khatkit.mediapicker.domain.Media
+import ui.feice.mochi.basic.MochiBarIconButton
+import ui.feice.mochi.effect.content.MochiMorphIcon
+import ui.feice.mochi.effect.glass.MochiGlassSurface
+import ui.feice.mochi.effect.glass.mochiBackdropSource
+import ui.feice.mochi.effect.glass.rememberMochiBackdrop
+import ui.feice.mochi.navigation.MochiTitleBar
+import ui.feice.mochi.theme.MochiTheme
 
 /** 上滑关闭的阈值（px）。 */
 private const val DISMISS_DRAG_THRESHOLD = 240f
@@ -114,6 +120,8 @@ private fun MediaImagePagerContent(
         derivedStateOf { pagerState.zoomableViewState.value?.scale?.value ?: 1f }
     }
     val canDragDismiss = zoomScale < 1.01f
+    val imageBackdrop = rememberMochiBackdrop(background = Color.Black)
+    val pickLabel = stringResource(R.string.media_picker_pick)
 
     Box(
         modifier = Modifier
@@ -136,6 +144,7 @@ private fun MediaImagePagerContent(
         Box(
             modifier = Modifier
                 .fillMaxSize()
+                .mochiBackdropSource(imageBackdrop)
                 .graphicsLayer {
                     scaleX = dismissScale
                     scaleY = dismissScale
@@ -161,42 +170,41 @@ private fun MediaImagePagerContent(
             modifier = Modifier
                 .fillMaxWidth()
                 .align(Alignment.TopCenter)
-                .background(Color.Black.copy(alpha = 0.4f))
-                .statusBarsPadding()
-                .padding(horizontal = 8.dp, vertical = 8.dp),
+                .padding(bottom = 24.dp),
             enter = fadeIn() + scaleIn(),
             exit = fadeOut() + scaleOut(),
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
-            ) {
-                Icon(
-                    imageVector = checkNotNull(rememberMochiLucideIcon(
-                        if (LocalLayoutDirection.current == LayoutDirection.Rtl) "arrow-right" else "arrow-left"
-                    )),
-                    contentDescription = stringResource(R.string.media_picker_exit),
-                    tint = Color.White,
-                    modifier = Modifier
-                        .background(Color.Black.copy(alpha = 0.4f), CircleShape)
-                        .pointerInput(Unit) { detectTapGestures { onDismiss() } }
-                        .padding(6.dp),
-                )
-                if (media.size > 1) {
-                    Text(
-                        text = stringResource(R.string.media_picker_page_position, pagerState.currentPage + 1, media.size),
-                        color = Color.White,
-                        style = MaterialTheme.typography.bodyLarge,
-                    )
-                }
-                MediaCheckBox(
-                    isChecked = currentSelected,
-                    onCheck = { currentMedia?.let(onMediaClick) },
-                    uncheckedColor = Color.White,
-                    addContainer = currentSelected,
-                )
-            }
+            MochiTitleBar(
+                title = "",
+                background = Color.Transparent,
+                backgroundProgress = { 0f },
+                backdrop = imageBackdrop,
+                navigationIcon = {
+                    MochiBarIconButton(onClick = onDismiss) {
+                        Icon(
+                            imageVector = checkNotNull(rememberMochiLucideIcon(
+                                if (LocalLayoutDirection.current == LayoutDirection.Rtl) "arrow-right" else "arrow-left"
+                            )),
+                            contentDescription = stringResource(R.string.media_picker_exit),
+                        )
+                    }
+                },
+                actions = {
+                    MochiBarIconButton(
+                        onClick = { currentMedia?.let(onMediaClick) },
+                        modifier = Modifier.semantics {
+                            selected = currentSelected
+                            contentDescription = pickLabel
+                        },
+                    ) {
+                        MochiMorphIcon(
+                            icon = checkNotNull(rememberMochiLucideIcon(
+                                if (currentSelected) "circle-check" else "circle"
+                            )),
+                        )
+                    }
+                },
+            )
         }
 
         AnimatedVisibility(
@@ -204,37 +212,42 @@ private fun MediaImagePagerContent(
             modifier = Modifier
                 .fillMaxWidth()
                 .align(Alignment.BottomCenter)
-                .background(Color.Black.copy(alpha = 0.4f))
                 .navigationBarsPadding()
-                .padding(16.dp),
+                .padding(horizontal = 16.dp, vertical = 24.dp),
             enter = fadeIn(),
             exit = fadeOut(),
         ) {
-            Row(
+            MochiGlassSurface(
                 modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
+                backdrop = imageBackdrop,
             ) {
-                currentMedia?.let { item ->
-                    Text(
-                        text = item.label,
-                        modifier = Modifier.weight(1f, fill = false),
-                        color = Color.White,
-                        style = MaterialTheme.typography.bodyMedium,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    if (item.fileSize > 0) {
-                        Spacer(Modifier.width(8.dp))
-                        Surface(
-                            color = MaterialTheme.colorScheme.primaryContainer,
-                            contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                            shape = CircleShape,
-                        ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    currentMedia?.let { item ->
+                        Text(
+                            text = item.label,
+                            modifier = Modifier.weight(1f, fill = false),
+                            color = MochiTheme.colorScheme.onSurface,
+                            style = MochiTheme.textStyles.body,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        if (item.fileSize > 0) {
+                            Spacer(Modifier.width(8.dp))
                             Text(
                                 text = item.humanFileSize,
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                                color = MaterialTheme.colorScheme.onPrimaryContainer,
-                                style = MaterialTheme.typography.labelSmall,
+                                color = MochiTheme.colorScheme.onSurfaceVariant,
+                                style = MochiTheme.textStyles.footnote,
+                            )
+                        }
+                        if (media.size > 1) {
+                            Spacer(Modifier.width(8.dp))
+                            Text(
+                                text = stringResource(R.string.media_picker_page_position, pagerState.currentPage + 1, media.size),
+                                color = MochiTheme.colorScheme.onSurfaceVariant,
+                                style = MochiTheme.textStyles.footnote,
                             )
                         }
                     }
