@@ -1,6 +1,17 @@
 # 更新日志
 
 ## 未发布
+- **聊天长按引用**：正文选区可从 `ChatSelectionBar.kt` 引用、复制或全选，引用连同发送者逐行并入消息并保留原草稿，验收见 `docs/chat-quote-home-verification.md`。
+- **极简聊天首页**：`ChatWelcome.kt` 改为居中昵称问候和底部建议芯片，保留模型连接、文档与图片选择入口，验收见 `docs/chat-quote-home-verification.md`。
+- **聊天内联 Generative UI**：`GenerativeUiToolHelper.kt` 通过内置 MoonBit wasm 执行受限 DSL，`GenerativeUiCard.kt` 在正文显示控件并回传选择，验收见 `docs/genui-verification.md`。
+- **备份四页统一 Mochi**：`BackupTabScaffold.kt` 与备份 tabs 使用懒加载分组、资源文案和状态驱动弹层，保留导入导出、WebDAV、S3 与提醒，验收见 `docs/backup-avatar-shapes-verification.md`。
+- **恢复 35 种头像形状**：`RoleAvatarStyle.kt` 恢复稳定形状名与英中文标签，`AvatarShapeSheet.kt` 支持当前项定位及随字号调整网格，验收见 `docs/backup-avatar-shapes-verification.md`。
+- **媒体玻璃背景取样**：`MediaPickerGridWithOverlays.kt` 与 `MediaImagePager.kt` 分离图片来源和前景控件，网格、预览及大图下载按钮复用真实背景，验收见 `docs/glass-searchbar-verification.md`。
+- **搜索栏统一取样来源**：`KkSearchBarLayout.kt` 与搜索骨架为列表及展开浮层提供独立来源，无来源入口保留库纯色回退，覆盖边界见 `docs/glass-searchbar-verification.md`。
+- **工具图标水波加载**：`ToolWaveLoadingIcon.kt` 保留工具原图标并显示双圈波纹，`WobbleRing.kt` 缓存路径复用算法且系统关动画时停止波动，验收见 `docs/tool-wave-loading-verification.md`。
+- **五处长按预览**：`RoleDrawerList.kt`、`HistoryPage.kt`、`AssistantPage.kt`、`ModelList.kt` 与 `MarketListRows.kt` 复用 MochiContextMenu 展示已有信息和快捷操作，验收见 `docs/mochi-effects-verification.md`。
+- **Mochi 效果盘点与状态过渡**：`docs/mochi-effects-audit.md` 记录效果采用和跳过理由，模型折叠箭头、抽屉回复状态与工作区计数接入库过渡，验收见 `docs/mochi-effects-verification.md`。
+- **整体验收记录**：`docs/final-verification.md` 汇总 12 项代码落点、自动检查与待手动验收项，明确性能基准、搜索覆盖和当前提交 Actions 构建证据的缺口。
 - **聊天加号展开区对齐 Mochi 示例**：按消息输入框 demo 改为圆角底板中的四列图标网格，48dp 彩色图标、下方文字和统一间距；搜索与思考也使用同款入口，保留原有操作、选择器和状态。验收见 `docs/chat-editor-verification.md`。
 - **快速滚动运动模糊**：沿用 Mochi「模糊特效 → 快速滚动」的 `mochiVelocityBlur`，应用到聊天消息、消息预览、欢迎页、侧栏角色与搜索结果、聊天历史、探索市场和卡片列表。超过 650dp/s 后沿纵轴渐进模糊，最大 6dp；慢滚、按停、减速及系统减弱动效时恢复清晰。验收见 `docs/manual-verification.md` §4.3。
 - **聊天输入栏收尾**：More 展开区使用 Mochi 芯片并自动换行；删除全屏编辑器、上滑展开手势、Genie 动画及专用格式工具栏，保留草稿、附件、命令补全、消息队列和语音／发送流程。验收见 `docs/chat-editor-verification.md`。
