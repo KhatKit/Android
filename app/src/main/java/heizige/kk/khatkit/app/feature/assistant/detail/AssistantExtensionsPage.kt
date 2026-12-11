@@ -45,18 +45,19 @@ private val ExtensionsSectionSpacing = 16.dp
 
 @Composable
 fun AssistantExtensionsPage(id: String) {
-    val vm: AssistantDetailViewModel = hiltViewModel<AssistantDetailViewModel, AssistantDetailViewModel.Factory>(creationCallback = { it.create(id) })
+    val vm: AssistantDetailViewModel = hiltViewModel<AssistantDetailViewModel, AssistantDetailViewModel.Factory>(key = "assistant-$id", creationCallback = { it.create(id) })
     val assistant by vm.assistant.collectAsStateWithLifecycle()
     val settings by vm.settings.collectAsStateWithLifecycle()
     val skills by vm.skills.collectAsStateWithLifecycle()
     val navController = LocalNavController.current
     val scope = rememberCoroutineScope()
-    val pagerState = rememberPagerState { 4 }
+    val pagerState = rememberPagerState(initialPage = 4) { 5 }
     val tabTitles = listOf(
         stringResource(R.string.assistant_extensions_page_tab_quick_messages),
         stringResource(R.string.assistant_extensions_page_tab_mode_injections),
         stringResource(R.string.assistant_extensions_page_tab_lorebooks),
         stringResource(R.string.assistant_extensions_page_tab_skills),
+        stringResource(R.string.assistant_capabilities),
     )
     val gotoExtensions = stringResource(R.string.assistant_extensions_page_goto_extensions)
     val gotoPrompts = stringResource(R.string.assistant_extensions_page_goto_prompts)
@@ -100,6 +101,7 @@ fun AssistantExtensionsPage(id: String) {
                     .weight(1f),
             ) { page ->
                 when (page) {
+                    4 -> AssistantCapabilitiesTab(vm, id)
                     0 -> {
                         if (settings.quickMessages.isEmpty()) {
                             ExtensionEmptyState(

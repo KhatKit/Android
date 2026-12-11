@@ -61,7 +61,7 @@ class ExtensionsViewModel @Inject constructor(
         _sshPlugin.value = record
         _terminalPlugin.value = TerminalPluginRepository(appContext).read()
         _terminalShortcutEnabled.value = provider.widgetEnabled(TERMINAL_WIDGET_NAME)
-        _cards.value = provider.chatCards().filter { it.manifest.supportsUser() }
+        _cards.value = provider.chatCards()
     }
 
     fun install() {
@@ -113,11 +113,16 @@ class ExtensionsViewModel @Inject constructor(
         _terminalShortcutEnabled.value = enabled
     }
 
-    fun runCard(name: String) {
+    fun uninstallCard(name: String) {
         if (_busy.value) return
+        _busy.value = true
         _message.value = null
-        provider.startCard(name) { result ->
-            if (!result.ok) _message.value = appContext.getString(R.string.extensions_run_failed, result.message ?: "")
+        viewModelScope.launch {
+            val ok = provider.uninstallCard(name)
+            _cards.value = provider.chatCards()
+            _busy.value = false
+            _message.value = if (ok) appContext.getString(R.string.explore_market_toast_uninstalled_named, name)
+                else appContext.getString(R.string.explore_market_toast_uninstall_failed)
         }
     }
 

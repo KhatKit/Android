@@ -51,6 +51,7 @@ class AssistantDetailViewModel @AssistedInject constructor(
     private val skillManager: SkillManager,
     private val workspaceRepository: WorkspaceRepository,
     private val roleMemoryRepository: RoleMemoryRepository,
+    private val cardProvider: heizige.kk.khatkit.app.core.data.ai.tools.KhatKitToolProvider,
 ) : ViewModel() {
     @AssistedFactory
     interface Factory {
@@ -65,6 +66,27 @@ class AssistantDetailViewModel @AssistedInject constructor(
 
     private val _skills = MutableStateFlow<List<SkillMetadata>>(emptyList())
     val skills = _skills.asStateFlow()
+    private val _cardCapabilities = MutableStateFlow<List<AssistantCardCapability>>(emptyList())
+    internal val cardCapabilities = _cardCapabilities.asStateFlow()
+
+    /** Local inspection only; this does not install packages, request privileges, or contact Hub. */
+    fun refreshCapabilities() = viewModelScope.launch(Dispatchers.IO) {
+        val cards = cardProvider.chatCards().filter { it.manifest.supportsAi() }
+        val bridges = runCatching { cardProvider.capabilities() }
+        val dependencies = runCatching { cardProvider.dependencyCacheEntries() }
+        _cardCapabilities.value = cards.map { card ->
+            AssistantCardCapability(
+                card = card,
+                missingBridges = card.manifest.requiredBridges - bridges.getOrDefault(emptySet()),
+                missingPackages = card.manifest.requiredDependencies.filter { required ->
+                    dependencies.getOrDefault(emptyList()).none { it.name == required.name && it.version == required.version }
+                }.map { "${it.name}@${it.version}" },
+                needsLua = card.engineKind == heizige.kk.khatkit.engine.EngineKind.LUA &&
+                    !heizige.kk.khatkit.engine.LuaRuntime.isAvailable,
+                checkFailed = bridges.isFailure || dependencies.isFailure,
+            )
+        }
+    }
 
     init {
         viewModelScope.launch {

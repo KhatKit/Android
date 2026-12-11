@@ -27,7 +27,7 @@ import ui.feice.mochi.list.MochiListSection
 
 @Composable
 fun AssistantLocalToolPage(id: String) {
-    val vm: AssistantDetailViewModel = hiltViewModel<AssistantDetailViewModel, AssistantDetailViewModel.Factory>(creationCallback = { it.create(id) })
+    val vm: AssistantDetailViewModel = hiltViewModel<AssistantDetailViewModel, AssistantDetailViewModel.Factory>(key = "assistant-$id", creationCallback = { it.create(id) })
     val assistant by vm.assistant.collectAsStateWithLifecycle()
     val navController = LocalNavController.current
 

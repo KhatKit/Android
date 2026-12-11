@@ -1,5 +1,21 @@
 <?xml version='1.0' encoding='UTF-8'?>
 <resources>
+    <string name="assistant_capabilities">Capabilities</string>
+    <string name="assistant_cloud_discovery">Discover cloud extensions</string>
+    <string name="assistant_cloud_discovery_desc">Allow this assistant to search for and prepare AI extensions when needed.</string>
+    <string name="assistant_ai_cards">Installed AI extensions</string>
+    <string name="assistant_ai_cards_desc">Switches apply to this assistant. Skills are managed in the Skills tab. Manual-only cards remain in extension management.</string>
+    <string name="assistant_capabilities_authorization">Enabling a capability does not grant device privileges or approve an operation. Configuration and approval are checked during execution.</string>
+    <string name="assistant_capability_installed">Installed: %1$s</string>
+    <string name="assistant_capability_ready">Base capabilities available; execution checks configuration and approval.</string>
+    <string name="assistant_capability_check_failed">Readiness could not be checked. Reopen this page to check again.</string>
+    <string name="assistant_capability_missing_bridges">Requires capabilities: %1$s</string>
+    <string name="assistant_capability_missing_packages">Packages prepared on first run: %1$s</string>
+    <string name="assistant_capability_lua">The optional Lua runtime is prepared on first run.</string>
+    <string name="extensions_installed_ai_card">Installed %1$s · AI extension; enable it in assistant capabilities</string>
+    <string name="extensions_installed_manual_card">Installed %1$s · Manual-only; retained for management and removal</string>
+    <string name="tool_migration_title">Tools are now assistant capabilities</string>
+    <string name="tool_migration_description">The standalone toolbox has been retired. Installed packages and data are retained. Manage extensions or enable AI capabilities for an assistant. This old entry does not run a tool. %1$s</string>
     <string name="setting_group_models">Models and connections</string>
     <string name="setting_group_assistants">Assistants and extensions</string>
     <string name="setting_group_tasks">Tasks and automation</string>
@@ -248,7 +264,7 @@
   <string name="asr_button_content_description">Speech Recognition</string>
   <string name="asr_button_stop">Stop</string>
   <string name="assistant_detail_basic_desc">Configure name, avatar, model, and parameters</string>
-  <string name="assistant_detail_extensions_desc">Manage quick messages, prompt injections, lorebooks and skills</string>
+  <string name="assistant_detail_extensions_desc">Configure capabilities, AI extensions, skills and prompt additions</string>
   <string name="assistant_detail_local_tools_desc">Enable local tools like JavaScript engine</string>
   <string name="assistant_detail_mcp_desc">Configure MCP server tools for the assistant</string>
   <string name="assistant_detail_memory_desc">Manage assistant memory and recent chat references</string>
@@ -264,7 +280,7 @@
   <string name="assistant_extensions_page_tab_mode_injections">Mode Injections</string>
   <string name="assistant_extensions_page_tab_quick_messages">Quick Messages</string>
   <string name="assistant_extensions_page_tab_skills">Skills</string>
-  <string name="assistant_extensions_page_title">Extensions</string>
+  <string name="assistant_extensions_page_title">Capabilities and extensions</string>
   <string name="assistant_importer_export_failed">Export failed</string>
   <string name="assistant_importer_export_tavern_json">Export Tavern Character Card (JSON)</string>
   <string name="assistant_importer_export_tavern_png">Export Tavern Character Card (PNG)</string>
@@ -279,8 +295,8 @@
   <string name="assistant_importer_unsupported_file_type">Unsupported file type: %s</string>
   <string name="assistant_importer_unsupported_spec">Unsupported spec: %s</string>
   <string name="assistant_page_actions">Actions</string>
-  <string name="assistant_page_manage">Manage roles</string>
-  <string name="assistant_page_new">New role</string>
+  <string name="assistant_page_manage">Manage assistants</string>
+  <string name="assistant_page_new">New assistant</string>
   <string name="assistant_page_add">Add</string>
   <string name="assistant_page_add_body">Add Body</string>
   <string name="assistant_page_add_header">Add Header</string>
@@ -301,24 +317,24 @@
   <string name="assistant_page_chaotic">Chaotic (Dangerous)</string>
   <string name="assistant_page_chat_background">Chat Background</string>
   <string name="assistant_page_chat_background_desc">Set background image for assistant chat page</string>
-  <string name="assistant_page_chat_model">Role Model</string>
-  <string name="assistant_page_chat_model_desc">Each role has its own model. Changes do not affect other roles.</string>
+  <string name="assistant_page_chat_model">Assistant Model</string>
+  <string name="assistant_page_chat_model_desc">Each assistant has its own model. Changes do not affect other assistants.</string>
   <string name="assistant_page_clone">Clone</string>
   <string name="assistant_page_clone_with_memories">Also copy memories</string>
   <string name="assistant_page_confirm">Confirm</string>
   <string name="assistant_page_creative">Creative</string>
-  <string name="assistant_page_current_assistant">Current Role</string>
-  <string name="assistant_page_set_current">Set as current role</string>
-  <string name="assistant_page_edit_role">Edit role</string>
+  <string name="assistant_page_current_assistant">Current Assistant</string>
+  <string name="assistant_page_set_current">Set as current assistant</string>
+  <string name="assistant_page_edit_role">Edit assistant</string>
   <string name="assistant_page_clone_with_memories_action">Clone with memories</string>
   <string name="assistant_page_move_up">Move up</string>
   <string name="assistant_page_move_down">Move down</string>
   <string name="assistant_page_custom_bodies">Custom Body</string>
   <string name="assistant_page_custom_headers">Custom Headers</string>
-  <string name="assistant_page_default_assistant">Default Role</string>
+  <string name="assistant_page_default_assistant">Default Assistant</string>
   <string name="assistant_page_delete">Delete</string>
   <string name="assistant_page_delete_body">Delete Body</string>
-  <string name="assistant_page_delete_dialog_text">Delete this role, its conversations and memories? This action cannot be undone.</string>
+  <string name="assistant_page_delete_dialog_text">Delete this assistant, its conversations and memories? This action cannot be undone.</string>
   <string name="assistant_page_delete_header">Delete Header</string>
   <string name="assistant_page_enter_image_url">Enter Image URL</string>
   <string name="assistant_page_global_memory">Global Memory</string>
@@ -356,7 +372,7 @@
   <string name="assistant_page_message_template">Message Content Template</string>
   <string name="assistant_page_message_template_desc">Controls the content format of chat messages before being sent to the LLM, usually no need to modify</string>
   <string name="assistant_page_message_template_missing_message">Template does not contain {{ message }}, user messages will not be sent</string>
-  <string name="assistant_page_name">Role Name</string>
+  <string name="assistant_page_name">Assistant Name</string>
   <string name="assistant_page_preset_messages">Preset Chat Messages</string>
   <string name="assistant_page_preset_messages_desc">Set initial conversation messages</string>
   <string name="assistant_page_quick_message_content">Content</string>
@@ -374,7 +390,7 @@
   <string name="assistant_page_remove">Remove</string>
   <string name="assistant_page_remove_background">Remove Background</string>
   <string name="assistant_page_save">Save</string>
-  <string name="assistant_page_search_placeholder">Search roles, responsibilities or UID</string>
+  <string name="assistant_page_search_placeholder">Search assistants, responsibilities or UID</string>
   <string name="assistant_page_select_background">Select Background Image</string>
   <string name="assistant_page_select_from_gallery">Select from Gallery</string>
   <string name="assistant_page_stream_output">Stream Output</string>
@@ -382,7 +398,7 @@
   <string name="assistant_page_strict">Strict</string>
   <string name="assistant_page_system_prompt">System Prompt</string>
   <string name="assistant_page_tab_basic">Basic Settings</string>
-  <string name="assistant_page_tab_extensions">Extensions</string>
+  <string name="assistant_page_tab_extensions">Capabilities and extensions</string>
   <string name="assistant_page_tab_local_tools">Local Tools</string>
   <string name="assistant_page_tab_mcp">MCP</string>
   <string name="assistant_page_tab_memory">Memory</string>
@@ -403,7 +419,7 @@
   <string name="assistant_page_thinking_budget">Thinking Budget</string>
   <string name="assistant_page_time_reminder">Time Reminder</string>
   <string name="assistant_page_time_reminder_desc">Automatically inject time reminders before messages with large time gaps to help AI understand conversation intervals</string>
-  <string name="assistant_page_title">Roles</string>
+  <string name="assistant_page_title">Assistants</string>
   <string name="assistant_page_top_p">Top P</string>
   <string name="assistant_page_top_p_value">Top P: %s</string>
   <string name="assistant_page_top_p_range">Allowed range: 0 to 1.</string>
@@ -2634,11 +2650,11 @@
   <string name="setting_speech_unknown_provider">Unknown</string>
   <!-- t6 business localization: assistant / chat / favorite / history / imggen / search / translator -->
   <string name="assistant_page_supervisor">Supervisor</string>
-  <string name="assistant_page_template_custom">Custom role</string>
-  <string name="assistant_page_role_name_placeholder">Enter role name</string>
+  <string name="assistant_page_template_custom">Custom assistant</string>
+  <string name="assistant_page_role_name_placeholder">Enter assistant name</string>
   <string name="assistant_page_duties">Responsibilities</string>
   <string name="assistant_page_duties_placeholder">Enter responsibilities</string>
-  <string name="assistant_basic_page_role_uid">Role UID</string>
+  <string name="assistant_basic_page_role_uid">Assistant UID</string>
   <string name="assistant_basic_page_avatar_shape">Avatar shape</string>
   <string name="assistant_basic_page_reasoning">Intelligence / reasoning effort</string>
   <string name="assistant_prompt_page_preview_user">Hello there</string>
@@ -3137,7 +3153,7 @@
   <string name="agent_loading_thinking">Thinking</string>
   <string name="market_mcp_service">MCP service</string>
   <string name="assistant_manager">Manager</string>
-  <string name="assistant_current_role">Current role</string>
+  <string name="assistant_current_role">Current assistant</string>
   <string name="khatkit_backup_restore_failed">Failed to restore backup; original data kept. Please import the backup again.</string>
   <string name="crop_load_failed">Failed to load image for cropping</string>
   <string name="chat_branch_previous">Previous</string>

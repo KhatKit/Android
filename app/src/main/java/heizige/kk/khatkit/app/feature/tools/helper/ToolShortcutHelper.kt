@@ -36,14 +36,14 @@ internal object ToolShortcutHelper {
         }.getOrDefault(false)
     }
 
-    fun resolve(context: Context, intent: Intent): Screen.CardWidget? {
+    fun resolve(context: Context, intent: Intent): Screen.ToolMigration? {
         val name = intent.getStringExtra(EXTRA_NAME)?.takeIf(cardName::matches) ?: return null
         val token = intent.getStringExtra(EXTRA_TOKEN) ?: return null
         if (!ToolShortcutTokenRepository.matches(context, name, token)) return null
         val manager = context.getSystemService(ShortcutManager::class.java) ?: return null
         val shortcut = runCatching { manager.pinnedShortcuts.firstOrNull { it.id == id(name) && it.isEnabled } }
             .getOrNull() ?: return null
-        return Screen.CardWidget(name, shortcut.shortLabel?.toString().orEmpty())
+        return Screen.ToolMigration(name)
     }
 
     private fun id(name: String) = "tool-card:$name"

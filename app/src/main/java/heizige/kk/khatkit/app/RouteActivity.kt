@@ -521,7 +521,8 @@ class RouteActivity : ComponentActivity() {
                             is Screen.SettingSpeech -> SettingSpeechPage()
                             is Screen.SettingMcp -> SettingMcpPage()
                             is Screen.ExploreMarket -> ExploreMarketPage()
-                            is Screen.ToolCatalogue -> heizige.kk.khatkit.app.feature.tools.ToolCataloguePage()
+                            is Screen.ToolCatalogue -> heizige.kk.khatkit.app.feature.extensions.ToolMigrationPage()
+                            is Screen.ToolMigration -> heizige.kk.khatkit.app.feature.extensions.ToolMigrationPage(screen.name)
                             Screen.LanShare -> heizige.kk.khatkit.app.feature.lanshare.LanSharePage()
                             Screen.ToolApiHealth -> heizige.kk.khatkit.app.feature.tools.ToolApiHealthPage()
                             is Screen.ExploreCards -> ExploreCardsPage(initialQuery = screen.initialQuery)
@@ -856,6 +857,9 @@ sealed interface Screen : NavKey {
 
     @Serializable
     data object ToolCatalogue : Screen
+
+    @Serializable
+    data class ToolMigration(val name: String = "") : Screen
 
     @Serializable
     data object LanShare : Screen

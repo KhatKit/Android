@@ -1,0 +1,112 @@
+package heizige.kk.khatkit.app.feature.assistant.detail
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.lifecycle.compose.LifecycleResumeEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import heizige.kk.khatkit.app.R
+import heizige.kk.khatkit.app.Screen
+import heizige.kk.khatkit.app.core.ui.context.LocalNavController
+import heizige.kk.khatkit.card.CardStrings
+import heizige.kk.khatkit.uikit.mochi.KkSwitch
+import ui.feice.mochi.effect.overscroll.MochiScrollDefaults
+import ui.feice.mochi.list.MochiListDefaults
+import ui.feice.mochi.list.MochiListRow
+import ui.feice.mochi.list.MochiListSection
+
+@Composable
+internal fun AssistantCapabilitiesTab(vm: AssistantDetailViewModel, id: String) {
+    val assistant by vm.assistant.collectAsStateWithLifecycle()
+    val cards by vm.cardCapabilities.collectAsStateWithLifecycle()
+    val nav = LocalNavController.current
+    LifecycleResumeEffect(vm) {
+        vm.refreshCapabilities()
+        onPauseOrDispose { }
+    }
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(vertical = MochiListDefaults.RowPadding),
+        verticalArrangement = Arrangement.spacedBy(MochiListDefaults.SectionSpacing),
+        flingBehavior = MochiScrollDefaults.flingBehavior(),
+    ) {
+        item {
+            MochiListSection(footer = stringResource(R.string.assistant_capabilities_authorization)) {
+                MochiListRow(
+                    title = stringResource(R.string.assistant_page_tab_local_tools),
+                    onClick = { nav.navigate(Screen.AssistantLocalTool(id)) }, chevron = true,
+                )
+                MochiListRow(
+                    title = stringResource(R.string.setting_mcp_client_title),
+                    onClick = { nav.navigate(Screen.AssistantMcp(id)) }, chevron = true,
+                )
+                MochiListRow(
+                    title = stringResource(R.string.extensions_page_workspace),
+                    onClick = { nav.navigate(Screen.AssistantBasic(id)) }, chevron = true,
+                )
+                MochiListRow(
+                    title = stringResource(R.string.assistant_cloud_discovery),
+                    subtitle = stringResource(R.string.assistant_cloud_discovery_desc),
+                    trailing = {
+                        KkSwitch(
+                            checked = assistant.enableCloudCardDiscovery,
+                            onCheckedChange = { vm.update(assistant.copy(enableCloudCardDiscovery = it)) },
+                        )
+                    },
+                )
+            }
+        }
+        item {
+            MochiListSection(
+                header = stringResource(R.string.assistant_ai_cards),
+                footer = stringResource(R.string.assistant_ai_cards_desc),
+            ) {
+                cards.forEach { capability ->
+                    val card = capability.card
+                    val name = card.manifest.name
+                    val checked = assistant.enabledCardNames?.contains(name) ?: true
+                    val strings = CardStrings(card.manifest, listOf("zh-CN", "en"))
+                    val readiness = when {
+                        capability.checkFailed -> stringResource(R.string.assistant_capability_check_failed)
+                        capability.missingBridges.isNotEmpty() -> stringResource(
+                            R.string.assistant_capability_missing_bridges, capability.missingBridges.joinToString(", "),
+                        )
+                        capability.missingPackages.isNotEmpty() -> stringResource(
+                            R.string.assistant_capability_missing_packages, capability.missingPackages.joinToString(", "),
+                        )
+                        capability.needsLua -> stringResource(R.string.assistant_capability_lua)
+                        else -> stringResource(R.string.assistant_capability_ready)
+                    }
+                    MochiListRow(
+                        title = strings.name.ifBlank { name },
+                        subtitle = stringResource(R.string.assistant_capability_installed, card.manifest.version) + "\n" +
+                            strings.description + "\n" + readiness,
+                        trailing = {
+                            KkSwitch(
+                                checked = checked,
+                                onCheckedChange = {
+                                    vm.update(assistant.copy(enabledCardNames = selectedCardsAfterToggle(
+                                        assistant.enabledCardNames, cards.map { it.card.manifest.name }.toSet(), name, it,
+                                    )))
+                                },
+                            )
+                        },
+                    )
+                }
+                MochiListRow(
+                    title = stringResource(R.string.ai_extensions_add),
+                    onClick = { nav.navigate(Screen.ExploreMarket) }, chevron = true,
+                )
+                MochiListRow(
+                    title = stringResource(R.string.extensions_page_title),
+                    onClick = { nav.navigate(Screen.Extensions) }, chevron = true,
+                )
+            }
+        }
+    }
+}
