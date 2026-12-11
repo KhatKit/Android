@@ -20,8 +20,8 @@ data class CardManifest(
     val author: String = "",
     val license: String = "",
 
-    /** lua | js | auto | command */
-    val engine: String = "auto",
+    /** New cards default to MoonBit-built WASM; Lua / JS remain explicit alternatives. */
+    val engine: String = DEFAULT_ENGINE,
     val runtime: String? = null,
     @SerialName("abi_version") val abiVersion: Int? = null,
     val capabilities: List<String> = emptyList(),
@@ -293,6 +293,7 @@ data class CardManifest(
     fun supportsEvents(): Boolean = events.isNotEmpty()
 
     companion object {
+        const val DEFAULT_ENGINE = "wasm"
         const val TRIGGER_AI = "ai"
         const val TRIGGER_USER = "user"
         val DEFAULT_TRIGGERS = listOf(TRIGGER_AI, TRIGGER_USER)

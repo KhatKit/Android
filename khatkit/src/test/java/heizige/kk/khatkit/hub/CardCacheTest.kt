@@ -1,5 +1,6 @@
 package heizige.kk.khatkit.hub
 
+import heizige.kk.khatkit.engine.EngineKind
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -56,5 +57,31 @@ class CardCacheTest {
         val loaded = CardCache(root).load(dir)
         assertEquals("demo", loaded.manifest.name)
         assertEquals("return {}", loaded.scriptText)
+    }
+
+    @Test
+    fun legacyPackagesWithOmittedEngineStillLoadTheirDeclaredScript() {
+        val root = tempFolder.newFolder("legacy")
+        for (language in listOf("lua", "js")) {
+            val dir = File(root, "cards/legacy_$language/1.0.0").apply { mkdirs() }
+            File(dir, "card.json").writeText(
+                """{"name":"legacy_$language","version":"1.0.0","entry":{"$language":"main.$language"}}""",
+            )
+            File(dir, "main.$language").writeText("return {}")
+
+            val loaded = CardCache(root).load(dir)
+            assertEquals(if (language == "lua") EngineKind.LUA else EngineKind.JS, loaded.engineKind)
+            assertEquals("return {}", loaded.scriptText)
+        }
+    }
+
+    @Test
+    fun missingDefaultWasmDoesNotFallBackToAnUndeclaredLuaFile() {
+        val root = tempFolder.newFolder("wasm")
+        val dir = File(root, "cards/new_card/1.0.0").apply { mkdirs() }
+        File(dir, "card.json").writeText("""{"name":"new_card","version":"1.0.0"}""")
+        File(dir, "main.lua").writeText("return {}")
+
+        assertTrue(runCatching { CardCache(root).load(dir) }.isFailure)
     }
 }

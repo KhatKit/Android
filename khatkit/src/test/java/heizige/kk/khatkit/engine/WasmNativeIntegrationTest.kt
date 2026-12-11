@@ -1,5 +1,9 @@
 package heizige.kk.khatkit.engine
 
+import heizige.kk.khatkit.card.CardParser
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.jsonObject
 import org.junit.Assert.*
 import org.junit.Assume.assumeTrue
 import org.junit.Test
@@ -16,6 +20,26 @@ class WasmNativeIntegrationTest {
     class Ui {
         var tree: Map<String, Any?>? = null
         fun show(root: Map<String, Any?>, options: Map<String, Any?>?) { tree = root }
+    }
+
+    @Test fun moonbitArtifactRunsWithTheDefaultWasmManifest() {
+        assumeTrue(RustEngineTest.NativeLib.available)
+        val cardDir = File(System.getenv("KHATKIT_CARDS_REPO") ?: "../../../KhatKitCards", "moonbit/dist/daily_note")
+        assumeTrue("MoonBit fixture must be available", File(cardDir, "card.wasm").isFile)
+        val manifest = JsonObject(
+            Json.parseToJsonElement(File(cardDir, "manifest.json").readText()).jsonObject -
+                setOf("engine", "runtime"),
+        ).toString()
+        val parsed = CardParser.parse(manifest).getOrThrow()
+        assertEquals(EngineKind.WASM, EngineFactory.resolve(parsed.engine, false, false))
+        val store = Store()
+        val engine = WasmScriptEngine.create(File(cardDir, "card.wasm").readBytes(), manifest)
+        try {
+            engine.define("i18n", I18n())
+            engine.define("store", store)
+            assertEquals(true, engine.eval("", mapOf("note" to "from default wasm")).getOrThrow()["ok"])
+            assertEquals("from default wasm", store.note)
+        } finally { engine.close() }
     }
 
     @Test fun moonbitRunAndWidgetShareTheStoreAndUseTheInjectedHost() {

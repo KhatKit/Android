@@ -1,5 +1,21 @@
 # 卡片运行与并发约定
 
+## 默认引擎与可选脚本
+
+新开发和下载的卡片默认采用 **MoonBit → WASM**：在发布前编译，
+下载包提供 `manifest.json` 和 `card.wasm`，手机不需要安装 MoonBit 工具链。
+ABI manifest 必须声明 `abi_version: 1`；新包建议同时明确写出
+`engine: "wasm"`、`runtime: "wasm"` 和 `entry.wasm: "card.wasm"`。
+省略引擎且没有旧脚本入口时，同样按 WASM 包安装和执行。
+
+Lua 保留为可选脚本格式：新 Lua 卡片明确声明 `engine: "lua"` 和
+`entry.lua`。现有 Lua / JS 包继续兼容；旧包省略 `engine`、但明确声明
+`entry.lua` / `entry.js` 时，仍沿用旧的 `auto` 选择规则（JS 优先）。
+没有脚本入口时不再隐式回退到 Lua；未知引擎直接报错。
+
+这里的可选指卡片格式选择，Lua 运行时仍随宿主提供，不是额外下载的引擎插件。
+此变更不包含 AI 现场生成 MoonBit 的编译服务或手机内编译器。
+
 ## UI 声明
 
 `CardManifest.hasUi` 根据 `requires.bridges`、WASM `capabilities`、

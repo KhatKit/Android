@@ -35,7 +35,7 @@ data class CardIndexEntry(
     val author: String = "",
     val tags: CardTags? = null,
     val privilege: String = "none",
-    val engine: String = "auto",
+    val engine: String = CardManifest.DEFAULT_ENGINE,
     val bridges: List<String> = emptyList(),
     /** Manifest-level hint; runtime still enforces the actual UI bridge. */
     val hasUi: Boolean = false,

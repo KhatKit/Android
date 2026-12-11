@@ -8,10 +8,6 @@ import heizige.kk.khatkit.engine.EngineKind
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
-import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.contentOrNull
-import kotlinx.serialization.json.jsonPrimitive
 import java.io.File
 import java.util.zip.ZipInputStream
 import java.nio.file.Files
@@ -209,7 +205,7 @@ class CardCache(private val rootDir: File) {
         val hasJs = manifest.entry.js?.let { File(dir, it).exists() } == true
         // WASM 卡片用 ABI 的 manifest.json（runtime=wasm + abi_version + limits）判定；
         // card.json 仍供 Kotlin 侧元数据，两者并存。
-        val kind = EngineFactory.resolve(manifest.engine, hasLua, hasJs, wasmRuntimeOf(dir))
+        val kind = EngineFactory.resolve(manifest.engine, hasLua, hasJs, manifest.runtime)
         fun safeEntry(path: String): File {
             val file = File(dir, path).canonicalFile
             require(!File(path).isAbsolute && '\\' !in path &&
@@ -236,13 +232,13 @@ class CardCache(private val rootDir: File) {
         }
     }
 
-    /** 读 manifest.json 的 runtime 字段；不存在或解析失败时按 Lua 卡处理。 */
+    /** Recognize default WASM manifests while retaining explicit legacy script formats. */
     private fun wasmRuntimeOf(dir: File): String? {
         val abiManifest = File(dir, "manifest.json")
         if (!abiManifest.isFile) return null
         return runCatching {
-            val element = Json.parseToJsonElement(abiManifest.readText())
-            (element as? JsonObject)?.get("runtime")?.jsonPrimitive?.contentOrNull
+            CardParser.parse(abiManifest.readText()).getOrThrow()
+                .takeIf { it.isWasm }?.let { "wasm" }
         }.getOrNull()
     }
 

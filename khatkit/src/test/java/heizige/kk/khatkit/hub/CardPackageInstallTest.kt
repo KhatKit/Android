@@ -60,6 +60,25 @@ class CardPackageInstallTest {
         }
     }
 
+    @Test fun downloadedPackageDefaultsToWasmWithoutEngineOrRuntimeHints() = runBlocking {
+        val abi = """{"name":"demo","version":"1.0.0","abi_version":1,"capabilities":[],"limits":{"memory_mb":16}}"""
+        val bytes = zip(
+            "manifest.json" to abi.toByteArray(),
+            "card.wasm" to byteArrayOf(0, 97, 115, 109, 1, 0, 0, 0),
+            "main.lua" to "return { wrong_engine = true }".toByteArray(),
+        )
+        val cache = CardCache(temp.newFolder())
+        serve(bytes) { hub, _ ->
+            assertEquals("wasm", entry().engine)
+            val loaded = cache.load(cache.ensure(entry(), hub))
+            assertEquals(EngineKind.WASM, loaded.engineKind)
+            assertTrue(loaded.scriptText.isEmpty())
+            assertNotNull(loaded.wasmBytes)
+            assertEquals(abi, loaded.wasmManifestJson)
+            assertTrue(File(loaded.dir, "card.json").isFile)
+        }
+    }
+
     @Test fun failedUpdateKeepsTheInstalledVersionAndRejectsSiblingTraversal() = runBlocking {
         val root = temp.newFolder()
         val cache = CardCache(root)

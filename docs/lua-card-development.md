@@ -1,5 +1,9 @@
 # KhatKit 卡片脚本开发文档
 
+> 新卡片默认使用 **MoonBit → WASM**，开发和分发约定见
+> [卡片运行时](card-runtime.md#默认引擎与可选脚本)。Lua 是显式选择的兼容格式；
+> 本文的 Lua / JS 示例用于这类卡片，新 Lua 卡片应填写 `engine: "lua"`。
+
 本文档是 KhatKit 卡片开发的权威说明，覆盖 manifest 规范、脚本运行时、bridge 用法、触发器与自动化审批、安全合规与常见问题。内容以仓库当前代码为准（`card-validator`、`:khatkit`、`:khatkit-core`、`:app`）。
 
 **接口清单以 [`script-api-reference.md`](script-api-reference.md) 为准**：那里列全了宿主提供的每个 bridge / 每个方法（签名、返回、脚本是否可调），并由 `BridgeApiDocTest` 双向校验，改了代码不改文档就会测试失败。本文的第 4 节讲「怎么用」，接口有没有、签名是什么去查那份清单。
@@ -152,7 +156,7 @@ return { message: "Hello, " + name };
 | `i18n` | object | `{}` | 否 | `{语言码: {文案键: 翻译}}`，不限语言种类，见 2.11。 |
 | `author` | string | `""` | 否 | 作者。 |
 | `license` | string | `""` | 否 | 许可证。 |
-| `engine` | string | `"auto"` | 否 | `lua` / `js` / `auto` / `command`，其他值报 `ENGINE_UNKNOWN`。 |
+| `engine` | string | `"wasm"` | 否 | 新卡片默认 WASM；Lua / JS 卡片显式填写 `lua` / `js`，兼容旧 `auto` / `command`，其他值报 `ENGINE_UNKNOWN`。 |
 | `entry` | object | `{}` | 条件 | `{ "lua": "main.lua", "js": "main.js" }`，至少一个与 `engine` 匹配（见 2.2）。 |
 | `widget` | object | null | 否 | 空聊天页内嵌小组件：独立脚本入口、自动启动与最小能力集；字段/校验码/硬限制见 2.12。 |
 | `privilege` | string | `"none"` | 否 | `none` / `elevated`，其他值报 `PRIVILEGE_UNKNOWN`。声明性字段，见 6.1。 |
@@ -177,6 +181,7 @@ return { message: "Hello, " + name };
 
 | engine | entry 要求 | 运行时行为 |
 |---|---|---|
+| `wasm`（默认） | ABI manifest + `card.wasm` | MoonBit 编译后的默认分发格式，详见[卡片运行时](card-runtime.md#默认引擎与可选脚本)。 |
 | `lua` | `entry.lua` 非空 | 用 Lua 引擎执行 `entry.lua`。缺失报 `ENTRY_MISSING`。 |
 | `js` | `entry.js` 非空 | 用 QuickJS 引擎执行 `entry.js`。缺失报 `ENTRY_MISSING`。 |
 | `auto` | `entry.lua` / `entry.js` 至少一个 | 按文件存在性选择：**JS 优先**（`entry.js` 存在即用 JS，否则 Lua）；两者都缺报 `ENTRY_MISSING`。 |

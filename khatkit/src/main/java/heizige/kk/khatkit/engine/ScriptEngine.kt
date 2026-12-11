@@ -4,7 +4,7 @@ package heizige.kk.khatkit.engine
  * 脚本引擎抽象（设计文档第 6 节）。
  *
  * 设计约束：
- * 1. 卡片脚本不得依赖任何引擎独有特性，保证 Lua <-> JS 可平滑切换
+ * 1. 新卡片默认采用 MoonBit 编译的 WASM；Lua / JS 为可选脚本入口
  * 2. 宿主对象由外部注入，引擎只负责绑定
  * 3. 执行结果统一收敛为 [EngineResult]，异常不外泄到脚本
  */
@@ -59,13 +59,18 @@ object EngineFactory {
         }
     }
 
-    /** 按 card.json 的 engine 字段解析；auto 时按 entry 文件存在性选择（JS 优先）。 */
+    /** Default to WASM; retain auto selection only for declared legacy script entries. */
     fun resolve(engine: String, hasLua: Boolean, hasJs: Boolean): EngineKind = when (engine) {
         "lua" -> EngineKind.LUA
         "js" -> EngineKind.JS
         "wasm" -> EngineKind.WASM
         "command" -> EngineKind.COMMAND
-        else -> if (hasJs) EngineKind.JS else EngineKind.LUA
+        "auto" -> when {
+            hasJs -> EngineKind.JS
+            hasLua -> EngineKind.LUA
+            else -> EngineKind.WASM
+        }
+        else -> throw CardExecutionException("ENGINE_UNKNOWN", "ENGINE_UNKNOWN: $engine")
     }
 
     /** manifest.runtime = wasm 的卡片一律走 WASM 引擎（ABI v1）。 */
