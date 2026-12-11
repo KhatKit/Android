@@ -258,6 +258,8 @@
   <string name="assistant_page_actions">Actions</string>
   <string name="assistant_page_manage">Manage roles</string>
   <string name="assistant_page_new">New role</string>
+  <string name="assistant_page_metadata_separator">", "</string>
+  <string name="assistant_page_role_subtitle">%1$s\n%2$s</string>
   <string name="assistant_page_add">Add</string>
   <string name="assistant_page_add_body">Add Body</string>
   <string name="assistant_page_add_header">Add Header</string>

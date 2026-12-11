@@ -7,7 +7,8 @@ import heizige.kk.khatkit.uikit.mochi.Md3OutlinedTextField
 import heizige.kk.khatkit.uikit.mochi.Md3SearchBar
 import heizige.kk.khatkit.uikit.mochi.Md3Checkbox
 import heizige.kk.khatkit.uikit.mochi.MochiTextButton
-import heizige.kk.khatkit.uikit.mochi.MochiIconButton
+import ui.feice.mochi.basic.MochiBarIconButton
+import ui.feice.mochi.basic.MochiEmptyState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -27,14 +28,11 @@ import heizige.kk.khatkit.app.core.ui.context.NoHeroTransition
 import heizige.kk.khatkit.app.core.ui.components.ui.activeNestedScroll
 import androidx.compose.material3.Icon
 import heizige.kk.khatkit.uikit.mochi.MochiPageTitleBar
-import androidx.compose.material3.IconButtonDefaults
-import androidx.compose.material3.MaterialTheme
 import heizige.kk.khatkit.app.core.ui.components.ui.PrimaryBottomSheet // 项目内转发，按风格分流：Miuix 走 MochiPrimaryBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import ui.feice.mochi.basic.MochiChip
 import ui.feice.mochi.basic.MochiChipDefaults
-import ui.feice.mochi.basic.MochiChipGroup
 import ui.feice.mochi.list.MochiListStatusChip
 import ui.feice.mochi.list.MochiSwipeRow
 import ui.feice.mochi.list.MochiSwipeAction
@@ -45,6 +43,7 @@ import ui.feice.mochi.basic.MochiItem
 import ui.feice.mochi.effect.mask.mochiScrollFadeMask
 import ui.feice.mochi.effect.overscroll.MochiScrollDefaults
 import ui.feice.mochi.icons.MochiIonicon
+import ui.feice.mochi.icons.MochiLucideIcon
 import kotlinx.collections.immutable.persistentListOf
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -60,7 +59,6 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.util.fastForEach
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import heizige.kk.khatkit.app.R
 import heizige.kk.khatkit.app.Screen
@@ -89,16 +87,13 @@ import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
 import kotlin.uuid.Uuid
 import androidx.compose.foundation.lazy.items as lazyItems
-import heizige.kk.khatkit.app.core.ui.icons.utility.add
 import heizige.kk.khatkit.app.core.ui.icons.utility.contentCopy
 import heizige.kk.khatkit.app.core.ui.icons.utility.delete
-import heizige.kk.khatkit.app.core.ui.icons.navigation.moreVert
 import heizige.kk.khatkit.app.core.ui.icons.ai.neurology
 import heizige.kk.khatkit.app.core.ui.shell.LocalKkBarBackdrop
 import heizige.kk.khatkit.app.core.ui.shell.MochiPageScaffold
-import heizige.kk.khatkit.uikit.mochi.KkBarIconScope
 import heizige.kk.khatkit.app.core.ui.theme.listCardStyle
-import ui.feice.mochi.basic.Text as MochiText
+import ui.feice.mochi.effect.content.MochiBlurCrossfade
 import ui.feice.mochi.theme.MochiTheme
 
 
@@ -149,15 +144,15 @@ fun AssistantPage(vm: AssistantViewModel = hiltViewModel()) {
                 navigationIcon = {
                     BackButton()
                 },
-                actions = { KkBarIconScope {
-                                        MochiIconButton(
+                actions = {
+                    MochiBarIconButton(
                         onClick = { createState.open(Assistant(chatModelId = settings.getCurrentChatModel()?.id,
                             enableMemory = true, autoExtractMemory = true, enableRecentChatsReference = true)) },
-                        shapes = IconButtonDefaults.shapes(),
+                        navId = "assistant.add",
+                        contentKey = "plus",
                     ) {
-                        Icon(add, stringResource(R.string.assistant_page_add))
+                        MochiLucideIcon("plus", contentDescription = stringResource(R.string.assistant_page_new))
                     }
-                }
                 },
             )
         },
@@ -191,150 +186,90 @@ fun AssistantPage(vm: AssistantViewModel = hiltViewModel()) {
                         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 16.dp),
                         verticalArrangement = Arrangement.spacedBy(cards.gap),
                         state = lazyListState,
+                        flingBehavior = MochiScrollDefaults.flingBehavior(),
                     ) {
+                        if (filteredAssistants.isEmpty()) {
+                            item(key = "assistant-empty") {
+                                val filtering = searchQuery.isNotBlank() || selectedTagIds.isNotEmpty()
+                                MochiEmptyState(
+                                    title = stringResource(
+                                        if (filtering) R.string.role_drawer_empty_search else R.string.role_drawer_empty
+                                    ),
+                                    icon = { MochiIonicon(if (filtering) "search-outline" else "people-outline") },
+                                )
+                            }
+                        }
                         mochiListSection(key = "assistant-roles") {
                             rows(
-                                count = filteredAssistants.size + 1,
-                                key = { index ->
-                                    if (index < filteredAssistants.size) {
-                                        filteredAssistants[index].id.toString()
-                                    } else {
-                                        "new_assistant"
-                                    }
-                                },
+                                count = filteredAssistants.size,
+                                key = { filteredAssistants[it].id.toString() },
                             ) { index ->
-                                if (index == filteredAssistants.size) {
+                                val assistant = filteredAssistants[index]
+                                val assistantIndex = settings.assistants.indexOfFirst { it.id == assistant.id }
+                                val memoryCount by remember(assistant.id) {
+                                    vm.getMemoryCount(assistant)
+                                }.collectAsStateWithLifecycle(initialValue = 0)
+                                val isCurrent = assistant.id == settings.assistantId
+                                MochiSwipeRow(
+                                    actions = listOf(
+                                        MochiSwipeAction(
+                                            label = stringResource(R.string.assistant_page_delete),
+                                            color = MochiTheme.colorScheme.error,
+                                            icon = { tint -> Icon(delete, contentDescription = null, tint = tint) },
+                                            onClick = { deleteTarget = assistant },
+                                        ),
+                                    ),
+                                    dividerInset = MochiListDefaults.RowPadding +
+                                        MochiListDefaults.LeadingSize + MochiListDefaults.LeadingGap,
+                                    modifier = Modifier.fillMaxWidth(),
+                                ) {
                                     MochiListRow(
-                                        title = stringResource(R.string.assistant_page_new),
-                                        leading = { Icon(add, contentDescription = null) },
+                                        title = assistant.name.ifBlank {
+                                            stringResource(R.string.assistant_page_default_assistant)
+                                        },
+                                        subtitle = assistantRoleSubtitle(assistant, settings, memoryCount),
+                                        leading = {
+                                            UIAvatar(
+                                                value = assistant.avatar,
+                                                name = assistant.name.ifBlank {
+                                                    stringResource(R.string.assistant_page_default_assistant)
+                                                },
+                                                avatarShape = assistant.avatarShape,
+                                                defaultIconName = settings.findModelProviderName(
+                                                    assistant.chatModelId ?: settings.chatModelId
+                                                ),
+                                                avatarColor = assistant.avatarColor,
+                                                modifier = Modifier
+                                                    .size(MochiListDefaults.LeadingSize)
+                                                    .heroAnimation("assistant_${assistant.id}"),
+                                            )
+                                        },
+                                        status = { AssistantRoleStatus(isCurrent, assistant.canManageRoles) },
+                                        trailing = {
+                                            AssistantRoleActions(
+                                                isCurrent = isCurrent,
+                                                canMoveUp = assistantIndex > 0,
+                                                canMoveDown = assistantIndex >= 0 && assistantIndex < settings.assistants.lastIndex,
+                                                onAction = { action ->
+                                                    when (action) {
+                                                        0 -> if (!isCurrent) vm.setCurrentAssistant(assistant)
+                                                        1 -> navController.navigate(
+                                                            Screen.AssistantDetail(id = assistant.id.toString())
+                                                        )
+                                                        2 -> vm.copyAssistant(assistant)
+                                                        3 -> vm.copyAssistant(assistant, copyMemories = true)
+                                                        4 -> vm.moveAssistant(assistant, -1)
+                                                        5 -> vm.moveAssistant(assistant, 1)
+                                                        6 -> deleteTarget = assistant
+                                                    }
+                                                },
+                                            )
+                                        },
                                         onClick = {
-                                            createState.open(Assistant(chatModelId = settings.getCurrentChatModel()?.id))
+                                            navController.navigate(Screen.AssistantDetail(id = assistant.id.toString()))
                                         },
                                         modifier = Modifier.fillMaxWidth(),
                                     )
-                                } else {
-                                    val assistant = filteredAssistants[index]
-                                    val assistantIndex = settings.assistants.indexOfFirst { it.id == assistant.id }
-                                    val memoryCount by remember(assistant.id) {
-                                        vm.getMemoryCount(assistant)
-                                    }.collectAsStateWithLifecycle(initialValue = 0)
-                                    val isCurrent = assistant.id == settings.assistantId
-                                    val hasSupporting = isCurrent || assistant.canManageRoles ||
-                                        assistant.enableMemory || assistant.tags.isNotEmpty()
-
-                                    MochiSwipeRow(
-                                        actions = listOf(
-                                            MochiSwipeAction(
-                                                label = stringResource(R.string.assistant_page_delete),
-                                                color = MaterialTheme.colorScheme.error,
-                                                icon = { tint -> Icon(delete, contentDescription = null, tint = tint) },
-                                                onClick = { deleteTarget = assistant },
-                                            ),
-                                        ),
-                                        dividerInset = MochiListDefaults.RowPadding +
-                                            MochiListDefaults.LeadingSize + MochiListDefaults.LeadingGap,
-                                        modifier = Modifier.fillMaxWidth(),
-                                    ) {
-                                        MochiListRow(
-                                            title = assistant.name.ifBlank {
-                                                stringResource(R.string.assistant_page_default_assistant)
-                                            },
-                                            subtitle = assistant.description.takeIf { it.isNotBlank() && !hasSupporting },
-                                            leading = {
-                                                UIAvatar(
-                                                    value = assistant.avatar,
-                                                    name = assistant.name.ifBlank {
-                                                        stringResource(R.string.assistant_page_default_assistant)
-                                                    },
-                                                    avatarShape = assistant.avatarShape,
-                                                    defaultIconName = settings.findModelProviderName(
-                                                        assistant.chatModelId ?: settings.chatModelId
-                                                    ),
-                                                    avatarColor = assistant.avatarColor,
-                                                    modifier = Modifier
-                                                        .size(MochiListDefaults.LeadingSize)
-                                                        .heroAnimation("assistant_${assistant.id}"),
-                                                )
-                                            },
-                                            status = if (hasSupporting) {
-                                                {
-                                                    Column(
-                                                        verticalArrangement = Arrangement.spacedBy(MochiChipDefaults.Spacing),
-                                                    ) {
-                                                        if (assistant.description.isNotBlank()) {
-                                                            MochiText(
-                                                                text = assistant.description,
-                                                                style = MochiTheme.textStyles.subhead,
-                                                                color = MochiTheme.colorScheme.onSurfaceVariant,
-                                                                maxLines = 2,
-                                                            )
-                                                        }
-                                                        val tagColors = MochiChipDefaults.colors()
-                                                        MochiChipGroup(
-                                                            wrap = true,
-                                                            contentPadding = PaddingValues(0.dp),
-                                                        ) {
-                                                            if (isCurrent) {
-                                                                MochiListStatusChip(
-                                                                    text = stringResource(R.string.assistant_page_current_assistant),
-                                                                )
-                                                            }
-                                                            if (assistant.canManageRoles) {
-                                                                MochiListStatusChip(
-                                                                    text = stringResource(R.string.assistant_page_supervisor),
-                                                                )
-                                                            }
-                                                            if (assistant.enableMemory) {
-                                                                MochiListStatusChip(
-                                                                    text = stringResource(R.string.assistant_page_memory_count, memoryCount),
-                                                                )
-                                                            }
-                                                            assistant.tags.take(2).fastForEach { tagId ->
-                                                                val tag = settings.assistantTags.find { it.id == tagId }
-                                                                    ?: return@fastForEach
-                                                                MochiListStatusChip(
-                                                                    text = tag.name,
-                                                                    containerColor = tagColors.container,
-                                                                    contentColor = tagColors.content,
-                                                                )
-                                                            }
-                                                            if (assistant.tags.size > 2) {
-                                                                MochiListStatusChip(
-                                                                    text = stringResource(R.string.assistant_page_more_tags, assistant.tags.size - 2),
-                                                                    containerColor = tagColors.container,
-                                                                    contentColor = tagColors.content,
-                                                                )
-                                                            }
-                                                        }
-                                                    }
-                                                }
-                                            } else null,
-                                            trailing = {
-                                                AssistantRoleActions(
-                                                    isCurrent = isCurrent,
-                                                    canMoveUp = assistantIndex > 0,
-                                                    canMoveDown = assistantIndex >= 0 && assistantIndex < settings.assistants.lastIndex,
-                                                    onAction = { action ->
-                                                        when (action) {
-                                                            0 -> if (!isCurrent) vm.setCurrentAssistant(assistant)
-                                                            1 -> navController.navigate(
-                                                                Screen.AssistantDetail(id = assistant.id.toString())
-                                                            )
-                                                            2 -> vm.copyAssistant(assistant)
-                                                            3 -> vm.copyAssistant(assistant, copyMemories = true)
-                                                            4 -> vm.moveAssistant(assistant, -1)
-                                                            5 -> vm.moveAssistant(assistant, 1)
-                                                            6 -> deleteTarget = assistant
-                                                        }
-                                                    },
-                                                )
-                                            },
-                                            onClick = {
-                                                navController.navigate(Screen.AssistantDetail(id = assistant.id.toString()))
-                                            },
-                                            modifier = Modifier.fillMaxWidth(),
-                                        )
-                                    }
                                 }
                             }
                         }
@@ -360,8 +295,7 @@ fun AssistantPage(vm: AssistantViewModel = hiltViewModel()) {
                     .padding(horizontal = 16.dp),
                 expandedContent = { NoHeroTransition { NoHeroTransition { assistantList(Modifier.fillMaxSize()) } } },
                 // 不传 showResultsWhenEmpty，用默认的 false：点开搜索后先是一片空白，
-                // 输入才把助手列表淡入（"不输入就不展示"）。收起后列表回到页面里，
-                // 「新建助手」那一项自然也就回来了。
+                // 输入才把助手列表淡入（"不输入就不展示"）。
             )
 
             if (!searchExpanded) {
@@ -398,6 +332,52 @@ fun AssistantPage(vm: AssistantViewModel = hiltViewModel()) {
         onDismiss = { deleteTarget = null },
     ) {
         Text(stringResource(R.string.assistant_page_delete_dialog_text))
+    }
+}
+
+@Composable
+private fun assistantRoleSubtitle(assistant: Assistant, settings: Settings, memoryCount: Int): String? {
+    val tags = assistant.tags.mapNotNull { tagId -> settings.assistantTags.find { it.id == tagId } }
+    val metadata = buildList {
+        if (assistant.enableMemory) {
+            add(stringResource(R.string.assistant_page_memory_count, memoryCount))
+        }
+        addAll(tags.take(2).map { it.name })
+        if (tags.size > 2) {
+            add(stringResource(R.string.assistant_page_more_tags, tags.size - 2))
+        }
+    }.joinToString(stringResource(R.string.assistant_page_metadata_separator))
+    return when {
+        assistant.description.isBlank() -> metadata.takeIf { it.isNotBlank() }
+        metadata.isBlank() -> assistant.description
+        else -> stringResource(R.string.assistant_page_role_subtitle, assistant.description, metadata)
+    }
+}
+
+@Composable
+private fun AssistantRoleStatus(isCurrent: Boolean, isSupervisor: Boolean) {
+    MochiBlurCrossfade(
+        targetState = isCurrent to isSupervisor,
+        contentAlignment = Alignment.BottomEnd,
+    ) { (current, supervisor) ->
+        Column(
+            horizontalAlignment = Alignment.End,
+            verticalArrangement = Arrangement.spacedBy(MochiChipDefaults.Spacing),
+        ) {
+            if (current) {
+                MochiListStatusChip(
+                    text = stringResource(R.string.assistant_page_current_assistant),
+                )
+            }
+            if (supervisor) {
+                val colors = MochiChipDefaults.colors()
+                MochiListStatusChip(
+                    text = stringResource(R.string.assistant_page_supervisor),
+                    containerColor = colors.container,
+                    contentColor = colors.content,
+                )
+            }
+        }
     }
 }
 
@@ -464,7 +444,7 @@ private fun AssistantCreationSheet(
 ) {
     PrimaryBottomSheet(
         visible = state.isEditing,
-        title = stringResource(R.string.assistant_page_add),
+        title = stringResource(R.string.assistant_page_new),
         imageVector = neurology,
         confirmText = stringResource(R.string.assistant_page_save),
         onConfirm = state::confirm,
@@ -623,6 +603,6 @@ private fun AssistantRoleActions(
         },
         size = 44.dp,
     ) {
-        Icon(moreVert, contentDescription = stringResource(R.string.assistant_page_actions))
+        MochiLucideIcon("ellipsis-vertical", contentDescription = stringResource(R.string.assistant_page_actions))
     }
 }
