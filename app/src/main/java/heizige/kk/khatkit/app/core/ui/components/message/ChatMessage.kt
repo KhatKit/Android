@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.PaddingValues
 import ui.feice.mochi.shape.MochiRoundedRectangle
-import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.LocalTextStyle
@@ -197,6 +196,7 @@ fun ChatMessage(
                 key(message.id) {
                     MessagePartsBlock(
                         assistant = assistant,
+                        quoteSender = speakerName?.takeIf { it.isNotBlank() },
                         role = message.role,
                         parts = message.parts,
                         annotations = message.annotations,
@@ -430,6 +430,7 @@ fun ChatMessage(
 @Composable
 private fun MessagePartsBlock(
     assistant: Assistant?,
+    quoteSender: String?,
     role: MessageRole,
     model: Model?,
     parts: List<UIMessagePart>,
@@ -631,7 +632,14 @@ private fun MessagePartsBlock(
                         if (loading || settlingStream) {
                             textContent()
                         } else {
-                            SelectionContainer {
+                            ChatMessageSelectionContainer(
+                                sender = if (role == MessageRole.USER) {
+                                    stringResource(R.string.chat_input_quote_me)
+                                } else {
+                                    quoteSender ?: assistant?.name?.takeIf { it.isNotBlank() }
+                                        ?: stringResource(R.string.assistant_page_default_assistant)
+                                },
+                            ) {
                                 textContent()
                             }
                         }

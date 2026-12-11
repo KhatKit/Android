@@ -10,7 +10,11 @@ import heizige.kk.khatkit.ai.ui.UIMessagePart
 import kotlin.uuid.Uuid
 
 class ChatInputState {
+    data class Quote(val sender: String, val text: String)
+
     val textContent = TextFieldState()
+    var quote by mutableStateOf<Quote?>(null)
+        private set
     var messageContent by mutableStateOf(listOf<UIMessagePart>())
     var editingMessage by mutableStateOf<Uuid?>(null)
     private var editingParts: List<UIMessagePart>? = null
@@ -22,9 +26,18 @@ class ChatInputState {
         editingMessage = null
         editingParts = null
         editingAttachmentUrls = emptySet()
+        clearQuote()
     }
 
     fun isEditing() = editingMessage != null
+
+    fun setQuote(sender: String, text: String) {
+        if (!isEditing() && text.isNotBlank()) quote = Quote(sender, text)
+    }
+
+    fun clearQuote() {
+        quote = null
+    }
 
     fun setMessageText(text: String) {
         textContent.setTextAndPlaceCursorAtEnd(text)
@@ -41,6 +54,7 @@ class ChatInputState {
     }
 
     fun setContents(contents: List<UIMessagePart>) {
+        clearQuote()
         val lastTextIndex = contents.indexOfLast { it is UIMessagePart.Text }
         val text = if (lastTextIndex >= 0) {
             (contents[lastTextIndex] as UIMessagePart.Text).text
@@ -54,7 +68,12 @@ class ChatInputState {
     }
 
     fun getContents(): List<UIMessagePart> {
-        val text = textContent.text.toString()
+        val body = textContent.text.toString()
+        val text = if (isEditing()) body else quote?.let { quote ->
+            val sender = quote.sender.replace('\n', ' ').replace('\r', ' ')
+            val quoted = "$sender: ${quote.text}".lineSequence().joinToString("\n") { "> $it" }
+            if (body.isBlank()) quoted else "$quoted\n\n$body"
+        } ?: body
         if (isEditing()) {
             val originalParts = editingParts
             if (originalParts != null) {
@@ -97,7 +116,7 @@ class ChatInputState {
     }
 
     fun isEmpty(): Boolean {
-        return textContent.text.isBlank() && messageContent.isEmpty()
+        return textContent.text.isBlank() && messageContent.isEmpty() && quote == null
     }
 
     fun addImages(uris: List<Uri>) {

@@ -292,7 +292,13 @@ fun ChatInput(
                     previewText = state.textContent.text.toString(),
                     onDismiss = state::clearInput,
                 )
-            }) else null,
+            }) else state.quote?.let { quote -> {
+                MochiComposerReplyBanner(
+                    sender = quote.sender,
+                    previewText = quote.text,
+                    onDismiss = state::clearQuote,
+                )
+            } },
             attachmentsRow = if (state.messageContent.isNotEmpty()) ({ MediaFileInputRow(state = state) }) else null,
             textField = { textStyle, placeholderColor ->
                 TextInputRow(

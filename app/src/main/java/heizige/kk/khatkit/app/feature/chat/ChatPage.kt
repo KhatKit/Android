@@ -131,6 +131,8 @@ import heizige.kk.khatkit.app.feature.chat.components.ai.rememberChatAttachmentP
 import heizige.kk.khatkit.app.core.ui.context.LocalNavController
 import heizige.kk.khatkit.app.core.ui.context.Navigator
 import heizige.kk.khatkit.app.feature.chat.hooks.ChatInputState
+import heizige.kk.khatkit.app.core.ui.components.message.ChatMessageSelectionManager
+import heizige.kk.khatkit.app.core.ui.components.message.LocalChatMessageSelectionManager
 import heizige.kk.khatkit.app.core.ui.hooks.rememberSearchExpandState
 import heizige.kk.khatkit.app.core.data.datastore.ChatSidebarStyle
 import ui.feice.mochi.shape.MochiCapsule
@@ -344,6 +346,8 @@ internal fun ChatScaffold(
     var previewMode by rememberSaveable { mutableStateOf(false) }
     var previewSearchQuery by rememberSaveable { mutableStateOf("") }
     val assistant = setting.getAssistantById(conversation.assistantId) ?: setting.getCurrentAssistant()
+    val messageSelection = remember(conversation.id) { ChatMessageSelectionManager() }
+    LaunchedEffect(previewMode, sidebarState.isOpen) { messageSelection.hide() }
     var showRolePicker by remember { mutableStateOf(false) }
     var showFilesSheet by remember { mutableStateOf(false) }
     var showCompressDialog by remember { mutableStateOf(false) }
@@ -417,6 +421,7 @@ internal fun ChatScaffold(
                         .padding(16.dp),
                 )
             } else Column {
+                ChatSelectionBar(messageSelection, inputState)
                 CodingRunPanel(vm = vm, generating = loadingJob != null)
                 heizige.kk.khatkit.app.feature.chat.components.ui.ChatCardRunStatus(vm)
                 ChatInput(
@@ -608,6 +613,7 @@ internal fun ChatScaffold(
                 // 传入，与顶栏、ChatInput 全部同源。背景图/流光不再自己解析全局 currentAssistant。
                 AssistantBackground(assistant = assistant, modifier = Modifier)
                 CompositionLocalProvider(
+                    LocalChatMessageSelectionManager provides messageSelection.takeUnless { archived || previewMode },
                     LocalGenerativeUiAction provides
                         if (archived || previewMode || loadingJob != null) null else vm::handleGenerativeUiAction,
                 ) {
