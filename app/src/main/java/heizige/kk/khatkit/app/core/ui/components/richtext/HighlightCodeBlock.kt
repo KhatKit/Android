@@ -97,6 +97,19 @@ fun HighlightCodeBlock(
         lineHeight = MochiTheme.textStyles.bodySmall.lineHeight,
     ),
 ) {
+    heizige.kk.khatkit.app.core.ui.components.message.PlatformMessageTextSelection {
+        HighlightCodeBlockContent(code, language, modifier, completeCodeBlock, style)
+    }
+}
+
+@Composable
+private fun HighlightCodeBlockContent(
+    code: String,
+    language: String,
+    modifier: Modifier,
+    completeCodeBlock: Boolean,
+    style: TextStyle?,
+) {
     val darkMode = LocalDarkMode.current
     val colorPalette = if (darkMode) AtomOneDarkPalette else AtomOneLightPalette
     val scrollState = rememberScrollState()

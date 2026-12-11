@@ -63,7 +63,6 @@ import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import heizige.kk.khatkit.app.feature.chat.components.ui.greetingMessage
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.adaptive.currentWindowDpSize
 import androidx.compose.foundation.text.BasicTextField
@@ -131,6 +130,8 @@ import heizige.kk.khatkit.app.feature.chat.components.ai.rememberChatAttachmentP
 import heizige.kk.khatkit.app.core.ui.context.LocalNavController
 import heizige.kk.khatkit.app.core.ui.context.Navigator
 import heizige.kk.khatkit.app.feature.chat.hooks.ChatInputState
+import heizige.kk.khatkit.app.core.ui.components.message.ChatMessageSelectionManager
+import heizige.kk.khatkit.app.core.ui.components.message.LocalChatMessageSelectionManager
 import heizige.kk.khatkit.app.core.ui.hooks.rememberSearchExpandState
 import heizige.kk.khatkit.app.core.data.datastore.ChatSidebarStyle
 import ui.feice.mochi.shape.MochiCapsule
@@ -344,6 +345,8 @@ internal fun ChatScaffold(
     var previewMode by rememberSaveable { mutableStateOf(false) }
     var previewSearchQuery by rememberSaveable { mutableStateOf("") }
     val assistant = setting.getAssistantById(conversation.assistantId) ?: setting.getCurrentAssistant()
+    val messageSelection = remember(conversation.id) { ChatMessageSelectionManager() }
+    LaunchedEffect(previewMode, sidebarState.isOpen) { messageSelection.hide() }
     var showRolePicker by remember { mutableStateOf(false) }
     var showFilesSheet by remember { mutableStateOf(false) }
     var showCompressDialog by remember { mutableStateOf(false) }
@@ -417,6 +420,7 @@ internal fun ChatScaffold(
                         .padding(16.dp),
                 )
             } else Column {
+                ChatSelectionBar(messageSelection, inputState)
                 CodingRunPanel(vm = vm, generating = loadingJob != null)
                 heizige.kk.khatkit.app.feature.chat.components.ui.ChatCardRunStatus(vm)
                 ChatInput(
@@ -564,8 +568,6 @@ internal fun ChatScaffold(
                         // getAssistantById(conversation.assistantId) ?: getCurrentAssistant()
                         // 解析过，这里不再让顶栏自己解析一遍（两处各解析一次正是历史 bug 的温床）。
                         role = assistant,
-                        // 和下面的欢迎层同一个条件：空会话顶栏显示问候语，发出第一条就换回角色名 + 模型名
-                        welcome = showWelcome,
                         bigScreen = bigScreen,
                         sidebarState = sidebarState,
                         previewMode = previewMode,
@@ -608,6 +610,7 @@ internal fun ChatScaffold(
                 // 传入，与顶栏、ChatInput 全部同源。背景图/流光不再自己解析全局 currentAssistant。
                 AssistantBackground(assistant = assistant, modifier = Modifier)
                 CompositionLocalProvider(
+                    LocalChatMessageSelectionManager provides messageSelection.takeUnless { archived || previewMode },
                     LocalGenerativeUiAction provides
                         if (archived || previewMode || loadingJob != null) null else vm::handleGenerativeUiAction,
                 ) {
@@ -695,6 +698,7 @@ internal fun ChatScaffold(
                 ChatWelcomeHost(
                     visible = showWelcome,
                     model = currentChatModel,
+                    greetingName = setting.displaySetting.userNickname.ifBlank { assistant.name },
                     onConnectModel = { navController.navigate(Screen.SettingProvider) },
                     onDraft = inputState::appendText,
                     onPickDocument = attachmentPickerActions.onPickFile,
@@ -904,8 +908,6 @@ private fun TopBar(
      * 顶栏与正文背景（[AssistantBackground]）共用同一个实例，避免两处各解析一次而分叉。
      */
     role: Assistant,
-    /** 空会话：标题换成时段问候语、副标题换成「今天想完成什么?」，有消息后模糊交叉淡化回角色名 + 模型名。 */
-    welcome: Boolean,
     sidebarState: MochiSidebarState,
     bigScreen: Boolean,
     previewMode: Boolean,
@@ -997,12 +999,8 @@ private fun TopBar(
         }
         // MochiBlurText 换字时自己做模糊交叉淡化，这里只换字符串
         MochiTitleBar(
-            title = if (welcome) greetingMessage() else roleName,
-            subtitle = if (welcome) {
-                stringResource(R.string.chat_welcome_question)
-            } else {
-                roleModelName.takeIf { it.isNotBlank() && !settings.init }
-            },
+            title = roleName,
+            subtitle = roleModelName.takeIf { it.isNotBlank() && !settings.init },
             background = CustomColors.pageContainerColor,
             // 搜索展开时标题模糊退场，让位给搜索框
             titleProgress = { 1f - searchProgress.value },
