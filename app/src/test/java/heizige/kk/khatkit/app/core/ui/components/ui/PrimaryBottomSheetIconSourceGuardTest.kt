@@ -294,7 +294,8 @@ class PrimaryBottomSheetIconSourceGuardTest {
             // 存储管理清理面板直连 MochiSheet + MochiSheetContent，50 → 49。
             // 首页看板、引导表单、失效的终端欢迎页设置已移除，49 → 46。
             // 搜索选择器改为带独立导航器的 MochiSheet，46 → 45。
-            45,
+            // 备份 WebDavTab/S3Tab 文件列表合并到 RemoteBackupTab，直连 MochiSheet，45 → 43。
+            43,
             sites.size,
         )
         assertTrue("群配置面板已移除", sites.none { it.file.endsWith("feature/chat/GroupChatPage.kt") })

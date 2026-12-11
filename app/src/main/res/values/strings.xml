@@ -3299,4 +3299,5 @@
     <item quantity="other">%1$d files will be deleted, freeing %2$s.</item>
   </plurals>
   <string name="setting_files_page_clean_no_matches">No files match this time range</string>
+  <string name="backup_page_operation_failed">Backup failed: %1$s</string>
 </resources>

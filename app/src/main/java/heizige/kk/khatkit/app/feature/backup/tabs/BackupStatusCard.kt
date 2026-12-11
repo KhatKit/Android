@@ -1,12 +1,10 @@
 package heizige.kk.khatkit.app.feature.backup.tabs
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.unit.dp
-import heizige.kk.khatkit.app.core.ui.components.ui.CardGroup
+import androidx.compose.ui.res.stringResource
+import heizige.kk.khatkit.app.R
+import ui.feice.mochi.list.MochiListRow
+import ui.feice.mochi.list.MochiListSection
 
 /**
  * 备份状态卡：S3Tab 与 WebDavTab 共用的同一份实现。
@@ -15,32 +13,15 @@ import heizige.kk.khatkit.app.core.ui.components.ui.CardGroup
 internal fun BackupStatusCard(
     title: String,
     lastBackupText: String,
-    fileSummaryText: String,
+    fileCount: Int?,
+    loading: Boolean,
 ) {
-    CardGroup {
-        item(
-            headlineContent = {
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.titleMedium
-                )
-            },
-            supportingContent = {
-                Column(
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    Text(
-                        text = lastBackupText,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Text(
-                        text = fileSummaryText,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            },
+    MochiListSection(header = title) {
+        MochiListRow(title = lastBackupText)
+        MochiListRow(
+            title = stringResource(R.string.backup_page_files),
+            value = fileCount?.toString(),
+            loading = loading,
         )
     }
 }
