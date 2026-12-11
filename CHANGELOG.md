@@ -10,8 +10,9 @@
 - **搜索栏统一取样来源**：`KkSearchBarLayout.kt` 与搜索骨架为列表及展开浮层提供独立来源，无来源入口保留库纯色回退，覆盖边界见 `docs/glass-searchbar-verification.md`。
 - **工具图标水波加载**：`ToolWaveLoadingIcon.kt` 保留工具原图标并显示双圈波纹，`WobbleRing.kt` 缓存路径复用算法且系统关动画时停止波动，验收见 `docs/tool-wave-loading-verification.md`。
 - **五处长按预览**：`RoleDrawerList.kt`、`HistoryPage.kt`、`AssistantPage.kt`、`ModelList.kt` 与 `MarketListRows.kt` 复用 MochiContextMenu 展示已有信息和快捷操作，验收见 `docs/mochi-effects-verification.md`。
+- **聊天渲染性能与代码精简**：`ChatMessage.kt`/`ChatMessageTools.kt` 缓存正文与工具派生内容，列表补稳定 `contentType`，删除零引用旧顶栏与重复转换（净减 24 行，审计见 `docs/perf-code-audit.md`）。
 - **Mochi 效果盘点与状态过渡**：`docs/mochi-effects-audit.md` 记录效果采用和跳过理由，模型折叠箭头、抽屉回复状态与工作区计数接入库过渡，验收见 `docs/mochi-effects-verification.md`。
-- **整体验收记录**：`docs/final-verification.md` 汇总 12 项代码落点、自动检查与待手动验收项，明确性能基准、搜索覆盖和当前提交 Actions 构建证据的缺口。
+- **整体验收记录**：`docs/final-verification.md` 汇总 12 项代码落点、自动检查与待手动验收项，明确性能基准与搜索覆盖边界；最终 APK 由 GitHub Actions `Build APK` 构建。
 - **聊天加号展开区对齐 Mochi 示例**：按消息输入框 demo 改为圆角底板中的四列图标网格，48dp 彩色图标、下方文字和统一间距；搜索与思考也使用同款入口，保留原有操作、选择器和状态。验收见 `docs/chat-editor-verification.md`。
 - **快速滚动运动模糊**：沿用 Mochi「模糊特效 → 快速滚动」的 `mochiVelocityBlur`，应用到聊天消息、消息预览、欢迎页、侧栏角色与搜索结果、聊天历史、探索市场和卡片列表。超过 650dp/s 后沿纵轴渐进模糊，最大 6dp；慢滚、按停、减速及系统减弱动效时恢复清晰。验收见 `docs/manual-verification.md` §4.3。
 - **聊天输入栏收尾**：More 展开区使用 Mochi 芯片并自动换行；删除全屏编辑器、上滑展开手势、Genie 动画及专用格式工具栏，保留草稿、附件、命令补全、消息队列和语音／发送流程。验收见 `docs/chat-editor-verification.md`。
