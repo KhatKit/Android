@@ -3,6 +3,8 @@ package heizige.kk.khatkit.app.core.ui.components.richtext
 import heizige.kk.khatkit.app.R
 import androidx.compose.ui.res.stringResource
 import heizige.kk.khatkit.uikit.mochi.KkStreamingText
+import heizige.kk.khatkit.uikit.mochi.StreamingTextHistory
+import heizige.kk.khatkit.uikit.mochi.rememberStreamingTextHistory
 import heizige.kk.khatkit.uikit.mochi.KkSurface
 import android.content.ClipData
 import android.content.Intent
@@ -247,6 +249,8 @@ private fun parseMarkdown(content: String): MarkdownParseResult {
  * 仅当前生成块允许追加文字进场；已读正文和历史消息保持静止。
  */
 internal val LocalMarkdownRiseTail = staticCompositionLocalOf { false }
+private val LocalMarkdownStreamingHistory = staticCompositionLocalOf<StreamingTextHistory?> { null }
+private val LocalMarkdownStreamingKey = staticCompositionLocalOf { "" }
 
 @Composable
 fun MarkdownBlock(
@@ -256,7 +260,10 @@ fun MarkdownBlock(
     onClickCitation: (String) -> Unit = {},
     /** 消息还在生成时传 true：当前正文块新增的字从下方飞入，保留 Markdown 行内样式。 */
     animateStreamingTail: Boolean = false,
+    streamingHistory: StreamingTextHistory? = null,
+    streamingKey: String = "",
 ) {
+    val history = streamingHistory ?: rememberStreamingTextHistory()
     // 单独成行的本机图片路径 → Markdown 图片语法，模型回复里的结果图直接渲染
     val renderedContent = remember(content) { expandLocalImagePathLines(content) }
     var (data, setData) = remember { mutableStateOf(parseMarkdown(renderedContent)) }
@@ -295,7 +302,11 @@ fun MarkdownBlock(
                     -1
                 }
                 children.forEachIndexed { index, child ->
-                    CompositionLocalProvider(LocalMarkdownRiseTail provides (index == riseIndex)) {
+                    CompositionLocalProvider(
+                        LocalMarkdownRiseTail provides (index == riseIndex),
+                        LocalMarkdownStreamingHistory provides history,
+                        LocalMarkdownStreamingKey provides streamingKey,
+                    ) {
                         MarkdownNode(
                             node = child, content = data.preprocessed, onClickCitation = onClickCitation
                         )
@@ -864,6 +875,8 @@ private fun Paragraph(
                 color = LocalContentColor.current,
                 animateNewText = riseTail,
                 modifier = Modifier,
+                history = LocalMarkdownStreamingHistory.current ?: rememberStreamingTextHistory(),
+                textKey = "${LocalMarkdownStreamingKey.current}:${node.startOffset}",
             )
         } else {
             Text(

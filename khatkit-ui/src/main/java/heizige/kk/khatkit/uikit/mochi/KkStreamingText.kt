@@ -2,35 +2,40 @@ package heizige.kk.khatkit.uikit.mochi
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.offset
-import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.ClipOp
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import ui.feice.mochi.anim.MochiSprings
@@ -47,8 +52,51 @@ private const val MaxAnimatedCharacters = 256
 
 private class StreamingBatch(val range: IntRange) {
     val progress = Animatable(0f)
+    val laidOut = CompletableDeferred<Unit>()
     var job: Job? = null
+    var finished by mutableStateOf(false)
 }
+
+private class StreamingTextLayout {
+    var result by mutableStateOf<TextLayoutResult?>(null)
+}
+
+private class StreamingLayerGeometry {
+    var layout by mutableStateOf<TextLayoutResult?>(null)
+    var path by mutableStateOf(Path())
+    var bounds by mutableStateOf(Rect.Zero)
+}
+
+/**
+ * Keep the displayed baseline outside the selectable/streaming rendering branches.
+ * Restored lazy items adopt their first snapshot without replaying it. Save only the keys,
+ * so long replies do not duplicate message bodies in Android's saved-instance-state bundle.
+ */
+class StreamingTextHistory internal constructor(
+    private val displayed: MutableMap<String, String> = mutableMapOf(),
+    private val restoredKeys: MutableSet<String> = mutableSetOf(),
+) {
+    internal fun appendRange(key: String, text: String, animate: Boolean): IntRange? =
+        if (animate && key !in restoredKeys) streamingAppendRange(displayed[key].orEmpty(), text) else null
+
+    internal fun previous(key: String): String? = displayed[key]
+
+    internal fun record(key: String, text: String) {
+        displayed[key] = text
+        restoredKeys.remove(key)
+    }
+
+    companion object {
+        internal val StateSaver = Saver<StreamingTextHistory, ArrayList<String>>(
+            save = { ArrayList(it.displayed.keys + it.restoredKeys) },
+            restore = { StreamingTextHistory(restoredKeys = it.toMutableSet()) },
+        )
+    }
+}
+
+@Composable
+fun rememberStreamingTextHistory(vararg inputs: Any?): StreamingTextHistory =
+    rememberSaveable(*inputs, saver = StreamingTextHistory.StateSaver) { StreamingTextHistory() }
 
 /**
  * 用完整 Text 的排版绘制新字，保留 Markdown 样式、链接、字距、双向文字与读屏语义。
@@ -62,25 +110,43 @@ fun KkStreamingText(
     color: Color,
     animateNewText: Boolean,
     modifier: Modifier = Modifier,
+    history: StreamingTextHistory = rememberStreamingTextHistory(),
+    textKey: String = "",
 ) {
     val effectsEnabled = LocalKkEffectsEnabled.current && !rememberKkReduceMotion()
     val scope = rememberCoroutineScope()
-    val batches = remember { mutableStateListOf<StreamingBatch>() }
-    var previousText by remember { mutableStateOf(if (animateNewText) "" else text.text) }
-    var textLayout by remember { mutableStateOf<TextLayoutResult?>(null) }
+    val batches = remember(history, textKey) { mutableStateListOf<StreamingBatch>() }
+    val textLayout = remember { StreamingTextLayout() }
+    DisposableEffect(history, textKey) {
+        onDispose { batches.toList().forEach { it.job?.cancel() } }
+    }
+    // Compute the pending range in this composition, before Text can draw the new snapshot.
+    // LaunchedEffect alone is too late: it allows one sharp frame before hiding the new glyphs.
+    val pending = remember(text.text, animateNewText, effectsEnabled, history, textKey) {
+        history.appendRange(textKey, text.text, animateNewText && effectsEnabled)?.let(::StreamingBatch)
+    }
+    val replaced = remember(text.text, history, textKey) {
+        history.previous(textKey)?.let { !text.text.startsWith(it) } == true
+    }
+    val visibleBatches = if (effectsEnabled && !replaced) {
+        (batches.filter { batch ->
+            pending == null || batch === pending || batch.range.last < pending.range.first
+        } + listOfNotNull(pending)).distinct().filterNot { it.finished }.takeLast(MaxStreamingBatches)
+    } else {
+        emptyList()
+    }
+    SideEffect { history.record(textKey, text.text) }
 
-    LaunchedEffect(text.text, animateNewText, effectsEnabled) {
-        val appended = streamingAppendRange(previousText, text.text)
-        val replaced = !text.text.startsWith(previousText)
-        previousText = text.text
+    LaunchedEffect(pending, effectsEnabled, replaced) {
         if (!effectsEnabled || replaced) {
             batches.toList().forEach { it.job?.cancel() }
             batches.clear()
         }
-        if (!effectsEnabled || !animateNewText || appended == null) return@LaunchedEffect
+        val batch = pending ?: return@LaunchedEffect
+        if (!effectsEnabled || batch.finished) return@LaunchedEffect
 
         // 组合字符可能把上一批的最后一个字形纳入本批，避免同一个字形叠画两次。
-        batches.filter { it.range.last >= appended.first }.forEach {
+        batches.filter { it.range.last >= batch.range.first }.forEach {
             it.job?.cancel()
             batches.remove(it)
         }
@@ -88,71 +154,94 @@ fun KkStreamingText(
         while (batches.size >= MaxStreamingBatches) {
             batches.removeAt(0).job?.cancel()
         }
-        val batch = StreamingBatch(appended)
         batches.add(batch)
         batch.job = scope.launch {
             try {
+                // Allow the matching text layout and blur layer to be installed at progress 0.
+                batch.laidOut.await()
+                withFrameNanos { }
+                withFrameNanos { }
                 batch.progress.animateTo(
                     1f,
                     MochiSprings.smooth(KkMotionSpecs.StreamingTextDurationMs, visibilityThreshold = 0.001f),
                 )
             } finally {
+                batch.finished = true
                 batches.remove(batch)
             }
         }
     }
 
-    if (!effectsEnabled || (!animateNewText && batches.isEmpty())) {
-        Text(text = text, style = style, color = color, overflow = TextOverflow.Visible, modifier = modifier)
-        return
-    }
-
-    Box(modifier) {
-        Text(
-            text = text,
-            style = style,
-            color = color,
-            overflow = TextOverflow.Visible,
-            onTextLayout = { textLayout = it },
-            modifier = Modifier.drawWithContent {
-                val layout = textLayout
-                if (!effectsEnabled || batches.isEmpty() || layout?.layoutInput?.text != text) {
-                    drawContent()
-                } else {
-                    val hidden = Path()
-                    batches.forEach { batch ->
-                        hidden.addPath(layout.streamingPath(batch.range))
+    // Measure Text first, then each small blur layer against that same layout result.
+    // Feeding onTextLayout through composition state would put the layers a frame behind
+    // every token and can starve them entirely when the stream updates each frame.
+    Layout(
+        modifier = modifier,
+        content = {
+            Text(
+                text = text,
+                style = style,
+                color = color,
+                overflow = TextOverflow.Visible,
+                onTextLayout = { textLayout.result = it },
+                modifier = Modifier.drawWithContent {
+                    val layout = textLayout.result
+                    if (visibleBatches.isEmpty()) {
+                        drawContent()
+                    } else if (layout?.layoutInput?.text?.text == text.text) {
+                        val hidden = Path()
+                        visibleBatches.forEach { batch ->
+                            hidden.addPath(layout.streamingPath(batch.range))
+                        }
+                        clipPath(hidden, ClipOp.Difference) { this@drawWithContent.drawContent() }
                     }
-                    clipPath(hidden, ClipOp.Difference) { this@drawWithContent.drawContent() }
-                }
-            },
-        )
-        val layout = textLayout?.takeIf { it.layoutInput.text == text }
-        if (layout != null && effectsEnabled) {
-            batches.forEach { batch ->
-                key(batch) { StreamingTextLayer(layout, batch) }
+                },
+            )
+            visibleBatches.forEach { batch ->
+                key(batch) { StreamingTextLayer(textLayout, text, batch) }
             }
+        },
+    ) { measurables, constraints ->
+        val body = measurables.first().measure(constraints)
+        val layers = measurables.drop(1).map {
+            it.measure(constraints.copy(minWidth = 0, minHeight = 0))
+        }
+        layout(body.width, body.height) {
+            body.place(0, 0)
+            layers.forEach { it.place(0, 0) }
         }
     }
 }
 
 @Composable
-private fun StreamingTextLayer(layout: TextLayoutResult, batch: StreamingBatch) {
-    val path = remember(layout, batch) {
-        layout.streamingPath(batch.range)
-    }
-    val bounds = remember(path) { path.getBounds() }
-    val density = LocalDensity.current
-    if (bounds.isEmpty) return
-    val width = with(density) { ceil(bounds.width).toDp() }
-    val height = with(density) { ceil(bounds.height).toDp() }
+private fun StreamingTextLayer(textLayout: StreamingTextLayout, text: AnnotatedString, batch: StreamingBatch) {
+    // A fresh geometry holder invalidates this layer's measure/draw when the text changes.
+    // The result itself is filled during measurement, after the base Text has been measured.
+    val geometry = remember(textLayout, text, batch) { StreamingLayerGeometry() }
     fun blur() = 6.dp * sqrt(1f - batch.progress.value.coerceIn(0f, 1f))
 
     Canvas(
         Modifier
-            .offset { IntOffset(bounds.left.roundToInt(), bounds.top.roundToInt()) }
-            .size(width, height)
+            .layout { measurable, _ ->
+                val result = textLayout.result?.takeIf { it.layoutInput.text.text == text.text }
+                val path = result?.streamingPath(batch.range) ?: Path()
+                val bounds = path.getBounds()
+                geometry.layout = result
+                geometry.path = path
+                geometry.bounds = bounds
+                val layer = measurable.measure(
+                    Constraints.fixed(
+                        ceil(bounds.width).toInt().coerceAtLeast(0),
+                        ceil(bounds.height).toInt().coerceAtLeast(0),
+                    ),
+                )
+                if (result != null) batch.laidOut.complete(Unit)
+                layout(layer.width, layer.height) {
+                    layer.place(bounds.left.roundToInt(), bounds.top.roundToInt())
+                }
+            }
             .graphicsLayer {
+                val bounds = geometry.bounds
                 val p = batch.progress.value.coerceIn(0f, 1f)
                 translationX = bounds.left - bounds.left.roundToInt() + 6.dp.toPx() * (1f - p)
                 translationY = bounds.top - bounds.top.roundToInt() + 14.dp.toPx() * (1f - p)
@@ -161,8 +250,10 @@ private fun StreamingTextLayer(layout: TextLayoutResult, batch: StreamingBatch) 
             .mochiBlur { blur() },
     ) {
         // 只录新增范围的墨迹，整段文字始终使用同一份 shaping 与换行结果。
+        val layout = geometry.layout ?: return@Canvas
+        val bounds = geometry.bounds
         translate(-bounds.left, -bounds.top) {
-            clipPath(path) { drawText(layout) }
+            clipPath(geometry.path) { drawText(layout) }
         }
     }
 }

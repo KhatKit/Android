@@ -3,11 +3,7 @@ package heizige.kk.khatkit.app.core.ui.components.message
 import heizige.kk.khatkit.uikit.mochi.MochiTextButton
 import heizige.kk.khatkit.uikit.mochi.rememberKkHaptics
 import heizige.kk.khatkit.uikit.mochi.KkSurface
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
+import ui.feice.mochi.effect.content.MochiBlurVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -38,6 +34,8 @@ import heizige.kk.khatkit.app.core.ui.components.charts.ChartSpec
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import heizige.kk.khatkit.uikit.mochi.StreamingTextHistory
+import heizige.kk.khatkit.uikit.mochi.rememberStreamingTextHistory
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
@@ -168,6 +166,10 @@ fun ChatMessage(
     val context = LocalContext.current
     val colorScheme = MaterialTheme.colorScheme
     val reduceMotion = rememberKkReduceMotion()
+    val streamingHistory = rememberStreamingTextHistory(message.id.toString())
+    // Tool rounds reuse the message and may already have a finishedAt from an earlier step.
+    // The displayed-text history, rather than that timestamp, prevents replaying old text.
+    val streaming = loading && message.role == MessageRole.ASSISTANT
     val entrance = if (message.role == MessageRole.USER) {
         outgoingMessageEntrance(message.id, animateEntry)
     } else {
@@ -186,20 +188,23 @@ fun ChatMessage(
     // 持久化字段 `displaySetting.showUserAvatar` / `showModelIcon` **保留不动**
     // （旧数据与导入导出不破坏），只是不再有消费方；对应开关行已从双风格设置页删除。
 
-    // 正文 + 尾部（操作栏 / 编辑文件 / 技术统计）。两侧外壳只剩对齐方向不同，内容只写一遍。
+    // 两侧共用正文渲染；操作栏单独放在气泡外，避免参与正文卡片的裁切和高度动画。
     val messageBody: @Composable () -> Unit = {
         ProvideTextStyle(textStyle) {
             val partsContent: @Composable () -> Unit = {
-                MessagePartsBlock(
-                    assistant = assistant,
-                    role = message.role,
-                    parts = message.parts,
-                    annotations = message.annotations,
-                    loading = loading,
-                    model = model,
-                    onToolApproval = onToolApproval,
-                    onToolAnswer = onToolAnswer,
-                )
+                key(message.id) {
+                    MessagePartsBlock(
+                        assistant = assistant,
+                        role = message.role,
+                        parts = message.parts,
+                        annotations = message.annotations,
+                        loading = streaming,
+                        streamingHistory = streamingHistory,
+                        model = model,
+                        onToolApproval = onToolApproval,
+                        onToolAnswer = onToolAnswer,
+                    )
+                }
             }
             if (message.role == MessageRole.USER) {
                 KkSurface(
@@ -227,21 +232,19 @@ fun ChatMessage(
                 )
             }
         }
+    }
 
+    // Keep controls outside the resizing/blurred message surface. Their hit regions must
+    // follow the footer's actual layout, including while the last text batch settles.
+    val messageFooter: @Composable () -> Unit = {
         val showActions = if (lastMessage) {
             !loading
         } else {
             message.parts.isEmptyUIMessage().not()
         }
 
-        AnimatedVisibility(
-            visible = showActions,
-            enter = slideInVertically { it / 2 } + fadeIn(),
-            exit = slideOutVertically { it / 2 } + fadeOut()
-        ) {
-            Column(
-                modifier = Modifier.kkAnimateContentSize()
-            ) {
+        MochiBlurVisibility(visible = showActions) {
+            Column {
                 ChatMessageActionButtons(
                     message = message,
                     onRegenerate = onRegenerate,
@@ -295,6 +298,7 @@ fun ChatMessage(
                 )
             }
             messageBody()
+            messageFooter()
         }
     } else {
         // 助手侧：只留一列正文（原先「AI 图标占左列 + 正文在右列」的横排已删）。
@@ -358,6 +362,7 @@ fun ChatMessage(
             } else {
                 messageBody()
             }
+            messageFooter()
         }
     }
 
@@ -417,6 +422,7 @@ private fun MessagePartsBlock(
     parts: List<UIMessagePart>,
     annotations: List<UIMessageAnnotation>,
     loading: Boolean,
+    streamingHistory: StreamingTextHistory,
     onToolApproval: ((toolCallId: String, approved: Boolean, reason: String) -> Unit)? = null,
     onToolAnswer: ((toolCallId: String, answer: String) -> Unit)? = null,
 ) {
@@ -577,6 +583,8 @@ private fun MessagePartsBlock(
                                                     content = paragraph,
                                                     onClickCitation = handleClickCitation,
                                                     animateStreamingTail = (loading || settlingStream) && index == paragraphs.lastIndex,
+                                                    streamingHistory = streamingHistory,
+                                                    streamingKey = "${block.index}:$index",
                                                 )
                                             }
                                         }
@@ -592,6 +600,8 @@ private fun MessagePartsBlock(
                                     onClickCitation = handleClickCitation,
                                     modifier = Modifier.kkAnimateContentSize(),
                                     animateStreamingTail = loading || settlingStream,
+                                    streamingHistory = streamingHistory,
+                                    streamingKey = "${block.index}:0",
                                 )
                             }
                         }
