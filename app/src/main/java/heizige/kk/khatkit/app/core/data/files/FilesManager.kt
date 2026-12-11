@@ -368,7 +368,9 @@ class FilesManager(
     suspend fun delete(id: Long, deleteFromDisk: Boolean = true): Boolean = withContext(Dispatchers.IO) {
         val entity = repository.getById(id) ?: return@withContext false
         if (deleteFromDisk) {
-            runCatching { getFile(entity).delete() }
+            val file = getFile(entity)
+            val deleted = !file.exists() || runCatching { file.isFile && file.delete() }.getOrDefault(false)
+            if (!deleted) return@withContext false
         }
         repository.deleteById(id) > 0
     }

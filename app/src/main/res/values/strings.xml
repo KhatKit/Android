@@ -3284,4 +3284,19 @@
     <string name="setting_mochi_onboarding">Onboarding</string>
     <string name="setting_mochi_onboarding_reopen">Open onboarding again</string>
     <string name="setting_mochi_onboarding_replay">Show onboarding on the next launch</string>
+  <string name="setting_files_page_recent_images">Recent images</string>
+  <string name="setting_files_page_filter_all">All</string>
+  <string name="setting_files_page_filter_images">Images</string>
+  <string name="setting_files_page_filter_videos">Videos</string>
+  <string name="setting_files_page_filter_audio">Audio</string>
+  <string name="setting_files_page_filter_documents">Documents</string>
+  <string name="setting_files_page_no_matching_files">No files of this type</string>
+  <string name="setting_files_page_open">Open file</string>
+  <string name="setting_files_page_open_failed">Unable to open the file</string>
+  <string name="setting_files_page_actions">File actions</string>
+  <plurals name="setting_files_page_clean_preview">
+    <item quantity="one">%1$d file will be deleted, freeing %2$s.</item>
+    <item quantity="other">%1$d files will be deleted, freeing %2$s.</item>
+  </plurals>
+  <string name="setting_files_page_clean_no_matches">No files match this time range</string>
 </resources>
