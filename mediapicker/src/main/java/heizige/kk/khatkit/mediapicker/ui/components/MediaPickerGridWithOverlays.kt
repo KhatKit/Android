@@ -43,6 +43,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -64,6 +65,7 @@ import ui.feice.mochi.basic.MochiButton
 import ui.feice.mochi.basic.MochiEmptyState
 import ui.feice.mochi.basic.MochiSearchBar
 import ui.feice.mochi.effect.glass.LocalMochiBackdrop
+import ui.feice.mochi.effect.glass.mochiBackdropSource
 import ui.feice.mochi.icons.MochiIonicon
 import ui.feice.mochi.theme.LocalContentColor
 
@@ -116,23 +118,25 @@ internal fun MediaPickerGridWithOverlays(
     // 这里把网格那份背景来源下发给它们，玻璃样式才有东西可取样。
     CompositionLocalProvider(LocalMochiBackdrop provides backdrop) {
         Box(modifier = modifier.fillMaxSize()) {
-            MediaPickerGrid(
-                state = filteredMediaState,
-                isSelectionOfAll = selectedAlbumId == ALL_ALBUM_ID,
-                selectedMedia = selectedMedia,
-                allowMultiple = allowMultiple,
-                isGalleryMode = false,
-                isButtonVisible = isButtonVisible,
-                isManagePermissionAllowed = isManagePermissionAllowed,
-                onRequestManagePermission = onRequestManagePermission,
-                onPreview = onPreview,
-                onTakePicture = onTakePicture,
-                onScrolled = onScrolled,
-                onRefresh = onRefresh,
-                backdrop = backdrop,
-                topContentPadding = topContentPadding,
-                gridState = gridState,
-            )
+            // 只录图片内容；栏、搜索框与加载浮层均在来源之外并在它之后绘制。
+            Box(Modifier.fillMaxSize().mochiBackdropSource(backdrop)) {
+                MediaPickerGrid(
+                    state = filteredMediaState,
+                    isSelectionOfAll = selectedAlbumId == ALL_ALBUM_ID,
+                    selectedMedia = selectedMedia,
+                    allowMultiple = allowMultiple,
+                    isGalleryMode = false,
+                    isButtonVisible = isButtonVisible,
+                    isManagePermissionAllowed = isManagePermissionAllowed,
+                    onRequestManagePermission = onRequestManagePermission,
+                    onPreview = onPreview,
+                    onTakePicture = onTakePicture,
+                    onScrolled = onScrolled,
+                    onRefresh = onRefresh,
+                    topContentPadding = topContentPadding,
+                    gridState = gridState,
+                )
+            }
 
             // ── 首次加载 / 搜索重算时的遮罩
             val isHaveNoData = mediaState.media.isEmpty() && !mediaState.isLoading
@@ -228,7 +232,11 @@ internal fun MediaPickerGridWithOverlays(
                 enter = fadeIn(),
                 exit = fadeOut(),
             ) {
-                MochiBottomToolbar(modifier = Modifier.imePadding()) {
+                MochiBottomToolbar(
+                    modifier = Modifier.imePadding(),
+                    // 按钮本身负责玻璃/纯色回退，别再用工具栏的近不透明底色遮住图片。
+                    edgeColor = Color.Transparent,
+                ) {
                     AnimatedContent(
                         targetState = isSearching,
                         transitionSpec = { fadeIn() togetherWith fadeOut() },
