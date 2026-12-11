@@ -14,6 +14,9 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import heizige.kk.khatkit.app.core.util.AppAnalytics
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -51,6 +54,18 @@ import heizige.kk.khatkit.app.feature.chat.data.selectRoleChat
 import heizige.kk.khatkit.app.core.data.ai.tools.KhatKitToolProvider
 import heizige.kk.khatkit.app.feature.chat.helper.ChatWelcomeManager
 import heizige.kk.khatkit.app.feature.chat.helper.VoiceSessionManager
+import heizige.kk.khatkit.ai.core.MessageRole
+import heizige.kk.khatkit.app.core.data.repository.WorkspaceRepository
+import heizige.kk.khatkit.app.feature.chat.data.CodingRun
+import heizige.kk.khatkit.app.feature.chat.data.CodingRunRepository
+import heizige.kk.khatkit.app.feature.chat.data.CodingChangeRepository
+import heizige.kk.khatkit.app.feature.chat.data.CodingFileChange
+import heizige.kk.khatkit.app.feature.chat.components.ui.CodingRunDetails
+import heizige.kk.khatkit.app.feature.chat.components.ui.CodingChangePreview
+import heizige.kk.khatkit.workspace.WorkspaceCommandRead
+import heizige.kk.khatkit.app.core.util.generateUnifiedDiff
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 
 
@@ -69,6 +84,9 @@ class ChatViewModel @AssistedInject constructor(
     private val analytics: AppAnalytics,
     private val filesManager: FilesManager,
     cardProvider: KhatKitToolProvider,
+    private val codingRunRepository: CodingRunRepository,
+    private val codingChangeRepository: CodingChangeRepository,
+    private val workspaceRepository: WorkspaceRepository,
 ) : ViewModel() {
     internal val welcome = ChatWelcomeManager(viewModelScope, cardProvider)
 
@@ -78,6 +96,125 @@ class ChatViewModel @AssistedInject constructor(
     }
     private val _conversationId: Uuid = Uuid.parse(id)
     val conversation: StateFlow<Conversation> = chatService.getConversationFlow(_conversationId)
+
+    /** A task from an unselected message branch must never supply controls to this page. */
+    val codingRun: StateFlow<CodingRun?> = conversation.map { current ->
+        if (current.groupConfig != null) null
+        else current.currentMessages.lastOrNull { it.role == MessageRole.USER }?.id?.toString()
+    }.distinctUntilChanged().flatMapLatest { branchId ->
+        if (branchId == null) flowOf(null)
+        else codingRunRepository.observeForBranch(_conversationId.toString(), branchId)
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    private val _codingDetails = MutableStateFlow(CodingRunDetails())
+    val codingDetails = _codingDetails.asStateFlow()
+    private val _codingCommandLog = MutableStateFlow<WorkspaceCommandRead?>(null)
+    val codingCommandLog = _codingCommandLog.asStateFlow()
+    private val _codingChangePreview = MutableStateFlow<CodingChangePreview?>(null)
+    val codingChangePreview = _codingChangePreview.asStateFlow()
+    private val _codingBusy = MutableStateFlow(false)
+    val codingBusy = _codingBusy.asStateFlow()
+    private val _codingError = MutableStateFlow<String?>(null)
+    val codingError = _codingError.asStateFlow()
+
+    fun refreshCodingDetails(run: CodingRun) = codingAction(run, R.string.chat_coding_details_failed) {
+        val changes = codingChangeRepository.list(run.binding.workspaceId, run.id)
+        val commands = workspaceRepository.listCommands(run.binding.workspaceId, run.id)
+        if (codingRun.value?.id == run.id) {
+            _codingDetails.value = CodingRunDetails(
+                run.id, changes, commands,
+                _codingDetails.value.takeIf { it.runId == run.id }?.clearedCommandCount,
+            )
+        }
+    }
+
+    fun clearFinishedCodingCommands(run: CodingRun) =
+        codingAction(run, R.string.chat_coding_clear_logs_failed) {
+            val count = workspaceRepository.clearFinishedCommands(run.binding.workspaceId)
+            val commands = workspaceRepository.listCommands(run.binding.workspaceId, run.id)
+            if (codingRun.value?.id == run.id) {
+                val current = _codingDetails.value.takeIf { it.runId == run.id } ?: CodingRunDetails(run.id)
+                _codingDetails.value = current.copy(commands = commands, clearedCommandCount = count)
+                if (commands.none { it.id == _codingCommandLog.value?.session?.id }) {
+                    _codingCommandLog.value = null
+                }
+            }
+        }
+
+    fun readCodingCommandLog(run: CodingRun, sessionId: String, next: Boolean = false) =
+        codingAction(run, R.string.chat_coding_log_failed) {
+            val previous = _codingCommandLog.value?.takeIf { it.session.id == sessionId && next }
+            val read = workspaceRepository.readCommand(
+                run.binding.workspaceId, run.id, sessionId,
+                stdoutOffset = previous?.nextStdoutOffset ?: 0,
+                stderrOffset = previous?.nextStderrOffset ?: 0,
+                maxBytes = 8 * 1024,
+            )
+            if (codingRun.value?.id == run.id) {
+                // Bounded display window; the retained command log is never modified by viewing it.
+                _codingCommandLog.value = read.copy(
+                    stdout = ((previous?.stdout ?: "") + read.stdout).codingLogWindow(),
+                    stderr = ((previous?.stderr ?: "") + read.stderr).codingLogWindow(),
+                )
+            }
+        }
+
+    fun revertCodingChange(run: CodingRun, change: CodingFileChange) =
+        codingAction(run, R.string.chat_coding_revert_failed) {
+            check(conversationJob.value?.isActive != true &&
+                codingRunRepository.get(run.id)?.status?.isInFlight == false)
+            codingChangeRepository.revert(run.binding.workspaceId, run.id, change.id)
+            val changes = codingChangeRepository.list(run.binding.workspaceId, run.id)
+            if (codingRun.value?.id == run.id) {
+                val current = _codingDetails.value.takeIf { it.runId == run.id } ?: CodingRunDetails(run.id)
+                _codingDetails.value = current.copy(changes = changes)
+            }
+        }
+
+    fun reviewCodingChange(run: CodingRun, change: CodingFileChange) =
+        codingAction(run, R.string.chat_coding_review_failed) {
+            val review = codingChangeRepository.review(run.binding.workspaceId, run.id, change.id)
+            val before = review.beforeText.orEmpty()
+            val after = review.afterText.orEmpty()
+            val bounded = review.inline && before.length + after.length <= 32 * 1024 &&
+                before.lineSequence().take(2_001).count() + after.lineSequence().take(2_001).count() <= 2_000
+            val diff = if (bounded) withContext(Dispatchers.Default) {
+                generateUnifiedDiff(before, after, change.path)
+            } else null
+            val preview = diff?.lineSequence()?.take(121)?.toList().orEmpty()
+            if (codingRun.value?.id == run.id) {
+                _codingChangePreview.value = CodingChangePreview(
+                    run.id, change.id, change.path,
+                    diff = preview.take(120).joinToString("\n").take(16 * 1024),
+                    limited = !bounded || preview.size > 120 || (diff?.length ?: 0) > 16 * 1024,
+                )
+            }
+        }
+
+    private fun String.codingLogWindow(): String = takeLast(32 * 1024).let {
+        if (it.firstOrNull()?.isLowSurrogate() == true) it.drop(1) else it
+    }
+
+    fun resumeCodingRun(run: CodingRun) = codingAction(run, R.string.chat_coding_resume_failed) {
+        check(conversationJob.value?.isActive != true)
+        chatService.resumeCodingRun(_conversationId, run.id)
+    }
+
+    private fun codingAction(run: CodingRun, errorResource: Int, action: suspend () -> Unit) =
+        viewModelScope.launch {
+            if (_codingBusy.value || codingRun.value?.id != run.id) return@launch
+            _codingBusy.value = true
+            _codingError.value = null
+            try {
+                action()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                if (codingRun.value?.id == run.id) _codingError.value = context.getString(errorResource)
+            } finally {
+                _codingBusy.value = false
+            }
+        }
 
     fun focusMessage(messageId: Uuid) {
         val current = conversation.value

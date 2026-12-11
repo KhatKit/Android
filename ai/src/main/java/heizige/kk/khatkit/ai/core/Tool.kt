@@ -15,6 +15,8 @@ data class Tool(
     val parameters: () -> InputSchema? = { null },
     val systemPrompt: (model: Model, messages: List<UIMessage>) -> String = { _, _ -> "" },
     val needsApproval: (JsonElement) -> Boolean = { false },
+    /** Only explicitly read-only tools may share an execution batch. */
+    val parallelSafe: Boolean = false,
     val execute: suspend (JsonElement) -> List<UIMessagePart>
 )
 

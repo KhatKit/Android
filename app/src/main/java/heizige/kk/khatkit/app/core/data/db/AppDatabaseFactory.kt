@@ -19,6 +19,7 @@ import heizige.kk.khatkit.app.core.data.db.migrations.Migration_33_34
 import heizige.kk.khatkit.app.core.data.db.migrations.Migration_34_35
 import heizige.kk.khatkit.app.core.data.db.migrations.Migration_35_36
 import heizige.kk.khatkit.app.core.data.db.migrations.Migration_36_37
+import heizige.kk.khatkit.app.core.data.db.migrations.Migration_38_39
 
 /** Shared schema, migrations and extensions for the app and staged backup validation. */
 internal object AppDatabaseFactory {
@@ -37,6 +38,7 @@ internal object AppDatabaseFactory {
                 Migration_34_35,
                 Migration_35_36,
                 Migration_36_37,
+                Migration_38_39,
             )
             .addCallback(object : RoomDatabase.Callback() {
                 override fun onOpen(db: SupportSQLiteDatabase) {

@@ -13,6 +13,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.async
@@ -115,6 +116,9 @@ import heizige.kk.khatkit.app.feature.chat.data.resolveGroupTurnModelId
 import heizige.kk.khatkit.app.feature.chat.data.isArchivedGroupConversation
 import heizige.kk.khatkit.app.feature.chat.data.ChatError
 import heizige.kk.khatkit.app.feature.chat.data.ChatErrorSolution
+import heizige.kk.khatkit.app.feature.chat.data.CodingRun
+import heizige.kk.khatkit.app.feature.chat.data.CodingRunBinding
+import heizige.kk.khatkit.app.feature.chat.data.CodingRunStatus
 import heizige.kk.khatkit.app.feature.chat.ChatGenerationForegroundService
 import heizige.kk.khatkit.app.core.data.ai.tools.CardChatGateway
 import heizige.kk.khatkit.app.core.data.model.ModelSnapshot
@@ -282,6 +286,7 @@ class ChatManager(
      */
     private val groupRoundStepTimeoutMs: Long = GROUP_ROUND_STEP_TIMEOUT_MS,
     private val roleMemoryRepository: heizige.kk.khatkit.app.core.data.repository.RoleMemoryRepository? = null,
+    private val codingRunManager: CodingRunManager? = null,
 ) : heizige.kk.khatkit.app.core.data.ai.tools.CardChatGateway {
 
     override fun deliverCardMessage(
@@ -315,6 +320,7 @@ class ChatManager(
      * 之外不再引入任何共享可变状态），也不共享任何 prompt buffer。
      */
     private val groupRunsInFlight = ConcurrentHashMap<Uuid, InFlightGroupRun>()
+    private val activeCodingRuns = ConcurrentHashMap<Uuid, String>()
 
     private val inputTransformers = listOf(
         TavernMacroTransformer,
@@ -823,6 +829,7 @@ class ChatManager(
         // abandonDanglingGroupRuns）会把 groupRunsInFlight 一起清掉，事后再反查只会查到
         // 新轮的令牌，恰好把残留 job 放行。
         var groupRunToken: String? = null
+        var codingRun: CodingRun? = null
         var model = TaskRoutes.resolve(settings, ModelTaskType.CHAT, assistant.chatModelId)
 
         // 群聊分支会在下面把 `assistant` / `model` 换成**本轮发言角色**的那一套，所以这里
@@ -912,6 +919,43 @@ class ChatManager(
                 null
             }
 
+            val generationMessages = conversation.currentMessages.let {
+                if (messageRange != null) it.subList(messageRange.start, messageRange.endInclusive + 1) else it
+            }
+            if (groupConfig == null && codingRunManager != null) {
+                val branch = generationMessages.lastOrNull { it.role == MessageRole.USER }?.id?.toString()
+                val previous = branch?.let {
+                    codingRunManager.repository.latestForBranch(conversationId.toString(), it)
+                }
+                if (previous != null) {
+                    require(previous.binding.assistantId == assistant.id.toString() &&
+                        previous.binding.workspaceId == assistant.workspaceId?.toString() &&
+                        previous.binding.cwd == CodingRunManager.cwd(conversation.workspaceCwd)) {
+                        "Coding task belongs to a different assistant, workspace or project directory"
+                    }
+                }
+            }
+            if (groupConfig == null && assistant.workspaceId != null && codingRunManager != null) {
+                val userMessage = generationMessages.lastOrNull { it.role == MessageRole.USER }
+                if (userMessage != null) {
+                    codingRun = codingRunManager.prepare(
+                        CodingRunBinding(
+                            conversationId = conversationId.toString(),
+                            branchId = userMessage.id.toString(),
+                            assistantId = assistant.id.toString(),
+                            workspaceId = assistant.workspaceId.toString(),
+                            cwd = CodingRunManager.cwd(conversation.workspaceCwd),
+                        ),
+                        goal = userMessage.toText(),
+                    )
+                    codingRun?.let { activeCodingRuns[conversationId] = it.id }
+                }
+            }
+            val run = codingRun
+            if (run != null && codingRunManager != null) {
+                codingRunManager.reconcileSavedResults(run.id, generationMessages.flatMap { it.getTools() })
+            }
+
             // Tool construction and memory retrieval are independent IO-heavy stages. Start them
             // together so card/MCP/skill discovery does not add a full extra round-trip before
             // the first model request.
@@ -938,6 +982,7 @@ class ChatManager(
                             // C1-M：群聊时记忆工具绑定本轮发言角色的群空间
                             // `group:<conv>:role:<role>`，不回退到助手/全局空间。
                             groupMemory = step?.let { GroupMemoryScope(conversationId.toString(), it.role.id) },
+                            codingRunId = run?.id,
                         )
                     }
                 }
@@ -994,13 +1039,7 @@ class ChatManager(
                 settings = settings,
                 model = model,
                 processingStatus = session.processingStatus,
-                messages = conversation.currentMessages.let {
-                    if (messageRange != null) {
-                        it.subList(messageRange.start, messageRange.endInclusive + 1)
-                    } else {
-                        it
-                    }
-                },
+                messages = generationMessages,
                 assistant = assistant,
                 conversationId = conversationId,
                 conversationSystemPrompt = conversation.customSystemPrompt,
@@ -1023,6 +1062,9 @@ class ChatManager(
                     addAll(inputTransformers)
                     add(templateTransformer)
                     add(workspaceReminderTransformer)
+                    if (run != null && codingRunManager != null) {
+                        add(codingRunManager.transformer(run.id))
+                    }
                 },
                 outputTransformers = outputTransformers,
                 tools = createdTools,
@@ -1033,6 +1075,52 @@ class ChatManager(
                 } else {
                     null
                 },
+                onToolStarting = { tool ->
+                    if (run != null && codingRunManager != null) codingRunManager.claim(run.id, tool) else true
+                },
+                onCheckpoint = { snapshot ->
+                    if (run != null) {
+                        // Persist directly: flowOn may still be delivering older streaming frames.
+                        // Updating live UI state here would let those frames roll it back.
+                        val checkpoint = getConversationFlow(conversationId).value
+                            .updateCurrentMessages(snapshot).fillModelSnapshots(settings)
+                        if (conversationRepo.existsConversationById(conversationId)) {
+                            conversationRepo.updateConversation(checkpoint)
+                        } else {
+                            conversationRepo.insertConversation(checkpoint)
+                        }
+                    }
+                },
+                onToolFinished = { tool ->
+                    if (run != null && codingRunManager != null) codingRunManager.record(run.id, tool)
+                },
+                onStopped = { reason ->
+                    if (run != null && codingRunManager != null) {
+                        val waitingForUser = getConversationFlow(conversationId).value.currentMessages
+                            .lastOrNull()?.getTools()?.any {
+                                it.isPending && (it.toolName.contains("ask_user") || it.toolName.contains("question"))
+                            } == true
+                        codingRunManager.stopped(run.id, reason, waitingForUser)
+                    }
+                },
+                onContextOverflow = if (run != null && settings.enableAutoCompress) {
+                    { currentMessages ->
+                        val candidate = getConversationFlow(conversationId).value.updateCurrentMessages(currentMessages)
+                        session.processingStatus.value = context.getString(R.string.chat_page_compressing)
+                        try {
+                            compressConversation(
+                                conversationId, candidate,
+                                additionalPrompt = "Preserve coding progress, unresolved errors and verification results. " +
+                                    "Durable task facts will be injected separately.",
+                                targetTokens = 2_000,
+                                keepRecentMessages = 4,
+                            ).getOrThrow()
+                            getConversationFlow(conversationId).value.currentMessages
+                        } finally {
+                            session.processingStatus.value = null
+                        }
+                    }
+                } else null,
             ).onCompletion { completionCause ->
                 // 可能被取消了，或者意外结束，兜底更新
                 val updatedConversation = session.finishGeneration { conversation ->
@@ -1080,6 +1168,16 @@ class ChatManager(
                 consume()
             }
         }.onFailure {
+            val run = codingRun
+            if (run != null && codingRunManager != null) {
+                withContext(NonCancellable) {
+                    codingRunManager.interrupt(
+                        run.id,
+                        if (it is CancellationException) CodingRunStatus.CANCELLED else CodingRunStatus.FAILED,
+                        if (it is CancellationException) "generation_cancelled" else "generation_failed",
+                    )
+                }
+            }
             // 兜底取消 Live Update 通知（生成开始前失败时 onCompletion 不会执行）
             appEventBus.tryEmit(AppEvent.ChatGenerationEnded(conversationId, senderName, null))
             val step = groupStep
@@ -1539,10 +1637,25 @@ class ChatManager(
                 .awaitAll()
         }
 
+        val codingBranchId = if (conversation.groupConfig == null && codingRunManager != null) {
+            val originalUser = allMessages.lastOrNull { it.role == MessageRole.USER }?.id?.toString()
+            val run = activeCodingRuns[conversationId]?.let { codingRunManager.repository.get(it) }
+                ?: originalUser?.let {
+                    codingRunManager.repository.latestForBranch(conversationId.toString(), it)
+                }
+            run?.binding?.branchId?.let { Uuid.parse(it) }
+                ?.takeIf { id -> messagesToKeep.none { it.id == id } }
+        } else null
+
         // Create new conversation with compressed history as multiple user messages + kept messages
         val newMessageNodes = buildList {
-            compressedSummaries.forEach { summary ->
-                add(UIMessage.user(summary).toMessageNode())
+            compressedSummaries.forEachIndexed { index, summary ->
+                val message = UIMessage.user(summary).copy(isSynthetic = codingBranchId != null)
+                add(
+                    (if (codingBranchId != null && index == compressedSummaries.lastIndex) {
+                        message.copy(id = codingBranchId)
+                    } else message).toMessageNode()
+                )
             }
             addAll(messagesToKeep.map { it.toMessageNode() })
         }
@@ -2485,12 +2598,53 @@ class ChatManager(
             }
         }
         jobs.forEach { it.join() }
+        val manager = codingRunManager
+        if (manager != null) {
+            val branch = getConversationFlow(conversationId).value.currentMessages
+                .lastOrNull { it.role == MessageRole.USER }?.id?.toString()
+            val runId = branch?.let {
+                manager.repository.latestForBranch(conversationId.toString(), it)?.id
+            }
+            if (runId != null) manager.interrupt(runId, CodingRunStatus.CANCELLED, "user_stopped")
+        }
         // 等待用户回答时，生成 Job 已经自然结束，但会话里仍保留 pending
         // 工具。立即发送也会走这里；必须把这类提问收尾，否则调度器会一直
         // 把会话视为当前回合未结束，队首消息永远不会派发。
         finishInterruptedPendingTools(conversationId)
         cancelActiveGroupRun(conversationId)
     }
+
+    fun resumeCodingRun(conversationId: Uuid, runId: String) =
+        synchronized(sessionManager.getOrCreate(conversationId)) {
+            val session = sessionManager.getOrCreate(conversationId)
+            if (session.getJob()?.isActive == true) return@synchronized
+            val job = launchGenerationJob(conversationId) {
+                try {
+                    val manager = requireNotNull(codingRunManager) { "Coding tasks are unavailable" }
+                    val run = requireNotNull(manager.repository.get(runId)) { "Coding task is missing" }
+                    val conversation = session.state.value
+                    val branch = conversation.currentMessages.lastOrNull { it.role == MessageRole.USER }?.id
+                    require(run.binding.conversationId == conversationId.toString() &&
+                        run.binding.branchId == branch?.toString()) { "Coding task belongs to another message branch" }
+                    require(run.status.canResume) { "Coding task cannot resume" }
+                    val assistant = settingsStore.settingsFlow.value.getAssistantById(conversation.assistantId)
+                    require(conversation.groupConfig == null && assistant != null &&
+                        assistant.id.toString() == run.binding.assistantId &&
+                        assistant.workspaceId?.toString() == run.binding.workspaceId &&
+                        CodingRunManager.cwd(conversation.workspaceCwd) == run.binding.cwd) {
+                        "Coding task belongs to a different assistant, workspace or project directory"
+                    }
+                    require(conversation.currentMessages.none { message -> message.getTools().any { it.isPending } }) {
+                        "Answer the pending tool approval before resuming"
+                    }
+                    handleMessageComplete(conversationId)
+                } catch (error: Exception) {
+                    if (error is CancellationException) throw error
+                    addError(error, conversationId, title = context.getString(R.string.error_title_generation))
+                }
+            }
+            session.setJob(job, cancelPrevious = false)
+        }
 }
 
 /**

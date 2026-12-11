@@ -11,6 +11,7 @@ import heizige.kk.khatkit.ai.core.TokenUsage
 import heizige.kk.khatkit.app.core.data.db.dao.ConversationDAO
 import heizige.kk.khatkit.app.core.data.db.dao.CardRunDAO
 import heizige.kk.khatkit.app.core.data.db.dao.CardArtifactDAO
+import heizige.kk.khatkit.app.core.data.db.dao.CodingRunDAO
 import heizige.kk.khatkit.app.core.data.db.dao.FolderDAO
 import heizige.kk.khatkit.app.core.data.db.dao.GenMediaDAO
 import heizige.kk.khatkit.app.core.data.db.dao.GroupRunDAO
@@ -24,6 +25,8 @@ import heizige.kk.khatkit.app.core.data.db.dao.WorkspaceDAO
 import heizige.kk.khatkit.app.core.data.db.entity.ConversationEntity
 import heizige.kk.khatkit.app.core.data.db.entity.CardRunEntity
 import heizige.kk.khatkit.app.core.data.db.entity.CardArtifactEntity
+import heizige.kk.khatkit.app.core.data.db.entity.CodingRunEntity
+import heizige.kk.khatkit.app.core.data.db.entity.CodingRunToolEntity
 import heizige.kk.khatkit.app.core.data.db.entity.FolderEntity
 import heizige.kk.khatkit.app.core.data.db.entity.GenMediaEntity
 import heizige.kk.khatkit.app.core.data.db.entity.GroupRunEntity
@@ -66,8 +69,10 @@ import heizige.kk.khatkit.app.core.data.db.entity.FavoriteEntity
         CardRunEntity::class,
         CardArtifactEntity::class,
         UsageRecordEntity::class,
+        CodingRunEntity::class,
+        CodingRunToolEntity::class,
     ],
-    version = 38,
+    version = 39,
     autoMigrations = [
         AutoMigration(from = 1, to = 2),
         AutoMigration(from = 2, to = 3),
@@ -132,6 +137,7 @@ abstract class AppDatabase : RoomDatabase() {
 
     abstract fun cardArtifactDao(): CardArtifactDAO
     abstract fun usageRecordDao(): UsageRecordDAO
+    abstract fun codingRunDao(): CodingRunDAO
 }
 
 object TokenUsageConverter {
