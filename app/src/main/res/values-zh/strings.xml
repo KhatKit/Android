@@ -3282,6 +3282,6 @@
     <item quantity="other">将删除 %1$d 个文件，释放 %2$s。</item>
   </plurals>
   <string name="setting_files_page_clean_no_matches">此时间范围内没有匹配的文件</string>
-  <string name="genui_title">交互界面</string>
-  <string name="genui_error">无法显示此界面，请让助手重新生成。</string>
+    <string name="genui_title">交互界面</string>
+    <string name="genui_error">无法显示此界面，请让助手重新生成。</string>
 </resources>

@@ -3299,6 +3299,6 @@
     <item quantity="other">%1$d files will be deleted, freeing %2$s.</item>
   </plurals>
   <string name="setting_files_page_clean_no_matches">No files match this time range</string>
-  <string name="genui_title">Interactive UI</string>
-  <string name="genui_error">This interface could not be displayed. Ask the assistant to create it again.</string>
+    <string name="genui_title">Interactive UI</string>
+    <string name="genui_error">This interface could not be displayed. Ask the assistant to create it again.</string>
 </resources>
