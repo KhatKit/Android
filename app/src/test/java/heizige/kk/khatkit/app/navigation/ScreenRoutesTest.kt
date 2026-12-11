@@ -9,7 +9,6 @@ import org.junit.Test
 import heizige.kk.khatkit.app.core.data.model.Assistant
 import heizige.kk.khatkit.app.core.data.model.AssistantMemory
 import heizige.kk.khatkit.app.core.ui.components.webview.WebView
-import heizige.kk.khatkit.app.feature.tools.data.ToolCatalogue
 
 
 

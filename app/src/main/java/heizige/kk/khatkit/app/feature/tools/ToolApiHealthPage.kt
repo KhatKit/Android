@@ -100,7 +100,7 @@ internal fun ToolApiHealthPage() {
                     MochiListRow(
                         title = card.title,
                         subtitle = pluralStringResource(R.plurals.tools_request_status_count, rows.size, rows.size),
-                        onClick = if (card.canOpen) ({ nav?.navigate(Screen.CardWidget(card.name, card.title)) }) else null,
+                        onClick = { nav?.navigate(Screen.Extensions) },
                     )
                     for (entry in rows) {
                         val label = when (entry.status) {

@@ -176,8 +176,6 @@ import heizige.kk.khatkit.app.core.ui.components.webview.WebView
 import heizige.kk.khatkit.app.feature.automation.TraceAuditPage
 import heizige.kk.khatkit.app.feature.lanshare.LanSharePage
 import heizige.kk.khatkit.app.feature.tools.ToolApiHealthPage
-import heizige.kk.khatkit.app.feature.tools.ToolCataloguePage
-import heizige.kk.khatkit.app.feature.tools.data.ToolCatalogue
 
 
 
