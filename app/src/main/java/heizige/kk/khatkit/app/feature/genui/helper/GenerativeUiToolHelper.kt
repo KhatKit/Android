@@ -1,0 +1,126 @@
+package heizige.kk.khatkit.app.feature.genui.helper
+
+import android.content.Context
+import androidx.annotation.Keep
+import heizige.kk.khatkit.ai.core.InputSchema
+import heizige.kk.khatkit.ai.core.Tool
+import heizige.kk.khatkit.ai.ui.UIMessagePart
+import heizige.kk.khatkit.app.R
+import heizige.kk.khatkit.app.feature.genui.data.*
+import heizige.kk.khatkit.bridge.UiBridge
+import heizige.kk.khatkit.engine.EngineResult
+import heizige.kk.khatkit.engine.WasmScriptEngine
+import heizige.kk.khatkit.ui.HeadlessUiBridge
+import heizige.kk.khatkit.ui.UiNode
+import heizige.kk.khatkit.ui.UiNodeParser
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.*
+
+fun buildGenerativeUiTool(context: Context): Tool = Tool(
+    name = GENERATIVE_UI_TOOL_NAME,
+    description = """
+        Render an interactive Mochi UI inline in this chat. Use the existing flat node DSL.
+        Example: {"title":"Choose","tree":{"kind":"Column","spacing":8,"children":[
+        {"kind":"Text","text":"Pick a plan","style":"body"},
+        {"kind":"Button","label":"Plan A","action":"a"}]},"actions":{"a":{"message":"I choose plan A"}}}.
+        A click sends a user message with the action id and all current field values, and continues the conversation.
+        actions is optional; each entry only supports {"message":"user message"}. Omitted entries send the action id.
+        Supported kinds: ${UiNodeParser.components - setOf("FilePicker", "DirPicker")}.
+        Containers: Column/Row(spacing), Box, Card(title), Section(required title), Group; use children arrays.
+        Text(text,style=title|subtitle|body|label|code,tone=default|muted|primary|error,bold,weight,counter);
+        Markdown(text); Button(label,action,tone=primary|default|danger,disabled,icon);
+        ListRow(label,value,caption,icon,action,chevron,selected,disabled,tone=primary|warning|danger).
+        Fields require a unique id and accept label,hint,required,value:
+        TextField(placeholder,multiline,lines<=12), NumberField/Slider(min,max,step),
+        Switch/Checkbox(boolean value), Select/RadioGroup(options:string[]),
+        Selector/ChipRow/Dropdown(options:string[],action); ChipRow supports multiple=true with value:string[].
+        Stepper(min,max,step,action);
+        CounterButton(action,count). Image requires an https src; Badge(text,tone);
+        ProgressBar(ratio 0..1,label); Spacer(height,width); Divider; Icon(name);
+        IconButton(icon,action,contentDescription). Icon names must belong to the existing card icon whitelist.
+        Maximum depth 32, nodes 512, spec 128 KiB, title 200 characters, spacing/width/height 0..64.
+        Unknown kinds and properties are forbidden. No modifier, local file access, HTML, scripts, custom colors,
+        Text/Icon.size, or scrollable Column. Use theme styles and tones. Non-container nodes cannot have children.
+        The normalized result is persisted; do not repeat its raw JSON in your reply.
+    """.trimIndent(),
+    systemPrompt = { _, _ ->
+        "Use render_generative_ui when the user needs an interactive form, selection, checklist or structured result in chat."
+    },
+    parameters = {
+        InputSchema.Obj(
+            properties = buildJsonObject {
+                put("title", buildJsonObject { put("type", "string"); put("maxLength", 200) })
+                put("tree", buildJsonObject {
+                    put("type", "object")
+                    put("description", "Flat node DSL, e.g. {kind:Column,children:[{kind:Button,label:Choose,action:choose}]}.")
+                })
+                put("actions", buildJsonObject {
+                    put("type", "object")
+                    put("description", "Action id -> {message:string}. Optional; otherwise the action id is sent.")
+                })
+            },
+            required = listOf("tree"),
+        )
+    },
+    execute = { args ->
+        val result = withContext(Dispatchers.IO) {
+            try {
+                executeGenerativeUi(context, parseGenerativeUiSpec(args))
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                buildJsonObject {
+                    put("success", false)
+                    put("error", "INVALID_GENERATIVE_UI")
+                    put("message", context.getString(R.string.genui_error))
+                    // Protocol diagnostics let the model repair the spec; UI shows the localized message.
+                    put("diagnostic", e.message.orEmpty().take(500))
+                }
+            } catch (e: LinkageError) {
+                buildJsonObject {
+                    put("success", false)
+                    put("error", "WASM_UNAVAILABLE")
+                    put("message", context.getString(R.string.genui_error))
+                }
+            }
+        }
+        listOf(UIMessagePart.Text(result.toString()))
+    },
+)
+
+private fun executeGenerativeUi(context: Context, spec: GenerativeUiSpec): JsonObject {
+    val wasm = context.assets.open("genui/card.wasm").use { it.readBytes() }
+    val manifest = context.assets.open("genui/manifest.json").bufferedReader().use { it.readText() }
+    return executeGenerativeUi(wasm, manifest, spec)
+}
+
+/** Shared with the JVM integration test so it exercises the same JNI/bridge/persistence path. */
+internal fun executeGenerativeUi(wasm: ByteArray, manifest: String, spec: GenerativeUiSpec): JsonObject {
+    check(WasmScriptEngine.isAvailable) { "WASM runtime unavailable" }
+    val sink = GenerativeUiBridge()
+    val engine = WasmScriptEngine.create(wasm, manifest)
+    try {
+        engine.define("ui", sink)
+        val result = engine.eval("", mapOf("spec" to mapOf("tree" to spec.root.toGenerativeFlatJson().toGenerativeValue())))
+        check(result is EngineResult.Ok && result.value["ok"] == true) { "MoonBit validation failed: $result" }
+        val root = checkNotNull(sink.root) { "MoonBit did not call ui.show" }
+        // Persist the bridge output, not the original input. Replay never needs a live WASM instance.
+        return parseGenerativeUiSpec(spec.output().let { JsonObject(it + ("tree" to root.toGenerativeJson())) }).output()
+    } finally {
+        engine.close()
+    }
+}
+
+/** A run-local sink: generated UI cannot open sheets or acquire another bridge. */
+@Keep
+internal class GenerativeUiBridge : UiBridge by HeadlessUiBridge {
+    var root: UiNode? = null
+        private set
+
+    override fun show(card: Map<String, Any?>, options: Map<String, Any?>?) {
+        check(root == null) { "only one tree per run" }
+        root = UiNodeParser.parse(card)
+    }
+}

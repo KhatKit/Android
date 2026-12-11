@@ -25,6 +25,8 @@ import androidx.compose.material3.ProvideTextStyle
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import heizige.kk.khatkit.app.feature.genui.GenerativeUiCard
+import heizige.kk.khatkit.app.feature.genui.data.GENERATIVE_UI_TOOL_NAME
 import androidx.compose.runtime.LaunchedEffect
 import ui.feice.mochi.basic.rememberMochiSheetState
 import androidx.compose.runtime.getValue
@@ -559,6 +561,11 @@ private fun MessagePartsBlock(
 
             is MessagePartBlock.ContentBlock -> key(block.index) {
                 when (val part = block.part) {
+                    is UIMessagePart.Tool -> {
+                        if (part.toolName == GENERATIVE_UI_TOOL_NAME) {
+                            GenerativeUiCard(part)
+                        }
+                    }
                     is UIMessagePart.Text -> {
                         val textContent = @Composable {
                             if (role == MessageRole.USER) {

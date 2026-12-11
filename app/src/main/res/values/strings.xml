@@ -3333,4 +3333,6 @@
     <string name="avatar_shape_sunny">Sun</string>
     <string name="avatar_shape_triangle">Triangle</string>
     <string name="avatar_shape_very_sunny">Many-rayed sun</string>
+    <string name="genui_title">Interactive UI</string>
+    <string name="genui_error">This interface could not be displayed. Ask the assistant to create it again.</string>
 </resources>

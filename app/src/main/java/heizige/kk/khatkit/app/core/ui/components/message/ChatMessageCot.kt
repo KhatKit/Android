@@ -6,6 +6,7 @@ import heizige.kk.khatkit.app.core.util.JsonInstant
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
+import heizige.kk.khatkit.app.feature.genui.data.GENERATIVE_UI_TOOL_NAME
 
 internal const val CHART_DISPLAY_TOOL_NAME = "chart_display"
 
@@ -88,7 +89,10 @@ fun List<UIMessagePart>.groupMessageParts(): List<MessagePartBlock> {
             }
 
             is UIMessagePart.Tool -> {
-                if (part.isSuccessfulChartDisplay()) {
+                if (part.toolName == GENERATIVE_UI_TOOL_NAME && part.isExecuted) {
+                    flushThinkingSteps()
+                    result.add(MessagePartBlock.ContentBlock(part, index))
+                } else if (part.isSuccessfulChartDisplay()) {
                     // chart_display 成功时切成独立块，避免被塞进思考链里
                     flushThinkingSteps()
                     result.add(MessagePartBlock.ChartBlock(part, index))

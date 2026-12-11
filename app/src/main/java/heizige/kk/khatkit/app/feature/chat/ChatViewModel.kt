@@ -33,6 +33,8 @@ import heizige.kk.khatkit.ai.ui.UIMessage
 import heizige.kk.khatkit.ai.ui.UIMessagePart
 import heizige.kk.khatkit.ai.ui.isEmptyInputMessage
 import heizige.kk.khatkit.app.R
+import heizige.kk.khatkit.app.feature.genui.data.GENERATIVE_UI_TOOL_NAME
+import heizige.kk.khatkit.app.feature.genui.data.generativeUiActionMessage
 import heizige.kk.khatkit.app.core.data.datastore.Settings
 import heizige.kk.khatkit.app.core.data.datastore.SettingsRepository
 import heizige.kk.khatkit.app.core.data.datastore.getCurrentAssistant
@@ -484,6 +486,20 @@ class ChatViewModel @AssistedInject constructor(
     ) {
         analytics.logEvent("ai_tool_answer", null)
         chatService.handleToolApproval(_conversationId, toolCallId, approved = true, answer = answer)
+    }
+
+    fun handleGenerativeUiAction(toolCallId: String, action: String, values: Map<String, Any?>) {
+        if (conversationJob.value?.isActive == true) return
+        val tool = conversation.value.currentMessages.asSequence()
+            .flatMap { it.parts.asSequence() }.filterIsInstance<UIMessagePart.Tool>()
+            .firstOrNull {
+                it.toolCallId == toolCallId && it.toolName == GENERATIVE_UI_TOOL_NAME && it.isExecuted
+            } ?: return
+        val message = runCatching {
+            val raw = tool.output.filterIsInstance<UIMessagePart.Text>().joinToString("\n") { it.text }
+            generativeUiActionMessage(raw, toolCallId, action, values)
+        }.getOrNull() ?: return
+        handleMessageSend(listOf(UIMessagePart.Text(message)))
     }
 
     fun stopGeneration() {

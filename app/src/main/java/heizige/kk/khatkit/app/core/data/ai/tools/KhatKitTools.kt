@@ -1,6 +1,7 @@
 package heizige.kk.khatkit.app.core.data.ai.tools
 
 import heizige.kk.khatkit.app.R
+import heizige.kk.khatkit.app.feature.genui.helper.buildGenerativeUiTool
 import heizige.kk.khatkit.app.feature.lanshare.helper.LanShareCardBridge
 import heizige.kk.khatkit.app.feature.lanshare.helper.LanShareCardEntryPoint
 import heizige.kk.khatkit.app.feature.yunx.helper.YunxCardBridge
@@ -1091,7 +1092,8 @@ class KhatKitToolProvider(
             .take(TOOL_CANDIDATE_LIMIT)
             .map { spec -> spec.toTool(conversationId) } +
             (if (cloudDiscovery) listOf(cloudScriptsTool(conversationId, enabledCards)) else emptyList()) +
-            runFlowTool(specs.associateBy { it.name }, conversationId)
+            runFlowTool(specs.associateBy { it.name }, conversationId) +
+            buildGenerativeUiTool(appContext)
         // 无障碍可用时挂宿主专用内置工具（overlay/screen_state/unlock）；
         // 看屏幕与基本动作已外置为 a11y_screen / a11y_act / a11y_visual_act 卡片
         if (AccessibilityBridgeHolder.current() == null) {

@@ -1,0 +1,11 @@
+{
+  "name": "gen_ui",
+  "version": "1.0.0",
+  "runtime": "wasm",
+  "abi_version": 1,
+  "entry": {"init": "kk_init", "handle": "kk_handle", "shutdown": "kk_shutdown"},
+  "capabilities": ["ui:render"],
+  "limits": {"memory_mb": 64, "timeout_ms": 5000, "output_bytes": 524288},
+  "assets": [],
+  "min_app_version": "2.6.0"
+}
