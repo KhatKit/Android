@@ -124,30 +124,20 @@ fun SettingFeatureSearchPage() {
 
 @Composable
 internal fun rememberSettingSearchEntries(): List<SettingSearchEntry> {
-    val entries = listOf(
-        SettingSearchEntry(stringResource(R.string.setting_page_preferences_ui), stringResource(R.string.setting_page_preferences_ui_desc), stringResource(R.string.setting_page_preferences_ui_keywords), palette, Screen.SettingPreferencesUI),
-        SettingSearchEntry(stringResource(R.string.setting_page_preferences_notification), stringResource(R.string.setting_page_preferences_notification_desc), stringResource(R.string.setting_page_preferences_notification_keywords), notifications, Screen.SettingPreferencesNotification),
-        SettingSearchEntry(stringResource(R.string.setting_page_preferences_general), stringResource(R.string.setting_page_preferences_general_desc), stringResource(R.string.setting_page_preferences_general_keywords), settings, Screen.SettingPreferencesGeneral),
-        SettingSearchEntry(stringResource(R.string.setting_page_preferences_network), stringResource(R.string.setting_page_preferences_network_desc), stringResource(R.string.setting_page_preferences_network_keywords), language, Screen.SettingPreferencesNetwork),
-        SettingSearchEntry(stringResource(R.string.setting_page_permissions), stringResource(R.string.setting_page_permissions_desc), stringResource(R.string.setting_page_permissions_keywords), verifiedUser, Screen.SettingPermissions),
-        SettingSearchEntry(stringResource(R.string.setting_page_assistant), stringResource(R.string.setting_page_assistant_desc), stringResource(R.string.setting_page_assistant_keywords), search, Screen.Assistant),
-        SettingSearchEntry(stringResource(R.string.setting_page_extensions), stringResource(R.string.setting_page_extensions_desc), stringResource(R.string.setting_page_extensions_keywords), inventory2, Screen.Extensions),
-        SettingSearchEntry(stringResource(R.string.setting_page_default_model), stringResource(R.string.setting_page_default_model_desc), stringResource(R.string.setting_page_default_model_keywords), autoAwesome, Screen.SettingModels),
-        SettingSearchEntry(stringResource(R.string.setting_page_providers), "", stringResource(R.string.setting_page_providers_keywords), psychology, Screen.SettingProvider),
-        SettingSearchEntry(stringResource(R.string.setting_page_search_service), "", stringResource(R.string.setting_page_search_service_keywords), travelExplore, Screen.SettingSearch),
-        SettingSearchEntry(stringResource(R.string.setting_page_tts_service), stringResource(R.string.setting_page_tts_service_desc), stringResource(R.string.setting_page_tts_service_keywords), campaign, Screen.SettingSpeech),
-        SettingSearchEntry(stringResource(R.string.setting_page_mcp), "", stringResource(R.string.setting_page_mcp_keywords), dns, Screen.SettingMcp),
-        SettingSearchEntry(stringResource(R.string.setting_page_trace_audit), stringResource(R.string.setting_page_trace_audit_desc), stringResource(R.string.setting_page_trace_audit_keywords), bolt, Screen.TraceAudit),
-        SettingSearchEntry(stringResource(R.string.explore_market_title), stringResource(R.string.setting_market_desc), stringResource(R.string.setting_market_keywords), inventory2, Screen.ExploreMarket),
-        SettingSearchEntry(stringResource(R.string.setting_triggers_title), stringResource(R.string.setting_triggers_desc), stringResource(R.string.setting_triggers_keywords), bolt, Screen.SettingTriggers),
-        SettingSearchEntry(stringResource(R.string.setting_page_web_server), stringResource(R.string.setting_page_web_server_desc), stringResource(R.string.setting_page_web_server_keywords), dns, Screen.SettingWeb),
-        SettingSearchEntry(stringResource(R.string.setting_page_data_backup), stringResource(R.string.setting_page_data_backup_desc), stringResource(R.string.setting_page_data_backup_keywords), database, Screen.Backup),
-        SettingSearchEntry(stringResource(R.string.setting_page_chat_storage), "", stringResource(R.string.setting_page_chat_storage_keywords), database, Screen.SettingFiles),
-        SettingSearchEntry(stringResource(R.string.setting_page_memory), stringResource(R.string.setting_page_memory_desc), stringResource(R.string.setting_page_memory_keywords), memory, Screen.SettingMemory),
-        SettingSearchEntry(stringResource(R.string.setting_page_about), "", stringResource(R.string.setting_page_about_keywords), celebration, Screen.SettingAbout),
-        SettingSearchEntry(stringResource(R.string.setting_page_stats), stringResource(R.string.setting_page_stats_desc), stringResource(R.string.setting_page_stats_keywords), barChart, Screen.Stats),
-        SettingSearchEntry(stringResource(R.string.setting_page_request_logs), stringResource(R.string.setting_page_request_logs_desc), stringResource(R.string.setting_page_request_logs_keywords), shelves, Screen.Log),
-        SettingSearchEntry(stringResource(R.string.setting_page_donate), stringResource(R.string.setting_page_donate_desc), stringResource(R.string.setting_page_donate_keywords), favorite, Screen.SettingDonate),
-    )
-    return remember(entries) { entries.distinctBy { it.destination.toString() } }
+    return heizige.kk.khatkit.app.feature.settings.data.settingNavigationGroups.flatMap { group ->
+        val path = stringResource(group.title)
+        group.entries.map { entry ->
+            SettingSearchEntry(
+                title = stringResource(entry.title),
+                description = path,
+                keywords = listOfNotNull(
+                    entry.description?.let { stringResource(it) },
+                    entry.keywords?.let { stringResource(it) },
+                ).joinToString(" "),
+                icon = entry.screen.leafIcon(),
+                destination = entry.screen,
+                pageTitle = path,
+            )
+        }
+    }
 }

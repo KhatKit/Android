@@ -67,6 +67,12 @@ fun ExtensionsPage(vm: ExtensionsViewModel = hiltViewModel()) {
                     title = { Text(stringResource(R.string.extensions_page_section_extensions)) },
                 ) {
                     item(
+                        onClick = { navController.navigate(Screen.ExploreMarket) },
+                        chevron = true,
+                        leadingContent = { Icon(extension, null) },
+                        headlineContent = { Text(stringResource(R.string.ai_extensions_add)) },
+                    )
+                    item(
                         onClick = { navController.navigate(Screen.QuickMessages) },
                         trailingContent = {
                             ExtensionEditButton(stringResource(R.string.extensions_edit_quick_messages)) {

@@ -1,5 +1,17 @@
 <?xml version='1.0' encoding='UTF-8'?>
 <resources>
+    <string name="setting_group_models">模型与连接</string>
+    <string name="setting_group_assistants">助手与扩展</string>
+    <string name="setting_group_tasks">任务与自动化</string>
+    <string name="setting_group_interface">界面与使用</string>
+    <string name="setting_group_data">数据与应用</string>
+    <string name="setting_group_advanced">高级</string>
+    <string name="setting_mcp_client_title">MCP 连接</string>
+    <string name="setting_mcp_client_description">为助手连接外部工具服务。</string>
+    <string name="setting_mcp_server_title">内嵌 Web 与 MCP 服务</string>
+    <string name="setting_mcp_server_description">向外部客户端提供本机能力。</string>
+    <string name="ai_extensions_migration_keywords">extensions plugins cards toolbox market installed 扩展 插件 卡片 工具箱 工具台 市场 已安装</string>
+    <string name="ai_extensions_add">添加 AI 扩展</string>
     <string name="chat_welcome_connect_model">连接模型</string>
     <string name="chat_welcome_model_required">可以先写草稿、添加文件，发送前需要连接对话模型。</string>
     <string name="chat_welcome_draft_ideas">从一个需求开始</string>
@@ -1073,7 +1085,7 @@
   <string name="setting_model_page_translate_model">翻译模型</string>
   <string name="setting_model_page_translate_prompt_vars">变量：{source_text}（原文）、{target_lang}（目标语言）</string>
   <string name="setting_page_about">关于</string>
-  <string name="setting_page_assistant">角色</string>
+  <string name="setting_page_assistant">助手</string>
   <string name="setting_page_assistant_desc">角色身份、模型与职责</string>
   <string name="setting_page_built_in_tools">内置工具</string>
   <string name="setting_page_built_in_tools_desc">模型服务自带的工具，仅支持 Gemini 官方 API</string>

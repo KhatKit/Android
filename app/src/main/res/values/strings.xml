@@ -1,5 +1,17 @@
 <?xml version='1.0' encoding='UTF-8'?>
 <resources>
+    <string name="setting_group_models">Models and connections</string>
+    <string name="setting_group_assistants">Assistants and extensions</string>
+    <string name="setting_group_tasks">Tasks and automation</string>
+    <string name="setting_group_interface">Appearance and usage</string>
+    <string name="setting_group_data">Data and app</string>
+    <string name="setting_group_advanced">Advanced</string>
+    <string name="setting_mcp_client_title">MCP connections</string>
+    <string name="setting_mcp_client_description">Connect external tools for assistants.</string>
+    <string name="setting_mcp_server_title">Embedded Web and MCP server</string>
+    <string name="setting_mcp_server_description">Expose this device’s capabilities to external clients.</string>
+    <string name="ai_extensions_migration_keywords">extensions plugins cards toolbox market installed</string>
+    <string name="ai_extensions_add">Add AI extensions</string>
     <string name="chat_welcome_connect_model">Connect a model</string>
     <string name="chat_welcome_model_required">Write a draft and add files now. Connect a chat model before sending.</string>
     <string name="chat_welcome_draft_ideas">Start with a request</string>
@@ -1101,7 +1113,7 @@
   <string name="setting_model_page_translate_model">Translation Model</string>
   <string name="setting_model_page_translate_prompt_vars">Variables: {source_text} (source text), {target_lang} (target language)</string>
   <string name="setting_page_about">About</string>
-  <string name="setting_page_assistant">Roles</string>
+  <string name="setting_page_assistant">Assistants</string>
   <string name="setting_page_assistant_desc">Role identity, model and duties</string>
   <string name="setting_page_built_in_tools">Built-in Tools</string>
   <string name="setting_page_built_in_tools_desc">Tools provided by the model service. Official Gemini API only.</string>

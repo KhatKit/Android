@@ -2,6 +2,7 @@ package heizige.kk.khatkit.app.feature.settings.data
 
 import heizige.kk.khatkit.app.feature.settings.pageTitle
 import heizige.kk.khatkit.app.feature.settings.leafIcon
+import heizige.kk.khatkit.app.feature.settings.settingSearchPath
 import androidx.annotation.StringRes
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -151,7 +152,7 @@ internal object SettingLeafEntries {
             icon = leaf.page.leafIcon(),
             destination = leaf.page,
             anchor = settingAnchor(leaf.title),
-            pageTitle = leaf.page.pageTitle(),
+            pageTitle = leaf.page.settingSearchPath(),
         )
     }
 
