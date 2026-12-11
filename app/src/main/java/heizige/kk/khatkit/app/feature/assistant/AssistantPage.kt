@@ -2,7 +2,6 @@ package heizige.kk.khatkit.app.feature.assistant
 
 import heizige.kk.khatkit.app.core.ui.components.ui.kkScrollEdgeFade
 import ui.feice.mochi.list.MochiListDefaults
-import ui.feice.mochi.list.MochiListRow
 import heizige.kk.khatkit.uikit.mochi.Md3OutlinedTextField
 import heizige.kk.khatkit.uikit.mochi.Md3Checkbox
 import heizige.kk.khatkit.uikit.mochi.MochiTextButton
@@ -36,11 +35,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import ui.feice.mochi.basic.MochiChip
 import ui.feice.mochi.basic.MochiChipDefaults
-import ui.feice.mochi.list.MochiListStatusChip
-import ui.feice.mochi.list.MochiSwipeRow
-import ui.feice.mochi.list.MochiSwipeAction
-import ui.feice.mochi.list.LocalMochiListItemSpacing
-import ui.feice.mochi.list.mochiListSection
 import ui.feice.mochi.basic.MochiIconDropdown
 import ui.feice.mochi.basic.MochiItem
 import ui.feice.mochi.effect.mask.mochiScrollFadeMask
@@ -49,7 +43,6 @@ import ui.feice.mochi.icons.MochiIonicon
 import ui.feice.mochi.icons.MochiLucideIcon
 import kotlinx.collections.immutable.persistentListOf
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -67,6 +60,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import heizige.kk.khatkit.app.R
 import heizige.kk.khatkit.app.Screen
+import heizige.kk.khatkit.app.LocalKkNavController
 import heizige.kk.khatkit.app.core.data.datastore.Settings
 import heizige.kk.khatkit.app.core.data.datastore.getCurrentChatModel
 import heizige.kk.khatkit.app.core.data.datastore.findModelProviderName
@@ -83,7 +77,6 @@ import heizige.kk.khatkit.app.core.ui.components.ui.UIAvatar
 import heizige.kk.khatkit.app.core.ui.context.LocalNavController
 import heizige.kk.khatkit.app.core.ui.hooks.EditState
 import heizige.kk.khatkit.app.core.ui.hooks.EditStateContent
-import heizige.kk.khatkit.app.core.ui.hooks.heroAnimation
 import heizige.kk.khatkit.app.core.ui.hooks.useEditState
 import heizige.kk.khatkit.app.core.ui.hooks.SearchBackInterceptor
 import heizige.kk.khatkit.app.feature.assistant.detail.AssistantImporter
@@ -98,8 +91,6 @@ import heizige.kk.khatkit.app.core.ui.icons.utility.delete
 import heizige.kk.khatkit.app.core.ui.icons.ai.neurology
 import heizige.kk.khatkit.app.core.ui.shell.LocalKkBarBackdrop
 import heizige.kk.khatkit.app.core.ui.shell.MochiPageScaffold
-import heizige.kk.khatkit.app.core.ui.theme.listCardStyle
-import ui.feice.mochi.effect.content.MochiBlurCrossfade
 import ui.feice.mochi.theme.MochiTheme
 import ui.feice.mochi.basic.MochiSearchBar
 import ui.feice.mochi.basic.MochiSearchOverlay
@@ -116,6 +107,7 @@ fun AssistantPage(vm: AssistantViewModel = hiltViewModel()) {
         vm.addAssistant(it)
     }
     val navController = LocalNavController.current
+    val mochiNavController = LocalKkNavController.current
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
 
     // 搜索关键词状态
@@ -152,100 +144,72 @@ fun AssistantPage(vm: AssistantViewModel = hiltViewModel()) {
     // 页面与搜索结果复用条目实现，各自保留滚动位置，避免退场期间共享同一个滚动状态。
     val assistantList: @Composable (Modifier, LazyListState, PaddingValues) -> Unit =
         { listModifier, lazyListState, listPadding ->
-            val cards = listCardStyle()
-            CompositionLocalProvider(LocalMochiListItemSpacing provides cards.gap) {
-                LazyColumn(
-                    modifier = listModifier,
-                    contentPadding = listPadding,
-                    verticalArrangement = Arrangement.spacedBy(cards.gap),
-                    state = lazyListState,
-                    flingBehavior = MochiScrollDefaults.flingBehavior(),
-                ) {
-                    if (filteredAssistants.isEmpty()) {
-                        item(key = "assistant-empty") {
-                            val filtering = searchQuery.isNotBlank() || selectedTagIds.isNotEmpty()
-                            MochiEmptyState(
-                                title = stringResource(
-                                    if (filtering) R.string.role_drawer_empty_search else R.string.role_drawer_empty
-                                ),
-                                icon = { MochiIonicon(if (filtering) "search-outline" else "people-outline") },
-                            )
-                        }
+            LazyColumn(
+                modifier = listModifier,
+                contentPadding = listPadding,
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+                state = lazyListState,
+                flingBehavior = MochiScrollDefaults.flingBehavior(),
+            ) {
+                if (filteredAssistants.isEmpty()) {
+                    item(key = "assistant-empty") {
+                        val filtering = searchQuery.isNotBlank() || selectedTagIds.isNotEmpty()
+                        MochiEmptyState(
+                            title = stringResource(
+                                if (filtering) R.string.role_drawer_empty_search else R.string.role_drawer_empty
+                            ),
+                            icon = { MochiIonicon(if (filtering) "search-outline" else "people-outline") },
+                        )
                     }
-                    mochiListSection(key = "assistant-roles") {
-                        rows(
-                            count = filteredAssistants.size,
-                            key = { filteredAssistants[it].id.toString() },
-                        ) { index ->
-                            val assistant = filteredAssistants[index]
-                            val assistantIndex = settings.assistants.indexOfFirst { it.id == assistant.id }
-                            val memoryCount by remember(assistant.id) {
-                                vm.getMemoryCount(assistant.id)
-                            }.collectAsStateWithLifecycle()
-                            val isCurrent = assistant.id == settings.assistantId
-                            MochiSwipeRow(
-                                actions = listOf(
-                                    MochiSwipeAction(
-                                        label = stringResource(R.string.assistant_page_delete),
-                                        color = MochiTheme.colorScheme.error,
-                                        icon = { tint -> Icon(delete, contentDescription = null, tint = tint) },
-                                        onClick = { deleteTarget = assistant },
-                                    ),
-                                ),
-                                dividerInset = MochiListDefaults.RowPadding +
-                                    MochiListDefaults.LeadingSize + MochiListDefaults.LeadingGap,
-                                modifier = Modifier.fillMaxWidth(),
-                            ) {
-                                MochiListRow(
-                                    title = assistant.name.ifBlank {
-                                        stringResource(R.string.assistant_page_default_assistant)
-                                    },
-                                    subtitle = assistantRoleSubtitle(assistant, settings, memoryCount),
-                                    leading = {
-                                        UIAvatar(
-                                            value = assistant.avatar,
-                                            name = assistant.name.ifBlank {
-                                                stringResource(R.string.assistant_page_default_assistant)
-                                            },
-                                            avatarShape = assistant.avatarShape,
-                                            defaultIconName = settings.findModelProviderName(
-                                                assistant.chatModelId ?: settings.chatModelId
-                                            ),
-                                            avatarColor = assistant.avatarColor,
-                                            modifier = Modifier
-                                                .size(MochiListDefaults.LeadingSize)
-                                                .heroAnimation("assistant_${assistant.id}"),
-                                        )
-                                    },
-                                    status = { AssistantRoleStatus(isCurrent, assistant.canManageRoles) },
-                                    trailing = {
-                                        AssistantRoleActions(
-                                            isCurrent = isCurrent,
-                                            canMoveUp = assistantIndex > 0,
-                                            canMoveDown = assistantIndex >= 0 && assistantIndex < settings.assistants.lastIndex,
-                                            onAction = { action ->
-                                                when (action) {
-                                                    0 -> if (!isCurrent) vm.setCurrentAssistant(assistant)
-                                                    1 -> navController.navigate(
-                                                        Screen.AssistantDetail(id = assistant.id.toString())
-                                                    )
-                                                    2 -> vm.copyAssistant(assistant)
-                                                    3 -> vm.copyAssistant(assistant, copyMemories = true)
-                                                    4 -> vm.moveAssistant(assistant, -1)
-                                                    5 -> vm.moveAssistant(assistant, 1)
-                                                    6 -> deleteTarget = assistant
-                                                }
-                                            },
-                                        )
-                                    },
-                                    onClick = {
-                                        navController.navigate(Screen.AssistantDetail(id = assistant.id.toString()))
-                                    },
-                                    modifier = Modifier.fillMaxWidth(),
-                                )
+                }
+                lazyItems(
+                    items = filteredAssistants,
+                    key = { it.id.toString() },
+                    contentType = { "role-nameplate" },
+                ) { assistant ->
+                    val assistantIndex = settings.assistants.indexOfFirst { it.id == assistant.id }
+                    val memoryCount by remember(assistant.id) {
+                        vm.getMemoryCount(assistant.id)
+                    }.collectAsStateWithLifecycle()
+                    val isCurrent = assistant.id == settings.assistantId
+                    val sourceKey = "role-nameplate:" +
+                        (if (lazyListState === searchListState) "search:" else "list:") + assistant.id
+                    AssistantRoleNameplate(
+                        assistant = assistant,
+                        settings = settings,
+                        memoryCount = memoryCount,
+                        isCurrent = isCurrent,
+                        sourceKey = sourceKey,
+                        onClick = {
+                            val screen = Screen.AssistantDetail(id = assistant.id.toString())
+                            if (mochiNavController != null) {
+                                mochiNavController.navigate(screen, source = sourceKey)
+                            } else {
+                                navController.navigate(screen)
                             }
-                        }
-                    }
+                        },
+                        onDelete = { deleteTarget = assistant },
+                        actions = {
+                            AssistantRoleActions(
+                                isCurrent = isCurrent,
+                                canMoveUp = assistantIndex > 0,
+                                canMoveDown = assistantIndex >= 0 && assistantIndex < settings.assistants.lastIndex,
+                                onAction = { action ->
+                                    when (action) {
+                                        0 -> if (!isCurrent) vm.setCurrentAssistant(assistant)
+                                        1 -> navController.navigate(
+                                            Screen.AssistantDetail(id = assistant.id.toString())
+                                        )
+                                        2 -> vm.copyAssistant(assistant)
+                                        3 -> vm.copyAssistant(assistant, copyMemories = true)
+                                        4 -> vm.moveAssistant(assistant, -1)
+                                        5 -> vm.moveAssistant(assistant, 1)
+                                        6 -> deleteTarget = assistant
+                                    }
+                                },
+                            )
+                        },
+                    )
                 }
             }
         }
@@ -354,52 +318,6 @@ fun AssistantPage(vm: AssistantViewModel = hiltViewModel()) {
         onDismiss = { deleteTarget = null },
     ) {
         Text(stringResource(R.string.assistant_page_delete_dialog_text))
-    }
-}
-
-@Composable
-private fun assistantRoleSubtitle(assistant: Assistant, settings: Settings, memoryCount: Int): String? {
-    val tags = assistant.tags.mapNotNull { tagId -> settings.assistantTags.find { it.id == tagId } }
-    val metadata = buildList {
-        if (assistant.enableMemory) {
-            add(stringResource(R.string.assistant_page_memory_count, memoryCount))
-        }
-        addAll(tags.take(2).map { it.name })
-        if (tags.size > 2) {
-            add(stringResource(R.string.assistant_page_more_tags, tags.size - 2))
-        }
-    }.joinToString(stringResource(R.string.assistant_page_metadata_separator))
-    return when {
-        assistant.description.isBlank() -> metadata.takeIf { it.isNotBlank() }
-        metadata.isBlank() -> assistant.description
-        else -> stringResource(R.string.assistant_page_role_subtitle, assistant.description, metadata)
-    }
-}
-
-@Composable
-private fun AssistantRoleStatus(isCurrent: Boolean, isSupervisor: Boolean) {
-    MochiBlurCrossfade(
-        targetState = isCurrent to isSupervisor,
-        contentAlignment = Alignment.BottomEnd,
-    ) { (current, supervisor) ->
-        Column(
-            horizontalAlignment = Alignment.End,
-            verticalArrangement = Arrangement.spacedBy(MochiChipDefaults.Spacing),
-        ) {
-            if (current) {
-                MochiListStatusChip(
-                    text = stringResource(R.string.assistant_page_current_assistant),
-                )
-            }
-            if (supervisor) {
-                val colors = MochiChipDefaults.colors()
-                MochiListStatusChip(
-                    text = stringResource(R.string.assistant_page_supervisor),
-                    containerColor = colors.container,
-                    contentColor = colors.content,
-                )
-            }
-        }
     }
 }
 
