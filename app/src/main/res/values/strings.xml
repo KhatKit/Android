@@ -3335,9 +3335,9 @@
     <string name="avatar_shape_very_sunny">Many-rayed sun</string>
     <string name="genui_title">Interactive UI</string>
     <string name="genui_error">This interface could not be displayed. Ask the assistant to create it again.</string>
-  <string name="chat_input_quote">Quote</string>
-  <string name="chat_input_quote_me">Me</string>
-  <string name="chat_welcome_greeting">Hi</string>
-  <string name="chat_welcome_greeting_named">Hi, %1$s</string>
-  <string name="chat_welcome_subtitle">Ask questions, read files, or work on your writing.</string>
+    <string name="chat_input_quote">Quote</string>
+    <string name="chat_input_quote_me">Me</string>
+    <string name="chat_welcome_greeting">Hi</string>
+    <string name="chat_welcome_greeting_named">Hi, %1$s</string>
+    <string name="chat_welcome_subtitle">Ask questions, read files, or work on your writing.</string>
 </resources>

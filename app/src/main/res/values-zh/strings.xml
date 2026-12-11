@@ -3318,9 +3318,9 @@
     <string name="avatar_shape_very_sunny">多芒太阳</string>
     <string name="genui_title">交互界面</string>
     <string name="genui_error">无法显示此界面，请让助手重新生成。</string>
-  <string name="chat_input_quote">引用</string>
-  <string name="chat_input_quote_me">我</string>
-  <string name="chat_welcome_greeting">你好</string>
-  <string name="chat_welcome_greeting_named">Hi，%1$s</string>
-  <string name="chat_welcome_subtitle">聊问题、读文件，也帮你整理文字。</string>
+    <string name="chat_input_quote">引用</string>
+    <string name="chat_input_quote_me">我</string>
+    <string name="chat_welcome_greeting">你好</string>
+    <string name="chat_welcome_greeting_named">Hi，%1$s</string>
+    <string name="chat_welcome_subtitle">聊问题、读文件，也帮你整理文字。</string>
 </resources>
