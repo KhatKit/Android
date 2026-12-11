@@ -3,7 +3,6 @@ package heizige.kk.khatkit.app.core.util
 import heizige.kk.khatkit.app.R
 import heizige.kk.khatkit.hub.CardIndexEntry
 import heizige.kk.khatkit.hub.LocaleMapResolver
-import kotlin.random.Random
 import heizige.kk.khatkit.app.core.data.model.ToolCategory
 
 
@@ -43,18 +42,3 @@ internal fun CardIndexEntry.toolCategory(): ToolCategory {
     }
 }
 
-internal fun CardIndexEntry.matchesToolQuery(query: String, locales: List<String>): Boolean {
-    val text = "$name ${toolTitle(locales)} ${toolDescription(locales)} $summary " +
-        "${tags?.domain.orEmpty()} ${tags?.action.orEmpty()} ${tags?.scene.orEmpty()} ${toolCategory().title}"
-    return query.trim().split(Regex("\\s+")).all { text.contains(it, ignoreCase = true) }
-}
-
-internal fun CardIndexEntry.isUserTool(): Boolean = hasWidget && "user" in triggers
-
-internal fun recommendedTools(cards: List<CardIndexEntry>, seed: Int, page: Int): List<CardIndexEntry> {
-    val ordered = cards.distinctBy { it.name }.shuffled(Random(seed))
-    val count = minOf(3, ordered.size)
-    if (count == ordered.size) return ordered
-    val start = ((page.toLong() * count).mod(ordered.size.toLong())).toInt()
-    return List(count) { ordered[(start + it) % ordered.size] }
-}
