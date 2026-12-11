@@ -28,8 +28,6 @@ import heizige.kk.khatkit.app.core.ui.icons.settings.palette
 import heizige.kk.khatkit.app.core.ui.icons.media.photoCamera
 import ui.feice.mochi.basic.MochiBarIconButton
 import ui.feice.mochi.basic.MochiSheet
-import ui.feice.mochi.basic.MochiSheetContent
-import ui.feice.mochi.basic.MochiSheetHeader
 import ui.feice.mochi.basic.rememberMochiSheetState
 import ui.feice.mochi.list.MochiListRow
 import ui.feice.mochi.list.MochiListSection
@@ -38,6 +36,8 @@ import ui.feice.mochi.navigation.MochiNavDefaults
 import ui.feice.mochi.navigation.MochiNavHost
 import ui.feice.mochi.navigation.rememberMochiNavigator
 import ui.feice.mochi.theme.MochiDefaults
+import heizige.kk.khatkit.uikit.mochi.KkSheetHeader
+import heizige.kk.khatkit.uikit.mochi.KkSheetScaffold
 
 enum class AvatarEditSheetAction {
     PickImage,
@@ -55,11 +55,7 @@ private sealed interface AvatarSheetExit {
 
 /** Mochi avatar editor; actions dispatch exactly once after the sheet finishes hiding. */
 @Composable
-fun AvatarEditSheet(
-    onDismissRequest: () -> Unit,
-    onAction: (AvatarEditSheetAction) -> Unit,
-    onSubmitUrl: (String) -> Unit,
-) {
+fun AvatarEditSheet(onDismissRequest: () -> Unit, onAction: (AvatarEditSheetAction) -> Unit, onSubmitUrl: (String) -> Unit) {
     val sheetState = rememberMochiSheetState()
     val navigator = rememberMochiNavigator("avatar.options")
     var urlInput by remember { mutableStateOf("") }
@@ -93,56 +89,57 @@ fun AvatarEditSheet(
         },
     ) {
         val surface = MochiDefaults.sheetBackground()
-        MochiNavHost(
-            navigator = navigator,
-            spec = MochiNavDefaults.spec(pushBackdrop = surface),
-        ) { route ->
+        MochiNavHost(navigator = navigator, spec = MochiNavDefaults.spec(pushBackdrop = surface)) { route ->
             val root = route == "avatar.options"
             val leadingIcon = if (root) "close" else "chevron-back"
             val controlsEnabled = !closing && sheetState.isVisible && !navigator.isTransitioning
             Column(Modifier.fillMaxSize().background(surface)) {
-                MochiSheetHeader(
-                    title = stringResource(
-                        if (root) R.string.avatar_change_avatar else R.string.avatar_url_dialog_title,
-                    ),
-                    navigationIcon = {
-                        MochiBarIconButton(
-                            onClick = {
-                                if (controlsEnabled) {
-                                    if (root) requestClose(AvatarSheetExit.Dismiss) else navigator.pop()
+                KkSheetScaffold(
+                    header = {
+                        KkSheetHeader(
+                            title = stringResource(if (root) R.string.avatar_change_avatar else R.string.avatar_url_dialog_title),
+                            navigationIcon = {
+                                MochiBarIconButton(
+                                    onClick = {
+                                        if (controlsEnabled) {
+                                            if (root) requestClose(AvatarSheetExit.Dismiss) else navigator.pop()
+                                        }
+                                    },
+                                    enabled = controlsEnabled,
+                                    navId = "sheet.leading",
+                                    contentKey = leadingIcon,
+                                ) {
+                                    MochiIonicon(
+                                        leadingIcon,
+                                        contentDescription = stringResource(if (root) R.string.avatar_cancel else R.string.back),
+                                    )
                                 }
                             },
-                            enabled = controlsEnabled,
-                            navId = "sheet.leading",
-                            contentKey = leadingIcon,
-                        ) {
-                            MochiIonicon(
-                                leadingIcon,
-                                contentDescription = stringResource(if (root) R.string.avatar_cancel else R.string.back),
-                            )
-                        }
-                    },
-                    actions = if (!root) {
-                        {
-                            MochiBarIconButton(
-                                onClick = {
-                                    val url = urlInput.trim()
-                                    if (controlsEnabled && url.isNotBlank()) {
-                                        requestClose(AvatarSheetExit.SubmitUrl(url))
+                            actions =
+                                if (!root) {
+                                    {
+                                        MochiBarIconButton(
+                                            onClick = {
+                                                val url = urlInput.trim()
+                                                if (controlsEnabled && url.isNotBlank()) {
+                                                    requestClose(AvatarSheetExit.SubmitUrl(url))
+                                                }
+                                            },
+                                            enabled = controlsEnabled && urlInput.trim().isNotBlank(),
+                                            navId = "sheet.trailing",
+                                            contentKey = "checkmark",
+                                        ) {
+                                            MochiIonicon("checkmark", contentDescription = stringResource(R.string.avatar_url_confirm))
+                                        }
                                     }
+                                } else {
+                                    null
                                 },
-                                enabled = controlsEnabled && urlInput.trim().isNotBlank(),
-                                navId = "sheet.trailing",
-                                contentKey = "checkmark",
-                            ) {
-                                MochiIonicon("checkmark", contentDescription = stringResource(R.string.avatar_url_confirm))
-                            }
-                        }
-                    } else {
-                        null
+                        )
                     },
-                )
-                MochiSheetContent(modifier = Modifier.weight(1f, fill = false)) {
+                    onDismiss = { sheetState.hide() },
+                    modifier = Modifier.weight(1f, fill = false),
+                ) {
                     if (root) {
                         ActionListStage(
                             onPick = { action -> requestClose(AvatarSheetExit.Action(action)) },
@@ -153,10 +150,7 @@ fun AvatarEditSheet(
                             },
                         )
                     } else {
-                        UrlInputStage(
-                            urlInput = urlInput,
-                            onUrlInputChange = { urlInput = it },
-                        )
+                        UrlInputStage(urlInput = urlInput, onUrlInputChange = { urlInput = it })
                     }
                 }
             }

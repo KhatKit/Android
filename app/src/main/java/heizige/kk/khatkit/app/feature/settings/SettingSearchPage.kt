@@ -1,6 +1,5 @@
 package heizige.kk.khatkit.app.feature.settings
 
-import heizige.kk.khatkit.app.core.ui.components.ui.kkScrollEdgeFade
 import heizige.kk.khatkit.uikit.mochi.KkGroupedColumn
 import ui.feice.mochi.list.MochiListDefaults
 import ui.feice.mochi.basic.MochiDropdown
@@ -9,15 +8,12 @@ import ui.feice.mochi.basic.MochiSheetState
 import ui.feice.mochi.basic.rememberMochiSheetState
 import ui.feice.mochi.basic.MochiItem
 import heizige.kk.khatkit.uikit.mochi.MochiIconButton
-import heizige.kk.khatkit.uikit.mochi.KkCard
-import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -36,8 +32,6 @@ import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
-import heizige.kk.khatkit.uikit.mochi.MochiMenuRow
-import heizige.kk.khatkit.uikit.mochi.MochiMenuPopup
 import heizige.kk.khatkit.uikit.mochi.MochiOptionItem
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalConfiguration
@@ -52,7 +46,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.draw.scale
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import heizige.kk.khatkit.uikit.mochi.rememberKkHaptics
 import androidx.compose.ui.res.stringResource
@@ -97,6 +90,9 @@ import ui.feice.mochi.basic.MochiSearchOverlay
 import ui.feice.mochi.effect.glass.mochiBackdropSource
 import ui.feice.mochi.effect.glass.rememberMochiBackdrop
 import ui.feice.mochi.effect.overscroll.MochiScrollDefaults
+import ui.feice.mochi.list.MochiListRow
+import ui.feice.mochi.list.mochiListSection
+import ui.feice.mochi.list.rows
 
 @Composable
 fun SettingSearchPage(vm: SettingViewModel = hiltViewModel()) {
@@ -340,27 +336,18 @@ private fun SearchServiceList(
 /**
  * 「新增搜索服务」面板：与「新增提供商」用同一套底部弹层（图标 + 标题 + 底部「添加 / 取消」行）。
  *
- * 改造前是 `AppDialog`：标题 + 20 个引擎的列表挤在对话框里，而 MD3 / Miuix 两个风格页
- * 共用同一份对话框，弹层外观与设置页其余弹层不同源。
+ * 改造前是 `AppDialog`：标题 + 20 个引擎的列表挤在对话框里，而 MD3 / Miuix 两个风格页 共用同一份对话框，弹层外观与设置页其余弹层不同源。
  *
- * `scrollable = false` + 内容自带 `LazyColumn`：Kedge 版**忽略** `scrollable`、内容必须自己滚
- * （Miuix 分支没有滚动容器），MD3 分支据该参数不再叠第二层滚动
- * （见 `BottomSheetScrollSourceGuardTest`）。高度取 maxHeight 的 68%，20 个引擎在小屏上
- * 也不会把「添加」按钮顶出屏幕外。
+ * `scrollable = false` + 内容自带 `LazyColumn`：Kedge 版**忽略** `scrollable`、内容必须自己滚 （Miuix 分支没有滚动容器），MD3 分支据该参数不再叠第二层滚动 （见
+ * `BottomSheetScrollSourceGuardTest`）。高度取 maxHeight 的 68%，20 个引擎在小屏上 也不会把「添加」按钮顶出屏幕外。
  *
  * 固定 Mochi 搜索栏与一个 LazyColumn 共用有限的面板正文高度。
  */
 @Composable
-internal fun AddProviderSheet(
-    sheetState: MochiSheetState,
-    onDismiss: () -> Unit,
-    onConfirm: (SearchOptions) -> Unit
-) {
+internal fun AddProviderSheet(sheetState: MochiSheetState, onDismiss: () -> Unit, onConfirm: (SearchOptions) -> Unit) {
     val context = LocalContext.current
     val typeLabels = SearchOptions.localizedTypes(context)
-    var selectedType by remember {
-        mutableStateOf(SearchOptions.TYPES.keys.first())
-    }
+    var selectedType by remember { mutableStateOf(SearchOptions.TYPES.keys.first()) }
     var searchQuery by remember { mutableStateOf("") }
 
     PrimaryBottomSheet(
@@ -376,28 +363,20 @@ internal fun AddProviderSheet(
         onDismiss = onDismiss,
         scrollable = false,
     ) { _ ->
-        // 引擎选择项也是选项行：MochiOptionItem 插槽版，圆角/间距与列表页同一份口径
-        // （选中态只换底色，行结构与未选中完全一致）。
-        val cards = listCardStyle()
         // 空关键词保留原顺序（TYPES 的插入顺序即展示顺序），有词就按显示名过滤。
-        val types = remember(searchQuery, typeLabels) {
-            val all = SearchOptions.TYPES.keys.toList()
-            if (searchQuery.isBlank()) {
-                all
-            } else {
-                all.filter {
-                    (typeLabels[it] ?: "").contains(searchQuery.trim(), ignoreCase = true)
+        val types =
+            remember(searchQuery, typeLabels) {
+                val all = SearchOptions.TYPES.keys.toList()
+                if (searchQuery.isBlank()) {
+                    all
+                } else {
+                    all.filter { (typeLabels[it] ?: "").contains(searchQuery.trim(), ignoreCase = true) }
                 }
             }
-        }
 
         // 搜索框按字号自然增高，唯一的结果列表使用正文剩余高度。
         val engineList: @Composable (Modifier) -> Unit = { listModifier ->
-            LazyColumn(
-                modifier = listModifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(cards.gap),
-                flingBehavior = MochiScrollDefaults.flingBehavior(),
-            ) {
+            LazyColumn(modifier = listModifier.fillMaxWidth(), flingBehavior = MochiScrollDefaults.flingBehavior()) {
                 if (types.isEmpty()) {
                     item {
                         Text(
@@ -405,56 +384,25 @@ internal fun AddProviderSheet(
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             textAlign = TextAlign.Center,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(vertical = 24.dp),
+                            modifier = Modifier.fillMaxWidth().padding(vertical = 24.dp),
                         )
                     }
                 }
-                itemsIndexed(types) { index, type ->
-                    val name = typeLabels[type] ?: stringResource(heizige.kk.khatkit.search.R.string.search_provider_unknown)
-                    val isSelected = selectedType == type
-                    KkGroupedColumn(
-                        shape = cards.indexedShape(index, types.size),
-                        containerColor = MochiListDefaults.colors().container,
-                        topDivider = index > 0 && cards.gap == 0.dp,
-                    ) {
-                        MochiOptionItem(
+                mochiListSection("search-engines") {
+                    rows(types, key = { it }) { type ->
+                        val name = typeLabels[type] ?: stringResource(heizige.kk.khatkit.search.R.string.search_provider_unknown)
+                        MochiListRow(
+                            title = name,
+                            checked = selectedType == type,
                             onClick = { selectedType = type },
-                            shape = cards.indexedShape(index, types.size),
-                            backgroundColor = if (isSelected) {
-                                MaterialTheme.colorScheme.primaryContainer
-                            } else {
-                                Color.Unspecified
-                            },
-                            leadingContent = {
-                                AutoAIIcon(
-                                    name = name,
-                                    modifier = Modifier.size(28.dp)
-                                )
-                            },
-                            titleContent = {
-                                Text(
-                                    text = name,
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = if (isSelected) {
-                                        MaterialTheme.colorScheme.onPrimaryContainer
-                                    } else {
-                                        MaterialTheme.colorScheme.onSurface
-                                    }
-                                )
-                            },
+                            leading = { AutoAIIcon(name = name, modifier = Modifier.size(28.dp)) },
                         )
                     }
                 }
             }
         }
 
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .fillMaxHeight(),
-        ) {
+        Column(modifier = Modifier.fillMaxWidth().fillMaxHeight()) {
             KkSearchBar(
                 query = searchQuery,
                 onQueryChange = { searchQuery = it },
@@ -469,12 +417,11 @@ internal fun AddProviderSheet(
 /**
  * 搜索服务的一行：图标 + 名称 + 能力徽标 + ⋮ 菜单，全部走 `MochiOptionItem` 插槽。
  *
- * 改造前是手搓的 `KkCard { Row(...) }`：外壳与行布局自己排，两种风格各写一份，
- * 且**整行不可点**（只能点右侧 ⋮ 才进详情）。现在 [onClick] 整行进编辑页，
- * 尾部控件留在 `trailingContent` 里，⋮ 自己消费点击不会冒泡到整行。
+ * 改造前是手搓的 `KkCard { Row(...) }`：外壳与行布局自己排，两种风格各写一份， 且**整行不可点**（只能点右侧 ⋮ 才进详情）。现在 [onClick] 整行进编辑页， 尾部控件留在 `trailingContent` 里，⋮
+ * 自己消费点击不会冒泡到整行。
  *
- * [shape] 由调用点按 index/count 算好传入（[heizige.kk.khatkit.app.core.ui.theme.ListCardStyle.indexedShape]）：
- * 本组件不猜自己在组里的位置 —— 列表里它是分组中的一段，弹层里它是单独一行。
+ * [shape] 由调用点按 index/count 算好传入（[heizige.kk.khatkit.app.core.ui.theme.ListCardStyle.indexedShape]）： 本组件不猜自己在组里的位置 ——
+ * 列表里它是分组中的一段，弹层里它是单独一行。
  */
 @Composable
 internal fun SearchProviderCard(
@@ -496,39 +443,28 @@ internal fun SearchProviderCard(
         // 底色走组件默认（MD3 `surfaceVariant@0.26` / Miuix `surfaceContainer`）：
         // 以前铺的 `listItemColors` 在 MD3 下等于分组底色（都是 surfaceBright），
         // 行与行之间那 2dp 缝会看不出来，整组糊成一片。
-        leadingContent = {
-            AutoAIIcon(
-                name = service.displayName,
-                modifier = Modifier.size(32.dp)
-            )
-        },
+        leadingContent = { AutoAIIcon(name = service.displayName, modifier = Modifier.size(32.dp)) },
         titleContent = {
-            Text(
-                text = displayName,
-                style = MaterialTheme.typography.titleMedium,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
+            Text(text = displayName, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
         },
-        supportingContent = {
-            SearchAbilityTagLine(options = service)
-        },
+        supportingContent = { SearchAbilityTagLine(options = service) },
         trailingContent = {
             MochiDropdown(
                 expanded = showMenu,
                 onExpandedChange = { showMenu = it },
-                items = kotlinx.collections.immutable.persistentListOf(
-                    MochiItem(
-                        label = stringResource(R.string.edit),
-                        icon = { color -> Icon(edit, contentDescription = null, tint = color) },
+                items =
+                    kotlinx.collections.immutable.persistentListOf(
+                        MochiItem(
+                            label = stringResource(R.string.edit),
+                            icon = { color -> Icon(edit, contentDescription = null, tint = color) },
+                        ),
+                        MochiItem(
+                            label = stringResource(R.string.delete),
+                            destructive = true,
+                            enabled = canDelete,
+                            icon = { color -> Icon(delete, contentDescription = null, tint = color) },
+                        ),
                     ),
-                    MochiItem(
-                        label = stringResource(R.string.delete),
-                        destructive = true,
-                        enabled = canDelete,
-                        icon = { color -> Icon(delete, contentDescription = null, tint = color) },
-                    ),
-                ),
                 onItemClick = { index ->
                     showMenu = false
                     when (index) {
@@ -537,12 +473,7 @@ internal fun SearchProviderCard(
                     }
                 },
                 onClick = { showMenu = !showMenu },
-                buttonContent = {
-                    Icon(
-                        imageVector = moreVert,
-                        contentDescription = null,
-                    )
-                },
+                buttonContent = { Icon(imageVector = moreVert, contentDescription = null) },
             )
         },
         // 点行进搜索服务详情页（二级页）：⋮ 后面接统一的 ›
@@ -578,47 +509,31 @@ fun SearchAbilityTagLine(
 /**
  * 通用选项分组：标题 + 结果数量行，一整组分段卡片。
  *
- * 改造前是 `KkCard { Column(padding 16) { 标题; MochiFormRow } }` —— 外壳自己画卡，
- * 行又自己画一张四角全圆的卡（`FormItem` 在组外按「整组只有一行」算），Miuix 下更明显：
- * 分组底色与圆角都来自 MD3 的 `KkCard`，与同页其它分组不同源。
- * 现在外壳交给 `MochiFormCard`（InlineCardGroup）：底色/圆角由组统一出，组内行只留内侧
- * 小圆角，首项上边、末项下边由整组裁切给出，两种风格一致。
+ * 改造前是 `KkCard { Column(padding 16) { 标题; MochiFormRow } }` —— 外壳自己画卡， 行又自己画一张四角全圆的卡（`FormItem` 在组外按「整组只有一行」算），Miuix 下更明显： 分组底色与圆角都来自 MD3 的
+ * `KkCard`，与同页其它分组不同源。 现在外壳交给 `MochiFormCard`（InlineCardGroup）：底色/圆角由组统一出，组内行只留内侧 小圆角，首项上边、末项下边由整组裁切给出，两种风格一致。
  */
 @Composable
 internal fun CommonOptions(
     settings: heizige.kk.khatkit.app.core.data.datastore.Settings,
     modifier: Modifier = Modifier,
-    onUpdate: (SearchCommonOptions) -> Unit
+    onUpdate: (SearchCommonOptions) -> Unit,
 ) {
-    var commonOptions by remember(settings.searchCommonOptions) {
-        mutableStateOf(settings.searchCommonOptions)
-    }
+    var commonOptions by remember(settings.searchCommonOptions) { mutableStateOf(settings.searchCommonOptions) }
     MochiFormCard(modifier = modifier) {
         // 标题是组内「不带底色的子项」，卡片底由 InlineCardGroup 那一层透出来；
         // 内边距自己补（组容器不加内边距，行组件自带 16dp 是行的）。
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 12.dp),
-        ) {
-            Text(
-                text = stringResource(R.string.setting_page_search_common_options),
-                style = MaterialTheme.typography.titleMedium
-            )
+        Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)) {
+            Text(text = stringResource(R.string.setting_page_search_common_options), style = MaterialTheme.typography.titleMedium)
         }
 
-        MochiFormRow(
-            label = {
-                Text(stringResource(R.string.setting_page_search_result_size))
-            }
-        ) {
+        MochiFormRow(label = { Text(stringResource(R.string.setting_page_search_result_size)) }) {
             OutlinedNumberInput(
                 value = commonOptions.resultSize,
                 onValueChange = {
                     commonOptions = commonOptions.copy(resultSize = it)
                     onUpdate(commonOptions)
                 },
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier.fillMaxWidth(),
             )
         }
     }

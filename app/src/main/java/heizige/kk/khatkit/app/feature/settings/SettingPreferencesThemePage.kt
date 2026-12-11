@@ -8,15 +8,12 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -81,7 +78,6 @@ import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.launch
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
-import kotlin.math.roundToInt
 import kotlin.uuid.Uuid
 import ui.feice.mochi.basic.MochiDialog
 import ui.feice.mochi.basic.MochiDialogAction
@@ -89,6 +85,7 @@ import ui.feice.mochi.basic.MochiDialogActionRole
 import ui.feice.mochi.effect.content.crossfadeOrChange
 import ui.feice.mochi.theme.MochiTheme
 import heizige.kk.khatkit.app.core.ui.theme.LocalKkThemeReveal
+import ui.feice.mochi.basic.MochiListTextFieldRow
 
 private val themeJson = Json {
     ignoreUnknownKeys = true
@@ -97,14 +94,11 @@ private val themeJson = Json {
 
 /**
  * 主题偏好页，布局照 Mochi demo 的主题标签页：
- * - 顶栏走设置页统一的 MochiSettingsPageScaffold（紧凑标题，左上返回与「设置 / 界面」同一枚），
- *   正文是懒加载列表
+ * - 顶栏走设置页统一的 MochiSettingsPageScaffold（紧凑标题，左上返回与「设置 / 界面」同一枚）， 正文是懒加载列表
  * - 每个分组一张 iOS 26 分组卡片（CardGroup）：卡片外小标题、卡片内行、卡片下说明
- * - 行是 Mochi 列表行（52dp 行高、16dp 内边距、分隔线自文字起点画到卡片右边），
- *   进二级页的行带「›」；行高变化走 Mochi 同款尺寸弹簧
+ * - 行是 Mochi 列表行（52dp 行高、16dp 内边距、分隔线自文字起点画到卡片右边）， 进二级页的行带「›」；行高变化走 Mochi 同款尺寸弹簧
  *
- * 设置项按 Mochi 主题标签页的分组拆成三个二级页：配色（明暗 / 纯黑 / 系统取色 / 主题色）、
- * 材质（玻璃 / 按钮样式 / 模糊）、列表卡片（圆角与间距）。本页只留入口和自定义主题管理。
+ * 设置项按 Mochi 主题标签页的分组拆成三个二级页：配色（明暗 / 纯黑 / 系统取色 / 主题色）、 材质（玻璃 / 按钮样式 / 模糊）、列表卡片（圆角与间距）。本页只留入口和自定义主题管理。
  */
 @Composable
 fun SettingPreferencesThemePage(vm: SettingViewModel = hiltViewModel()) {
@@ -125,11 +119,7 @@ fun SettingPreferencesThemePage(vm: SettingViewModel = hiltViewModel()) {
     fun selectTheme(themeId: String) {
         // 选自定义主题 = 不再跟随壁纸取色，否则选了也不生效（原来这块被 dynamicColor 挡着，看着像没用）
         vm.updateSettings {
-            it.copy(
-                themeId = themeId,
-                dynamicColor = false,
-                displaySetting = it.displaySetting.withMochiAppearance(MochiAppearance.MOCHI),
-            )
+            it.copy(themeId = themeId, dynamicColor = false, displaySetting = it.displaySetting.withMochiAppearance(MochiAppearance.MOCHI))
         }
     }
 
@@ -141,133 +131,113 @@ fun SettingPreferencesThemePage(vm: SettingViewModel = hiltViewModel()) {
         LazyColumn(
             state = scroll,
             modifier = Modifier.fillMaxSize(),
-            contentPadding = innerPadding + PaddingValues(
-                start = 16.dp,
-                top = 12.dp,
-                end = 16.dp,
-                bottom = 16.dp + PageMetrics.BottomContentPadding,
-            ),
+            contentPadding =
+                innerPadding + PaddingValues(start = 16.dp, top = 12.dp, end = 16.dp, bottom = 16.dp + PageMetrics.BottomContentPadding),
             verticalArrangement = Arrangement.spacedBy(MochiListDefaults.SectionSpacing),
             flingBehavior = MochiScrollDefaults.flingBehavior(),
         ) {
-        item(key = "mochiLanguage") { MochiLanguageSettings() }
-        item(key = "appearance") {
-            val themeTitle = stringResource(R.string.setting_theme_theme)
-            val appearanceOptions = listOf(
-                MochiAppearance.MOCHI to stringResource(R.string.setting_theme_mochi),
-                MochiAppearance.IOS to stringResource(R.string.setting_theme_ios),
-                MochiAppearance.NOTHING to stringResource(R.string.setting_theme_nothing),
-            )
-            CardGroup(
-                title = { Text(stringResource(R.string.setting_theme_appearance)) },
-            ) {
-                mochiThemePicker(
-                    title = themeTitle,
-                    options = appearanceOptions,
-                    selected = display.resolvedMochiAppearance,
-                ) { appearance ->
-                    themeReveal.crossfadeOrChange {
-                        vm.updateSettings { it.copy(displaySetting = it.displaySetting.withMochiAppearance(appearance)) }
+            item(key = "mochiLanguage") { MochiLanguageSettings() }
+            item(key = "appearance") {
+                val themeTitle = stringResource(R.string.setting_theme_theme)
+                val appearanceOptions =
+                    listOf(
+                        MochiAppearance.MOCHI to stringResource(R.string.setting_theme_mochi),
+                        MochiAppearance.IOS to stringResource(R.string.setting_theme_ios),
+                        MochiAppearance.NOTHING to stringResource(R.string.setting_theme_nothing),
+                    )
+                CardGroup(title = { Text(stringResource(R.string.setting_theme_appearance)) }) {
+                    mochiThemePicker(title = themeTitle, options = appearanceOptions, selected = display.resolvedMochiAppearance) {
+                        appearance ->
+                        themeReveal.crossfadeOrChange {
+                            vm.updateSettings { it.copy(displaySetting = it.displaySetting.withMochiAppearance(appearance)) }
+                        }
                     }
-                }
-                item(
-                    chevron = true,
-                    onClick = { navController.navigate(Screen.SettingThemeColors) },
-                    headlineContent = { Text(stringResource(R.string.setting_theme_colors)) },
-                    supportingContent = { Text(stringResource(R.string.setting_theme_colors_desc)) },
-                )
-                item(
-                    chevron = true,
-                    onClick = { navController.navigate(Screen.SettingThemeMaterials) },
-                    headlineContent = { Text(stringResource(R.string.setting_theme_materials)) },
-                    supportingContent = { Text(stringResource(R.string.setting_theme_materials_desc)) },
-                )
-                item(
-                    chevron = true,
-                    onClick = { navController.navigate(Screen.SettingThemeListCards) },
-                    headlineContent = { Text(stringResource(R.string.setting_theme_list_cards)) },
-                    supportingContent = { Text(stringResource(R.string.setting_theme_list_cards_desc)) },
-                )
-            }
-        }
-
-        item(key = "mochiFeedback") { MochiFeedbackSettings(settings, vm::updateSettings) }
-        item(key = "mochiOnboarding") {
-            MochiOnboardingSettings(settings, vm::updateSettings) { navController.navigate(Screen.Greeting) }
-        }
-
-        // 自定义主题：新建/导入两行动作 + 已有主题各一行；选中即换整套配色（同时关掉系统取色）。
-        // 卡片圆角/项间距读 listCardStyle()，在「列表卡片」页调完这里立刻变。
-        item(key = "customThemes") {
-            CardGroup(
-                title = { Text(stringResource(R.string.setting_theme_page_custom_themes)) },
-                footer = if (settings.customThemes.isEmpty()) {
-                    stringResource(R.string.setting_theme_custom_empty)
-                } else {
-                    stringResource(R.string.setting_theme_custom_desc)
-                },
-            ) {
-                item(
-                    onClick = {
-                        editingTheme = null
-                        showEditSheet = true
-                    },
-                    leadingContent = {
-                        Icon(add, null, modifier = Modifier.size(22.dp), tint = MochiTheme.colorScheme.primary)
-                    },
-                    headlineContent = { Text(stringResource(R.string.setting_theme_page_add_theme)) },
-                )
-                item(
-                    onClick = { showImportDialog = true },
-                    leadingContent = {
-                        Icon(uploadFile, null, modifier = Modifier.size(22.dp), tint = MochiTheme.colorScheme.primary)
-                    },
-                    headlineContent = { Text(stringResource(R.string.setting_theme_page_import_theme)) },
-                )
-                settings.customThemes.forEach { theme ->
                     item(
-                        onClick = { selectTheme(theme.id) },
-                        leadingContent = {
-                            CustomThemeColorDot(theme = theme, isSelected = settings.themeId == theme.id)
-                        },
-                        headlineContent = { Text(theme.name.ifEmpty { stringResource(R.string.setting_theme_unnamed) }) },
-                        trailingContent = {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                MochiIconButton(
-                                    onClick = {
-                                        val json = themeJson.encodeToString(theme)
-                                        scope.launch {
-                                            clipboardManager.setClipEntry(
-                                                ClipEntry(ClipData.newPlainText("theme", json))
-                                            )
-                                        }
-                                        Toast.show(exportSuccessMsg, isError = false)
-                                    },
-                                    shapes = IconButtonDefaults.shapes(),
-                                ) {
-                                    Icon(contentCopy, null)
-                                }
-                                MochiIconButton(
-                                    onClick = {
-                                        editingTheme = theme
-                                        showEditSheet = true
-                                    },
-                                    shapes = IconButtonDefaults.shapes(),
-                                ) {
-                                    Icon(editSquare, null)
-                                }
-                                MochiIconButton(
-                                    onClick = { deletingTheme = theme },
-                                    shapes = IconButtonDefaults.shapes(),
-                                ) {
-                                    Icon(deleteForever, null, tint = MaterialTheme.colorScheme.error)
-                                }
-                            }
-                        },
+                        chevron = true,
+                        onClick = { navController.navigate(Screen.SettingThemeColors) },
+                        headlineContent = { Text(stringResource(R.string.setting_theme_colors)) },
+                        supportingContent = { Text(stringResource(R.string.setting_theme_colors_desc)) },
+                    )
+                    item(
+                        chevron = true,
+                        onClick = { navController.navigate(Screen.SettingThemeMaterials) },
+                        headlineContent = { Text(stringResource(R.string.setting_theme_materials)) },
+                        supportingContent = { Text(stringResource(R.string.setting_theme_materials_desc)) },
+                    )
+                    item(
+                        chevron = true,
+                        onClick = { navController.navigate(Screen.SettingThemeListCards) },
+                        headlineContent = { Text(stringResource(R.string.setting_theme_list_cards)) },
+                        supportingContent = { Text(stringResource(R.string.setting_theme_list_cards_desc)) },
                     )
                 }
             }
-        }
+
+            item(key = "mochiFeedback") { MochiFeedbackSettings(settings, vm::updateSettings) }
+            item(key = "mochiOnboarding") {
+                MochiOnboardingSettings(settings, vm::updateSettings) { navController.navigate(Screen.Greeting) }
+            }
+
+            // 自定义主题：新建/导入两行动作 + 已有主题各一行；选中即换整套配色（同时关掉系统取色）。
+            // 卡片圆角/项间距读 listCardStyle()，在「列表卡片」页调完这里立刻变。
+            item(key = "customThemes") {
+                CardGroup(
+                    title = { Text(stringResource(R.string.setting_theme_page_custom_themes)) },
+                    footer =
+                        if (settings.customThemes.isEmpty()) {
+                            stringResource(R.string.setting_theme_custom_empty)
+                        } else {
+                            stringResource(R.string.setting_theme_custom_desc)
+                        },
+                ) {
+                    item(
+                        onClick = {
+                            editingTheme = null
+                            showEditSheet = true
+                        },
+                        leadingContent = { Icon(add, null, modifier = Modifier.size(22.dp), tint = MochiTheme.colorScheme.primary) },
+                        headlineContent = { Text(stringResource(R.string.setting_theme_page_add_theme)) },
+                    )
+                    item(
+                        onClick = { showImportDialog = true },
+                        leadingContent = { Icon(uploadFile, null, modifier = Modifier.size(22.dp), tint = MochiTheme.colorScheme.primary) },
+                        headlineContent = { Text(stringResource(R.string.setting_theme_page_import_theme)) },
+                    )
+                    settings.customThemes.forEach { theme ->
+                        item(
+                            onClick = { selectTheme(theme.id) },
+                            leadingContent = { CustomThemeColorDot(theme = theme, isSelected = settings.themeId == theme.id) },
+                            headlineContent = { Text(theme.name.ifEmpty { stringResource(R.string.setting_theme_unnamed) }) },
+                            trailingContent = {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    MochiIconButton(
+                                        onClick = {
+                                            val json = themeJson.encodeToString(theme)
+                                            scope.launch { clipboardManager.setClipEntry(ClipEntry(ClipData.newPlainText("theme", json))) }
+                                            Toast.show(exportSuccessMsg, isError = false)
+                                        },
+                                        shapes = IconButtonDefaults.shapes(),
+                                    ) {
+                                        Icon(contentCopy, null)
+                                    }
+                                    MochiIconButton(
+                                        onClick = {
+                                            editingTheme = theme
+                                            showEditSheet = true
+                                        },
+                                        shapes = IconButtonDefaults.shapes(),
+                                    ) {
+                                        Icon(editSquare, null)
+                                    }
+                                    MochiIconButton(onClick = { deletingTheme = theme }, shapes = IconButtonDefaults.shapes()) {
+                                        Icon(deleteForever, null, tint = MaterialTheme.colorScheme.error)
+                                    }
+                                }
+                            },
+                        )
+                    }
+                }
+            }
         }
     }
 
@@ -276,11 +246,12 @@ fun SettingPreferencesThemePage(vm: SettingViewModel = hiltViewModel()) {
             theme = editingTheme,
             onDismiss = { showEditSheet = false },
             onSave = { theme ->
-                val newThemes = if (editingTheme != null) {
-                    settings.customThemes.map { if (it.id == theme.id) theme else it }
-                } else {
-                    settings.customThemes + theme
-                }
+                val newThemes =
+                    if (editingTheme != null) {
+                        settings.customThemes.map { if (it.id == theme.id) theme else it }
+                    } else {
+                        settings.customThemes + theme
+                    }
                 vm.updateSettings(
                     settings.copy(
                         customThemes = newThemes,
@@ -290,7 +261,7 @@ fun SettingPreferencesThemePage(vm: SettingViewModel = hiltViewModel()) {
                     )
                 )
                 showEditSheet = false
-            }
+            },
         )
     }
 
@@ -309,7 +280,7 @@ fun SettingPreferencesThemePage(vm: SettingViewModel = hiltViewModel()) {
                 )
                 showImportDialog = false
                 Toast.show(importSuccessMsg, isError = false)
-            }
+            },
         )
     }
 
@@ -318,24 +289,22 @@ fun SettingPreferencesThemePage(vm: SettingViewModel = hiltViewModel()) {
         onDismissRequest = { deletingTheme = null },
         title = stringResource(R.string.setting_theme_page_delete_theme_title),
         message = stringResource(R.string.setting_theme_page_delete_theme_message),
-        actions = persistentListOf(
-            MochiDialogAction(
-                label = stringResource(android.R.string.cancel),
-                role = MochiDialogActionRole.Cancel,
+        actions =
+            persistentListOf(
+                MochiDialogAction(label = stringResource(android.R.string.cancel), role = MochiDialogActionRole.Cancel),
+                MochiDialogAction(
+                    label = stringResource(android.R.string.ok),
+                    role = MochiDialogActionRole.Destructive,
+                    onClick = {
+                        deletingTheme?.let { theme ->
+                            val newThemes = settings.customThemes.filter { it.id != theme.id }
+                            val newThemeId = if (settings.themeId == theme.id) "sakura" else settings.themeId
+                            vm.updateSettings(settings.copy(customThemes = newThemes, themeId = newThemeId))
+                        }
+                        deletingTheme = null
+                    },
+                ),
             ),
-            MochiDialogAction(
-                label = stringResource(android.R.string.ok),
-                role = MochiDialogActionRole.Destructive,
-                onClick = {
-                    deletingTheme?.let { theme ->
-                        val newThemes = settings.customThemes.filter { it.id != theme.id }
-                        val newThemeId = if (settings.themeId == theme.id) "sakura" else settings.themeId
-                        vm.updateSettings(settings.copy(customThemes = newThemes, themeId = newThemeId))
-                    }
-                    deletingTheme = null
-                },
-            ),
-        ),
     )
 }
 
@@ -380,19 +349,14 @@ private fun CustomThemeColorDot(theme: CustomTheme, isSelected: Boolean) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun CustomThemeEditSheet(
-    theme: CustomTheme?,
-    onDismiss: () -> Unit,
-    onSave: (CustomTheme) -> Unit,
-) {
-    var currentTheme by remember {
-        mutableStateOf(theme ?: CustomTheme())
-    }
+private fun CustomThemeEditSheet(theme: CustomTheme?, onDismiss: () -> Unit, onSave: (CustomTheme) -> Unit) {
+    var currentTheme by remember { mutableStateOf(theme ?: CustomTheme()) }
 
     PrimaryBottomSheet(
         visible = true,
-        title = if (theme == null) stringResource(R.string.setting_theme_page_create_theme)
-        else stringResource(R.string.setting_theme_page_edit_theme),
+        title =
+            if (theme == null) stringResource(R.string.setting_theme_page_create_theme)
+            else stringResource(R.string.setting_theme_page_edit_theme),
         imageVector = palette,
         confirmText = stringResource(R.string.setting_theme_page_save),
         onConfirm = {
@@ -401,61 +365,37 @@ private fun CustomThemeEditSheet(
             }
         },
         onDismiss = onDismiss,
-        scrollable = false,
     ) { _ ->
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 8.dp)
-                .padding(bottom = 32.dp),
-        ) {
-            Spacer(Modifier.height(16.dp))
-
-            Column(
-                modifier = Modifier
-                    .weight(1f, fill = false)
-                    .verticalScroll(rememberScrollState(), flingBehavior = MochiScrollDefaults.flingBehavior()),
-                verticalArrangement = Arrangement.spacedBy(16.dp),
-            ) {
-                Md3OutlinedTextFieldWithSlots(
+        Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            MochiListSection {
+                MochiListTextFieldRow(
                     value = currentTheme.name,
                     onValueChange = { currentTheme = currentTheme.copy(name = it) },
-                    label = { Text(stringResource(R.string.setting_theme_page_theme_name)) },
+                    label = stringResource(R.string.setting_theme_page_theme_name),
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true,
-                    shape = MochiTheme.shapes.large
                 )
-
-                MochiListSection {
-                    ThemeColorPickerRow(
-                        title = stringResource(R.string.setting_theme_page_primary_color),
-                        color = Color(currentTheme.primaryColorArgb.toInt()),
-                        onColorChange = {
-                            currentTheme = currentTheme.copy(primaryColorArgb = it.toArgb().toLong() and 0xFFFFFFFFL)
-                        },
-                    )
-                    ThemeColorPickerRow(
-                        title = stringResource(R.string.setting_theme_page_secondary_color),
-                        color = currentTheme.secondaryColorArgb?.let { Color(it.toInt()) }
-                            ?: currentTheme.generateColorScheme(false).secondary,
-                        onColorChange = {
-                            currentTheme = currentTheme.copy(secondaryColorArgb = it.toArgb().toLong() and 0xFFFFFFFFL)
-                        },
-                    )
-                    ThemeColorPickerRow(
-                        title = stringResource(R.string.setting_theme_page_tertiary_color),
-                        color = currentTheme.tertiaryColorArgb?.let { Color(it.toInt()) }
-                            ?: currentTheme.generateColorScheme(false).tertiary,
-                        onColorChange = {
-                            currentTheme = currentTheme.copy(tertiaryColorArgb = it.toArgb().toLong() and 0xFFFFFFFFL)
-                        },
-                    )
-                }
-
-                ThemePreview(currentTheme)
             }
 
-            Spacer(Modifier.height(16.dp))
+            MochiListSection {
+                ThemeColorPickerRow(
+                    title = stringResource(R.string.setting_theme_page_primary_color),
+                    color = Color(currentTheme.primaryColorArgb.toInt()),
+                    onColorChange = { currentTheme = currentTheme.copy(primaryColorArgb = it.toArgb().toLong() and 0xFFFFFFFFL) },
+                )
+                ThemeColorPickerRow(
+                    title = stringResource(R.string.setting_theme_page_secondary_color),
+                    color = currentTheme.secondaryColorArgb?.let { Color(it.toInt()) } ?: currentTheme.generateColorScheme(false).secondary,
+                    onColorChange = { currentTheme = currentTheme.copy(secondaryColorArgb = it.toArgb().toLong() and 0xFFFFFFFFL) },
+                )
+                ThemeColorPickerRow(
+                    title = stringResource(R.string.setting_theme_page_tertiary_color),
+                    color = currentTheme.tertiaryColorArgb?.let { Color(it.toInt()) } ?: currentTheme.generateColorScheme(false).tertiary,
+                    onColorChange = { currentTheme = currentTheme.copy(tertiaryColorArgb = it.toArgb().toLong() and 0xFFFFFFFFL) },
+                )
+            }
+
+            ThemePreview(currentTheme)
         }
     }
 }

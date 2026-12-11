@@ -1,11 +1,8 @@
 package heizige.kk.khatkit.app.core.ui.components.permission
 
-import heizige.kk.khatkit.uikit.mochi.MochiButton
 import androidx.compose.runtime.LaunchedEffect
 import ui.feice.mochi.basic.rememberMochiSheetState
 import ui.feice.mochi.basic.MochiSheet
-import ui.feice.mochi.basic.MochiSheetContent
-import ui.feice.mochi.basic.MochiSheetHeader
 import ui.feice.mochi.basic.MochiSheetState
 import android.Manifest
 import android.app.Activity
@@ -21,13 +18,10 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.ColumnScope
@@ -68,6 +62,8 @@ import ui.feice.mochi.list.MochiListDefaults
 import ui.feice.mochi.list.MochiListRow
 import ui.feice.mochi.list.MochiListSection
 import ui.feice.mochi.theme.MochiTheme
+import heizige.kk.khatkit.uikit.mochi.KkSheetHeader
+import heizige.kk.khatkit.uikit.mochi.KkSheetScaffold
 
 private const val SHIZUKU_REQUEST_CODE = 0x4B4B
 
@@ -80,8 +76,7 @@ enum class PermissionChecklistSection {
 /**
  * 权限清单：常规权限 / 系统级权限 / 高级权限三组，实时状态 + 授权按钮。
  *
- * [compact] = false 时为欢迎页整屏样式（背景、渐隐、内部滚动）；
- * [compact] = true 时适合放进 BottomSheet（由外部滚动容器负责滚动）。
+ * [compact] = false 时为欢迎页整屏样式（背景、渐隐、内部滚动）； [compact] = true 时适合放进 BottomSheet（由外部滚动容器负责滚动）。
  */
 @Composable
 fun PermissionChecklist(
@@ -107,8 +102,7 @@ fun PermissionChecklist(
     var cameraGranted by remember { mutableStateOf(hasPermission(context, Manifest.permission.CAMERA)) }
     var calendarGranted by remember {
         mutableStateOf(
-            hasPermission(context, Manifest.permission.READ_CALENDAR) &&
-                hasPermission(context, Manifest.permission.WRITE_CALENDAR)
+            hasPermission(context, Manifest.permission.READ_CALENDAR) && hasPermission(context, Manifest.permission.WRITE_CALENDAR)
         )
     }
     var locationGranted by remember {
@@ -136,10 +130,11 @@ fun PermissionChecklist(
         notificationsGranted = checkNotifications(context)
         micGranted = hasPermission(context, Manifest.permission.RECORD_AUDIO)
         cameraGranted = hasPermission(context, Manifest.permission.CAMERA)
-        calendarGranted = hasPermission(context, Manifest.permission.READ_CALENDAR) &&
-            hasPermission(context, Manifest.permission.WRITE_CALENDAR)
-        locationGranted = hasPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) &&
-            hasPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION)
+        calendarGranted =
+            hasPermission(context, Manifest.permission.READ_CALENDAR) && hasPermission(context, Manifest.permission.WRITE_CALENDAR)
+        locationGranted =
+            hasPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) &&
+                hasPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION)
         bluetoothGranted = checkBluetoothPermission(context)
         usageStatsGranted = context.hasUsageStatsPermission()
         exactAlarmGranted = checkExactAlarm(context)
@@ -153,23 +148,15 @@ fun PermissionChecklist(
 
     LifecycleResumeEffect(Unit) {
         refresh()
-        onPauseOrDispose { }
+        onPauseOrDispose {}
     }
 
-    val permissionLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.RequestMultiplePermissions()
-    ) { refresh() }
-    val settingsLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.StartActivityForResult()
-    ) { refresh() }
+    val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { refresh() }
+    val settingsLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { refresh() }
 
     fun openSettings(intent: Intent) {
         runCatching { settingsLauncher.launch(intent) }
-            .onFailure {
-                runCatching {
-                    context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-                }
-            }
+            .onFailure { runCatching { context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } }
     }
 
     val packageUri = "package:${context.packageName}".toUri()
@@ -225,12 +212,7 @@ fun PermissionChecklist(
                 granted = locationGranted,
                 actionLabelRes = R.string.greeting_permission_grant,
                 onAction = {
-                    permissionLauncher.launch(
-                        arrayOf(
-                            Manifest.permission.ACCESS_FINE_LOCATION,
-                            Manifest.permission.ACCESS_COARSE_LOCATION,
-                        )
-                    )
+                    permissionLauncher.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
                 },
             )
         )
@@ -242,12 +224,7 @@ fun PermissionChecklist(
                     granted = bluetoothGranted,
                     actionLabelRes = R.string.greeting_permission_grant,
                     onAction = {
-                        permissionLauncher.launch(
-                            arrayOf(
-                                Manifest.permission.BLUETOOTH_CONNECT,
-                                Manifest.permission.BLUETOOTH_SCAN,
-                            )
-                        )
+                        permissionLauncher.launch(arrayOf(Manifest.permission.BLUETOOTH_CONNECT, Manifest.permission.BLUETOOTH_SCAN))
                     },
                 )
             )
@@ -267,14 +244,7 @@ fun PermissionChecklist(
                 descRes = R.string.greeting_permission_calendar_desc,
                 granted = calendarGranted,
                 actionLabelRes = R.string.greeting_permission_grant,
-                onAction = {
-                    permissionLauncher.launch(
-                        arrayOf(
-                            Manifest.permission.READ_CALENDAR,
-                            Manifest.permission.WRITE_CALENDAR,
-                        )
-                    )
-                },
+                onAction = { permissionLauncher.launch(arrayOf(Manifest.permission.READ_CALENDAR, Manifest.permission.WRITE_CALENDAR)) },
             )
         )
         add(
@@ -304,11 +274,7 @@ fun PermissionChecklist(
                     descRes = R.string.greeting_permission_exact_alarm_desc,
                     granted = exactAlarmGranted,
                     actionLabelRes = R.string.greeting_permission_action_settings,
-                    onAction = {
-                        openSettings(
-                            Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, packageUri)
-                        )
-                    },
+                    onAction = { openSettings(Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, packageUri)) },
                 )
             )
         }
@@ -319,13 +285,9 @@ fun PermissionChecklist(
                 granted = batteryIgnored,
                 actionLabelRes = R.string.greeting_permission_action_settings,
                 onAction = {
-                    val request = Intent(
-                        Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
-                        packageUri,
-                    )
-                    runCatching { settingsLauncher.launch(request) }.onFailure {
-                        openSettings(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
-                    }
+                    val request = Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, packageUri)
+                    runCatching { settingsLauncher.launch(request) }
+                        .onFailure { openSettings(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)) }
                 },
             )
         )
@@ -351,13 +313,8 @@ fun PermissionChecklist(
                 granted = overlayGranted,
                 actionLabelRes = R.string.greeting_permission_action_settings,
                 onAction = {
-                    runCatching {
-                        settingsLauncher.launch(
-                            Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, packageUri)
-                        )
-                    }.onFailure {
-                        openSettings(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION))
-                    }
+                    runCatching { settingsLauncher.launch(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, packageUri)) }
+                        .onFailure { openSettings(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION)) }
                 },
             )
         )
@@ -367,29 +324,27 @@ fun PermissionChecklist(
                 descRes = R.string.greeting_permission_listener_desc,
                 granted = listenerEnabled,
                 actionLabelRes = R.string.greeting_permission_action_settings,
-                onAction = {
-                    openSettings(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
-                },
+                onAction = { openSettings(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) },
             )
         )
     }
 
     val scrollState = rememberScrollState()
     Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .then(if (compact) Modifier else Modifier.fillMaxSize())
-            .then(
-                if (compact) {
-                    Modifier.padding(contentPadding)
-                } else {
-                    // 独立整页（引导页）：透出页面底色，滚动边缘渐隐与 Mochi 回弹
-                    Modifier
-                        .mochiScrollFadeMask(scrollState)
-                        .verticalScroll(scrollState, flingBehavior = MochiScrollDefaults.flingBehavior())
-                        .padding(horizontal = 16.dp, vertical = 12.dp)
-                }
-            ),
+        modifier =
+            modifier
+                .fillMaxWidth()
+                .then(if (compact) Modifier else Modifier.fillMaxSize())
+                .then(
+                    if (compact) {
+                        Modifier.padding(contentPadding)
+                    } else {
+                        // 独立整页（引导页）：透出页面底色，滚动边缘渐隐与 Mochi 回弹
+                        Modifier.mochiScrollFadeMask(scrollState)
+                            .verticalScroll(scrollState, flingBehavior = MochiScrollDefaults.flingBehavior())
+                            .padding(horizontal = 16.dp, vertical = 12.dp)
+                    }
+                ),
         verticalArrangement = Arrangement.spacedBy(MochiListDefaults.SectionSpacing),
     ) {
         header()
@@ -413,10 +368,7 @@ fun PermissionChecklist(
                         onClick = { permissionLauncher.launch(missingRuntime.toTypedArray()) },
                     )
                 } else {
-                    MochiListRow(
-                        title = stringResource(R.string.greeting_permission_all_granted),
-                        checked = true,
-                    )
+                    MochiListRow(title = stringResource(R.string.greeting_permission_all_granted), checked = true)
                 }
             }
 
@@ -426,11 +378,12 @@ fun PermissionChecklist(
                 // 剪贴板是应用级开关；Android 只允许在前台读取。
                 MochiListRow(
                     title = stringResource(R.string.permission_clipboard_title),
-                    subtitle = if (clipboardEnabled) {
-                        stringResource(R.string.permission_clipboard_desc)
-                    } else {
-                        stringResource(R.string.permission_clipboard_disabled)
-                    },
+                    subtitle =
+                        if (clipboardEnabled) {
+                            stringResource(R.string.permission_clipboard_desc)
+                        } else {
+                            stringResource(R.string.permission_clipboard_disabled)
+                        },
                     checked = clipboardEnabled,
                     onClick = {
                         val next = !clipboardEnabled
@@ -462,11 +415,12 @@ fun PermissionChecklist(
                 )
                 PermissionDangerRow(
                     title = stringResource(R.string.greeting_permission_root_title),
-                    subtitle = if (rootAvailable) {
-                        stringResource(R.string.greeting_permission_root_desc)
-                    } else {
-                        stringResource(R.string.greeting_permission_root_desc) + stringResource(R.string.permission_root_not_detected)
-                    },
+                    subtitle =
+                        if (rootAvailable) {
+                            stringResource(R.string.greeting_permission_root_desc)
+                        } else {
+                            stringResource(R.string.greeting_permission_root_desc) + stringResource(R.string.permission_root_not_detected)
+                        },
                     selected = rootAvailable && rootEnabled,
                     enabled = rootAvailable,
                     onClick = {
@@ -478,11 +432,13 @@ fun PermissionChecklist(
                 )
                 PermissionDangerRow(
                     title = stringResource(R.string.greeting_permission_shizuku_title),
-                    subtitle = if (shizukuAvailable) {
-                        stringResource(R.string.greeting_permission_shizuku_desc)
-                    } else {
-                        stringResource(R.string.greeting_permission_shizuku_desc) + stringResource(R.string.permission_shizuku_not_running)
-                    },
+                    subtitle =
+                        if (shizukuAvailable) {
+                            stringResource(R.string.greeting_permission_shizuku_desc)
+                        } else {
+                            stringResource(R.string.greeting_permission_shizuku_desc) +
+                                stringResource(R.string.permission_shizuku_not_running)
+                        },
                     selected = shizukuGranted,
                     enabled = shizukuAvailable,
                     onClick = {
@@ -498,10 +454,10 @@ fun PermissionChecklist(
                 )
                 PermissionDangerRow(
                     title = stringResource(R.string.approval_hands_off_title),
-                    subtitle = stringResource(R.string.approval_hands_off_desc) +
-                        " " + stringResource(
-                            if (handsOff) R.string.approval_status_on else R.string.approval_status_off
-                        ),
+                    subtitle =
+                        stringResource(R.string.approval_hands_off_desc) +
+                            " " +
+                            stringResource(if (handsOff) R.string.approval_status_on else R.string.approval_status_off),
                     selected = handsOff,
                     onClick = {
                         val next = !handsOff
@@ -522,38 +478,26 @@ fun PermissionChecklist(
     // U7b-6：state 由这里持有，去 if 门控。
     val approvalSheet = rememberMochiSheetState()
     LaunchedEffect(showApprovalPolicy) { if (showApprovalPolicy) approvalSheet.show() else approvalSheet.hide() }
-    ApprovalPolicySheet(
-        sheetState = approvalSheet,
-        onDismiss = { showApprovalPolicy = false },
-    )
+    ApprovalPolicySheet(sheetState = approvalSheet, onDismiss = { showApprovalPolicy = false })
 }
 
-/**
- * 自动化审批策略面板：按 [ApprovalCategory] 列出，每项用 Mochi 分段控件三选一
- * （每次询问 / 允许 / 拒绝），选择即持久化并立即生效；放手模式仍覆盖一切为允许。
- */
+/** 自动化审批策略面板：按 [ApprovalCategory] 列出，每项用 Mochi 分段控件三选一 （每次询问 / 允许 / 拒绝），选择即持久化并立即生效；放手模式仍覆盖一切为允许。 */
 @Composable
-private fun ApprovalPolicySheet(
-    sheetState: MochiSheetState,
-    onDismiss: () -> Unit,
-) {
+private fun ApprovalPolicySheet(sheetState: MochiSheetState, onDismiss: () -> Unit) {
     // U7b-6：直连 MochiSheet（state 由调用方持有）。
     MochiSheet(state = sheetState, onDismiss = onDismiss) {
-        MochiSheetHeader(title = stringResource(R.string.approval_sheet_title))
-        MochiSheetContent(
+        KkSheetScaffold(
+            header = { KkSheetHeader(title = stringResource(R.string.approval_sheet_title)) },
+            onDismiss = { sheetState.hide() },
             modifier = Modifier.weight(1f, fill = false),
             verticalArrangement = Arrangement.spacedBy(MochiListDefaults.SectionSpacing),
         ) {
             MochiListSection(footer = stringResource(R.string.approval_sheet_desc)) {
                 ApprovalCategory.entries.forEach { category ->
-                    var policy by remember(category) {
-                        mutableStateOf(AutomationManager.policyOf(category))
-                    }
+                    var policy by remember(category) { mutableStateOf(AutomationManager.policyOf(category)) }
                     val options = ApprovalPolicy.entries
                     Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = MochiListDefaults.RowPadding, vertical = 12.dp),
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = MochiListDefaults.RowPadding, vertical = 12.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         Text(

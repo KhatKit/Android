@@ -1,20 +1,12 @@
 package heizige.kk.khatkit.app.feature.chat.components.ai
 
-import heizige.kk.khatkit.uikit.mochi.KkGroupedColumn
-import ui.feice.mochi.list.MochiListDefaults
-import heizige.kk.khatkit.uikit.mochi.MochiTextButton
 import heizige.kk.khatkit.uikit.mochi.MochiIconButton
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
@@ -22,7 +14,6 @@ import heizige.kk.khatkit.app.core.ui.components.ui.PrimaryBottomSheet
 import ui.feice.mochi.effect.overscroll.MochiScrollDefaults
 import ui.feice.mochi.basic.MochiSheetState
 import androidx.compose.material3.Text
-import heizige.kk.khatkit.uikit.mochi.MochiOptionItem
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -42,10 +33,13 @@ import heizige.kk.khatkit.app.core.data.repository.WorkspaceRepository
 import heizige.kk.khatkit.workspace.WorkspaceFileEntry
 import heizige.kk.khatkit.workspace.WorkspaceStorageArea
 import heizige.kk.khatkit.app.core.di.rememberAppEntryPoint
-import heizige.kk.khatkit.app.core.ui.theme.listCardStyle
 import heizige.kk.khatkit.app.core.ui.icons.files.folder
 import heizige.kk.khatkit.app.core.ui.icons.navigation.undo
-import heizige.kk.khatkit.uikit.mochi.MochiHorizontalDivider
+import ui.feice.mochi.list.MochiListRow
+import ui.feice.mochi.list.MochiListSection
+import ui.feice.mochi.list.MochiListSectionFooter
+import ui.feice.mochi.list.mochiListSection
+import ui.feice.mochi.list.rows
 
 @Composable
 fun WorkspaceCwdPickerSheet(
@@ -64,9 +58,7 @@ fun WorkspaceCwdPickerSheet(
     LaunchedEffect(browsePath) {
         loading = true
         try {
-            val result = withContext(Dispatchers.IO) {
-                workspaceRepository.listFiles(workspaceId, WorkspaceStorageArea.FILES, browsePath)
-            }
+            val result = withContext(Dispatchers.IO) { workspaceRepository.listFiles(workspaceId, WorkspaceStorageArea.FILES, browsePath) }
             entries = result.sortedWith(compareByDescending<WorkspaceFileEntry> { it.isDirectory }.thenBy { it.name })
             loading = false
         } catch (e: CancellationException) {
@@ -91,16 +83,8 @@ fun WorkspaceCwdPickerSheet(
         onDismiss = onDismiss,
         scrollable = false,
     ) { _ ->
-        val cards = listCardStyle()
-        Column(
-            modifier = Modifier.fillMaxSize(),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            Text(
-                text = stringResource(R.string.workspace_cwd_select_desc),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+        Column(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            MochiListSectionFooter(text = stringResource(R.string.workspace_cwd_select_desc))
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -109,12 +93,10 @@ fun WorkspaceCwdPickerSheet(
             ) {
                 MochiIconButton(
                     enabled = browsePath.isNotBlank(),
-                    onClick = {
-                        browsePath = browsePath.substringBeforeLast('/', missingDelimiterValue = "")
-                    },
+                    onClick = { browsePath = browsePath.substringBeforeLast('/', missingDelimiterValue = "") },
                     shapes = IconButtonDefaults.shapes(),
                 ) {
-                    Icon(undo, contentDescription = null)
+                    Icon(undo, contentDescription = stringResource(R.string.back))
                 }
                 Text(
                     text = toAbsolutePath(browsePath),
@@ -126,66 +108,34 @@ fun WorkspaceCwdPickerSheet(
                 )
             }
 
-            MochiHorizontalDivider()
-
-            LazyColumn(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .weight(1f),
-                flingBehavior = MochiScrollDefaults.flingBehavior(),
-                verticalArrangement = Arrangement.spacedBy(cards.gap),
-            ) {
+            LazyColumn(modifier = Modifier.fillMaxWidth().weight(1f), flingBehavior = MochiScrollDefaults.flingBehavior()) {
                 val dirs = entries.filter { it.isDirectory }
-                itemsIndexed(dirs, key = { _, entry -> entry.path }) { index, entry ->
-                    KkGroupedColumn(
-                        shape = cards.indexedShape(index, dirs.size),
-                        containerColor = MochiListDefaults.colors().container,
-                        topDivider = index > 0 && cards.gap == 0.dp,
-                    ) {
-                        MochiOptionItem(
+                mochiListSection("directories") {
+                    rows(dirs, key = { it.path }) { entry ->
+                        MochiListRow(
+                            title = entry.name,
                             onClick = { browsePath = entry.path },
-                            shape = cards.indexedShape(index, dirs.size),
-                            titleContent = {
-                                Text(
-                                    text = entry.name,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                            },
-                            leadingContent = {
-                                Icon(
-                                    imageVector = folder,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(22.dp),
-                                    tint = MaterialTheme.colorScheme.primary,
-                                )
-                            },
+                            leading = { Icon(folder, contentDescription = null) },
+                            chevron = true,
                         )
                     }
-                }
-
-                if (!loading && dirs.isEmpty()) {
-                    item {
-                        Text(
-                            text = stringResource(R.string.workspace_cwd_no_subdirectories),
-                            modifier = Modifier.padding(16.dp),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
+                    if (loading) {
+                        row { MochiListRow(title = stringResource(R.string.workspace_detail_loading), loading = true) }
+                    } else if (dirs.isEmpty()) {
+                        row { MochiListRow(title = stringResource(R.string.workspace_cwd_no_subdirectories)) }
                     }
                 }
             }
 
-            MochiHorizontalDivider()
-
             if (currentCwd != null) {
-                MochiTextButton(onClick = {
-                    onSelectCwd(null)
-                    // U7b-6：MochiSheetState 没有 dismiss，关闭走调用方的 onDismiss（内部再 hide）。
-                    onDismiss()
-                },
-                     shapes = ButtonDefaults.shapes(),) {
-                    Text(stringResource(R.string.workspace_cwd_reset))
+                MochiListSection {
+                    MochiListRow(
+                        title = stringResource(R.string.workspace_cwd_reset),
+                        onClick = {
+                            onSelectCwd(null)
+                            sheetState.hide()
+                        },
+                    )
                 }
             }
         }

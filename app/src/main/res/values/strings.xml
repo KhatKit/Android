@@ -2612,6 +2612,8 @@
   <!-- t6 business localization: assistant / chat / favorite / history / imggen / search / translator -->
   <string name="assistant_page_supervisor">Supervisor</string>
   <string name="assistant_page_template_custom">Custom role</string>
+  <string name="assistant_page_template_kitty">Kitty</string>
+  <string name="log_page_json_title">JSON</string>
   <string name="assistant_page_role_name_placeholder">Enter role name</string>
   <string name="assistant_page_duties">Responsibilities</string>
   <string name="assistant_page_duties_placeholder">Enter responsibilities</string>

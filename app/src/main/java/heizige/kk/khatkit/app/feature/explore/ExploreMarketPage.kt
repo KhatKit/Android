@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
@@ -50,7 +49,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.Shape
@@ -84,7 +82,6 @@ import heizige.kk.khatkit.app.core.ui.context.LocalNavController
 import heizige.kk.khatkit.app.core.ui.icons.automation.bolt
 import heizige.kk.khatkit.app.core.ui.icons.utility.calendarMonth
 import heizige.kk.khatkit.app.core.ui.icons.utility.check
-import heizige.kk.khatkit.app.core.ui.icons.navigation.close
 import heizige.kk.khatkit.app.core.ui.icons.utility.code
 import heizige.kk.khatkit.app.core.ui.icons.utility.contentPaste
 import heizige.kk.khatkit.app.core.ui.icons.utility.dashboard
@@ -92,9 +89,7 @@ import heizige.kk.khatkit.app.core.ui.icons.utility.deployedCode
 import heizige.kk.khatkit.app.core.ui.icons.utility.dns
 import heizige.kk.khatkit.app.core.ui.icons.files.downloadForOffline
 import heizige.kk.khatkit.app.core.ui.icons.utility.deleteForever
-import heizige.kk.khatkit.app.core.ui.icons.utility.editNote
 import heizige.kk.khatkit.app.core.ui.icons.utility.extension
-import heizige.kk.khatkit.app.core.ui.icons.navigation.keyboardArrowUp
 import heizige.kk.khatkit.app.core.ui.icons.files.folderManaged
 import heizige.kk.khatkit.app.core.ui.icons.settings.memory
 import heizige.kk.khatkit.app.core.ui.icons.files.package2
@@ -107,10 +102,7 @@ import heizige.kk.khatkit.app.core.ui.icons.utility.school
 import heizige.kk.khatkit.app.core.ui.icons.utility.search
 import heizige.kk.khatkit.app.core.ui.icons.automation.timer
 import heizige.kk.khatkit.app.core.ui.icons.utility.travelExplore
-import heizige.kk.khatkit.app.core.ui.icons.files.upload
-import heizige.kk.khatkit.app.core.ui.icons.settings.vpnKey
 import heizige.kk.khatkit.app.core.ui.icons.media.volumeUp
-import heizige.kk.khatkit.app.core.di.rememberAppEntryPoint
 import heizige.kk.khatkit.app.core.util.minus
 import heizige.kk.khatkit.app.core.util.plus
 import heizige.kk.khatkit.dependency.DependencyCacheEntry
@@ -121,7 +113,6 @@ import heizige.kk.khatkit.card.Semver
 import heizige.kk.khatkit.hub.CardIndexEntry
 import heizige.kk.khatkit.hub.HubCardMarketInfo
 import heizige.kk.khatkit.hub.HubResourceEntry
-import heizige.kk.khatkit.uikit.KhatKitSecretsDialog
 import kotlinx.coroutines.launch
 import heizige.kk.khatkit.app.core.ui.shell.LocalKkBarBackdrop
 import heizige.kk.khatkit.app.core.ui.shell.MochiPageScaffold
@@ -144,10 +135,8 @@ import ui.feice.mochi.basic.MochiEmptyState
 import ui.feice.mochi.basic.MochiSearchBar
 import ui.feice.mochi.basic.MochiChipGroup
 import ui.feice.mochi.basic.MochiSheet
-import ui.feice.mochi.basic.MochiSheetContent
 import ui.feice.mochi.basic.rememberMochiSheetState
 import ui.feice.mochi.list.MochiListRow
-import ui.feice.mochi.list.MochiListCard
 import ui.feice.mochi.list.MochiListSection
 import ui.feice.mochi.icons.MochiIonicon
 import ui.feice.mochi.list.MochiListLeadingStyle
@@ -167,7 +156,6 @@ import ui.feice.mochi.basic.MochiDialogTextField
 import ui.feice.mochi.basic.MochiDialogDefaults
 import ui.feice.mochi.basic.MochiTextField
 import ui.feice.mochi.basic.MochiTextFieldDefaults
-import ui.feice.mochi.basic.MochiSheetHeader
 import heizige.kk.khatkit.uikit.mochi.KkSkeleton as MochiSkeleton
 import ui.feice.mochi.list.MochiListButton
 import ui.feice.mochi.list.MochiListStatusChip
@@ -189,6 +177,8 @@ import heizige.kk.khatkit.app.feature.explore.data.McpCardStatus
 import heizige.kk.khatkit.app.feature.explore.helper.rePlanMcpInstall
 import heizige.kk.khatkit.app.feature.explore.helper.mcpCardStatus
 import heizige.kk.khatkit.app.feature.explore.helper.maskMcpUrl
+import heizige.kk.khatkit.uikit.mochi.KkSheetHeader
+import heizige.kk.khatkit.uikit.mochi.KkSheetScaffold
 
 private enum class ExploreFilter {
     ALL,
@@ -213,9 +203,7 @@ private enum class CardFilter(
 /**
  * 合并后的单行筛选轨道：内容类型 + 卡片筛选原本是上下两行 chip，现在合成一行。
  *
- * 每个 chip 自带它要同时写进的两个维度：「已安装 / 免费 / 推荐 / AI 触发」属于卡片筛选，
- * 选中时顺手把内容类型收到「卡片」—— 于是「筛了卡片却还铺着工具、技能、MCP」这种
- * 半生效状态不再存在，一行里任何时刻恰好一个 chip 是选中的。
+ * 每个 chip 自带它要同时写进的两个维度：「已安装 / 免费 / 推荐 / AI 触发」属于卡片筛选， 选中时顺手把内容类型收到「卡片」—— 于是「筛了卡片却还铺着工具、技能、MCP」这种 半生效状态不再存在，一行里任何时刻恰好一个 chip 是选中的。
  */
 private enum class MarketChip(
     @StringRes val labelRes: Int,
@@ -235,11 +223,7 @@ private enum class MarketChip(
     AI(R.string.explore_market_chip_ai, ExploreFilter.CARDS, CardFilter.AI, { bolt }),
 }
 
-/**
- * 一级探索页最多铺几张卡片：1 张全宽主推 + 2 行两栏。
- * 剩下的交给二级「卡片市场」页（[ExploreCardsPage]）惰性加载，
- * 避免首屏一次性组合全量卡片。
- */
+/** 一级探索页最多铺几张卡片：1 张全宽主推 + 2 行两栏。 剩下的交给二级「卡片市场」页（[ExploreCardsPage]）惰性加载， 避免首屏一次性组合全量卡片。 */
 private const val CARD_PREVIEW_COUNT = 5
 
 private data class LocalToolInfo(
@@ -282,16 +266,12 @@ private val TagChipHeight = 26.dp
 /**
  * 详情弹窗里的标签胶囊 —— **整个市场只有这一种胶囊**，五种标签共用同一套高度、内边距、字阶。
  *
- * 为什么要收成一种：原先桥接/依赖是自绘 Row（图标 + 16% 角色色底），触发方式与授权用的是
- * [MochiBadge]，一行里两种高度、两种圆角，看起来像两套控件拼的。
+ * 为什么要收成一种：原先桥接/依赖是自绘 Row（图标 + 16% 角色色底），触发方式与授权用的是 [MochiBadge]，一行里两种高度、两种圆角，看起来像两套控件拼的。
  *
- * 颜色必须成对显式给，不能靠组件默认值：`MochiBadge` 在 Miuix 分支的 `contentColor` 取
- * `MiuixBadgeDefaults.contentColor`，配 `surfaceContainerHigh` 底色实测只有 **1.2:1**
+ * 颜色必须成对显式给，不能靠组件默认值：`MochiBadge` 在 Miuix 分支的 `contentColor` 取 `MiuixBadgeDefaults.contentColor`，配 `surfaceContainerHigh` 底色实测只有 **1.2:1**
  * —— 深灰字压深灰底，就是「标签字看不见」的那一条。这里的口径：
- * - 有色标签（桥接 / 依赖）：16% 角色色打底，文字取「角色色 ←→ onSurface」的中间色，
- *   仍带色相，实测 4.5:1 → **约 7:1**；
- * - 中性标签（触发方式 / 授权 / 下载量 / 票数）：surfaceContainerHigh 打底 + onSurfaceVariant，
- *   约 **9:1**。
+ * - 有色标签（桥接 / 依赖）：16% 角色色打底，文字取「角色色 ←→ onSurface」的中间色， 仍带色相，实测 4.5:1 → **约 7:1**；
+ * - 中性标签（触发方式 / 授权 / 下载量 / 票数）：surfaceContainerHigh 打底 + onSurfaceVariant， 约 **9:1**。
  *
  * @param seed 非空 = 按这个种子取色相；空 = 中性灰。
  * @param onClick 非空 = 可点（点了以 [label] 为搜索词），并带水波纹。
@@ -307,19 +287,16 @@ private fun TagChip(
     onClick: (() -> Unit)? = null,
 ) {
     val accent = seed?.let(::roleAvatarColor)
-    val background = containerColor
-        ?: accent?.copy(alpha = 0.16f)
-        ?: MochiTheme.colorScheme.surfaceContainerHigh
-    val foreground = contentColor
-        ?: accent?.let { lerp(it, MochiTheme.colorScheme.onSurface, 0.45f) }
-        ?: MochiTheme.colorScheme.onSurfaceVariant
+    val background = containerColor ?: accent?.copy(alpha = 0.16f) ?: MochiTheme.colorScheme.surfaceContainerHigh
+    val foreground =
+        contentColor ?: accent?.let { lerp(it, MochiTheme.colorScheme.onSurface, 0.45f) } ?: MochiTheme.colorScheme.onSurfaceVariant
     Row(
-        modifier = Modifier
-            .height(TagChipHeight)
-            .clip(MochiTheme.shapes.full)
-            .background(background)
-            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
-            .padding(horizontal = 8.dp),
+        modifier =
+            Modifier.height(TagChipHeight)
+                .clip(MochiTheme.shapes.full)
+                .background(background)
+                .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
+                .padding(horizontal = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
@@ -330,30 +307,21 @@ private fun TagChip(
     }
 }
 
-
 /**
  * 探索市场两页共用的搜索顶栏（一级探索页 / 二级卡片市场）。
  *
- * 形态照 ChatPage：折叠态是一行大标题（+ 可选副标题），右上角一枚 search↔close 图标；
- * 点开后**标题槽位** morph 成输入框，字号字色与标题逐项相等 —— 输入框是**替换**标题，
- * 两者不同字阶时展开会看到「标题跳了一下」。展开进度由 [rememberSearchExpandState] 提供
- * （含预测性返回跟手收起）。
+ * 形态照 ChatPage：折叠态是一行大标题（+ 可选副标题），右上角一枚 search↔close 图标； 点开后**标题槽位** morph 成输入框，字号字色与标题逐项相等 —— 输入框是**替换**标题， 两者不同字阶时展开会看到「标题跳了一下」。展开进度由
+ * [rememberSearchExpandState] 提供 （含预测性返回跟手收起）。
  *
- * 抽成一份的原因：两页的手感必须逐帧同形。此前二级页用的是常驻搜索药丸（Md3SearchBar），
- * 一级页是顶栏 morph，同一个市场两种搜索形态。
+ * 抽成一份的原因：两页的手感必须逐帧同形。此前二级页用的是常驻搜索药丸（Md3SearchBar）， 一级页是顶栏 morph，同一个市场两种搜索形态。
  */
 /**
  * 页面顶栏：Mochi 的紧凑标题栏。
  *
- * 大标题与搜索框是正文首项（见 [ExploreMarketPage] 的 page_header），所以栏里的标题只在
- * 探索与卡片市场共用页面大标题和栏内操作。
+ * 大标题与搜索框是正文首项（见 [ExploreMarketPage] 的 page_header），所以栏里的标题只在 探索与卡片市场共用页面大标题和栏内操作。
  */
 @Composable
-private fun MarketTopBar(
-    title: String,
-    subtitle: String?,
-    actions: @Composable RowScope.() -> Unit,
-) {
+private fun MarketTopBar(title: String, subtitle: String?, actions: @Composable RowScope.() -> Unit) {
     MochiPageTitleBar(
         title = title,
         subtitle = subtitle,
@@ -411,11 +379,10 @@ fun ExploreMarketPage() {
     val selectedFilter = remember(filter) { ExploreFilter.valueOf(filter) }
     val selectedCardFilter = remember(cardFilter) { CardFilter.valueOf(cardFilter) }
     // 单行轨道里选中的那一格：两个维度都相等才算数，保证任何时候只有一个 chip 亮。
-    val selectedChip = remember(selectedFilter, selectedCardFilter) {
-        MarketChip.entries.firstOrNull {
-            it.filter == selectedFilter && it.cardFilter == selectedCardFilter
-        } ?: MarketChip.ALL
-    }
+    val selectedChip =
+        remember(selectedFilter, selectedCardFilter) {
+            MarketChip.entries.firstOrNull { it.filter == selectedFilter && it.cardFilter == selectedCardFilter } ?: MarketChip.ALL
+        }
     // 合并前两行是各自独立的，存档（rememberSaveable）里可能停在「卡片筛选生效、内容类型
     // 却不是卡片」这种新 UI 点不出来的组合 —— 恢复时收进「卡片」，否则会出现一整行没一个选中。
     LaunchedEffect(Unit) {
@@ -428,9 +395,7 @@ fun ExploreMarketPage() {
     // 下拉刷新（Mochi 示例的 UIRefreshControl 样式）：越界位移驱动，辐条随下拉逐根显形，
     // 拉过阈值轻震一下开始刷新；刷新中内容停在转圈下方，结束后弹簧收回。
     val marketOverscroll = rememberMochiOverscrollEffect()
-    val marketRefresh = rememberMochiRefreshState(marketOverscroll, marketListState) {
-        vm.refreshAndAwait(query)
-    }
+    val marketRefresh = rememberMochiRefreshState(marketOverscroll, marketListState) { vm.refreshAndAwait(query) }
 
     // 轮播卡「已安装 → 卸载」的待确认目标。非空时页面根部弹确认框。
     var uninstallTarget by remember { mutableStateOf<CardIndexEntry?>(null) }
@@ -442,9 +407,8 @@ fun ExploreMarketPage() {
     val enabledProviders = remember(settings) { settings.providers.filter { it.enabled } }
     val models = remember(enabledProviders) { enabledProviders.flatMap { p -> p.models.map { p.name to it } } }
     val mcpServers = remember(settings) { settings.mcpServers }
-    val currentAssistantLocalTools = remember(settings) {
-        settings.assistants.find { it.id == settings.assistantId }?.localTools?.toSet().orEmpty()
-    }
+    val currentAssistantLocalTools =
+        remember(settings) { settings.assistants.find { it.id == settings.assistantId }?.localTools?.toSet().orEmpty() }
 
     fun matches(text: String): Boolean = query.isBlank() || text.contains(query, ignoreCase = true)
 
@@ -453,44 +417,29 @@ fun ExploreMarketPage() {
     // 否则会出现「点标签 → 搜标签 → 0 张」。
     val triggerLabelAi = stringResource(R.string.explore_market_card_filter_ai)
     val triggerLabelUser = stringResource(R.string.explore_market_trigger_user)
-    val triggerSearchLabels = remember(triggerLabelAi, triggerLabelUser) {
-        mapOf(CardManifest.TRIGGER_AI to triggerLabelAi, CardManifest.TRIGGER_USER to triggerLabelUser)
-    }
+    val triggerSearchLabels =
+        remember(triggerLabelAi, triggerLabelUser) {
+            mapOf(CardManifest.TRIGGER_AI to triggerLabelAi, CardManifest.TRIGGER_USER to triggerLabelUser)
+        }
 
-    /**
-     * 「装没装过」的本地判定：只比对包内条目名 —— 技能看本机技能目录，MCP 看设置里的
-     * 服务器名。不下载就能在列表上显示状态；服务端改名后最坏是显示成未安装（可重装），
-     * 不会把已装内容判成别的合集。
-     */
+    /** 「装没装过」的本地判定：只比对包内条目名 —— 技能看本机技能目录，MCP 看设置里的 服务器名。不下载就能在列表上显示状态；服务端改名后最坏是显示成未安装（可重装）， 不会把已装内容判成别的合集。 */
     val installedSkillNames = remember(skills) { skills.map { it.name }.toSet() }
-    val installedMcpNames = remember(mcpServers) {
-        mcpServers.map { it.commonOptions.name }.filter { it.isNotBlank() }.toSet()
-    }
+    val installedMcpNames = remember(mcpServers) { mcpServers.map { it.commonOptions.name }.filter { it.isNotBlank() }.toSet() }
     fun resourceInstalled(entry: HubResourceEntry): Boolean =
         entry.items.isNotEmpty() && entry.items.all { it in installedSkillNames || it in installedMcpNames }
 
-    /**
-     * P0-5：条目卡上的「需要配置」。索引不带 headers，所以按名字回查本机已保存的
-     * MCP 配置，缺必填就标出来 —— 与详情/本机列表用的是同一个 [mcpCardStatus]。
-     */
+    /** P0-5：条目卡上的「需要配置」。索引不带 headers，所以按名字回查本机已保存的 MCP 配置，缺必填就标出来 —— 与详情/本机列表用的是同一个 [mcpCardStatus]。 */
     fun resourceNeedsConfig(entry: HubResourceEntry): Boolean =
         mcpServers.any { server ->
             val name = server.commonOptions.name
-            name.isNotBlank() &&
-                (name == entry.name || name in entry.items) &&
-                mcpCardStatus(server, null) == McpCardStatus.NEEDS_CONFIG
+            name.isNotBlank() && (name == entry.name || name in entry.items) && mcpCardStatus(server, null) == McpCardStatus.NEEDS_CONFIG
         }
 
     fun installResource(entry: HubResourceEntry) {
-        vm.installResource(entry) { message ->
-            scope.launch { Toast.show(message, message.startsWith(downloadFailedPrefix)) }
-        }
+        vm.installResource(entry) { message -> scope.launch { Toast.show(message, message.startsWith(downloadFailedPrefix)) } }
     }
 
-    /**
-     * P0-5：条目级「配置」。先按 slug 取包（与安装同一条下载路径），拿到预填的
-     * 名称 / 传输 / URL / 头再弹表单；条目里没有 MCP 端点时只提示一下。
-     */
+    /** P0-5：条目级「配置」。先按 slug 取包（与安装同一条下载路径），拿到预填的 名称 / 传输 / URL / 头再弹表单；条目里没有 MCP 端点时只提示一下。 */
     fun configureMcp(entry: HubResourceEntry) {
         resourceTarget = null
         vm.prepareMcpConfig(entry) { plan ->
@@ -502,27 +451,29 @@ fun ExploreMarketPage() {
         }
     }
 
-    val filteredCards = remember(cards, selectedCardFilter, installed, hubInfo, triggers) {
-        cards.filter { entry ->
-            val info = hubInfo[entry.name]
-            when (selectedCardFilter) {
-                CardFilter.INSTALLED -> entry.name in installed
-                CardFilter.FREE -> (info?.priceCents ?: 0L) <= 0L
-                CardFilter.PREFERRED -> info?.preferred == true
-                CardFilter.AI -> CardManifest.TRIGGER_AI in (triggers[entry.name] ?: entry.triggers)
-                CardFilter.ALL -> true
+    val filteredCards =
+        remember(cards, selectedCardFilter, installed, hubInfo, triggers) {
+            cards.filter { entry ->
+                val info = hubInfo[entry.name]
+                when (selectedCardFilter) {
+                    CardFilter.INSTALLED -> entry.name in installed
+                    CardFilter.FREE -> (info?.priceCents ?: 0L) <= 0L
+                    CardFilter.PREFERRED -> info?.preferred == true
+                    CardFilter.AI -> CardManifest.TRIGGER_AI in (triggers[entry.name] ?: entry.triggers)
+                    CardFilter.ALL -> true
+                }
             }
         }
-    }
-    val featuredCards = remember(cards, hubInfo) {
-        cards.sortedWith(
-            compareByDescending<CardIndexEntry> { hubInfo[it.name]?.preferred == true }
-                .thenByDescending { hubInfo[it.name]?.votes ?: 0 }
-        ).take(8)
-    }
-    val localOnly = remember(installed, cards) {
-        installed.keys.filterNot { name -> cards.any { it.name == name } }.sorted()
-    }
+    val featuredCards =
+        remember(cards, hubInfo) {
+            cards
+                .sortedWith(
+                    compareByDescending<CardIndexEntry> { hubInfo[it.name]?.preferred == true }
+                        .thenByDescending { hubInfo[it.name]?.votes ?: 0 }
+                )
+                .take(8)
+        }
+    val localOnly = remember(installed, cards) { installed.keys.filterNot { name -> cards.any { it.name == name } }.sorted() }
 
     // 市场内容：折叠态挂在页面列表里，展开态搬进搜索框的全屏槽，所以抽成 lambda 复用。
     //
@@ -541,12 +492,11 @@ fun ExploreMarketPage() {
         val sectionPad = Modifier.fillMaxWidth()
         // 列表的左右 16dp 由 contentPadding 统一给；铺满整屏的项（轮播）用这个把它抵消掉，
         // 否则相邻卡就露不出屏幕边缘。Reported 宽度不变，只是把内容往外画。
-        val fullBleed = Modifier.layout { measurable, constraints ->
-            val placeable = measurable.measure(constraints.copy(maxWidth = constraints.maxWidth + 32.dp.roundToPx()))
-            layout(constraints.maxWidth, placeable.height) {
-                placeable.place(-16.dp.roundToPx(), 0)
+        val fullBleed =
+            Modifier.layout { measurable, constraints ->
+                val placeable = measurable.measure(constraints.copy(maxWidth = constraints.maxWidth + 32.dp.roundToPx()))
+                layout(constraints.maxWidth, placeable.height) { placeable.place(-16.dp.roundToPx(), 0) }
             }
-        }
         // 精选轮播这一项是否出现（原来进到 content lambda 里才算）。它决定悬浮筛选栏在列表
         // 里的位号 [chipItemIndex]，而 sticky 有没有钉住又要靠这个位号判断，所以在
         // LazyColumn 之前先算出来。
@@ -559,509 +509,481 @@ fun ExploreMarketPage() {
         val cardsSectionHeader = stringResource(R.string.explore_market_chip_cards)
         // **Miuix 下整项不渲染**（主人判定：这个风格的轮播太丑，宁可不放）。精选卡本身不会消失，
         // 它照旧出现在下面同一筛选条件下的卡片网格里；这一项没有，chip 栏自己就是首项（[chipItemIndex]）。
-        val showFeatured =
-            cardsVisible && matches(featuredKeywords) &&
-            (featuredCards.isNotEmpty() || featuredPending)
+        val showFeatured = cardsVisible && matches(featuredKeywords) && (featuredCards.isNotEmpty() || featuredPending)
         // 懒加载分组（mochiListSection）的各行要跨过列表的项间距连成一张卡片，
         // 所以把同一个间距提供进去（Mochi 的懒加载骨架自己会提供；这里是自己写的 LazyColumn）。
         CompositionLocalProvider(LocalMochiListItemSpacing provides MochiListDefaults.SectionSpacing) {
-        LazyColumn(
-            state = marketListState,
-            modifier = listModifier,
-            // 回弹和下拉刷新共用同一个 effect，刷新状态才读得到手指的越界位移。
-            overscrollEffect = overscroll,
-            flingBehavior = MochiScrollDefaults.flingBehavior(),
-            // 左右 16dp 统一给在这里：懒加载分组的行是列表的直接子项，只有这样分组卡片
-            // 才能和其它分区（骨架 / 空状态 / 页脚）左右对齐。铺满整屏的两项各自反向外扩。
-            contentPadding = listPadding + PaddingValues(horizontal = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(MochiListDefaults.SectionSpacing),
-        ) {
-            item(key = "page_search") {
-                Column(
-                    modifier = sectionPad,
-                ) {
-                    MochiSearchBar(
-                        query = query,
-                        onQueryChange = { new ->
-                            if (query.isNotBlank() && new.isEmpty()) vm.refresh("")
-                            query = new
-                        },
-                        onSearch = { vm.refresh(it) },
-                        onCancel = {
-                            query = ""
-                            vm.refresh("")
-                        },
-                        placeholder = stringResource(R.string.explore_market_search),
-                    )
+            LazyColumn(
+                state = marketListState,
+                modifier = listModifier,
+                // 回弹和下拉刷新共用同一个 effect，刷新状态才读得到手指的越界位移。
+                overscrollEffect = overscroll,
+                flingBehavior = MochiScrollDefaults.flingBehavior(),
+                // 左右 16dp 统一给在这里：懒加载分组的行是列表的直接子项，只有这样分组卡片
+                // 才能和其它分区（骨架 / 空状态 / 页脚）左右对齐。铺满整屏的两项各自反向外扩。
+                contentPadding = listPadding + PaddingValues(horizontal = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(MochiListDefaults.SectionSpacing),
+            ) {
+                item(key = "page_search") {
+                    Column(modifier = sectionPad) {
+                        MochiSearchBar(
+                            query = query,
+                            onQueryChange = { new ->
+                                if (query.isNotBlank() && new.isEmpty()) vm.refresh("")
+                                query = new
+                            },
+                            onSearch = { vm.refresh(it) },
+                            onCancel = {
+                                query = ""
+                                vm.refresh("")
+                            },
+                            placeholder = stringResource(R.string.explore_market_search),
+                        )
+                    }
                 }
-            }
 
-            val skillsVisible = selectedFilter == ExploreFilter.ALL || selectedFilter == ExploreFilter.SKILLS
-            val mcpVisible = selectedFilter == ExploreFilter.ALL || selectedFilter == ExploreFilter.MCP
-            val bundlesVisible = selectedFilter == ExploreFilter.ALL || selectedFilter == ExploreFilter.BUNDLES
-            val modelsVisible = selectedFilter == ExploreFilter.ALL || selectedFilter == ExploreFilter.MODELS
+                val skillsVisible = selectedFilter == ExploreFilter.ALL || selectedFilter == ExploreFilter.SKILLS
+                val mcpVisible = selectedFilter == ExploreFilter.ALL || selectedFilter == ExploreFilter.MCP
+                val bundlesVisible = selectedFilter == ExploreFilter.ALL || selectedFilter == ExploreFilter.BUNDLES
+                val modelsVisible = selectedFilter == ExploreFilter.ALL || selectedFilter == ExploreFilter.MODELS
 
-            val cardsMatched = filteredCards.filter {
-                matches(it.searchText(triggerSearchLabels, hubInfo[it.name]?.license))
-            }
-            // 资源市场：按 kind 分三块，搜索命中名称 / 描述 / 标签 / 包内条目名。
-            val matchedResources = resources.filter {
-                matches(it.name + it.description + it.tags.joinToString(" ") + it.items.joinToString(" "))
-            }
-            val visibleSkillPacks = matchedResources.filter { it.isSkillPack }
-            val visibleMcpServers = matchedResources.filter { it.isMcp }
-            val visibleBundles = matchedResources.filter { it.isBundle }
-            val visibleModels = models.filter { (providerName, model) ->
-                matches(providerName + model.displayName + model.modelId)
-            }
-            val anyContent = when (selectedFilter) {
-                ExploreFilter.ALL -> cardsMatched.isNotEmpty() || localOnly.isNotEmpty() ||
-                    matchedResources.isNotEmpty() || visibleModels.isNotEmpty()
-                ExploreFilter.CARDS -> cardsMatched.isNotEmpty() || localOnly.isNotEmpty() || dependencies.isNotEmpty()
-                ExploreFilter.SKILLS -> visibleSkillPacks.isNotEmpty()
-                ExploreFilter.MCP -> visibleMcpServers.isNotEmpty()
-                ExploreFilter.BUNDLES -> visibleBundles.isNotEmpty()
-                ExploreFilter.MODELS -> visibleModels.isNotEmpty()
-            }
+                val cardsMatched = filteredCards.filter { matches(it.searchText(triggerSearchLabels, hubInfo[it.name]?.license)) }
+                // 资源市场：按 kind 分三块，搜索命中名称 / 描述 / 标签 / 包内条目名。
+                val matchedResources =
+                    resources.filter { matches(it.name + it.description + it.tags.joinToString(" ") + it.items.joinToString(" ")) }
+                val visibleSkillPacks = matchedResources.filter { it.isSkillPack }
+                val visibleMcpServers = matchedResources.filter { it.isMcp }
+                val visibleBundles = matchedResources.filter { it.isBundle }
+                val visibleModels = models.filter { (providerName, model) -> matches(providerName + model.displayName + model.modelId) }
+                val anyContent =
+                    when (selectedFilter) {
+                        ExploreFilter.ALL ->
+                            cardsMatched.isNotEmpty() ||
+                                localOnly.isNotEmpty() ||
+                                matchedResources.isNotEmpty() ||
+                                visibleModels.isNotEmpty()
+                        ExploreFilter.CARDS -> cardsMatched.isNotEmpty() || localOnly.isNotEmpty() || dependencies.isNotEmpty()
+                        ExploreFilter.SKILLS -> visibleSkillPacks.isNotEmpty()
+                        ExploreFilter.MCP -> visibleMcpServers.isNotEmpty()
+                        ExploreFilter.BUNDLES -> visibleBundles.isNotEmpty()
+                        ExploreFilter.MODELS -> visibleModels.isNotEmpty()
+                    }
 
-            // 预加载骨架的判定：**按分区各自判**，不看 anyContent。
-            // 资源目录是网络来的，慢的时候整块都在自己那一格原位上铺同形骨架。
-            // featuredPending 已在 LazyColumn 之前算过（chip 位号要用），此处不再重复。
-            val cardsPending = loading && cardsMatched.isEmpty()
-            val skillPacksPending = loading && visibleSkillPacks.isEmpty()
-            val mcpMarketPending = loading && visibleMcpServers.isEmpty()
-            val bundlesPending = loading && visibleBundles.isEmpty()
-            val modelsPending = loading && visibleModels.isEmpty()
-            val depsPending = loading && dependencies.isEmpty()
+                // 预加载骨架的判定：**按分区各自判**，不看 anyContent。
+                // 资源目录是网络来的，慢的时候整块都在自己那一格原位上铺同形骨架。
+                // featuredPending 已在 LazyColumn 之前算过（chip 位号要用），此处不再重复。
+                val cardsPending = loading && cardsMatched.isEmpty()
+                val skillPacksPending = loading && visibleSkillPacks.isEmpty()
+                val mcpMarketPending = loading && visibleMcpServers.isEmpty()
+                val bundlesPending = loading && visibleBundles.isEmpty()
+                val modelsPending = loading && visibleModels.isEmpty()
+                val depsPending = loading && dependencies.isEmpty()
 
-            // 1. 精选轮播：无标题，直接作为首屏视觉焦点（全页唯一的一级标题留给卡片网格）。
-            // 只在 MD3Exp 出现，且出现条件 [showFeatured] 在 LazyColumn 之前算过（chip 栏位号依赖它）。
-            if (showFeatured) {
-                item(key = "featured") {
-                    // 骨架 → 真实轮播：同一个位号上交叉淡入淡出，别让整屏最重的这块硬切。
-                    Crossfade(
-                        targetState = featuredPending,
-                        animationSpec = tween(durationMillis = 320),
-                        label = "featured_swap",
-                    ) { pending ->
-                    if (pending) {
-                        FeaturedCarouselSkeleton()
-                    } else {
-                        // 全页唯一铺满整屏的 item：不再被列表的左右 16dp 包住，只留轮播自己的
-                        // contentPadding —— 相邻卡从屏幕边缘露出来，滑动提示比「缩在中间」强得多。
-                        // 上/左/右 16dp，与紧随其后的悬浮筛选栏同一套边距：横向 padding 由
-                        // keyline 策略吃（决定相邻卡露多少），纵向落到 Pager 的 contentPadding，
-                        // 卡本体高度 208dp 不变。下边不再留白 —— 下面就是筛选栏，再垫 16dp
-                        // 会让 chip 栏的上下边距比两侧大一倍，看着孤零零地吊在中间。
-                        // 精选轮播换成 Mochi 自己的翻页轮播：露出相邻卡、圆角、翻页指示器、
-                        // 越界回弹都由组件给，页面只提供每页的卡面。
-                        MochiCarousel(
-                            pageCount = featuredCards.size,
-                            height = 208.dp,
-                            modifier = Modifier.fillMaxWidth().then(fullBleed),
-                            spacing = 12.dp,
-                            cornerRadius = FeaturedCorner,
-                        ) { page ->
-                            Box(
-                                modifier = Modifier
-                                    .height(208.dp)
-                            ) {
-                                FeaturedCard(
-                                    entry = featuredCards[page],
-                                    installedVersion = installed[featuredCards[page].name],
-                                    hubInfo = hubInfo[featuredCards[page].name],
-                                    busy = busyCard == featuredCards[page].name,
-                                    onClick = { navController.navigate(Screen.ExploreCardDetail(featuredCards[page].name)) },
-                                    onInstall = {
-                                        // 装了但不是最新 → 覆盖安装（force），没装过 → 正常安装。
-                                        val target = featuredCards[page]
-                                        if (installed[target.name] == null) {
-                                            vm.install(target) { ok ->
-                                                scope.launch {
-                                                    Toast.show(if (ok) toastInstalledNamed.format(target.name) else toastInstallFailed, !ok)
+                // 1. 精选轮播：无标题，直接作为首屏视觉焦点（全页唯一的一级标题留给卡片网格）。
+                // 只在 MD3Exp 出现，且出现条件 [showFeatured] 在 LazyColumn 之前算过（chip 栏位号依赖它）。
+                if (showFeatured) {
+                    item(key = "featured") {
+                        // 骨架 → 真实轮播：同一个位号上交叉淡入淡出，别让整屏最重的这块硬切。
+                        Crossfade(targetState = featuredPending, animationSpec = tween(durationMillis = 320), label = "featured_swap") {
+                            pending ->
+                            if (pending) {
+                                FeaturedCarouselSkeleton()
+                            } else {
+                                // 全页唯一铺满整屏的 item：不再被列表的左右 16dp 包住，只留轮播自己的
+                                // contentPadding —— 相邻卡从屏幕边缘露出来，滑动提示比「缩在中间」强得多。
+                                // 上/左/右 16dp，与紧随其后的悬浮筛选栏同一套边距：横向 padding 由
+                                // keyline 策略吃（决定相邻卡露多少），纵向落到 Pager 的 contentPadding，
+                                // 卡本体高度 208dp 不变。下边不再留白 —— 下面就是筛选栏，再垫 16dp
+                                // 会让 chip 栏的上下边距比两侧大一倍，看着孤零零地吊在中间。
+                                // 精选轮播换成 Mochi 自己的翻页轮播：露出相邻卡、圆角、翻页指示器、
+                                // 越界回弹都由组件给，页面只提供每页的卡面。
+                                MochiCarousel(
+                                    pageCount = featuredCards.size,
+                                    height = 208.dp,
+                                    modifier = Modifier.fillMaxWidth().then(fullBleed),
+                                    spacing = 12.dp,
+                                    cornerRadius = FeaturedCorner,
+                                ) { page ->
+                                    Box(modifier = Modifier.height(208.dp)) {
+                                        FeaturedCard(
+                                            entry = featuredCards[page],
+                                            installedVersion = installed[featuredCards[page].name],
+                                            hubInfo = hubInfo[featuredCards[page].name],
+                                            busy = busyCard == featuredCards[page].name,
+                                            onClick = { navController.navigate(Screen.ExploreCardDetail(featuredCards[page].name)) },
+                                            onInstall = {
+                                                // 装了但不是最新 → 覆盖安装（force），没装过 → 正常安装。
+                                                val target = featuredCards[page]
+                                                if (installed[target.name] == null) {
+                                                    vm.install(target) { ok ->
+                                                        scope.launch {
+                                                            Toast.show(
+                                                                if (ok) toastInstalledNamed.format(target.name) else toastInstallFailed,
+                                                                !ok,
+                                                            )
+                                                        }
+                                                    }
+                                                } else {
+                                                    vm.update(target) { ok ->
+                                                        scope.launch {
+                                                            Toast.show(
+                                                                if (ok) toastUpdatedNamed.format(target.name) else toastUpdateFailed,
+                                                                !ok,
+                                                            )
+                                                        }
+                                                    }
                                                 }
-                                            }
-                                        } else {
-                                            vm.update(target) { ok ->
-                                                scope.launch {
-                                                    Toast.show(if (ok) toastUpdatedNamed.format(target.name) else toastUpdateFailed, !ok)
-                                                }
-                                            }
+                                            },
+                                            // 已是最新版时药丸变成卸载入口：先弹确认框，别让一次误触就删掉本机卡片。
+                                            onUninstall = { uninstallTarget = featuredCards[page] },
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // 2. 筛选：内容类型 + 卡片筛选合并成同一条 chip 轨道（原本是上下两行 + 一个
+                // 「卡片筛选」小标题）。两行各有一个「全部」，看着就是两套并列的筛选；合并后
+                // 只剩一条轨道、一个「全部」，行内不再有分组标题。
+                // 轨道是 [MochiChipGroup]：横向滚动、左右 16dp 起止，chip 能滑到屏幕边缘。
+                item(key = "filter_chips") {
+                    // chip 轨道自己也按 16dp 起止并要能滑到屏幕边：抵消掉列表那一档内边距。
+                    MochiChipGroup(modifier = Modifier.fillMaxWidth().then(fullBleed)) {
+                        MarketChip.entries.forEach { chip ->
+                            MarketFilterChip(
+                                selected = chip == selectedChip,
+                                label = stringResource(chip.labelRes),
+                                icon = chip.icon(),
+                                onClick = {
+                                    filter = chip.filter.name
+                                    cardFilter = chip.cardFilter.name
+                                },
+                            )
+                        }
+                    }
+                }
+
+                // 2b. 「本地」入口已挪到顶栏（见 topBar 的 localAction）：一级页只负责发现与下载，
+                // 本机内容不再占一整行版面。原先那一行报的账（已安装 / 仅本机 / 本地工具 / 技能 /
+                // MCP）在「本地」二级页逐块列出，这里只留一枚图标按钮 + 本机卡片计数角标。
+
+                // 3b. 卡片列表骨架：与「一组条目行」同形，只在这块还没到货时占位。
+                // 已有缓存时刷新不铺骨架，交给上面的下拉指示器，避免每次刷新都把列表整块抽掉。
+                if (cardsVisible && cardsPending) {
+                    item(key = "cards_skeleton") {
+                        SectionSkeleton(
+                            rows = 3,
+                            modifier = swapIn(sectionPad),
+                            header = stringResource(R.string.explore_market_chip_cards),
+                        )
+                    }
+                }
+
+                // 一级页只铺 preview 张，全量列表按需进二级页（卡片市场）。
+                //
+                // **懒布局**：卡片行走 [mochiListSection]（LazyListScope 扩展），每行是 LazyColumn 的
+                // **独立一项**——滑到哪组合到哪，不再整组塞进一个 item{} 里用 Column 一次铺完。
+                // 视觉上仍是一张 Mochi 分组卡片：首行上圆角、末行下圆角，行间分隔线从文字起点画、
+                // 按下时上下两条一起淡出。组内要跨过列表的项间距，所以外层 LazyColumn 提供了
+                // LocalMochiListItemSpacing（见下面的 CompositionLocalProvider）。
+                //
+                // 行形态与「工具台」（ToolCataloguePage 列表视图）完全同形：行首工具分类符号图标
+                // （MochiListLeadingStyle.Symbol，不铺底块），行尾安装 / 更新动作。
+                //
+                // 不再有「外部脚本卡片」这类分区标题：内容类型由每行前置图标自报
+                // （卡片 extension / 技能 school / MCP dns / 合集包 package2 / 模型 memory /
+                // 依赖 deployed_code），整页只留「发现」本身，管理入口在顶栏的「本地」。
+                if (cardsVisible && cardsMatched.isNotEmpty()) {
+                    val preview = cardsMatched.take(CARD_PREVIEW_COUNT)
+                    // 还有剩的才给入口：卡不多时点进去是个和这页一样的列表。
+                    val remaining = cardsMatched.size - preview.size
+                    // 「查看全部 N」的标题只能在 row{} 的 @Composable 内容里取（LazyListScope 不是
+                    // @Composable 上下文，外面这个 lambda 也不是）。
+                    mochiListSection(key = "cards", header = cardsSectionHeader) {
+                        rows(items = preview, key = { entry -> entry.name }, contentType = { "market_card" }) { entry ->
+                            MarketCardRow(
+                                entry = entry,
+                                installedVersion = installed[entry.name],
+                                triggers = triggers[entry.name] ?: entry.triggers,
+                                hubInfo = hubInfo[entry.name],
+                                busy = busyCard == entry.name,
+                                onClick = { navController.navigate(Screen.ExploreCardDetail(entry.name)) },
+                                onInstall = {
+                                    vm.install(entry) { ok ->
+                                        scope.launch {
+                                            Toast.show(if (ok) toastInstalledNamed.format(entry.name) else toastInstallFailed, !ok)
                                         }
-                                    },
-                                    // 已是最新版时药丸变成卸载入口：先弹确认框，别让一次误触就删掉本机卡片。
-                                    onUninstall = { uninstallTarget = featuredCards[page] },
+                                    }
+                                },
+                                onUpdate = {
+                                    vm.update(entry) { ok ->
+                                        scope.launch {
+                                            Toast.show(if (ok) toastUpdatedNamed.format(entry.name) else toastUpdateFailed, !ok)
+                                        }
+                                    }
+                                },
+                            )
+                        }
+                        if (remaining > 0) {
+                            row(key = "view_all") {
+                                MochiListRow(
+                                    title = stringResource(R.string.explore_market_view_all_cards_count, cardsMatched.size),
+                                    onClick = { navController.navigate(Screen.ExploreCards(query)) },
+                                    chevron = true,
                                 )
                             }
                         }
                     }
+                }
+
+                // 3.9 原生插件：/api/items?kind=dependency 的扩展条目（不会出现在资源索引里），
+                // 按条目分发到各自的安装器：remote-ssh 走 SSH 安装器、ocr-mlkit 走 OCR 安装器；
+                // 其它 dependency 条目还没接安装链路，只显示、不假装能装。空/失败时整组不渲染。
+                if (extensionItems.isNotEmpty()) {
+                    item(key = "ocr_extensions") {
+                        MochiListSection(modifier = swapIn(sectionPad), header = stringResource(R.string.explore_market_native_plugins)) {
+                            extensionItems.forEach { entry ->
+                                val isSsh = entry.name == SshPluginInfo.MARKET_NAME
+                                key(entry.slug) {
+                                    ResourceRow(
+                                        entry = entry,
+                                        busy = busyResource == entry.slug,
+                                        onInstall = {
+                                            if (isSsh) {
+                                                vm.installSshPlugin(entry) { message -> scope.launch { Toast.show(message) } }
+                                            } else {
+                                                installResource(entry)
+                                            }
+                                        },
+                                        onClick = {
+                                            if (isSsh) {
+                                                vm.installSshPlugin(entry) { message -> scope.launch { Toast.show(message) } }
+                                            } else {
+                                                installResource(entry)
+                                            }
+                                        },
+                                        onUninstall =
+                                            if (isSsh) {
+                                                ({ vm.uninstallSshPlugin { message -> scope.launch { Toast.show(message) } } })
+                                            } else {
+                                                ({ vm.uninstallOcrPlugin() })
+                                            },
+                                        sizeLabel = if (entry.sizeBytes > 0) formatBytes(entry.sizeBytes) else null,
+                                        installed = if (isSsh) sshPlugin != null else ocrPlugin != null,
+                                    )
+                                }
+                            }
+                        }
                     }
                 }
-            }
 
-            // 2. 筛选：内容类型 + 卡片筛选合并成同一条 chip 轨道（原本是上下两行 + 一个
-            // 「卡片筛选」小标题）。两行各有一个「全部」，看着就是两套并列的筛选；合并后
-            // 只剩一条轨道、一个「全部」，行内不再有分组标题。
-            // 轨道是 [MochiChipGroup]：横向滚动、左右 16dp 起止，chip 能滑到屏幕边缘。
-            item(key = "filter_chips") {
-                // chip 轨道自己也按 16dp 起止并要能滑到屏幕边：抵消掉列表那一档内边距。
-                MochiChipGroup(modifier = Modifier.fillMaxWidth().then(fullBleed)) {
-                    MarketChip.entries.forEach { chip ->
-                        MarketFilterChip(
-                            selected = chip == selectedChip,
-                            label = stringResource(chip.labelRes),
-                            icon = chip.icon(),
-                            onClick = {
-                                filter = chip.filter.name
-                                cardFilter = chip.cardFilter.name
-                            },
+                // 4. 技能合集：服务端把一组 SKILL.md 打包下发，装完直接进本机技能库。
+                if (skillsVisible && skillPacksPending) {
+                    item(key = "skill_packs_skeleton") {
+                        SectionSkeleton(
+                            rows = 3,
+                            modifier = swapIn(sectionPad),
+                            header = stringResource(R.string.explore_market_section_skill_packs),
                         )
                     }
                 }
-            }
 
-            // 2b. 「本地」入口已挪到顶栏（见 topBar 的 localAction）：一级页只负责发现与下载，
-            // 本机内容不再占一整行版面。原先那一行报的账（已安装 / 仅本机 / 本地工具 / 技能 /
-            // MCP）在「本地」二级页逐块列出，这里只留一枚图标按钮 + 本机卡片计数角标。
-
-            // 3b. 卡片列表骨架：与「一组条目行」同形，只在这块还没到货时占位。
-            // 已有缓存时刷新不铺骨架，交给上面的下拉指示器，避免每次刷新都把列表整块抽掉。
-            if (cardsVisible && cardsPending) {
-                item(key = "cards_skeleton") {
-                    SectionSkeleton(
-                        rows = 3,
-                        modifier = swapIn(sectionPad),
-                        header = stringResource(R.string.explore_market_chip_cards),
-                    )
+                if (skillsVisible && visibleSkillPacks.isNotEmpty()) {
+                    item(key = "skill_packs") {
+                        MochiListSection(
+                            modifier = swapIn(sectionPad),
+                            header = stringResource(R.string.explore_market_section_skill_packs),
+                        ) {
+                            visibleSkillPacks.forEach { entry ->
+                                key(entry.slug) {
+                                    ResourceRow(
+                                        entry = entry,
+                                        busy = busyResource == entry.slug,
+                                        onInstall = { installResource(entry) },
+                                        onClick = { resourceTarget = entry },
+                                        onUninstall = if (entry.kind == "dependency") ({ vm.uninstallOcrPlugin() }) else null,
+                                        sizeLabel =
+                                            if (entry.kind == "dependency" && entry.sizeBytes > 0) formatBytes(entry.sizeBytes) else null,
+                                        installed = if (entry.kind == "dependency") ocrPlugin != null else resourceInstalled(entry),
+                                    )
+                                }
+                            }
+                        }
+                    }
                 }
-            }
 
-            // 一级页只铺 preview 张，全量列表按需进二级页（卡片市场）。
-            //
-            // **懒布局**：卡片行走 [mochiListSection]（LazyListScope 扩展），每行是 LazyColumn 的
-            // **独立一项**——滑到哪组合到哪，不再整组塞进一个 item{} 里用 Column 一次铺完。
-            // 视觉上仍是一张 Mochi 分组卡片：首行上圆角、末行下圆角，行间分隔线从文字起点画、
-            // 按下时上下两条一起淡出。组内要跨过列表的项间距，所以外层 LazyColumn 提供了
-            // LocalMochiListItemSpacing（见下面的 CompositionLocalProvider）。
-            //
-            // 行形态与「工具台」（ToolCataloguePage 列表视图）完全同形：行首工具分类符号图标
-            // （MochiListLeadingStyle.Symbol，不铺底块），行尾安装 / 更新动作。
-            //
-            // 不再有「外部脚本卡片」这类分区标题：内容类型由每行前置图标自报
-            // （卡片 extension / 技能 school / MCP dns / 合集包 package2 / 模型 memory /
-            // 依赖 deployed_code），整页只留「发现」本身，管理入口在顶栏的「本地」。
-            if (cardsVisible && cardsMatched.isNotEmpty()) {
-                val preview = cardsMatched.take(CARD_PREVIEW_COUNT)
-                // 还有剩的才给入口：卡不多时点进去是个和这页一样的列表。
-                val remaining = cardsMatched.size - preview.size
-                // 「查看全部 N」的标题只能在 row{} 的 @Composable 内容里取（LazyListScope 不是
-                // @Composable 上下文，外面这个 lambda 也不是）。
-                mochiListSection(
-                    key = "cards",
-                    header = cardsSectionHeader,
-                ) {
-                    rows(
-                        items = preview,
-                        key = { entry -> entry.name },
-                        contentType = { "market_card" },
-                    ) { entry ->
-                        MarketCardRow(
-                            entry = entry,
-                            installedVersion = installed[entry.name],
-                            triggers = triggers[entry.name] ?: entry.triggers,
-                            hubInfo = hubInfo[entry.name],
-                            busy = busyCard == entry.name,
-                            onClick = { navController.navigate(Screen.ExploreCardDetail(entry.name)) },
-                            onInstall = {
-                                vm.install(entry) { ok ->
-                                    scope.launch {
-                                        Toast.show(if (ok) toastInstalledNamed.format(entry.name) else toastInstallFailed, !ok)
-                                    }
-                                }
-                            },
-                            onUpdate = {
-                                vm.update(entry) { ok ->
-                                    scope.launch {
-                                        Toast.show(if (ok) toastUpdatedNamed.format(entry.name) else toastUpdateFailed, !ok)
-                                    }
-                                }
-                            },
+                // 5. MCP 服务：一条目 = 一组远端 MCP 端点，装进设置并挂到当前助手。
+                if (mcpVisible && mcpMarketPending) {
+                    item(key = "mcp_market_skeleton") {
+                        SectionSkeleton(
+                            rows = 3,
+                            modifier = swapIn(sectionPad),
+                            header = stringResource(R.string.explore_market_section_mcp_services),
                         )
                     }
-                    if (remaining > 0) {
-                        row(key = "view_all") {
-                            MochiListRow(
-                                title = stringResource(
-                                    R.string.explore_market_view_all_cards_count,
-                                    cardsMatched.size,
-                                ),
-                                onClick = { navController.navigate(Screen.ExploreCards(query)) },
-                                chevron = true,
+                }
+
+                if (mcpVisible && visibleMcpServers.isNotEmpty()) {
+                    item(key = "mcp_market") {
+                        MochiListSection(
+                            modifier = swapIn(sectionPad),
+                            header = stringResource(R.string.explore_market_section_mcp_services),
+                        ) {
+                            visibleMcpServers.forEach { entry ->
+                                key(entry.slug) {
+                                    ResourceRow(
+                                        entry = entry,
+                                        installed = resourceInstalled(entry),
+                                        busy = busyResource == entry.slug,
+                                        needsConfig = resourceNeedsConfig(entry),
+                                        onInstall = { installResource(entry) },
+                                        onConfigure = { configureMcp(entry) },
+                                        onClick = { resourceTarget = entry },
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // 6. 合集包：技能 + MCP + 卡片打在一起，一次装齐。
+                if (bundlesVisible && bundlesPending) {
+                    item(key = "bundles_skeleton") {
+                        SectionSkeleton(
+                            rows = 2,
+                            modifier = swapIn(sectionPad),
+                            header = stringResource(R.string.explore_market_section_bundles),
+                        )
+                    }
+                }
+
+                if (bundlesVisible && visibleBundles.isNotEmpty()) {
+                    item(key = "bundles") {
+                        MochiListSection(modifier = swapIn(sectionPad), header = stringResource(R.string.explore_market_section_bundles)) {
+                            visibleBundles.forEach { entry ->
+                                key(entry.slug) {
+                                    ResourceRow(
+                                        entry = entry,
+                                        busy = busyResource == entry.slug,
+                                        onInstall = { installResource(entry) },
+                                        onClick = { resourceTarget = entry },
+                                        onUninstall = if (entry.kind == "dependency") ({ vm.uninstallOcrPlugin() }) else null,
+                                        sizeLabel =
+                                            if (entry.kind == "dependency" && entry.sizeBytes > 0) formatBytes(entry.sizeBytes) else null,
+                                        installed = if (entry.kind == "dependency") ocrPlugin != null else resourceInstalled(entry),
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+
+                if (modelsVisible && modelsPending) {
+                    item(key = "models_skeleton") {
+                        SectionSkeleton(
+                            rows = 3,
+                            modifier = swapIn(sectionPad),
+                            header = stringResource(R.string.explore_market_section_models),
+                        )
+                    }
+                }
+
+                if (modelsVisible && visibleModels.isNotEmpty()) {
+                    item(key = "models") {
+                        val preview = visibleModels.take(8)
+                        MochiListSection(modifier = swapIn(sectionPad), header = stringResource(R.string.explore_market_section_models)) {
+                            preview.forEach { (providerName, model) ->
+                                key(providerName, model.modelId) {
+                                    ModelRow(
+                                        providerName = providerName,
+                                        model = model,
+                                        onClick = { navController.navigate(Screen.SettingModels) },
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+
+                if (cardsVisible && depsPending) {
+                    item(key = "dependency_cache_skeleton") {
+                        SectionSkeleton(
+                            rows = 2,
+                            modifier = swapIn(sectionPad),
+                            header = stringResource(R.string.explore_market_section_dependencies),
+                        )
+                    }
+                }
+
+                // 原生依赖包：维护型信息，排在所有发现型内容之后。这里只报「本机已缓存了什么」，
+                // 清理入口在「本地」二级页的同一分区（一级页不再有分区标题与清空按钮）。
+                if (cardsVisible && dependencies.isNotEmpty()) {
+                    item(key = "dependency_cache") {
+                        MochiListSection(
+                            modifier = swapIn(sectionPad),
+                            header = stringResource(R.string.explore_market_section_dependencies),
+                        ) {
+                            dependencies.forEach { dependency ->
+                                key(dependency.name, dependency.version) {
+                                    DependencyRow(
+                                        name = dependency.name,
+                                        version = dependency.version,
+                                        cached = dependency,
+                                        onDelete = {
+                                            vm.deleteDependency(dependency) { ok ->
+                                                scope.launch {
+                                                    Toast.show(
+                                                        if (ok) {
+                                                            toastDependencyDeleted.format(dependency.name, dependency.version)
+                                                        } else {
+                                                            toastDeleteFailed
+                                                        },
+                                                        !ok,
+                                                    )
+                                                }
+                                            }
+                                        },
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // 页脚同步条：所有分区铺完之后收尾（参考稿的底部指示器）—— 还在拉数据时转圈，
+                // 已经到底了只剩一行灰字，页面底部不会突然被切断。
+                if (anyContent) {
+                    item(key = "footer_sync") { ExploreFooterSync(loading = loading, modifier = sectionPad) }
+                }
+
+                // 空状态：按当前筛选解释「为什么空」，并给一条出路。
+                if (!anyContent && !loading) {
+                    item(key = "empty") {
+                        Box(modifier = sectionPad) {
+                            ExploreEmptyState(
+                                query = query,
+                                scopeLabel =
+                                    when (selectedFilter) {
+                                        ExploreFilter.ALL -> stringResource(R.string.explore_market_scope_market)
+                                        ExploreFilter.SKILLS -> stringResource(R.string.explore_market_section_skill_packs)
+                                        ExploreFilter.MCP -> stringResource(R.string.explore_market_section_mcp_services)
+                                        ExploreFilter.BUNDLES -> stringResource(R.string.explore_market_section_bundles)
+                                        ExploreFilter.MODELS -> stringResource(R.string.explore_market_section_models)
+                                        ExploreFilter.CARDS -> stringResource(R.string.explore_market_cards_page_title)
+                                    },
+                                onClearQuery = {
+                                    query = ""
+                                    vm.refresh("")
+                                },
+                                onReload = { vm.refresh(query) },
                             )
                         }
                     }
                 }
             }
-
-            // 3.9 原生插件：/api/items?kind=dependency 的扩展条目（不会出现在资源索引里），
-            // 按条目分发到各自的安装器：remote-ssh 走 SSH 安装器、ocr-mlkit 走 OCR 安装器；
-            // 其它 dependency 条目还没接安装链路，只显示、不假装能装。空/失败时整组不渲染。
-            if (extensionItems.isNotEmpty()) {
-                item(key = "ocr_extensions") {
-                    MochiListSection(modifier = swapIn(sectionPad), header = stringResource(R.string.explore_market_native_plugins)) {
-                        extensionItems.forEach { entry ->
-                            val isSsh = entry.name == SshPluginInfo.MARKET_NAME
-                            key(entry.slug) {
-                                ResourceRow(
-                                    entry = entry,
-                                    busy = busyResource == entry.slug,
-                                    onInstall = {
-                                        if (isSsh) {
-                                            vm.installSshPlugin(entry) { message ->
-                                                scope.launch { Toast.show(message) }
-                                            }
-                                        } else {
-                                            installResource(entry)
-                                        }
-                                    },
-                                    onClick = {
-                                        if (isSsh) {
-                                            vm.installSshPlugin(entry) { message ->
-                                                scope.launch { Toast.show(message) }
-                                            }
-                                        } else {
-                                            installResource(entry)
-                                        }
-                                    },
-                                    onUninstall = if (isSsh) {
-                                        ({
-                                            vm.uninstallSshPlugin { message ->
-                                                scope.launch { Toast.show(message) }
-                                            }
-                                        })
-                                    } else {
-                                        ({ vm.uninstallOcrPlugin() })
-                                    },
-                                    sizeLabel = if (entry.sizeBytes > 0) formatBytes(entry.sizeBytes) else null,
-                                    installed = if (isSsh) sshPlugin != null else ocrPlugin != null,
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-
-            // 4. 技能合集：服务端把一组 SKILL.md 打包下发，装完直接进本机技能库。
-            if (skillsVisible && skillPacksPending) {
-                item(key = "skill_packs_skeleton") {
-                    SectionSkeleton(
-                        rows = 3,
-                        modifier = swapIn(sectionPad),
-                        header = stringResource(R.string.explore_market_section_skill_packs),
-                    )
-                }
-            }
-
-            if (skillsVisible && visibleSkillPacks.isNotEmpty()) {
-                item(key = "skill_packs") {
-                    MochiListSection(
-                        modifier = swapIn(sectionPad),
-                        header = stringResource(R.string.explore_market_section_skill_packs),
-                    ) {
-                        visibleSkillPacks.forEach { entry ->
-                            key(entry.slug) {
-                                ResourceRow(
-                                    entry = entry,
-                                    busy = busyResource == entry.slug,
-                                    onInstall = { installResource(entry) },
-                                    onClick = { resourceTarget = entry },
-                                    onUninstall = if (entry.kind == "dependency") ({ vm.uninstallOcrPlugin() }) else null,
-                                    sizeLabel = if (entry.kind == "dependency" && entry.sizeBytes > 0) formatBytes(entry.sizeBytes) else null,
-                                    installed = if (entry.kind == "dependency") ocrPlugin != null else resourceInstalled(entry),
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-
-            // 5. MCP 服务：一条目 = 一组远端 MCP 端点，装进设置并挂到当前助手。
-            if (mcpVisible && mcpMarketPending) {
-                item(key = "mcp_market_skeleton") {
-                    SectionSkeleton(
-                        rows = 3,
-                        modifier = swapIn(sectionPad),
-                        header = stringResource(R.string.explore_market_section_mcp_services),
-                    )
-                }
-            }
-
-            if (mcpVisible && visibleMcpServers.isNotEmpty()) {
-                item(key = "mcp_market") {
-                    MochiListSection(
-                        modifier = swapIn(sectionPad),
-                        header = stringResource(R.string.explore_market_section_mcp_services),
-                    ) {
-                        visibleMcpServers.forEach { entry ->
-                            key(entry.slug) {
-                                ResourceRow(
-                                    entry = entry,
-                                    installed = resourceInstalled(entry),
-                                    busy = busyResource == entry.slug,
-                                    needsConfig = resourceNeedsConfig(entry),
-                                    onInstall = { installResource(entry) },
-                                    onConfigure = { configureMcp(entry) },
-                                    onClick = { resourceTarget = entry },
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-
-            // 6. 合集包：技能 + MCP + 卡片打在一起，一次装齐。
-            if (bundlesVisible && bundlesPending) {
-                item(key = "bundles_skeleton") {
-                    SectionSkeleton(
-                        rows = 2,
-                        modifier = swapIn(sectionPad),
-                        header = stringResource(R.string.explore_market_section_bundles),
-                    )
-                }
-            }
-
-            if (bundlesVisible && visibleBundles.isNotEmpty()) {
-                item(key = "bundles") {
-                    MochiListSection(
-                        modifier = swapIn(sectionPad),
-                        header = stringResource(R.string.explore_market_section_bundles),
-                    ) {
-                        visibleBundles.forEach { entry ->
-                            key(entry.slug) {
-                                ResourceRow(
-                                    entry = entry,
-                                    busy = busyResource == entry.slug,
-                                    onInstall = { installResource(entry) },
-                                    onClick = { resourceTarget = entry },
-                                    onUninstall = if (entry.kind == "dependency") ({ vm.uninstallOcrPlugin() }) else null,
-                                    sizeLabel = if (entry.kind == "dependency" && entry.sizeBytes > 0) formatBytes(entry.sizeBytes) else null,
-                                    installed = if (entry.kind == "dependency") ocrPlugin != null else resourceInstalled(entry),
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-
-            if (modelsVisible && modelsPending) {
-                item(key = "models_skeleton") {
-                    SectionSkeleton(
-                        rows = 3,
-                        modifier = swapIn(sectionPad),
-                        header = stringResource(R.string.explore_market_section_models),
-                    )
-                }
-            }
-
-            if (modelsVisible && visibleModels.isNotEmpty()) {
-                item(key = "models") {
-                    val preview = visibleModels.take(8)
-                    MochiListSection(
-                        modifier = swapIn(sectionPad),
-                        header = stringResource(R.string.explore_market_section_models),
-                    ) {
-                        preview.forEach { (providerName, model) ->
-                            key(providerName, model.modelId) {
-                                ModelRow(
-                                    providerName = providerName,
-                                    model = model,
-                                    onClick = { navController.navigate(Screen.SettingModels) },
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-
-            if (cardsVisible && depsPending) {
-                item(key = "dependency_cache_skeleton") {
-                    SectionSkeleton(
-                        rows = 2,
-                        modifier = swapIn(sectionPad),
-                        header = stringResource(R.string.explore_market_section_dependencies),
-                    )
-                }
-            }
-
-            // 原生依赖包：维护型信息，排在所有发现型内容之后。这里只报「本机已缓存了什么」，
-            // 清理入口在「本地」二级页的同一分区（一级页不再有分区标题与清空按钮）。
-            if (cardsVisible && dependencies.isNotEmpty()) {
-                item(key = "dependency_cache") {
-                    MochiListSection(
-                        modifier = swapIn(sectionPad),
-                        header = stringResource(R.string.explore_market_section_dependencies),
-                    ) {
-                        dependencies.forEach { dependency ->
-                            key(dependency.name, dependency.version) {
-                                DependencyRow(
-                                    name = dependency.name,
-                                    version = dependency.version,
-                                    cached = dependency,
-                                    onDelete = {
-                                        vm.deleteDependency(dependency) { ok ->
-                                            scope.launch {
-                                                Toast.show(
-                                                    if (ok) {
-                                                        toastDependencyDeleted.format(dependency.name, dependency.version)
-                                                    } else {
-                                                        toastDeleteFailed
-                                                    },
-                                                    !ok,
-                                                )
-                                            }
-                                        }
-                                    },
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-
-            // 页脚同步条：所有分区铺完之后收尾（参考稿的底部指示器）—— 还在拉数据时转圈，
-            // 已经到底了只剩一行灰字，页面底部不会突然被切断。
-            if (anyContent) {
-                item(key = "footer_sync") {
-                    ExploreFooterSync(loading = loading, modifier = sectionPad)
-                }
-            }
-
-            // 空状态：按当前筛选解释「为什么空」，并给一条出路。
-            if (!anyContent && !loading) {
-                item(key = "empty") {
-                    Box(modifier = sectionPad) {
-                        ExploreEmptyState(
-                            query = query,
-                            scopeLabel = when (selectedFilter) {
-                                ExploreFilter.ALL -> stringResource(R.string.explore_market_scope_market)
-                                ExploreFilter.SKILLS -> stringResource(R.string.explore_market_section_skill_packs)
-                                ExploreFilter.MCP -> stringResource(R.string.explore_market_section_mcp_services)
-                                ExploreFilter.BUNDLES -> stringResource(R.string.explore_market_section_bundles)
-                                ExploreFilter.MODELS -> stringResource(R.string.explore_market_section_models)
-                                ExploreFilter.CARDS -> stringResource(R.string.explore_market_cards_page_title)
-                            },
-                            onClearQuery = {
-                                query = ""
-                                vm.refresh("")
-                            },
-                            onReload = { vm.refresh(query) },
-                        )
-                    }
-                }
-            }
         }
-        }
-
     }
 
     // 外层 Box：整页（Scaffold + 所有浮层）收进同一个容器里。资源详情走 MochiSheet，遮罩由面板自己给。
@@ -1110,79 +1032,67 @@ fun ExploreMarketPage() {
                 )
                 // 列表用 contentPadding 让内容压在顶栏下面，转圈按顶栏高度下移，
                 // 才正好停在被拉下来的内容和栏底之间。
-                MochiRefreshIndicator(
-                    marketRefresh,
-                    Modifier
-                        .align(Alignment.TopCenter)
-                        .padding(top = innerPadding.calculateTopPadding()),
-                )
+                MochiRefreshIndicator(marketRefresh, Modifier.align(Alignment.TopCenter).padding(top = innerPadding.calculateTopPadding()))
             }
         }
 
-    // 资源合集详情：先看清里面有什么（技能名 / MCP 端点），再决定装不装。
-    resourceTarget?.let { entry ->
-        ResourceDetailSheet(
-            entry = entry,
-            installed = resourceInstalled(entry),
-            busy = busyResource == entry.slug,
-            onDismiss = { resourceTarget = null },
-            onInstall = {
-                resourceTarget = null
-                installResource(entry)
-            },
-            onConfigure = if (entry.isMcp) {
-                { configureMcp(entry) }
-            } else {
-                null
-            },
-            needsConfig = entry.isMcp && resourceNeedsConfig(entry),
-        )
-    }
-
-    // P0-5：条目级配置抽屉（复用设置页 MCP 表单），预填名称 / 传输 / URL / 头。
-    mcpConfigTarget?.let { plan ->
-        McpInstallConfigSheet(
-            initial = plan.config,
-            missingRequired = plan.missingRequired,
-            onDismiss = { mcpConfigTarget = null },
-            onConfirm = { config ->
-                vm.saveMcpServerConfig(config) { message ->
-                    scope.launch { Toast.show(message) }
-                }
-            },
-        )
-    }
-
-    // 轮播卡「已安装」药丸走卸载，删本机文件不可逆 → 一律先过确认框。
-    // 详情抽屉里的「卸载」保持原样（那里已经是二级页面里的显式两段操作，不再加一层）。
-    uninstallTarget?.let { target ->
-        MochiDialog(
-            visible = true,
-            onDismissRequest = { uninstallTarget = null },
-            title = stringResource(R.string.explore_market_uninstall_title, target.name),
-            message = stringResource(
-                R.string.explore_market_uninstall_message,
-                target.name,
-                installed[target.name] ?: target.version,
-            ),
-            actions = persistentListOf(
-                MochiDialogAction(
-                    label = stringResource(R.string.explore_market_cancel),
-                    role = MochiDialogActionRole.Cancel,
-                ),
-                MochiDialogAction(
-                    label = stringResource(R.string.explore_market_uninstall),
-                    role = MochiDialogActionRole.Destructive,
-                    onClick = {
-                        uninstallTarget = null
-                        vm.uninstall(target.name) { ok ->
-                            scope.launch { Toast.show(if (ok) toastUninstalledNamed.format(target.name) else toastUninstallFailed, !ok) }
-                        }
+        // 资源合集详情：先看清里面有什么（技能名 / MCP 端点），再决定装不装。
+        resourceTarget?.let { entry ->
+            ResourceDetailSheet(
+                entry = entry,
+                installed = resourceInstalled(entry),
+                busy = busyResource == entry.slug,
+                onDismiss = { resourceTarget = null },
+                onInstall = {
+                    resourceTarget = null
+                    installResource(entry)
+                },
+                onConfigure =
+                    if (entry.isMcp) {
+                        { configureMcp(entry) }
+                    } else {
+                        null
                     },
-                ),
-            ),
-        )
-    }
+                needsConfig = entry.isMcp && resourceNeedsConfig(entry),
+            )
+        }
+
+        // P0-5：条目级配置抽屉（复用设置页 MCP 表单），预填名称 / 传输 / URL / 头。
+        mcpConfigTarget?.let { plan ->
+            McpInstallConfigSheet(
+                initial = plan.config,
+                missingRequired = plan.missingRequired,
+                onDismiss = { mcpConfigTarget = null },
+                onConfirm = { config -> vm.saveMcpServerConfig(config) { message -> scope.launch { Toast.show(message) } } },
+            )
+        }
+
+        // 轮播卡「已安装」药丸走卸载，删本机文件不可逆 → 一律先过确认框。
+        // 详情抽屉里的「卸载」保持原样（那里已经是二级页面里的显式两段操作，不再加一层）。
+        uninstallTarget?.let { target ->
+            MochiDialog(
+                visible = true,
+                onDismissRequest = { uninstallTarget = null },
+                title = stringResource(R.string.explore_market_uninstall_title, target.name),
+                message = stringResource(R.string.explore_market_uninstall_message, target.name, installed[target.name] ?: target.version),
+                actions =
+                    persistentListOf(
+                        MochiDialogAction(label = stringResource(R.string.explore_market_cancel), role = MochiDialogActionRole.Cancel),
+                        MochiDialogAction(
+                            label = stringResource(R.string.explore_market_uninstall),
+                            role = MochiDialogActionRole.Destructive,
+                            onClick = {
+                                uninstallTarget = null
+                                vm.uninstall(target.name) { ok ->
+                                    scope.launch {
+                                        Toast.show(if (ok) toastUninstalledNamed.format(target.name) else toastUninstallFailed, !ok)
+                                    }
+                                }
+                            },
+                        ),
+                    ),
+            )
+        }
     }
 }
 
@@ -1195,31 +1105,30 @@ internal fun formatBytes(bytes: Long): String = when {
 /**
  * 卡片参与搜索的**全部**文本：名称 / 摘要 / 描述 / 桥接名 / 触发方式（含本地化文案）/ 服务端标签 / 授权。
  *
- * 为什么不再只是「名称 + 摘要 + 描述」：详情弹窗里的标签是可以点的（点了搜同类卡片），
- * 而 `tool`、`ui`、`imageToolbox`、`AI 触发`、`MIT` 这些属性本来就不写进简介 ——
- * 只搜老三样会出现「点了标签，结果 0 张」。一级页、卡片市场页共用这一份口径。
+ * 为什么不再只是「名称 + 摘要 + 描述」：详情弹窗里的标签是可以点的（点了搜同类卡片）， 而 `tool`、`ui`、`imageToolbox`、`AI 触发`、`MIT` 这些属性本来就不写进简介 —— 只搜老三样会出现「点了标签，结果 0
+ * 张」。一级页、卡片市场页共用这一份口径。
  *
- * @param triggerLabels 触发方式的本地化文案（`ai` → 「AI 触发」）。索引里存的是原始值，
- *   两边都要能命中：点胶囊传的是本地化文案，用户手打的可能是 `ai`。
+ * @param triggerLabels 触发方式的本地化文案（`ai` → 「AI 触发」）。索引里存的是原始值， 两边都要能命中：点胶囊传的是本地化文案，用户手打的可能是 `ai`。
  * @param license 授权标识（`MIT` 等）。它来自市场信息而不是索引条目，未发布到市场时为空。
  */
 private fun CardIndexEntry.searchText(triggerLabels: Map<String, String>, license: String?): String =
     buildList {
-        add(name)
-        add(summary)
-        add(description)
-        addAll(bridges)
-        triggers.forEach { trigger ->
-            add(trigger)
-            triggerLabels[trigger]?.let(::add)
+            add(name)
+            add(summary)
+            add(description)
+            addAll(bridges)
+            triggers.forEach { trigger ->
+                add(trigger)
+                triggerLabels[trigger]?.let(::add)
+            }
+            tags?.let { tag ->
+                add(tag.domain)
+                add(tag.action)
+                tag.scene?.let(::add)
+            }
+            if (!license.isNullOrBlank()) add(license)
         }
-        tags?.let { tag ->
-            add(tag.domain)
-            add(tag.action)
-            tag.scene?.let(::add)
-        }
-        if (!license.isNullOrBlank()) add(license)
-    }.joinToString(" ")
+        .joinToString(" ")
 
 /** 卡片命中搜索词的口径（[searchText]），一级页与卡片市场共用一份。 */
 private fun CardIndexEntry.matchesQuery(
@@ -1231,9 +1140,8 @@ private fun CardIndexEntry.matchesQuery(
 /**
  * 二级页面：卡片市场全量列表。
  *
- * 一级探索页只铺 [CARD_PREVIEW_COUNT] 张卡片，全量列表按需进这一页；
- * 列表用 LazyColumn 逐项惰性组合（一级页此前是把几十张卡塞进一个 `item` 里的 Column，
- * 一屏就全部组合完）。搜索 / 筛选语义与一级页完全一致，点卡片进 [ExploreCardDetailPage]。
+ * 一级探索页只铺 [CARD_PREVIEW_COUNT] 张卡片，全量列表按需进这一页； 列表用 LazyColumn 逐项惰性组合（一级页此前是把几十张卡塞进一个 `item` 里的 Column， 一屏就全部组合完）。搜索 / 筛选语义与一级页完全一致，点卡片进
+ * [ExploreCardDetailPage]。
  *
  * [initialQuery] 由一级页带过来，避免「在一级页搜了词、点进二级页结果词丢了」。
  */
@@ -1266,105 +1174,97 @@ fun ExploreCardsPage(initialQuery: String = "") {
     // 触发方式的本地化文案同理（弹窗里的标签点了就以它为搜索词），见 [searchText]。
     val triggerLabelAi = stringResource(R.string.explore_market_card_filter_ai)
     val triggerLabelUser = stringResource(R.string.explore_market_trigger_user)
-    val triggerSearchLabels = remember(triggerLabelAi, triggerLabelUser) {
-        mapOf(CardManifest.TRIGGER_AI to triggerLabelAi, CardManifest.TRIGGER_USER to triggerLabelUser)
-    }
-    val matched = remember(cards, selectedCardFilter, installed, hubInfo, triggers, query, triggerSearchLabels) {
-        cards.filter { entry ->
-            val info = hubInfo[entry.name]
-            val inFilter = when (selectedCardFilter) {
-                CardFilter.ALL -> true
-                CardFilter.INSTALLED -> entry.name in installed
-                CardFilter.FREE -> (info?.priceCents ?: 0L) <= 0L
-                CardFilter.PREFERRED -> info?.preferred == true
-                CardFilter.AI -> CardManifest.TRIGGER_AI in (triggers[entry.name] ?: entry.triggers)
-            }
-            inFilter && entry.matchesQuery(query, triggerSearchLabels, info?.license)
+    val triggerSearchLabels =
+        remember(triggerLabelAi, triggerLabelUser) {
+            mapOf(CardManifest.TRIGGER_AI to triggerLabelAi, CardManifest.TRIGGER_USER to triggerLabelUser)
         }
-    }
+    val matched =
+        remember(cards, selectedCardFilter, installed, hubInfo, triggers, query, triggerSearchLabels) {
+            cards.filter { entry ->
+                val info = hubInfo[entry.name]
+                val inFilter =
+                    when (selectedCardFilter) {
+                        CardFilter.ALL -> true
+                        CardFilter.INSTALLED -> entry.name in installed
+                        CardFilter.FREE -> (info?.priceCents ?: 0L) <= 0L
+                        CardFilter.PREFERRED -> info?.preferred == true
+                        CardFilter.AI -> CardManifest.TRIGGER_AI in (triggers[entry.name] ?: entry.triggers)
+                    }
+                inFilter && entry.matchesQuery(query, triggerSearchLabels, info?.license)
+            }
+        }
     // 「全部 N」里的 N 是**当前搜索词下的总数**，不跟着卡片筛选走：选中「已安装」后
     // 它不该从 47 掉成 12（读起来是「全部只有 12 张」），那一格的语义是分母。
-    val totalCount = remember(cards, query, triggerSearchLabels, hubInfo) {
-        cards.count { it.matchesQuery(query, triggerSearchLabels, hubInfo[it.name]?.license) }
-    }
+    val totalCount =
+        remember(cards, query, triggerSearchLabels, hubInfo) {
+            cards.count { it.matchesQuery(query, triggerSearchLabels, hubInfo[it.name]?.license) }
+        }
     // 搜索态：与一级页 / ChatPage 同一套 —— 入口是顶栏右上角那枚搜索图标，点开后
     // **标题槽位** morph 成输入框（原先这一页是常驻搜索药丸，已去掉）。
     // 一级页带词进来（[initialQuery]）时直接以展开态入场，否则词躺在看不见的输入框里、
     // 列表却停在过滤态，看着像丢词。
     var searchExpanded by rememberSaveable { mutableStateOf(initialQuery.isNotBlank()) }
-    val searchExpand = rememberSearchExpandState(
-        expanded = searchExpanded,
-        onCollapse = {
-            searchExpanded = false
-            // 收起时清空关键字，否则列表留在过滤态却没有可见输入框
-            if (query.isNotBlank()) {
-                query = ""
-                vm.refresh("")
-            }
-        },
-    )
+    val searchExpand =
+        rememberSearchExpandState(
+            expanded = searchExpanded,
+            onCollapse = {
+                searchExpanded = false
+                // 收起时清空关键字，否则列表留在过滤态却没有可见输入框
+                if (query.isNotBlank()) {
+                    query = ""
+                    vm.refresh("")
+                }
+            },
+        )
     // 列表滚动状态提到页面这一层：顶栏标题渐显、标签搜索后回顶都要用它。
     val listState = rememberLazyListState()
 
     Box(modifier = Modifier.fillMaxSize()) {
-    MochiPageScaffold(
-        scrollUnderTopBar = true,
-        scrollEdgeProgress = MochiScrollEdgeDefaults.progress(listState),
-        topBar = {
-            MarketTopBar(
-                title = stringResource(R.string.explore_market_cards_page_title),
-                subtitle = null,
-                actions = {},
+        MochiPageScaffold(
+            scrollUnderTopBar = true,
+            scrollEdgeProgress = MochiScrollEdgeDefaults.progress(listState),
+            topBar = { MarketTopBar(title = stringResource(R.string.explore_market_cards_page_title), subtitle = null, actions = {}) },
+            containerColor = MochiDefaults.groupedBackground(),
+        ) { innerPadding ->
+            cardsList(
+                matched = matched,
+                totalCount = totalCount,
+                installed = installed,
+                triggers = triggers,
+                hubInfo = hubInfo,
+                busyCard = busyCard,
+                loading = loading,
+                query = query,
+                cardFilter = cardFilter,
+                onCardFilter = { cardFilter = it },
+                selectedCardFilter = selectedCardFilter,
+                onSelectCard = { navController.navigate(Screen.ExploreCardDetail(it.name)) },
+                onInstallCard = { entry ->
+                    vm.install(entry) { ok ->
+                        scope.launch { Toast.show(if (ok) toastInstalledNamed.format(entry.name) else toastInstallFailed, !ok) }
+                    }
+                },
+                onUpdateCard = { entry ->
+                    vm.update(entry) { ok ->
+                        scope.launch { Toast.show(if (ok) toastUpdatedNamed.format(entry.name) else toastUpdateFailed, !ok) }
+                    }
+                },
+                onClearQuery = { query = "" },
+                onReload = { vm.refresh("") },
+                listState = listState,
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = innerPadding + PaddingValues(top = 8.dp, bottom = 32.dp),
             )
-        },
-        containerColor = MochiDefaults.groupedBackground(),
-    ) { innerPadding ->
-        cardsList(
-            matched = matched,
-            totalCount = totalCount,
-            installed = installed,
-            triggers = triggers,
-            hubInfo = hubInfo,
-            busyCard = busyCard,
-            loading = loading,
-            query = query,
-            cardFilter = cardFilter,
-            onCardFilter = { cardFilter = it },
-            selectedCardFilter = selectedCardFilter,
-            onSelectCard = { navController.navigate(Screen.ExploreCardDetail(it.name)) },
-            onInstallCard = { entry ->
-                vm.install(entry) { ok ->
-                    scope.launch {
-                        Toast.show(if (ok) toastInstalledNamed.format(entry.name) else toastInstallFailed, !ok)
-                    }
-                }
-            },
-            onUpdateCard = { entry ->
-                vm.update(entry) { ok ->
-                    scope.launch {
-                        Toast.show(if (ok) toastUpdatedNamed.format(entry.name) else toastUpdateFailed, !ok)
-                    }
-                }
-            },
-            onClearQuery = { query = "" },
-            onReload = { vm.refresh("") },
-            listState = listState,
-            modifier = Modifier.fillMaxSize(),
-            contentPadding = innerPadding + PaddingValues(top = 8.dp, bottom = 32.dp),
-        )
-    }
-
+        }
     }
 }
 
 /**
  * 二级「卡片市场」的正文：筛选轨道 + 卡片列表。
  *
- * 形态与一级页的卡片区一致 —— 一行一张卡、每行前置 extension 图标自报类型，
- * 筛选轨道用带图标的 [MarketFilterChip]，卡片总数并进「全部 N」那一格。
+ * 形态与一级页的卡片区一致 —— 一行一张卡、每行前置 extension 图标自报类型， 筛选轨道用带图标的 [MarketFilterChip]，卡片总数并进「全部 N」那一格。
  *
- * 卡片走 [mochiListSection]：几十到几百张卡连成一张 Mochi 分组卡片，但每一行仍是懒加载列表的
- * 一项，滑到哪组合到哪。行上不挂逐项进出场动画（快速滚动时条目持续进出视口，逐项动画会拖帧）。
+ * 卡片走 [mochiListSection]：几十到几百张卡连成一张 Mochi 分组卡片，但每一行仍是懒加载列表的 一项，滑到哪组合到哪。行上不挂逐项进出场动画（快速滚动时条目持续进出视口，逐项动画会拖帧）。
  */
 @Composable
 private fun cardsList(
@@ -1406,13 +1306,11 @@ private fun cardsList(
                     CardFilter.entries.forEach { option ->
                         MarketFilterChip(
                             selected = selectedCardFilter == option,
-                            label = when (option) {
-                                CardFilter.ALL -> stringResource(
-                                    R.string.explore_market_card_filter_all_count,
-                                    totalCount,
-                                )
-                                else -> stringResource(option.labelRes)
-                            },
+                            label =
+                                when (option) {
+                                    CardFilter.ALL -> stringResource(R.string.explore_market_card_filter_all_count, totalCount)
+                                    else -> stringResource(option.labelRes)
+                                },
                             icon = option.icon(),
                             onClick = { onCardFilter(option.name) },
                         )
@@ -1435,11 +1333,7 @@ private fun cardsList(
                 }
             } else {
                 mochiListSection(key = "market_cards") {
-                    rows(
-                        items = matched,
-                        key = { entry -> entry.name },
-                        contentType = { "market_card" },
-                    ) { entry ->
+                    rows(items = matched, key = { entry -> entry.name }, contentType = { "market_card" }) { entry ->
                         MarketCardRow(
                             entry = entry,
                             installedVersion = installed[entry.name],
@@ -1457,65 +1351,46 @@ private fun cardsList(
     }
 }
 
-/**
- * 当前语言列表，与工具台（ToolCataloguePage）取的是同一份口径（配置里的 locales，
- * 按优先级展开成 BCP-47 标签）—— 同一个工具在两个页面解析出的标题 / 简介因此一致。
- */
+/** 当前语言列表，与工具台（ToolCataloguePage）取的是同一份口径（配置里的 locales， 按优先级展开成 BCP-47 标签）—— 同一个工具在两个页面解析出的标题 / 简介因此一致。 */
 @Composable
 private fun rememberToolLocales(): List<String> {
     val configuration = LocalConfiguration.current
-    return remember(configuration) {
-        (0 until configuration.locales.size()).map { configuration.locales[it].toLanguageTag() }
-    }
+    return remember(configuration) { (0 until configuration.locales.size()).map { configuration.locales[it].toLanguageTag() } }
 }
 
 /** 数字类信息（版本号、票数、体积、哈希）统一走等宽数字，避免上下行对不齐。 */
 internal fun TextStyle.tabular(): TextStyle = copy(fontFeatureSettings = "tnum")
 
 /**
- * 行首图标：照 iOS 26 设置行，28dp（[MochiListDefaults.LeadingSize]）连续圆角方块 + 12% 主色底，图标 17dp 主色。
- * 整组图标因此带一点色，但只有一种色相 —— 一排条目不会变成调色盘。
+ * 行首图标：照 iOS 26 设置行，28dp（[MochiListDefaults.LeadingSize]）连续圆角方块 + 12% 主色底，图标 17dp 主色。 整组图标因此带一点色，但只有一种色相 —— 一排条目不会变成调色盘。
  * 内容类型就靠这一枚图标区分，行里不再写「技能合集」这类字样。
  */
 @Composable
 internal fun RowIcon(icon: ImageVector, tint: Color = MochiTheme.colorScheme.primary) {
     Box(
-        modifier = Modifier
-            .size(MochiListDefaults.LeadingSize)
-            .clip(MochiTheme.shapes.small)
-            .background(tint.copy(alpha = 0.12f)),
+        modifier = Modifier.size(MochiListDefaults.LeadingSize).clip(MochiTheme.shapes.small).background(tint.copy(alpha = 0.12f)),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = null,
-            modifier = Modifier.size(17.dp),
-            tint = tint,
-        )
+        Icon(imageVector = icon, contentDescription = null, modifier = Modifier.size(17.dp), tint = tint)
     }
 }
 
-/**
- * 行上的状态标签，放进 [MochiListRow] 的 status 槽。整页只有一个强调色：`accent = true` 才用主色，
- * 其余走中性面，模型能力、连接状态这一排不会出现多种饱和色。
- */
+/** 行上的状态标签，放进 [MochiListRow] 的 status 槽。整页只有一个强调色：`accent = true` 才用主色， 其余走中性面，模型能力、连接状态这一排不会出现多种饱和色。 */
 @Composable
 private fun StatusChip(text: String, accent: Boolean = false) {
     MochiListStatusChip(
         text = text,
-        containerColor = if (accent) {
-            MochiTheme.colorScheme.primary.copy(alpha = 0.15f)
-        } else {
-            MochiTheme.colorScheme.surfaceContainerHighest
-        },
+        containerColor =
+            if (accent) {
+                MochiTheme.colorScheme.primary.copy(alpha = 0.15f)
+            } else {
+                MochiTheme.colorScheme.surfaceContainerHighest
+            },
         contentColor = if (accent) MochiTheme.colorScheme.primary else MochiTheme.colorScheme.onSurfaceVariant,
     )
 }
 
-/**
- * 行尾的圆形小动作（下载 / 配置 / 卸载 / 已装）：Mochi 图标按钮，比默认 48dp 收一档，
- * 让列表行保持 iOS 行高。图标色取按钮下发的内容色。
- */
+/** 行尾的圆形小动作（下载 / 配置 / 卸载 / 已装）：Mochi 图标按钮，比默认 48dp 收一档， 让列表行保持 iOS 行高。图标色取按钮下发的内容色。 */
 @Composable
 private fun RowActionButton(
     icon: ImageVector,
@@ -1525,12 +1400,7 @@ private fun RowActionButton(
     style: MochiButtonStyle = MochiButtonStyle.Tonal,
 ) {
     MochiIconButton(onClick = onClick, enabled = enabled, style = style, size = 34.dp) {
-        Icon(
-            imageVector = icon,
-            contentDescription = contentDescription,
-            modifier = Modifier.size(18.dp),
-            tint = LocalContentColor.current,
-        )
+        Icon(imageVector = icon, contentDescription = contentDescription, modifier = Modifier.size(18.dp), tint = LocalContentColor.current)
     }
 }
 
@@ -1558,9 +1428,8 @@ private fun MarketFilterChip(
 }
 
 /**
- * 骨架 → 真实内容的换场：进出场与邻项挪位全用 `animateItem` 的默认 spec。
- * `animateItem` 是 [LazyItemScope] 的成员，只能挂在 lazy item 根节点上。
- * 分区内部的行增减由 [MochiListSection] 自己的高度动画负责 —— 一个容器只有一份高度动画。
+ * 骨架 → 真实内容的换场：进出场与邻项挪位全用 `animateItem` 的默认 spec。 `animateItem` 是 [LazyItemScope] 的成员，只能挂在 lazy item 根节点上。 分区内部的行增减由 [MochiListSection]
+ * 自己的高度动画负责 —— 一个容器只有一份高度动画。
  */
 private fun LazyItemScope.swapIn(base: Modifier): Modifier = base.animateItem()
 
@@ -1577,17 +1446,14 @@ private fun SkeletonBar(modifier: Modifier, shape: Shape = MochiTheme.shapes.ful
     }
 }
 
-/**
- * 条目骨架行：度量与 [MochiListRow] 对齐（左右 16dp、最小行高 52dp、28dp 图标块 + 标题 / 摘要两条灰条），
- * 到货时是「原地填充」而不是整页重排。
- */
+/** 条目骨架行：度量与 [MochiListRow] 对齐（左右 16dp、最小行高 52dp、28dp 图标块 + 标题 / 摘要两条灰条）， 到货时是「原地填充」而不是整页重排。 */
 @Composable
 private fun SkeletonRow() {
     Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .heightIn(min = MochiListDefaults.RowMinHeight)
-            .padding(horizontal = MochiListDefaults.TextRowPadding, vertical = 12.dp),
+        modifier =
+            Modifier.fillMaxWidth()
+                .heightIn(min = MochiListDefaults.RowMinHeight)
+                .padding(horizontal = MochiListDefaults.TextRowPadding, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
@@ -1607,23 +1473,14 @@ private fun SectionSkeleton(rows: Int, modifier: Modifier = Modifier, header: St
     }
 }
 
-/**
- * 轮播骨架：度量与 [MochiCarousel] 抄同一份（卡宽 264dp、间距 12dp、左 16dp、卡高 208dp），
- * 数据到货时卡片不会位移，只是把灰块换成海报卡。
- */
+/** 轮播骨架：度量与 [MochiCarousel] 抄同一份（卡宽 264dp、间距 12dp、左 16dp、卡高 208dp）， 数据到货时卡片不会位移，只是把灰块换成海报卡。 */
 @Composable
 private fun FeaturedCarouselSkeleton() {
     Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(top = 16.dp)
-            .clipToBounds()
-            .padding(start = 16.dp),
+        modifier = Modifier.fillMaxWidth().padding(top = 16.dp).clipToBounds().padding(start = 16.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        repeat(2) {
-            SkeletonBar(Modifier.width(264.dp).height(208.dp), MochiTheme.shapes.largeIncreased)
-        }
+        repeat(2) { SkeletonBar(Modifier.width(264.dp).height(208.dp), MochiTheme.shapes.largeIncreased) }
     }
 }
 
@@ -1810,10 +1667,7 @@ private fun resourceMetaLine(entry: HubResourceEntry): String {
     return listOfNotNull(itemCountPart, downloadsPart, sizePart).joinToString(" · ")
 }
 
-/**
- * 资源市场的一行：图标块 + 名称 + 摘要 / 元信息两行 + 行尾圆形动作。
- * 点行进详情，圆形按钮直接下载；已装 / 安装中把动作位换成状态，免得同一个包给两次下载入口。
- */
+/** 资源市场的一行：图标块 + 名称 + 摘要 / 元信息两行 + 行尾圆形动作。 点行进详情，圆形按钮直接下载；已装 / 安装中把动作位换成状态，免得同一个包给两次下载入口。 */
 @Composable
 private fun ResourceRow(
     entry: HubResourceEntry,
@@ -1830,65 +1684,67 @@ private fun ResourceRow(
     onUninstall: (() -> Unit)? = null,
 ) {
     // 摘要与元信息各占一行（MochiListRow 的副标题最多两行），不再用「·」把两类信息拼成一串。
-    val subtitle = listOfNotNull(
-        entry.description.ifBlank { entry.items.take(3).joinToString(" · ") }.takeIf { it.isNotBlank() },
-        resourceMetaLine(entry).takeIf { it.isNotBlank() },
-    ).joinToString("\n").takeIf { it.isNotBlank() }
+    val subtitle =
+        listOfNotNull(
+                entry.description.ifBlank { entry.items.take(3).joinToString(" · ") }.takeIf { it.isNotBlank() },
+                resourceMetaLine(entry).takeIf { it.isNotBlank() },
+            )
+            .joinToString("\n")
+            .takeIf { it.isNotBlank() }
     MochiListRow(
         title = entry.name,
         subtitle = subtitle,
         leading = { RowIcon(resourceIcon(entry.icon, entry.kind)) },
         onClick = onClick,
         loading = busy,
-        status = if (needsConfig) {
-            { StatusChip(text = stringResource(R.string.explore_market_mcp_needs_config)) }
-        } else {
-            null
-        },
-        trailing = if (busy) {
-            null
-        } else {
-            {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    if (onConfigure != null) {
-                        RowActionButton(
-                            icon = heizige.kk.khatkit.app.core.ui.icons.settings.settings,
-                            contentDescription = stringResource(R.string.explore_market_mcp_configure_named, entry.name),
-                            onClick = onConfigure,
-                        )
-                    }
-                    when {
-                        installed && onUninstall != null -> RowActionButton(
-                            icon = heizige.kk.khatkit.app.core.ui.icons.utility.delete,
-                            contentDescription = stringResource(R.string.explore_market_uninstall),
-                            onClick = { onUninstall() },
-                        )
-                        installed -> RowActionButton(
-                            icon = check,
-                            contentDescription = stringResource(R.string.explore_market_state_installed),
-                            onClick = {},
-                            enabled = false,
-                        )
-                        else -> RowActionButton(
-                            icon = downloadForOffline,
-                            contentDescription = stringResource(R.string.explore_market_cd_download_named, entry.name),
-                            onClick = onInstall,
-                            style = MochiButtonStyle.Filled,
-                        )
+        status =
+            if (needsConfig) {
+                { StatusChip(text = stringResource(R.string.explore_market_mcp_needs_config)) }
+            } else {
+                null
+            },
+        trailing =
+            if (busy) {
+                null
+            } else {
+                {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        if (onConfigure != null) {
+                            RowActionButton(
+                                icon = heizige.kk.khatkit.app.core.ui.icons.settings.settings,
+                                contentDescription = stringResource(R.string.explore_market_mcp_configure_named, entry.name),
+                                onClick = onConfigure,
+                            )
+                        }
+                        when {
+                            installed && onUninstall != null ->
+                                RowActionButton(
+                                    icon = heizige.kk.khatkit.app.core.ui.icons.utility.delete,
+                                    contentDescription = stringResource(R.string.explore_market_uninstall),
+                                    onClick = { onUninstall() },
+                                )
+                            installed ->
+                                RowActionButton(
+                                    icon = check,
+                                    contentDescription = stringResource(R.string.explore_market_state_installed),
+                                    onClick = {},
+                                    enabled = false,
+                                )
+                            else ->
+                                RowActionButton(
+                                    icon = downloadForOffline,
+                                    contentDescription = stringResource(R.string.explore_market_cd_download_named, entry.name),
+                                    onClick = onInstall,
+                                    style = MochiButtonStyle.Filled,
+                                )
+                        }
                     }
                 }
-            }
-        },
+            },
     )
 }
 
-/**
- * 资源合集详情：Mochi 半屏面板，与卡片详情同一套骨架：
- * 面板头部（名称 + 关闭）→ 图标瓦片与「版本 / 类型」→ 标签 → 描述 → 「包含」分区 → 作者 → 安装 / 配置按钮。
- */
+/** 资源合集详情：Mochi 半屏面板，与卡片详情同一套骨架： 面板头部（名称 + 关闭）→ 图标瓦片与「版本 / 类型」→ 标签 → 描述 → 「包含」分区 → 作者 → 安装 / 配置按钮。 */
 @Composable
 private fun ResourceDetailSheet(
     entry: HubResourceEntry,
@@ -1904,8 +1760,7 @@ private fun ResourceDetailSheet(
     val sheet = rememberMochiSheetState()
     LaunchedEffect(Unit) { sheet.show() }
     MochiSheet(state = sheet, onDismiss = onDismiss) {
-        DetailSheetHeader(title = entry.name, onClose = { sheet.hide() })
-        MochiSheetContent {
+        KkSheetScaffold(header = { DetailSheetHeader(title = entry.name, onClose = { sheet.hide() }) }, onDismiss = { sheet.hide() }) {
             DetailSheetHero(
                 icon = resourceIcon(entry.icon, entry.kind),
                 version = stringResource(R.string.explore_market_version_prefix, entry.version),
@@ -1935,11 +1790,7 @@ private fun ResourceDetailSheet(
             }
 
             if (entry.description.isNotBlank()) {
-                Text(
-                    text = entry.description,
-                    style = MochiTheme.textStyles.subhead,
-                    color = MochiTheme.colorScheme.onSurfaceVariant,
-                )
+                Text(text = entry.description, style = MochiTheme.textStyles.subhead, color = MochiTheme.colorScheme.onSurfaceVariant)
             }
 
             if (entry.items.isNotEmpty()) {
@@ -1960,11 +1811,12 @@ private fun ResourceDetailSheet(
 
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 DetailPrimaryButton(
-                    text = when {
-                        busy -> stringResource(R.string.explore_market_action_installing)
-                        installed -> stringResource(R.string.explore_market_action_reinstall)
-                        else -> stringResource(R.string.explore_market_action_download_enable)
-                    },
+                    text =
+                        when {
+                            busy -> stringResource(R.string.explore_market_action_installing)
+                            installed -> stringResource(R.string.explore_market_action_reinstall)
+                            else -> stringResource(R.string.explore_market_action_download_enable)
+                        },
                     onClick = { if (!busy) onInstall() },
                     enabled = !busy,
                     modifier = Modifier.weight(1f),
@@ -2036,61 +1888,50 @@ private fun LocalCardRow(
 /**
  * 依赖包一行。
  *
- * [cached] 非空 = 本机已下载（报大小与 sha256，行尾可删）；为空 = 已安装卡片声明了但还没下载
- * （下载发生在运行卡片时，见 `dependency-system.md`），此时只报状态、不给删除入口。
+ * [cached] 非空 = 本机已下载（报大小与 sha256，行尾可删）；为空 = 已安装卡片声明了但还没下载 （下载发生在运行卡片时，见 `dependency-system.md`），此时只报状态、不给删除入口。
  */
 @Composable
-private fun DependencyRow(
-    name: String,
-    version: String,
-    cached: DependencyCacheEntry?,
-    onDelete: () -> Unit,
-) {
+private fun DependencyRow(name: String, version: String, cached: DependencyCacheEntry?, onDelete: () -> Unit) {
     // 整行不可点：这一行只报「本机缓存了什么」，唯一的动作是行尾删除。
     MochiListRow(
         title = stringResource(R.string.explore_market_name_version, name, version),
-        subtitle = if (cached != null) {
-            formatBytes(cached.sizeBytes) + " · SHA-256 " + cached.sha256.take(12) + "…"
-        } else {
-            stringResource(R.string.explore_market_dependency_pending)
-        },
+        subtitle =
+            if (cached != null) {
+                formatBytes(cached.sizeBytes) + " · SHA-256 " + cached.sha256.take(12) + "…"
+            } else {
+                stringResource(R.string.explore_market_dependency_pending)
+            },
         leading = { RowIcon(deployedCode) },
-        trailing = if (cached != null) {
-            {
-                RowActionButton(
-                    icon = deleteForever,
-                    contentDescription = stringResource(R.string.explore_market_cd_delete_dependency),
-                    onClick = onDelete,
-                )
-            }
-        } else {
-            null
-        },
+        trailing =
+            if (cached != null) {
+                {
+                    RowActionButton(
+                        icon = deleteForever,
+                        contentDescription = stringResource(R.string.explore_market_cd_delete_dependency),
+                        onClick = onDelete,
+                    )
+                }
+            } else {
+                null
+            },
     )
 }
 
 /**
  * 精选卡（轮播唯一单元）：MD3 品牌海报卡。
  *
- * 版面自上而下三档：身份形徽标 + 右上角版本号 → 大标题 + 一行副标题 → 安装药丸。
- * 底部按钮走 [MochiButton]（两套风格各自的配色都在这里给全），不再是手写的 Row 药丸：
+ * 版面自上而下三档：身份形徽标 + 右上角版本号 → 大标题 + 一行副标题 → 安装药丸。 底部按钮走 [MochiButton]（两套风格各自的配色都在这里给全），不再是手写的 Row 药丸：
  * 一是形状/按压反馈跟全站按钮统一，二是要按需求去掉箭头图标后没必要再自己画一个。
  *
- * **配色由包名哈希生成**（见 [roleAvatarPalette] / [posterTone]）：卡片底色是该卡身份色压暗后的
- * 「海报色」，同一张卡在一级页、二级页、轮播里是同一个色，不需要第二套视觉身份。
- * 徽标轮廓吃同一张身份形（[extensionShapes]，与网格里同一张卡的轮廓一致），背景是右上角一块
- * 同表错开半个周期的有机形 —— 纯平色块看着像没画完，这一块负责体积感。
+ * **配色由包名哈希生成**（见 [roleAvatarPalette] / [posterTone]）：卡片底色是该卡身份色压暗后的 「海报色」，同一张卡在一级页、二级页、轮播里是同一个色，不需要第二套视觉身份。
+ * 徽标轮廓吃同一张身份形（[extensionShapes]，与网格里同一张卡的轮廓一致），背景是右上角一块 同表错开半个周期的有机形 —— 纯平色块看着像没画完，这一块负责体积感。
  * 卡面底色也不掺主题色（决定身份的是包名哈希）：轮播是首屏唯一的满色块，它不该抢主题色的话语权。
  *
- * **这张卡只在 MD3Exp 下出现**：Miuix 的轮播被判定「太丑」，整个精选轮播项在 Miuix 下不再渲染
- * （见 `showFeatured`），所以这里没有任何风格分支、也没有 Miuix 专用配色。曾经只服务 Miuix 轮播的
- * 「关于页同款流光」（`CardFlowingLight` / `cardFlowingPalette`）已随之删除；精选卡片本身不会
- * 因此在 Miuix 下消失 —— 它照旧出现在同一个筛选条件下的卡片网格里。
+ * **这张卡只在 MD3Exp 下出现**：Miuix 的轮播被判定「太丑」，整个精选轮播项在 Miuix 下不再渲染 （见 `showFeatured`），所以这里没有任何风格分支、也没有 Miuix 专用配色。曾经只服务 Miuix 轮播的
+ * 「关于页同款流光」（`CardFlowingLight` / `cardFlowingPalette`）已随之删除；精选卡片本身不会 因此在 Miuix 下消失 —— 它照旧出现在同一个筛选条件下的卡片网格里。
  *
- * 高度是写死的：标题 / 副标题都锁 1 行，[Arrangement.SpaceBetween] 才不会因为
- * 副标题折行把底部按钮挤出卡片（item 的 maskClip 会直接切掉溢出部分）。
- * 圆角有两层：外层是 [MochiCarousel] 的页裁切，内层是这张卡自己的 clip（同一档 [FeaturedCorner]）；
- * 按压反馈走 Mochi 的 [mochiPressDeform]（轻缩 + 跟手），与全站按钮同一套手感。
+ * 高度是写死的：标题 / 副标题都锁 1 行，[Arrangement.SpaceBetween] 才不会因为 副标题折行把底部按钮挤出卡片（item 的 maskClip 会直接切掉溢出部分）。 圆角有两层：外层是 [MochiCarousel]
+ * 的页裁切，内层是这张卡自己的 clip（同一档 [FeaturedCorner]）； 按压反馈走 Mochi 的 [mochiPressDeform]（轻缩 + 跟手），与全站按钮同一套手感。
  */
 @Composable
 private fun FeaturedCard(
@@ -2113,48 +1954,31 @@ private fun FeaturedCard(
     val posterFill = posterBrush(poster)
     val badgeShape = extensionShapes[identityIndex].toShape()
     // 右上角那一块用同一张表里错开半个周期的形，避免和徽标撞成同一个轮廓。
-    val blobShape = extensionShapes[(identityIndex + extensionShapes.size / 2) % extensionShapes.size]
-        .toShape(startAngle = 18)
+    val blobShape = extensionShapes[(identityIndex + extensionShapes.size / 2) % extensionShapes.size].toShape(startAngle = 18)
     val onPoster = Color.White
     Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .mochiPressDeform()
-            .clip(MochiRoundedRectangle(FeaturedCorner))
-            .background(posterFill)
-            .clickable(interactionSource = interactionSource, indication = null, onClick = onClick),
+        modifier =
+            Modifier.fillMaxWidth()
+                .mochiPressDeform()
+                .clip(MochiRoundedRectangle(FeaturedCorner))
+                .background(posterFill)
+                .clickable(interactionSource = interactionSource, indication = null, onClick = onClick)
     ) {
         // 右上角的有机形：纯平色块看着像没画完，这一块负责体积感。
         // 在暗底上叠低透明度白（而不是另取一个颜色）：色相永远跟着海报底色走，
         // 换主题也不会出现第二种品牌色。
         Box(
-            modifier = Modifier
-                .align(Alignment.TopEnd)
-                .offset(x = 54.dp, y = (-40).dp)
-                .size(188.dp)
-                .clip(blobShape)
-                .background(Color.White.copy(alpha = 0.08f)),
+            modifier =
+                Modifier.align(Alignment.TopEnd)
+                    .offset(x = 54.dp, y = (-40).dp)
+                    .size(188.dp)
+                    .clip(blobShape)
+                    .background(Color.White.copy(alpha = 0.08f))
         )
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(20.dp),
-            verticalArrangement = Arrangement.SpaceBetween,
-        ) {
+        Column(modifier = Modifier.fillMaxSize().padding(20.dp), verticalArrangement = Arrangement.SpaceBetween) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(
-                    modifier = Modifier
-                        .size(46.dp)
-                        .clip(badgeShape)
-                        .background(onPoster),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        imageVector = extension,
-                        contentDescription = null,
-                        modifier = Modifier.size(22.dp),
-                        tint = poster,
-                    )
+                Box(modifier = Modifier.size(46.dp).clip(badgeShape).background(onPoster), contentAlignment = Alignment.Center) {
+                    Icon(imageVector = extension, contentDescription = null, modifier = Modifier.size(22.dp), tint = poster)
                 }
                 Spacer(Modifier.weight(1f))
                 // 版本号搬到右上角：原先它和下载量挤在底部同一行里互相抢宽度。
@@ -2194,8 +2018,7 @@ private fun FeaturedCard(
                 // 元信息让位给按钮：宽度不够时省略号收尾，绝不把按钮挤扁或顶出卡片。
                 Text(
                     text = featuredMetaLine(entry, hubInfo),
-                    style = MochiTheme.textStyles.labelSmall.tabular()
-                        .copy(textAlign = TextAlign.End),
+                    style = MochiTheme.textStyles.labelSmall.tabular().copy(textAlign = TextAlign.End),
                     color = onPoster.copy(alpha = 0.7f),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -2209,23 +2032,17 @@ private fun FeaturedCard(
 /** 精选海报卡与轮播页共用的圆角：卡片 clip、轮播页裁切、轮播骨架同一档。 */
 private val FeaturedCorner = 26.dp
 
-/**
- * 海报上的动作药丸：[MochiButton]，白底 + 海报色字。
- * 海报底色由包名哈希生成、不属于主题色，所以这里的白底是成对给出的海报专用配色（深浅主题都成立）。
- */
+/** 海报上的动作药丸：[MochiButton]，白底 + 海报色字。 海报底色由包名哈希生成、不属于主题色，所以这里的白底是成对给出的海报专用配色（深浅主题都成立）。 */
 @Composable
-private fun PosterActionPill(
-    label: String,
-    enabled: Boolean,
-    contentColor: Color,
-    onClick: () -> Unit,
-) {
-    val colors = MochiButtonDefaults.colors(MochiButtonStyle.Filled).copy(
-        container = Color.White,
-        content = contentColor,
-        disabledContainer = Color.White.copy(alpha = 0.6f),
-        disabledContent = contentColor.copy(alpha = 0.6f),
-    )
+private fun PosterActionPill(label: String, enabled: Boolean, contentColor: Color, onClick: () -> Unit) {
+    val colors =
+        MochiButtonDefaults.colors(MochiButtonStyle.Filled)
+            .copy(
+                container = Color.White,
+                content = contentColor,
+                disabledContainer = Color.White.copy(alpha = 0.6f),
+                disabledContent = contentColor.copy(alpha = 0.6f),
+            )
     MochiButton(
         onClick = onClick,
         enabled = enabled,
@@ -2233,36 +2050,26 @@ private fun PosterActionPill(
         minHeight = 36.dp,
         contentPadding = PaddingValues(horizontal = 18.dp, vertical = 8.dp),
     ) {
-        Text(
-            text = label,
-            style = MochiTheme.textStyles.subhead.copy(fontWeight = FontWeight.SemiBold),
-            maxLines = 1,
-        )
+        Text(text = label, style = MochiTheme.textStyles.subhead.copy(fontWeight = FontWeight.SemiBold), maxLines = 1)
     }
 }
 
 /**
  * 身份色 → Mochi 海报底色。
  *
- * 颜色先从 Mochi 的语义色板取一个主题基底，再用卡片身份色只做轻量的色相区分。
- * 这样动态取色、深浅主题和不同卡片都能保持在同一套 Mochi 视觉范围内。
+ * 颜色先从 Mochi 的语义色板取一个主题基底，再用卡片身份色只做轻量的色相区分。 这样动态取色、深浅主题和不同卡片都能保持在同一套 Mochi 视觉范围内。
  */
 internal fun posterBase(identity: Color, colors: ui.feice.mochi.theme.MochiColorScheme): Color {
-    val themeBases = listOf(
-        colors.primary,
-        colors.secondary,
-        colors.tertiary,
-        colors.primaryContainer,
-        colors.tertiaryContainer,
-    )
+    val themeBases = listOf(colors.primary, colors.secondary, colors.tertiary, colors.primaryContainer, colors.tertiaryContainer)
     val themeBase = themeBases[abs(identity.hashCode()) % themeBases.size]
     val mix = 0.28f
-    val mixed = Color(
-        red = identity.red * mix + themeBase.red * (1f - mix),
-        green = identity.green * mix + themeBase.green * (1f - mix),
-        blue = identity.blue * mix + themeBase.blue * (1f - mix),
-        alpha = 1f,
-    )
+    val mixed =
+        Color(
+            red = identity.red * mix + themeBase.red * (1f - mix),
+            green = identity.green * mix + themeBase.green * (1f - mix),
+            blue = identity.blue * mix + themeBase.blue * (1f - mix),
+            alpha = 1f,
+        )
     // 直接乘系数只会把莫兰迪色压成灰；改在 HSV 里定死明度、给饱和度一个下限：
     // 色相（= 这张卡的身份）不动，颜色不发灰，白字对比度稳定在 6:1 左右。
     val hsv = FloatArray(3)
@@ -2281,15 +2088,16 @@ internal fun posterBase(identity: Color, colors: ui.feice.mochi.theme.MochiColor
 internal fun posterBrush(base: Color): Brush = androidx.compose.ui.graphics.SolidColor(base)
 
 /**
- * 「安装」药丸的 Miuix 配色。MD3 分支吃 [ButtonDefaults.buttonColors]，
- * Miuix 分支在 [MochiButton] 里只能靠 `miuixColors` 单独喂 —— 海报卡是满色块，
- * 两种风格必须都是「白底 + 海报色字」，否则 Miuix 下会变成主题色药丸、和卡片撞色。
+ * 「安装」药丸的 Miuix 配色。MD3 分支吃 [ButtonDefaults.buttonColors]， Miuix 分支在 [MochiButton] 里只能靠 `miuixColors` 单独喂 —— 海报卡是满色块， 两种风格必须都是「白底 + 海报色字」，否则
+ * Miuix 下会变成主题色药丸、和卡片撞色。
  */
 
-/**
- * 卡片药丸的三种语义。轮播卡与详情页共用同一套判定，避免「同一张卡在两个地方说两句话」。
- */
-internal enum class CardInstallState { INSTALL, UPDATE, INSTALLED }
+/** 卡片药丸的三种语义。轮播卡与详情页共用同一套判定，避免「同一张卡在两个地方说两句话」。 */
+internal enum class CardInstallState {
+    INSTALL,
+    UPDATE,
+    INSTALLED,
+}
 
 @Composable
 internal fun CardInstallState.label(): String = when (this) {
@@ -2308,9 +2116,7 @@ internal fun CardInstallState.busyLabel(): String = when (this) {
 /**
  * 本机版本 vs 市场版本。
  *
- * 优先按 semver 比大小：涨版本才是「更新」，只有确实装着最新那版才是「已安装」。
- * 版本号不是合法 semver 时退回字符串比较 —— 解析失败绝不能把「装的是最新版」误判成
- * 「有新版本」，否则药丸会一直显示更新，而服务端并没有更新的包可下。
+ * 优先按 semver 比大小：涨版本才是「更新」，只有确实装着最新那版才是「已安装」。 版本号不是合法 semver 时退回字符串比较 —— 解析失败绝不能把「装的是最新版」误判成 「有新版本」，否则药丸会一直显示更新，而服务端并没有更新的包可下。
  */
 internal fun cardInstallState(installedVersion: String?, marketVersion: String): CardInstallState {
     if (installedVersion == null) return CardInstallState.INSTALL
@@ -2319,8 +2125,7 @@ internal fun cardInstallState(installedVersion: String?, marketVersion: String):
     val installed = Semver.parse(installedVersion)
     val market = Semver.parse(marketVersion)
     return when {
-        installed != null && market != null ->
-            if (market > installed) CardInstallState.UPDATE else CardInstallState.INSTALLED
+        installed != null && market != null -> if (market > installed) CardInstallState.UPDATE else CardInstallState.INSTALLED
         installedVersion != marketVersion -> CardInstallState.UPDATE
         else -> CardInstallState.INSTALLED
     }
@@ -2329,9 +2134,7 @@ internal fun cardInstallState(installedVersion: String?, marketVersion: String):
 /**
  * 轮播卡底部元信息（右下角一行）：下载量 + 全部桥接名 + 原生依赖数。
  *
- * 此前只回退到 `bridges.first()`，于是整行只剩一个 `tool`，`ui` 和依赖全被吃掉 ——
- * 这里把该卡用到的能力一次列全。下载量优先取 Hub 市场数（usage_reports），
- * 没有就退回索引里的真实下载计数；两者都没有时这一项直接不占位。
+ * 此前只回退到 `bridges.first()`，于是整行只剩一个 `tool`，`ui` 和依赖全被吃掉 —— 这里把该卡用到的能力一次列全。下载量优先取 Hub 市场数（usage_reports）， 没有就退回索引里的真实下载计数；两者都没有时这一项直接不占位。
  */
 @Composable
 private fun featuredMetaLine(entry: CardIndexEntry, hubInfo: HubCardMarketInfo?): String {
@@ -2349,20 +2152,15 @@ private fun featuredMetaLine(entry: CardIndexEntry, hubInfo: HubCardMarketInfo?)
 private const val COMPACT_DOWNLOAD_MIN = 10_000L
 
 /**
- * 下载量文本：0 表示后端没给这个数（或确实没人下载），一律不展示，避免满屏「下载 0」。
- * 1 万以上折成紧凑写法，卡片元信息只有一行的宽度：zh 显示「1.2 万」，en 显示「12K」。
- * 首选 ICU 短紧凑格式；ICU 紧凑数据被裁剪的 ROM 上它只会吐出普通分组数字，
- * 此时退回 strings.xml 里的量级表（zh 万 / 亿，en K / M），Kotlin 侧不拼任何文案。
+ * 下载量文本：0 表示后端没给这个数（或确实没人下载），一律不展示，避免满屏「下载 0」。 1 万以上折成紧凑写法，卡片元信息只有一行的宽度：zh 显示「1.2 万」，en 显示「12K」。 首选 ICU 短紧凑格式；ICU 紧凑数据被裁剪的 ROM
+ * 上它只会吐出普通分组数字， 此时退回 strings.xml 里的量级表（zh 万 / 亿，en K / M），Kotlin 侧不拼任何文案。
  */
 @Composable
 private fun downloadsLabel(downloads: Long): String {
     // LocalConfiguration 是可观察的：语言切换后会重组（Locale.getDefault() 不会）
     val locale = LocalConfiguration.current.locales[0]
     if (downloads < COMPACT_DOWNLOAD_MIN) {
-        return stringResource(
-            R.string.explore_market_downloads,
-            NumberFormat.getIntegerInstance(locale).format(downloads),
-        )
+        return stringResource(R.string.explore_market_downloads, NumberFormat.getIntegerInstance(locale).format(downloads))
     }
     val compact = compactDownloadCount(downloads, locale)
     if (compact != null) return stringResource(R.string.explore_market_downloads, compact)
@@ -2419,10 +2217,8 @@ private fun cardMetaLine(
 }
 
 /**
- * 卡片市场的一行，**与工具台（ToolCataloguePage 的列表视图）逐项同形**：
- * 行首是工具分类符号图标（[MochiListLeadingStyle.Symbol]，不铺底块，工具台就是这个样子），
- * 标题走 [toolTitle]、副标题走 [toolDescription] —— 和工具台读同一份本地化字段，
- * 所以同一个工具在两页显示的名字、简介完全一致；行尾保留安装 / 更新 / 已装动作。
+ * 卡片市场的一行，**与工具台（ToolCataloguePage 的列表视图）逐项同形**： 行首是工具分类符号图标（[MochiListLeadingStyle.Symbol]，不铺底块，工具台就是这个样子）， 标题走 [toolTitle]、副标题走
+ * [toolDescription] —— 和工具台读同一份本地化字段， 所以同一个工具在两页显示的名字、简介完全一致；行尾保留安装 / 更新 / 已装动作。
  *
  * 一级页的预览区与二级「卡片市场」全量列表共用这一行。
  */
@@ -2449,96 +2245,68 @@ private fun MarketCardRow(
         title = entry.toolTitle(locales),
         modifier = modifier,
         // 简介一行、元信息一行（副标题最多两行），与工具台同字段。
-        subtitle = listOf(entry.toolDescription(locales).ifBlank { entry.summary }, meta)
-            .filter { it.isNotBlank() }
-            .joinToString("\n")
-            .takeIf { it.isNotBlank() },
+        subtitle =
+            listOf(entry.toolDescription(locales).ifBlank { entry.summary }, meta)
+                .filter { it.isNotBlank() }
+                .joinToString("\n")
+                .takeIf { it.isNotBlank() },
         leading = { MochiIonicon(entry.toolCategory().icon, tint = MochiTheme.colorScheme.primary) },
         leadingStyle = MochiListLeadingStyle.Symbol,
         onClick = onClick,
         loading = busy,
-        trailing = if (busy) {
-            null
-        } else {
-            {
-                when (installState) {
-                    // 已安装是纯状态位：Tonal + `enabled = false` 拿掉点击与无障碍焦点。卸载入口在详情面板里。
-                    CardInstallState.INSTALLED -> RowActionButton(
-                        icon = check,
-                        contentDescription = stringResource(R.string.explore_market_state_installed),
-                        onClick = {},
-                        enabled = false,
-                    )
-                    CardInstallState.UPDATE -> RowActionButton(
-                        icon = downloadForOffline,
-                        contentDescription = stringResource(R.string.explore_market_state_update),
-                        onClick = onUpdate,
-                        style = MochiButtonStyle.Filled,
-                    )
-                    else -> RowActionButton(
-                        icon = downloadForOffline,
-                        contentDescription = stringResource(R.string.explore_market_cd_download_named, entry.name),
-                        onClick = onInstall,
-                        style = MochiButtonStyle.Filled,
-                    )
+        trailing =
+            if (busy) {
+                null
+            } else {
+                {
+                    when (installState) {
+                        // 已安装是纯状态位：Tonal + `enabled = false` 拿掉点击与无障碍焦点。卸载入口在详情面板里。
+                        CardInstallState.INSTALLED ->
+                            RowActionButton(
+                                icon = check,
+                                contentDescription = stringResource(R.string.explore_market_state_installed),
+                                onClick = {},
+                                enabled = false,
+                            )
+                        CardInstallState.UPDATE ->
+                            RowActionButton(
+                                icon = downloadForOffline,
+                                contentDescription = stringResource(R.string.explore_market_state_update),
+                                onClick = onUpdate,
+                                style = MochiButtonStyle.Filled,
+                            )
+                        else ->
+                            RowActionButton(
+                                icon = downloadForOffline,
+                                contentDescription = stringResource(R.string.explore_market_cd_download_named, entry.name),
+                                onClick = onInstall,
+                                style = MochiButtonStyle.Filled,
+                            )
+                    }
                 }
-            }
-        },
+            },
     )
 }
 
-/** 详情面板头部：标题居中，右上角一枚关闭键（面板头部按钮与面板圆角同心）。 */
+/** 详情与其它面板共用阅读标题栏。 */
 @Composable
 private fun DetailSheetHeader(title: String, onClose: () -> Unit) {
-    MochiSheetHeader(
-        title = title,
-        actions = {
-            MochiBarIconButton(onClick = onClose, colors = kkBarButtonColors()) {
-                Icon(
-                    imageVector = close,
-                    contentDescription = stringResource(R.string.explore_market_cancel),
-                    modifier = Modifier.size(20.dp),
-                    tint = MochiTheme.colorScheme.onSurface,
-                )
-            }
-        },
-    )
+    KkSheetHeader(title = title, onDismiss = onClose)
 }
 
-/**
- * 详情面板正文首行：图标瓦片 + 两行说明。版本独占一行（主色、等宽数字），
- * 类型 / 引擎 · 权限在下一行 —— 两者不是同一类信息，不用「·」拼在一起。
- */
+/** 详情面板正文首行：图标瓦片 + 两行说明。版本独占一行（主色、等宽数字）， 类型 / 引擎 · 权限在下一行 —— 两者不是同一类信息，不用「·」拼在一起。 */
 @Composable
 private fun DetailSheetHero(icon: ImageVector, version: String?, kicker: String?) {
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         Box(
-            modifier = Modifier
-                .size(44.dp)
-                .clip(MochiTheme.shapes.medium)
-                .background(MochiTheme.colorScheme.primary.copy(alpha = 0.12f)),
+            modifier = Modifier.size(44.dp).clip(MochiTheme.shapes.medium).background(MochiTheme.colorScheme.primary.copy(alpha = 0.12f)),
             contentAlignment = Alignment.Center,
         ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                modifier = Modifier.size(22.dp),
-                tint = MochiTheme.colorScheme.primary,
-            )
+            Icon(imageVector = icon, contentDescription = null, modifier = Modifier.size(22.dp), tint = MochiTheme.colorScheme.primary)
         }
-        Column(
-            modifier = Modifier.weight(1f),
-            verticalArrangement = Arrangement.spacedBy(2.dp),
-        ) {
+        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             if (!version.isNullOrBlank()) {
-                Text(
-                    text = version,
-                    style = MochiTheme.textStyles.subhead.tabular(),
-                    color = MochiTheme.colorScheme.primary,
-                )
+                Text(text = version, style = MochiTheme.textStyles.subhead.tabular(), color = MochiTheme.colorScheme.primary)
             }
             if (!kicker.isNullOrBlank()) {
                 Text(
@@ -2693,33 +2461,31 @@ private fun DialogField(label: String, field: @Composable () -> Unit) {
     }
 }
 
-/**
- * 更新说明要能换行，而 [MochiDialogTextField] 是单行的：这里用多行 [MochiTextField]，
- * 照 [MochiDialogTextField] 的口径左右各外扩到与对话框按钮同宽、配色一致。
- */
+/** 更新说明要能换行，而 [MochiDialogTextField] 是单行的：这里用多行 [MochiTextField]， 照 [MochiDialogTextField] 的口径左右各外扩到与对话框按钮同宽、配色一致。 */
 @Composable
 private fun DialogMultilineTextField(value: String, onValueChange: (String) -> Unit) {
     val outset = 24.dp - MochiDialogDefaults.ButtonInset
     MochiTextField(
         value = value,
         onValueChange = onValueChange,
-        modifier = Modifier
-            .padding(top = 8.dp)
-            .layout { measurable, constraints ->
+        modifier =
+            Modifier.padding(top = 8.dp).layout { measurable, constraints ->
                 val o = outset.roundToPx()
-                val p = measurable.measure(
-                    constraints.copy(
-                        minWidth = (constraints.minWidth + o * 2).coerceAtMost(constraints.maxWidth + o * 2),
-                        maxWidth = constraints.maxWidth + o * 2,
-                    ),
-                )
+                val p =
+                    measurable.measure(
+                        constraints.copy(
+                            minWidth = (constraints.minWidth + o * 2).coerceAtMost(constraints.maxWidth + o * 2),
+                            maxWidth = constraints.maxWidth + o * 2,
+                        )
+                    )
                 layout((p.width - o * 2).coerceAtLeast(0), p.height) { p.place(-o, 0) }
             },
         singleLine = false,
         maxLines = 5,
-        colors = MochiTextFieldDefaults.colors(
-            container = MochiTheme.colorScheme.run { if (isDark) surfaceContainerHighest else surfaceContainerHigh },
-        ),
+        colors =
+            MochiTextFieldDefaults.colors(
+                container = MochiTheme.colorScheme.run { if (isDark) surfaceContainerHighest else surfaceContainerHigh }
+            ),
     )
 }
 
@@ -2743,14 +2509,10 @@ private data class LocalDependencyView(
 /**
  * 二级页面：本地。
  *
- * 一级探索页把本机内容混在几十张远端卡片里（还受筛选 chip 影响），这一页把「本机 / 已安装」
- * 单独收成一处，进得来就一眼看全：
- *  已安装卡片（市场来源，可更新/卸载）→ 本机卡片（仅存在于本机）→ 本地工具 → 代理技能 →
- *  MCP 服务器 → 原生依赖包（卡片声明的 + 本机已缓存的）。
+ * 一级探索页把本机内容混在几十张远端卡片里（还受筛选 chip 影响），这一页把「本机 / 已安装」 单独收成一处，进得来就一眼看全： 已安装卡片（市场来源，可更新/卸载）→ 本机卡片（仅存在于本机）→ 本地工具 → 代理技能 → MCP 服务器 →
+ * 原生依赖包（卡片声明的 + 本机已缓存的）。
  *
- * 数据与一级页完全同源（同一个 [ExploreMarketViewModel]，各自持有一个实例），
- * 卡片的详情 / 运行 / 卸载 / 发布都在 [ExploreCardDetailPage]；
- * 工具、技能、MCP 的点按落到各自原有的管理页，这一页不自建第二套编辑入口。
+ * 数据与一级页完全同源（同一个 [ExploreMarketViewModel]，各自持有一个实例）， 卡片的详情 / 运行 / 卸载 / 发布都在 [ExploreCardDetailPage]； 工具、技能、MCP 的点按落到各自原有的管理页，这一页不自建第二套编辑入口。
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -2782,46 +2544,34 @@ fun ExploreLocalPage() {
     var mcpConfigTarget by remember { mutableStateOf<McpInstallPlan?>(null) }
 
     val mcpServers = remember(settings) { settings.mcpServers }
-    val currentAssistantLocalTools = remember(settings) {
-        settings.assistants.find { it.id == settings.assistantId }?.localTools?.toSet().orEmpty()
-    }
+    val currentAssistantLocalTools =
+        remember(settings) { settings.assistants.find { it.id == settings.assistantId }?.localTools?.toSet().orEmpty() }
     // 与一级页同一套口径：市场索引里还查得到 = 来自市场；查不到 = 只存在于本机。
-    val installedFromMarket = remember(installed, cards) {
-        installed.keys.filter { name -> cards.any { it.name == name } }.sorted()
-    }
-    val localOnly = remember(installed, cards) {
-        installed.keys.filterNot { name -> cards.any { it.name == name } }.sorted()
-    }
+    val installedFromMarket = remember(installed, cards) { installed.keys.filter { name -> cards.any { it.name == name } }.sorted() }
+    val localOnly = remember(installed, cards) { installed.keys.filterNot { name -> cards.any { it.name == name } }.sorted() }
     // 依赖清单 = 卡片声明的 ∪ 本机已缓存的：
     // 声明的依赖必须先露出来（下载发生在运行卡片时，刚装完卡片缓存是空的），
     // 缓存的 jar 即使没有卡片再声明它（卡片被卸载/降级）也要留着让用户删掉。
-    val dependencyViews = remember(dependencies, declaredDependencies) {
-        val cachedByKey = dependencies.associateBy { it.name to it.version }
-        val declaredKeys = declaredDependencies.entries
-            .flatMap { (name, versions) -> versions.map { name to it } }
-            .distinct()
-        buildList {
-            declaredKeys.forEach { (name, version) ->
-                add(LocalDependencyView(name, version, cachedByKey[name to version]))
-            }
-            dependencies.forEach { entry ->
-                if (declaredKeys.none { it.first == entry.name && it.second == entry.version }) {
-                    add(LocalDependencyView(entry.name, entry.version, entry))
+    val dependencyViews =
+        remember(dependencies, declaredDependencies) {
+            val cachedByKey = dependencies.associateBy { it.name to it.version }
+            val declaredKeys = declaredDependencies.entries.flatMap { (name, versions) -> versions.map { name to it } }.distinct()
+            buildList {
+                declaredKeys.forEach { (name, version) -> add(LocalDependencyView(name, version, cachedByKey[name to version])) }
+                dependencies.forEach { entry ->
+                    if (declaredKeys.none { it.first == entry.name && it.second == entry.version }) {
+                        add(LocalDependencyView(entry.name, entry.version, entry))
+                    }
                 }
             }
         }
-    }
 
-
-    MochiSettingsPageScaffold(
-        title = stringResource(R.string.explore_market_local_page_title),
-    ) { innerPadding ->
+    MochiSettingsPageScaffold(title = stringResource(R.string.explore_market_local_page_title)) { innerPadding ->
         // 每组一个 MochiListSection：有现成文案的组带分区标题，其余只靠分区间距分块；
         // 类型仍由每行的前置图标自报（卡片 extension / 工具 build / 技能 school / MCP dns / 依赖 deployedCode）。
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = innerPadding +
-                PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 32.dp),
+            contentPadding = innerPadding + PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 32.dp),
             verticalArrangement = Arrangement.spacedBy(MochiListDefaults.SectionSpacing),
             flingBehavior = MochiScrollDefaults.flingBehavior(),
         ) {
@@ -2864,23 +2614,12 @@ fun ExploreLocalPage() {
             }
 
             item(key = "tools") {
-                val openTools = {
-                    navController.navigate(Screen.AssistantLocalTool(settings.assistantId.toString()))
-                }
+                val openTools = { navController.navigate(Screen.AssistantLocalTool(settings.assistantId.toString())) }
                 MochiListSection {
                     localToolCatalog.forEach { tool ->
-                        key(tool.option) {
-                            ToolRow(
-                                tool = tool,
-                                enabled = tool.option in currentAssistantLocalTools,
-                                onClick = openTools,
-                            )
-                        }
+                        key(tool.option) { ToolRow(tool = tool, enabled = tool.option in currentAssistantLocalTools, onClick = openTools) }
                     }
-                    MochiListButton(
-                        text = stringResource(R.string.explore_market_manage_local_tools),
-                        onClick = openTools,
-                    )
+                    MochiListButton(text = stringResource(R.string.explore_market_manage_local_tools), onClick = openTools)
                 }
             }
 
@@ -2994,12 +2733,7 @@ fun ExploreLocalPage() {
             initial = plan.config,
             missingRequired = plan.missingRequired,
             onDismiss = { mcpConfigTarget = null },
-            onConfirm = { config ->
-                vm.saveMcpServerConfig(config) { message ->
-                    scope.launch { Toast.show(message) }
-                }
-            },
+            onConfirm = { config -> vm.saveMcpServerConfig(config) { message -> scope.launch { Toast.show(message) } } },
         )
     }
-
 }

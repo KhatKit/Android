@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.selection.SelectionContainer
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import heizige.kk.khatkit.app.core.ui.components.ui.PrimaryBottomSheet // 项目内转发，按风格分流：Miuix 走 MochiPrimaryBottomSheet
@@ -30,7 +29,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import kotlinx.serialization.json.JsonArray
@@ -46,36 +44,29 @@ import heizige.kk.khatkit.app.core.ui.theme.JetbrainsMono
 import heizige.kk.khatkit.app.core.ui.icons.navigation.arrowForward
 import heizige.kk.khatkit.app.core.ui.icons.utility.code
 import heizige.kk.khatkit.app.core.ui.icons.navigation.keyboardArrowDown
-import heizige.kk.khatkit.app.core.ui.components.ui.PrimaryBottomSheet
-
-
+import androidx.compose.ui.res.stringResource
+import heizige.kk.khatkit.app.R
 
 @Composable
-fun JsonTree(
-    json: JsonElement,
-    modifier: Modifier = Modifier,
-    initialExpandLevel: Int = 1
-) {
+fun JsonTree(json: JsonElement, modifier: Modifier = Modifier, initialExpandLevel: Int = 1) {
     var selectedString by remember { mutableStateOf<String?>(null) }
     val horizontalState = rememberScrollState()
 
-    Column(modifier = modifier.mochiScrollFadeMask(horizontalState, vertical = false).horizontalScroll(horizontalState, flingBehavior = MochiScrollDefaults.flingBehavior())) {
-        JsonNode(
-            element = json,
-            key = null,
-            depth = 0,
-            initialExpandLevel = initialExpandLevel,
-            onStringClick = { selectedString = it }
-        )
+    Column(
+        modifier =
+            modifier
+                .mochiScrollFadeMask(horizontalState, vertical = false)
+                .horizontalScroll(horizontalState, flingBehavior = MochiScrollDefaults.flingBehavior())
+    ) {
+        JsonNode(element = json, key = null, depth = 0, initialExpandLevel = initialExpandLevel, onStringClick = { selectedString = it })
     }
 
     // U7b-2c：去 let 门控，visible 交给 MochiSheet 状态；内容用 selectedString?.let 读，收起动画期间不会读空值。
     PrimaryBottomSheet(
         visible = selectedString != null,
-        title = "JSON",
+        title = stringResource(R.string.log_page_json_title),
         imageVector = code,
         onDismiss = { selectedString = null },
-        scrollable = false,
     ) { _ ->
         selectedString?.let { content ->
             // Sheet 在独立窗口中，需要自己的 SelectionContainer，否则会沿用外层的 SelectionRegistrar 导致崩溃
@@ -83,10 +74,8 @@ fun JsonTree(
                 Text(
                     text = content,
                     fontFamily = JetbrainsMono,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .verticalScroll(rememberScrollState(), flingBehavior = MochiScrollDefaults.flingBehavior()),
-                    style = MaterialTheme.typography.bodyMedium
+                    modifier = Modifier.fillMaxWidth(),
+                    style = MaterialTheme.typography.bodyMedium,
                 )
             }
         }

@@ -30,26 +30,19 @@ import heizige.kk.khatkit.app.core.ui.components.ui.normalizeRoleAvatarShape
 import heizige.kk.khatkit.app.core.ui.components.ui.roleAvatarShapeLabel
 import heizige.kk.khatkit.app.core.ui.components.ui.roleAvatarShapeNames
 import heizige.kk.khatkit.uikit.mochi.rememberKkHaptics
-import ui.feice.mochi.basic.MochiBarIconButton
 import ui.feice.mochi.basic.MochiSelectFrame
 import ui.feice.mochi.basic.MochiSelectionCheck
 import ui.feice.mochi.basic.MochiSheet
-import ui.feice.mochi.basic.MochiSheetContent
-import ui.feice.mochi.basic.MochiSheetHeader
 import ui.feice.mochi.basic.MochiSheetState
 import ui.feice.mochi.basic.Text
 import ui.feice.mochi.effect.overscroll.MochiScrollDefaults
-import ui.feice.mochi.icons.MochiIonicon
 import ui.feice.mochi.theme.MochiDefaults
 import ui.feice.mochi.theme.MochiTheme
+import heizige.kk.khatkit.uikit.mochi.KkSheetHeader
+import heizige.kk.khatkit.uikit.mochi.KkSheetScaffold
 
 @Composable
-internal fun AvatarShapeSheet(
-    state: MochiSheetState,
-    assistant: Assistant,
-    defaultIconName: String?,
-    onSelect: (String) -> Unit,
-) {
+internal fun AvatarShapeSheet(state: MochiSheetState, assistant: Assistant, defaultIconName: String?, onSelect: (String) -> Unit) {
     val haptics = rememberKkHaptics()
     val gridState = rememberLazyGridState()
     val selectedShape = normalizeRoleAvatarShape(assistant.avatarShape)
@@ -59,18 +52,9 @@ internal fun AvatarShapeSheet(
         }
     }
     MochiSheet(state = state) {
-        MochiSheetHeader(
-            title = stringResource(R.string.assistant_basic_page_avatar_shape),
-            actions = {
-                MochiBarIconButton(onClick = { state.hide() }) {
-                    MochiIonicon(
-                        name = "close",
-                        contentDescription = stringResource(R.string.khatkit_close),
-                    )
-                }
-            },
-        )
-        MochiSheetContent(
+        KkSheetScaffold(
+            header = { KkSheetHeader(title = stringResource(R.string.assistant_basic_page_avatar_shape)) },
+            onDismiss = { state.hide() },
             modifier = Modifier.fillMaxSize(),
             scrollable = false,
         ) {
@@ -86,10 +70,7 @@ internal fun AvatarShapeSheet(
                 items(roleAvatarShapeNames, key = { it }) { shapeName ->
                     val selected = shapeName == selectedShape
                     val label = stringResource(roleAvatarShapeLabel(shapeName))
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         MochiSelectFrame(
                             selected = selected,
                             label = label,
@@ -100,14 +81,9 @@ internal fun AvatarShapeSheet(
                                 }
                                 state.hide()
                             },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .aspectRatio(1f),
+                            modifier = Modifier.fillMaxWidth().aspectRatio(1f),
                         ) {
-                            Box(
-                                Modifier.fillMaxSize().background(MochiDefaults.groupedContainer()),
-                                contentAlignment = Alignment.Center,
-                            ) {
+                            Box(Modifier.fillMaxSize().background(MochiDefaults.groupedContainer()), contentAlignment = Alignment.Center) {
                                 RoleAvatar(
                                     name = assistant.name,
                                     value = assistant.avatar,

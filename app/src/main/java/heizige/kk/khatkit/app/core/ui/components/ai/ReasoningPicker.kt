@@ -27,8 +27,6 @@ import ui.feice.mochi.basic.MochiButtonStyle
 import ui.feice.mochi.basic.MochiChip
 import ui.feice.mochi.basic.MochiIconButton
 import ui.feice.mochi.basic.MochiSheet
-import ui.feice.mochi.basic.MochiSheetContent
-import ui.feice.mochi.basic.MochiSheetHeader
 import ui.feice.mochi.basic.MochiStepSlider
 import ui.feice.mochi.basic.Text
 import ui.feice.mochi.basic.rememberMochiSheetState
@@ -39,6 +37,8 @@ import ui.feice.mochi.list.MochiListRow
 import ui.feice.mochi.list.MochiListSection
 import ui.feice.mochi.theme.MochiTheme
 import ui.feice.mochi.theme.emphasized
+import heizige.kk.khatkit.uikit.mochi.KkSheetHeader
+import heizige.kk.khatkit.uikit.mochi.KkSheetScaffold
 
 private val levels = ReasoningLevel.entries
 
@@ -123,31 +123,23 @@ fun ReasoningPicker(
     visible: Boolean = true,
 ) {
     val state = rememberMochiSheetState()
-    var selectedIndex by rememberSaveable {
-        mutableIntStateOf(levels.indexOf(reasoningLevel).coerceAtLeast(0))
-    }
-    LaunchedEffect(reasoningLevel, visible) {
-        selectedIndex = levels.indexOf(reasoningLevel).coerceAtLeast(0)
-    }
-    LaunchedEffect(visible) {
-        if (visible) state.show() else state.hide()
-    }
+    var selectedIndex by rememberSaveable { mutableIntStateOf(levels.indexOf(reasoningLevel).coerceAtLeast(0)) }
+    LaunchedEffect(reasoningLevel, visible) { selectedIndex = levels.indexOf(reasoningLevel).coerceAtLeast(0) }
+    LaunchedEffect(visible) { if (visible) state.show() else state.hide() }
     val reduceMotion = rememberKkReduceMotion()
 
-    MochiSheet(
-        state = state,
-        onDismiss = onDismissRequest,
-    ) {
-        MochiSheetHeader(
-            title = stringResource(R.string.reasoning_picker_title),
-            actions = {
-                MochiBarButton(
-                    text = stringResource(R.string.confirm),
-                    onClick = onDismissRequest,
+    MochiSheet(state = state, onDismiss = onDismissRequest) {
+        KkSheetScaffold(
+            header = {
+                KkSheetHeader(
+                    title = stringResource(R.string.reasoning_picker_title),
+                    actions = {
+                        MochiBarButton(text = stringResource(R.string.confirm), onClick = { state.hide() }, navId = "sheet.trailing")
+                    },
                 )
             },
-        )
-        MochiSheetContent {
+            onDismiss = { state.hide() },
+        ) {
             val selectedLevel = levels[selectedIndex]
             val title = stringResource(R.string.reasoning_picker_title)
             val selectedLabel = selectedLevel.label()
@@ -156,10 +148,7 @@ fun ReasoningPicker(
                 // The changing description already owns its animated height.
                 animateHeight = false,
             ) {
-                Column(
-                    modifier = Modifier.padding(MochiListDefaults.RowPadding),
-                    verticalArrangement = Arrangement.spacedBy(16.dp),
-                ) {
+                Column(modifier = Modifier.padding(MochiListDefaults.RowPadding), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                     // Discrete readouts follow the finger immediately, without chasing it.
                     Text(
                         text = selectedLabel,
@@ -177,15 +166,13 @@ fun ReasoningPicker(
                         count = levels.size,
                         highValueEffects = true,
                         reduceMotion = reduceMotion,
-                        modifier = Modifier.semantics {
-                            contentDescription = title
-                            stateDescription = selectedLabel
-                        },
+                        modifier =
+                            Modifier.semantics {
+                                contentDescription = title
+                                stateDescription = selectedLabel
+                            },
                     )
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                    ) {
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                         Text(
                             stringResource(R.string.reasoning_off),
                             style = MochiTheme.textStyles.footnote,

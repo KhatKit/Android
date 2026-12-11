@@ -44,8 +44,6 @@ import ui.feice.mochi.basic.MochiDialogAction
 import ui.feice.mochi.basic.MochiDialogActionRole
 import ui.feice.mochi.basic.MochiEmptyState
 import ui.feice.mochi.basic.MochiSheet
-import ui.feice.mochi.basic.MochiSheetContent
-import ui.feice.mochi.basic.MochiSheetHeader
 import ui.feice.mochi.basic.mochiSheetBackdrop
 import ui.feice.mochi.basic.rememberMochiSheetState
 import ui.feice.mochi.effect.content.MochiCounterText
@@ -64,6 +62,8 @@ import ui.feice.mochi.theme.MochiDefaults
 import ui.feice.mochi.theme.MochiTheme
 import java.io.File
 import java.util.concurrent.TimeUnit
+import heizige.kk.khatkit.uikit.mochi.KkSheetHeader
+import heizige.kk.khatkit.uikit.mochi.KkSheetScaffold
 
 @Composable
 fun SettingFilesPage() {
@@ -85,50 +85,54 @@ fun SettingFilesPage() {
     val uploadTitle = folderDisplayName(FileFolders.UPLOAD)
 
     MochiSheet(state = cleanSheet, onDismiss = { cleanSheet.hide() }) {
-        MochiSheetHeader(
-            title = stringResource(R.string.setting_files_page_clean_title),
-            navigationIcon = {
-                MochiBarButton(
-                    text = stringResource(R.string.setting_files_page_cancel_action),
-                    onClick = { cleanSheet.hide() },
-                )
-            },
-            actions = {
-                MochiBarButton(
-                    text = stringResource(R.string.setting_files_page_clean_action),
-                    enabled = !busy && files.isNotEmpty(),
-                    onClick = {
-                        if (busy || files.isEmpty()) return@MochiBarButton
-                        val range = selectedCleanRange
-                        busy = true
-                        cleanSheet.hide()
-                        scope.launch {
-                            try {
-                                val ok = range.days?.let { days ->
-                                    filesManager.deleteOlderThan(
-                                        folder = FileFolders.UPLOAD,
-                                        cutoffMillis = System.currentTimeMillis() - TimeUnit.DAYS.toMillis(days.toLong()),
-                                    )
-                                } ?: filesManager.deleteAll(FileFolders.UPLOAD)
-                                Toast.show(if (ok) cleanedToast else cleanFailedToast, isError = !ok)
-                            } catch (e: CancellationException) {
-                                throw e
-                            } catch (_: Exception) {
-                                Toast.show(cleanFailedToast, isError = true)
-                            } finally {
-                                busy = false
-                            }
-                        }
+        KkSheetScaffold(
+            header = {
+                KkSheetHeader(
+                    title = stringResource(R.string.setting_files_page_clean_title),
+                    navigationIcon = {
+                        MochiBarButton(
+                            text = stringResource(R.string.setting_files_page_cancel_action),
+                            onClick = { cleanSheet.hide() },
+                            navId = "sheet.leading",
+                        )
+                    },
+                    actions = {
+                        MochiBarButton(
+                            text = stringResource(R.string.setting_files_page_clean_action),
+                            enabled = !busy && files.isNotEmpty(),
+                            navId = "sheet.trailing",
+                            onClick = {
+                                if (busy || files.isEmpty()) return@MochiBarButton
+                                val range = selectedCleanRange
+                                busy = true
+                                cleanSheet.hide()
+                                scope.launch {
+                                    try {
+                                        val ok =
+                                            range.days?.let { days ->
+                                                filesManager.deleteOlderThan(
+                                                    folder = FileFolders.UPLOAD,
+                                                    cutoffMillis = System.currentTimeMillis() - TimeUnit.DAYS.toMillis(days.toLong()),
+                                                )
+                                            } ?: filesManager.deleteAll(FileFolders.UPLOAD)
+                                        Toast.show(if (ok) cleanedToast else cleanFailedToast, isError = !ok)
+                                    } catch (e: CancellationException) {
+                                        throw e
+                                    } catch (_: Exception) {
+                                        Toast.show(cleanFailedToast, isError = true)
+                                    } finally {
+                                        busy = false
+                                    }
+                                }
+                            },
+                        )
                     },
                 )
             },
-        )
-        MochiSheetContent(modifier = Modifier.weight(1f, fill = false)) {
-            CleanFilesSheet(
-                selectedRange = selectedCleanRange,
-                enabled = !busy,
-                onRangeSelected = { selectedCleanRange = it },
-            )
+            onDismiss = { cleanSheet.hide() },
+            modifier = Modifier.weight(1f, fill = false),
+        ) {
+            CleanFilesSheet(selectedRange = selectedCleanRange, enabled = !busy, onRangeSelected = { selectedCleanRange = it })
         }
     }
 
@@ -145,10 +149,7 @@ fun SettingFilesPage() {
                 navId = "storage.clean",
                 contentKey = "trash-outline",
             ) {
-                MochiIonicon(
-                    "trash-outline",
-                    contentDescription = stringResource(R.string.setting_files_page_clean_content_description),
-                )
+                MochiIonicon("trash-outline", contentDescription = stringResource(R.string.setting_files_page_clean_content_description))
             }
         },
     ) { innerPadding ->
@@ -162,21 +163,11 @@ fun SettingFilesPage() {
             ) {
                 if (observedFiles == null) {
                     item("loading") {
-                        MochiListSection {
-                            MochiListRow(
-                                title = stringResource(R.string.setting_files_page_reading),
-                                loading = true,
-                            )
-                        }
+                        MochiListSection { MochiListRow(title = stringResource(R.string.setting_files_page_reading), loading = true) }
                     }
                 } else {
-                    item("usage") {
-                        StorageUsage(fileCount = files.size, totalBytes = totalBytes)
-                    }
-                    mochiListSection(
-                        key = "uploads",
-                        header = uploadTitle,
-                    ) {
+                    item("usage") { StorageUsage(fileCount = files.size, totalBytes = totalBytes) }
+                    mochiListSection(key = "uploads", header = uploadTitle) {
                         if (files.isEmpty()) {
                             row("empty") {
                                 MochiEmptyState(

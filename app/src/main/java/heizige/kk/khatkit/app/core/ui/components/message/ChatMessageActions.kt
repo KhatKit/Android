@@ -1,21 +1,13 @@
 package heizige.kk.khatkit.app.core.ui.components.message
 
-import heizige.kk.khatkit.uikit.mochi.KkCard
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import ui.feice.mochi.basic.MochiSheet
-import ui.feice.mochi.basic.MochiSheetContent
-import ui.feice.mochi.basic.MochiSheetHeader
 import ui.feice.mochi.basic.MochiSheetState
 import ui.feice.mochi.basic.rememberMochiSheetState
-import androidx.compose.material3.ProvideTextStyle
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -60,28 +52,27 @@ import ui.feice.mochi.effect.content.MochiBlurCrossfade
 import ui.feice.mochi.icons.MochiLucideIcon
 import ui.feice.mochi.theme.MochiDefaults
 import ui.feice.mochi.theme.MochiTheme
+import heizige.kk.khatkit.uikit.mochi.KkSheetHeader
+import heizige.kk.khatkit.uikit.mochi.KkSheetScaffold
+import ui.feice.mochi.list.MochiListRow
+import ui.feice.mochi.list.MochiListSection
 
 @Composable
 fun ColumnScope.ChatMessageActionButtons(
     message: UIMessage,
     node: MessageNode,
     /**
-     * 分支切换的唯一入口是 [ChatMessageBranchSelector]，本函数里只有它在写 `selectIndex`
-     * （全仓检索确认：`ChatMessage.kt` 的 `onUpdate` 也只透传到这里，没有第二条路径）。
+     * 分支切换的唯一入口是 [ChatMessageBranchSelector]，本函数里只有它在写 `selectIndex` （全仓检索确认：`ChatMessage.kt` 的 `onUpdate` 也只透传到这里，没有第二条路径）。
      *
-     * 群聊下它被 [groupChat] 关掉，于是 [onUpdate] 在群聊路径上不会调用；
-     * 单聊仍由 [ChatMessage] 透传节点更新回调。
+     * 群聊下它被 [groupChat] 关掉，于是 [onUpdate] 在群聊路径上不会调用； 单聊仍由 [ChatMessage] 透传节点更新回调。
      */
     onUpdate: (MessageNode) -> Unit,
     onRegenerate: () -> Unit,
     /**
      * 群聊「失败续跑」入口（C1）。非 null 时在群聊里额外渲染一个续跑按钮。
      *
-     * 只有**失败角色的错误节点且是全轮最后一个节点**才会非 null（判定见
-     * `GroupRetryEntry.canResume`）。它走的是同一个 `ChatManager.regenerateAtMessage`，
-     * 但触发点被收窄到错误节点，所以能复用同一 `round_id` 并跳过已提交 turn，不会出现
-     * 「重新生成」那种把已提交角色的发言顶掉、账面对不上的问题（见 `ChatMessage.groupChat`
-     * 与 `GroupRetryEntry` 的 KDoc）。
+     * 只有**失败角色的错误节点且是全轮最后一个节点**才会非 null（判定见 `GroupRetryEntry.canResume`）。它走的是同一个 `ChatManager.regenerateAtMessage`， 但触发点被收窄到错误节点，所以能复用同一
+     * `round_id` 并跳过已提交 turn，不会出现 「重新生成」那种把已提交角色的发言顶掉、账面对不上的问题（见 `ChatMessage.groupChat` 与 `GroupRetryEntry` 的 KDoc）。
      */
     onGroupResume: (() -> Unit)? = null,
     onEdit: () -> Unit,
@@ -93,13 +84,10 @@ fun ColumnScope.ChatMessageActionButtons(
     /**
      * 群聊会话：关掉「重新生成」与「分支切换」。
      *
-     * 「重新生成」打到 `ChatManager.regenerateAtMessage`，不是群聊感知的，会让群运行日志的
-     * 账面和实际轮次错位（重跑一轮却仍标着上一轮已提交）。
+     * 「重新生成」打到 `ChatManager.regenerateAtMessage`，不是群聊感知的，会让群运行日志的 账面和实际轮次错位（重跑一轮却仍标着上一轮已提交）。
      *
-     * 「分支切换」（[ChatMessageBranchSelector]）同样关掉：群聊的轮次进度记在 `group_runs`
-     * 的 `committed_role_ids` / `last_user_message_id` 里，而切分支换掉的是某个节点上
-     * **另一条候选消息的内容**，不改这两张账面。结果就是「账面说某角色已提交、界面上那条
-     * 发言却是另一个版本」，续跑还会跳过没人再发言的角色。与重新生成/删除/创建分支同级。
+     * 「分支切换」（[ChatMessageBranchSelector]）同样关掉：群聊的轮次进度记在 `group_runs` 的 `committed_role_ids` / `last_user_message_id` 里，而切分支换掉的是某个节点上
+     * **另一条候选消息的内容**，不改这两张账面。结果就是「账面说某角色已提交、界面上那条 发言却是另一个版本」，续跑还会跳过没人再发言的角色。与重新生成/删除/创建分支同级。
      */
     groupChat: Boolean = false,
 ) {
@@ -136,112 +124,80 @@ fun ColumnScope.ChatMessageActionButtons(
 
     // Both entry points share their callbacks and state. In particular, the user's regenerate
     // confirmation and the group retry callback must not be bypassed by the context menu.
-    val contextItems = buildList {
-        add(
-            MochiItem(
-                label = stringResource(R.string.copy),
-                icon = { MochiLucideIcon("copy", tint = it) },
-                onClick = copyMessage,
-            )
-        )
-        add(
-            MochiItem(
-                label = stringResource(R.string.select_and_copy),
-                icon = { MochiLucideIcon("text-cursor-input", tint = it) },
-                onClick = onSelectAndCopy,
-            )
-        )
-        if (!groupChat) {
-            add(
-                MochiItem(
-                    label = stringResource(R.string.edit),
-                    icon = { MochiLucideIcon("pencil", tint = it) },
-                    onClick = onEdit,
-                )
-            )
-            add(
-                MochiItem(
-                    label = stringResource(R.string.regenerate),
-                    icon = { MochiLucideIcon("refresh-cw", tint = it) },
-                    onClick = regenerateMessage,
-                )
-            )
-        }
-        onGroupResume?.let { resume ->
-            add(
-                MochiItem(
-                    label = stringResource(R.string.chat_page_voice_retry),
-                    icon = { MochiLucideIcon("refresh-cw", tint = it) },
-                    onClick = resume,
-                )
-            )
-        }
-        if (message.role == MessageRole.ASSISTANT) {
-            add(
-                MochiItem(
-                    label = stringResource(if (isSpeaking) R.string.stop else R.string.tts),
-                    icon = { MochiLucideIcon(if (isSpeaking) "circle-stop" else "volume-2", tint = it) },
-                    enabled = isTtsAvailable,
-                    onClick = toggleSpeech,
-                )
-            )
-            if (onTranslate != null) {
+    val contextItems =
+        buildList {
+                add(MochiItem(label = stringResource(R.string.copy), icon = { MochiLucideIcon("copy", tint = it) }, onClick = copyMessage))
                 add(
                     MochiItem(
-                        label = stringResource(R.string.translate),
-                        icon = { MochiLucideIcon("languages", tint = it) },
-                        onClick = openTranslation,
+                        label = stringResource(R.string.select_and_copy),
+                        icon = { MochiLucideIcon("text-cursor-input", tint = it) },
+                        onClick = onSelectAndCopy,
+                    )
+                )
+                if (!groupChat) {
+                    add(MochiItem(label = stringResource(R.string.edit), icon = { MochiLucideIcon("pencil", tint = it) }, onClick = onEdit))
+                    add(
+                        MochiItem(
+                            label = stringResource(R.string.regenerate),
+                            icon = { MochiLucideIcon("refresh-cw", tint = it) },
+                            onClick = regenerateMessage,
+                        )
+                    )
+                }
+                onGroupResume?.let { resume ->
+                    add(
+                        MochiItem(
+                            label = stringResource(R.string.chat_page_voice_retry),
+                            icon = { MochiLucideIcon("refresh-cw", tint = it) },
+                            onClick = resume,
+                        )
+                    )
+                }
+                if (message.role == MessageRole.ASSISTANT) {
+                    add(
+                        MochiItem(
+                            label = stringResource(if (isSpeaking) R.string.stop else R.string.tts),
+                            icon = { MochiLucideIcon(if (isSpeaking) "circle-stop" else "volume-2", tint = it) },
+                            enabled = isTtsAvailable,
+                            onClick = toggleSpeech,
+                        )
+                    )
+                    if (onTranslate != null) {
+                        add(
+                            MochiItem(
+                                label = stringResource(R.string.translate),
+                                icon = { MochiLucideIcon("languages", tint = it) },
+                                onClick = openTranslation,
+                            )
+                        )
+                    }
+                }
+                // The full sheet retains share, branch creation, WebView preview and the existing
+                // deletion workflow. Do not duplicate those destructive or multi-step flows here.
+                add(
+                    MochiItem(
+                        label = stringResource(R.string.more_options),
+                        icon = { MochiLucideIcon("ellipsis", tint = it) },
+                        divider = true,
+                        onClick = onOpenActionSheet,
                     )
                 )
             }
-        }
-        // The full sheet retains share, branch creation, WebView preview and the existing
-        // deletion workflow. Do not duplicate those destructive or multi-step flows here.
-        add(
-            MochiItem(
-                label = stringResource(R.string.more_options),
-                icon = { MochiLucideIcon("ellipsis", tint = it) },
-                divider = true,
-                onClick = onOpenActionSheet,
-            )
-        )
-    }.toImmutableList()
+            .toImmutableList()
 
-    FlowRow(
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        itemVerticalAlignment = Alignment.CenterVertically,
-    ) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), itemVerticalAlignment = Alignment.CenterVertically) {
         val actionIconColor = MochiTheme.colorScheme.onSurfaceVariant
-        val actionButtonColors = MochiButtonDefaults.colors(MochiButtonStyle.Text).copy(
-            content = actionIconColor,
-            disabledContent = actionIconColor.copy(alpha = MochiDefaults.DisabledAlpha),
-        )
+        val actionButtonColors =
+            MochiButtonDefaults.colors(MochiButtonStyle.Text)
+                .copy(content = actionIconColor, disabledContent = actionIconColor.copy(alpha = MochiDefaults.DisabledAlpha))
 
-        MochiIconButton(
-            onClick = copyMessage,
-            style = MochiButtonStyle.Text,
-            colors = actionButtonColors,
-            size = 44.dp,
-        ) {
-            MochiLucideIcon(
-                name = "copy",
-                contentDescription = stringResource(R.string.copy),
-                size = 18.dp,
-            )
+        MochiIconButton(onClick = copyMessage, style = MochiButtonStyle.Text, colors = actionButtonColors, size = 44.dp) {
+            MochiLucideIcon(name = "copy", contentDescription = stringResource(R.string.copy), size = 18.dp)
         }
 
         if (!groupChat) {
-            MochiIconButton(
-                onClick = regenerateMessage,
-                style = MochiButtonStyle.Text,
-                colors = actionButtonColors,
-                size = 44.dp,
-            ) {
-                MochiLucideIcon(
-                    name = "refresh-cw",
-                    contentDescription = stringResource(R.string.regenerate),
-                    size = 18.dp,
-                )
+            MochiIconButton(onClick = regenerateMessage, style = MochiButtonStyle.Text, colors = actionButtonColors, size = 44.dp) {
+                MochiLucideIcon(name = "refresh-cw", contentDescription = stringResource(R.string.regenerate), size = 18.dp)
             }
         }
 
@@ -250,17 +206,8 @@ fun ColumnScope.ChatMessageActionButtons(
         // 已把条件收窄），点击后仍走 `regenerateAtMessage`，靠同一 `round_id` + 已提交角色
         // 过滤实现「跳过已提交 turn 的续跑」。单聊路径 `onGroupResume` 恒为 null，不渲染。
         if (onGroupResume != null) {
-            MochiIconButton(
-                onClick = onGroupResume,
-                style = MochiButtonStyle.Text,
-                colors = actionButtonColors,
-                size = 44.dp,
-            ) {
-                MochiLucideIcon(
-                    name = "refresh-cw",
-                    contentDescription = stringResource(R.string.chat_page_voice_retry),
-                    size = 18.dp,
-                )
+            MochiIconButton(onClick = onGroupResume, style = MochiButtonStyle.Text, colors = actionButtonColors, size = 44.dp) {
+                MochiLucideIcon(name = "refresh-cw", contentDescription = stringResource(R.string.chat_page_voice_retry), size = 18.dp)
             }
         }
 
@@ -283,17 +230,8 @@ fun ColumnScope.ChatMessageActionButtons(
 
             // Translation button
             if (onTranslate != null) {
-                MochiIconButton(
-                    onClick = openTranslation,
-                    style = MochiButtonStyle.Text,
-                    colors = actionButtonColors,
-                    size = 44.dp,
-                ) {
-                    MochiLucideIcon(
-                        name = "languages",
-                        contentDescription = stringResource(R.string.translate),
-                        size = 18.dp,
-                    )
+                MochiIconButton(onClick = openTranslation, style = MochiButtonStyle.Text, colors = actionButtonColors, size = 44.dp) {
+                    MochiLucideIcon(name = "languages", contentDescription = stringResource(R.string.translate), size = 18.dp)
                 }
             }
         }
@@ -307,10 +245,7 @@ fun ColumnScope.ChatMessageActionButtons(
         )
 
         if (!groupChat) {
-            ChatMessageBranchSelector(
-                node = node,
-                onUpdate = onUpdate,
-            )
+            ChatMessageBranchSelector(node = node, onUpdate = onUpdate)
         }
 
         if (settings.displaySetting.showDateTimeInMessage) {
@@ -336,14 +271,12 @@ fun ColumnScope.ChatMessageActionButtons(
             showTranslateDialog = false
             translateAction?.invoke(message, language)
         },
-            onClearTranslation = {
-                showTranslateDialog = false
-                onClearTranslation(message)
-            },
-            onDismissRequest = {
-                showTranslateDialog = false
-            },
-        )
+        onClearTranslation = {
+            showTranslateDialog = false
+            onClearTranslation(message)
+        },
+        onDismissRequest = { showTranslateDialog = false },
+    )
 
     // Regenerate confirmation dialog
     RikkaConfirmDialog(
@@ -356,7 +289,7 @@ fun ColumnScope.ChatMessageActionButtons(
             onRegenerate()
         },
         onDismiss = { showRegenerateConfirm = false },
-        text = { Text(stringResource(R.string.regenerate_confirm_message)) }
+        text = { Text(stringResource(R.string.regenerate_confirm_message)) },
     )
 }
 
@@ -373,203 +306,82 @@ fun ChatMessageActionsSheet(
     onWebViewPreview: () -> Unit,
     onDismissRequest: () -> Unit,
     /**
-     * 群聊会话：关掉「创建分支」与「删除」。前者打到 `forkConversationAtMessage`、后者打到
-     * `deleteMessage`，都不是群聊感知的：删掉一条角色发言后，运行日志里那一轮仍声称该角色
-     * 已提交，续跑就会跳过没人再发言的角色。
+     * 群聊会话：关掉「创建分支」与「删除」。前者打到 `forkConversationAtMessage`、后者打到 `deleteMessage`，都不是群聊感知的：删掉一条角色发言后，运行日志里那一轮仍声称该角色 已提交，续跑就会跳过没人再发言的角色。
      *
-     * 群聊消息在此组件中全部只读，包括用户提问；「编辑」与上面的变更动作一同关闭。
-     * 与消息菜单、归档群聊调用方的 `!groupChat` 门禁保持一致。
+     * 群聊消息在此组件中全部只读，包括用户提问；「编辑」与上面的变更动作一同关闭。 与消息菜单、归档群聊调用方的 `!groupChat` 门禁保持一致。
      */
     groupChat: Boolean = false,
 ) {
     // U7b-6：直连 MochiSheet（state 由调用方持有）；原来内容里的 dismiss() 统一走 onDismissRequest()。
     MochiSheet(state = sheetState, onDismiss = onDismissRequest) {
-        MochiSheetHeader(title = stringResource(R.string.more_options))
-        MochiSheetContent(
+        KkSheetScaffold(
+            header = { KkSheetHeader(title = stringResource(R.string.more_options)) },
+            onDismiss = { sheetState.hide() },
             modifier = Modifier.weight(1f, fill = false),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            // Select and Copy
-            KkCard(
-                onClick = {
-                    onDismissRequest()
-                    onSelectAndCopy()
-                },
-                shape = MaterialTheme.shapes.medium
+            val hasTextContent = message.parts.filterIsInstance<UIMessagePart.Text>().any { it.text.isNotBlank() }
+            MochiListSection(
+                footer = listOfNotNull(message.createdAt.toJavaLocalDateTime().toLocalString(), model?.displayName).joinToString("\n")
             ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(16.dp),
-                    modifier = Modifier
-                        .padding(16.dp)
-                        .fillMaxWidth()
-                ) {
-                    Icon(
-                        imageVector = highlightAlt,
-                        contentDescription = null,
-                        modifier = Modifier.padding(4.dp)
-                    )
-                    Text(
-                        text = stringResource(R.string.select_and_copy),
-                        style = MaterialTheme.typography.titleMedium,
-                    )
-                }
-            }
-
-            // WebView Preview (only show if message has text content)
-            val hasTextContent = message.parts.filterIsInstance<UIMessagePart.Text>()
-                .any { it.text.isNotBlank() }
-
-            if (hasTextContent) {
-                KkCard(
+                MochiListRow(
+                    title = stringResource(R.string.select_and_copy),
+                    leading = { Icon(highlightAlt, contentDescription = null) },
                     onClick = {
                         onDismissRequest()
-                        onWebViewPreview()
+                        onSelectAndCopy()
                     },
-                    shape = MaterialTheme.shapes.medium
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(16.dp),
-                        modifier = Modifier
-                            .padding(16.dp)
-                            .fillMaxWidth()
-                    ) {
-                        Icon(
-                            imageVector = web,
-                            contentDescription = null,
-                            modifier = Modifier.padding(4.dp)
-                        )
-                        Text(
-                            text = stringResource(R.string.render_with_webview),
-                            style = MaterialTheme.typography.titleMedium,
-                        )
-                    }
+                )
+                if (hasTextContent) {
+                    MochiListRow(
+                        title = stringResource(R.string.render_with_webview),
+                        leading = { Icon(web, contentDescription = null) },
+                        onClick = {
+                            onDismissRequest()
+                            onWebViewPreview()
+                        },
+                    )
+                }
+                if (!groupChat) {
+                    MochiListRow(
+                        title = stringResource(R.string.edit),
+                        leading = { Icon(edit, contentDescription = null) },
+                        onClick = {
+                            onDismissRequest()
+                            onEdit()
+                        },
+                    )
+                }
+                MochiListRow(
+                    title = stringResource(R.string.share),
+                    leading = { Icon(share, contentDescription = null) },
+                    onClick = {
+                        onDismissRequest()
+                        onShare()
+                    },
+                )
+                if (!groupChat) {
+                    MochiListRow(
+                        title = stringResource(R.string.create_fork),
+                        leading = { Icon(conversionPath, contentDescription = null) },
+                        onClick = {
+                            onDismissRequest()
+                            onFork()
+                        },
+                    )
                 }
             }
-
-            // Archived group messages remain read-only.
             if (!groupChat) {
-                KkCard(
-                    onClick = {
-                        onDismissRequest()
-                        onEdit()
-                    },
-                    shape = MaterialTheme.shapes.medium
-                ) {
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(16.dp),
-                        modifier = Modifier
-                            .padding(16.dp)
-                            .fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(
-                            imageVector = edit,
-                            contentDescription = null,
-                            modifier = Modifier.padding(4.dp)
-                        )
-                        Text(
-                            text = stringResource(R.string.edit),
-                            style = MaterialTheme.typography.titleMedium,
-                        )
-                    }
-                }
-            }
-
-            // Share
-            KkCard(
-                onClick = {
-                    onDismissRequest()
-                    onShare()
-                },
-                shape = MaterialTheme.shapes.medium,
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(16.dp),
-                    modifier = Modifier
-                        .padding(16.dp)
-                        .fillMaxWidth()
-                ) {
-                    Icon(
-                        imageVector = share,
-                        contentDescription = null,
-                        modifier = Modifier.padding(4.dp)
+                MochiListSection {
+                    MochiListRow(
+                        title = stringResource(R.string.delete),
+                        leading = { Icon(delete, contentDescription = null) },
+                        destructive = true,
+                        onClick = {
+                            onDismissRequest()
+                            onDelete()
+                        },
                     )
-                    Text(
-                        text = stringResource(R.string.share),
-                        style = MaterialTheme.typography.titleMedium,
-                    )
-                }
-            }
-
-            // Create a Fork（群聊下不显示，见 groupChat）
-            if (!groupChat) {
-                KkCard(
-                    onClick = {
-                        onDismissRequest()
-                        onFork()
-                    },
-                    shape = MaterialTheme.shapes.medium
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(16.dp),
-                        modifier = Modifier
-                            .padding(16.dp)
-                            .fillMaxWidth()
-                    ) {
-                        Icon(
-                            imageVector = conversionPath,
-                            contentDescription = null,
-                            modifier = Modifier.padding(4.dp)
-                        )
-                        Text(
-                            text = stringResource(R.string.create_fork),
-                            style = MaterialTheme.typography.titleMedium,
-                        )
-                    }
-                }
-            }
-
-            // Delete（群聊下不显示，见 groupChat）
-            if (!groupChat) {
-                KkCard(
-                    onClick = {
-                        onDismissRequest()
-                        onDelete()
-                    },
-                    shape = MaterialTheme.shapes.medium,
-                    colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.errorContainer
-                    )
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(16.dp),
-                        modifier = Modifier
-                            .padding(16.dp)
-                            .fillMaxWidth()
-                    ) {
-                        Icon(
-                            imageVector = delete,
-                            contentDescription = null,
-                            modifier = Modifier.padding(4.dp)
-                        )
-                        Text(
-                            text = stringResource(R.string.delete),
-                            style = MaterialTheme.typography.titleMedium,
-                        )
-                    }
-                }
-            }
-
-            // Message Info
-            ProvideTextStyle(MaterialTheme.typography.labelSmall) {
-                Text(message.createdAt.toJavaLocalDateTime().toLocalString())
-                if (model != null) {
-                    Text(model.displayName)
                 }
             }
         }

@@ -4,7 +4,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.text.selection.SelectionContainer
@@ -37,14 +36,11 @@ import heizige.kk.khatkit.workspace.WorkspaceCommandSession
 import heizige.kk.khatkit.workspace.WorkspaceCommandState
 import kotlinx.collections.immutable.persistentListOf
 import ui.feice.mochi.basic.MochiButton
-import ui.feice.mochi.basic.MochiBarButton
 import ui.feice.mochi.basic.MochiButtonStyle
 import ui.feice.mochi.basic.MochiConfirmationDialogBox
 import ui.feice.mochi.basic.MochiDialogAction
 import ui.feice.mochi.basic.MochiDialogActionRole
 import ui.feice.mochi.basic.MochiSheet
-import ui.feice.mochi.basic.MochiSheetHeader
-import ui.feice.mochi.basic.MochiSheetContent
 import ui.feice.mochi.basic.rememberMochiSheetState
 import ui.feice.mochi.effect.content.MochiBlurText
 import ui.feice.mochi.effect.overscroll.MochiScrollDefaults
@@ -58,6 +54,9 @@ import ui.feice.mochi.list.MochiListStatusChip
 import ui.feice.mochi.list.mochiListSection
 import ui.feice.mochi.list.rows
 import ui.feice.mochi.theme.MochiTheme
+import androidx.compose.foundation.layout.fillMaxSize
+import heizige.kk.khatkit.uikit.mochi.KkSheetHeader
+import heizige.kk.khatkit.uikit.mochi.KkSheetScaffold
 
 data class CodingRunDetails(
     val runId: String? = null,
@@ -115,16 +114,14 @@ fun CodingRunPanel(vm: ChatViewModel, generating: Boolean, modifier: Modifier = 
             state = sheet,
             onDismiss = { sheet.hide() },
         ) {
-            MochiSheetHeader(
-                title = stringResource(R.string.chat_coding_task),
-                navigationIcon = {
-                    MochiBarButton(
-                        text = stringResource(R.string.chat_coding_close),
-                        onClick = { sheet.hide() },
-                    )
+            KkSheetScaffold(
+                header = {
+                    KkSheetHeader(title = stringResource(R.string.chat_coding_task))
                 },
-            )
-            MochiSheetContent(modifier = Modifier.weight(1f, fill = false), scrollable = false) {
+                onDismiss = { sheet.hide() },
+                modifier = Modifier.weight(1f, fill = false),
+                scrollable = false,
+            ) {
                 CodingRunDetailsContent(
                     run = selected,
                     details = details.takeIf { it.runId == selected.id } ?: CodingRunDetails(),
@@ -177,8 +174,7 @@ private fun CodingRunDetailsContent(
             it.state == CodingToolState.STARTED || it.state == CodingToolState.UNKNOWN
     }
     LazyColumn(
-        modifier = Modifier.fillMaxWidth().heightIn(max = 600.dp),
-        contentPadding = PaddingValues(bottom = 12.dp),
+        modifier = Modifier.fillMaxSize(),
         flingBehavior = MochiScrollDefaults.flingBehavior(),
     ) {
         mochiListSection(key = "scope") {

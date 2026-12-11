@@ -32,9 +32,7 @@ import heizige.kk.khatkit.app.core.util.toDp
 import ui.feice.mochi.basic.MochiBarButton
 import ui.feice.mochi.basic.MochiIconButton
 import ui.feice.mochi.basic.MochiSheet
-import ui.feice.mochi.basic.MochiSheetContent
 import ui.feice.mochi.basic.MochiSheetDetent
-import ui.feice.mochi.basic.MochiSheetHeader
 import ui.feice.mochi.basic.MochiTextField
 import ui.feice.mochi.basic.MochiTextFieldDefaults
 import ui.feice.mochi.basic.MochiButtonStyle
@@ -42,6 +40,8 @@ import ui.feice.mochi.basic.Text
 import ui.feice.mochi.basic.rememberMochiSheetState
 import ui.feice.mochi.icons.MochiIonicon
 import ui.feice.mochi.theme.MochiTheme
+import heizige.kk.khatkit.uikit.mochi.KkSheetHeader
+import heizige.kk.khatkit.uikit.mochi.KkSheetScaffold
 
 /**
  * A multi-line text input component with a header and file import functionality.
@@ -194,11 +194,9 @@ private fun FullScreenTextEditor(
     state: TextFieldState,
     label: String,
     placeholder: String,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
 ) {
-    var editingText by remember(state) {
-        mutableStateOf(state.text.toString())
-    }
+    var editingText by remember(state) { mutableStateOf(state.text.toString()) }
 
     val sheet = rememberMochiSheetState(detents = listOf(MochiSheetDetent.Large))
     LaunchedEffect(visible, state) {
@@ -209,37 +207,34 @@ private fun FullScreenTextEditor(
             sheet.hide()
         }
     }
-    MochiSheet(
-        state = sheet,
-        onDismiss = onDismiss,
-    ) {
-        MochiSheetHeader(
-            title = label.ifBlank { stringResource(R.string.text_area_fullscreen_edit) },
-            navigationIcon = {
-                MochiBarButton(
-                    text = stringResource(R.string.cancel),
-                    onClick = onDismiss,
-                )
-            },
-            actions = {
-                MochiBarButton(
-                    text = stringResource(R.string.text_area_save),
-                    enabled = editable,
-                    onClick = {
-                        state.setTextAndPlaceCursorAtEnd(editingText)
-                        onDismiss()
+    MochiSheet(state = sheet, onDismiss = onDismiss) {
+        KkSheetScaffold(
+            header = {
+                KkSheetHeader(
+                    title = label.ifBlank { stringResource(R.string.text_area_fullscreen_edit) },
+                    navigationIcon = {
+                        MochiBarButton(text = stringResource(R.string.cancel), onClick = { sheet.hide() }, navId = "sheet.leading")
+                    },
+                    actions = {
+                        MochiBarButton(
+                            text = stringResource(R.string.text_area_save),
+                            enabled = editable,
+                            navId = "sheet.trailing",
+                            onClick = {
+                                state.setTextAndPlaceCursorAtEnd(editingText)
+                                sheet.hide()
+                            },
+                        )
                     },
                 )
             },
-        )
-        MochiSheetContent {
+            onDismiss = { sheet.hide() },
+        ) {
             MochiTextField(
                 value = editingText,
                 onValueChange = { editingText = it },
                 modifier = Modifier.fillMaxWidth(),
-                placeholder = placeholder.ifBlank {
-                    label.ifBlank { stringResource(R.string.text_area_fullscreen_edit) }
-                },
+                placeholder = placeholder.ifBlank { label.ifBlank { stringResource(R.string.text_area_fullscreen_edit) } },
                 singleLine = false,
                 maxLines = 30,
                 clearButton = false,

@@ -3,8 +3,6 @@ package heizige.kk.khatkit.app.core.ui.components.ai
 import androidx.compose.foundation.lazy.rememberLazyListState
 import ui.feice.mochi.effect.mask.mochiScrollFadeMask
 import ui.feice.mochi.shape.MochiCapsule
-import heizige.kk.khatkit.uikit.mochi.KkGroupedColumn
-import ui.feice.mochi.list.MochiListDefaults
 import heizige.kk.khatkit.uikit.mochi.MochiIconButton
 import ui.feice.mochi.effect.overscroll.MochiScrollDefaults
 import ui.feice.mochi.basic.MochiSheetState
@@ -22,15 +20,12 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButtonDefaults
-import androidx.compose.material3.MaterialTheme
 import heizige.kk.khatkit.app.core.ui.components.ui.PrimaryBottomSheet // 项目内转发，按风格分流：Miuix 走 MochiPrimaryBottomSheet
 import androidx.compose.material3.Text
 import heizige.kk.khatkit.app.core.ui.components.ui.KkFilterChip
@@ -54,12 +49,12 @@ import heizige.kk.khatkit.app.core.data.model.Assistant
 import heizige.kk.khatkit.app.core.ui.components.ui.UIAvatar
 import heizige.kk.khatkit.app.core.ui.context.LocalNavController
 import heizige.kk.khatkit.app.core.ui.hooks.rememberAssistantState
-import heizige.kk.khatkit.app.core.ui.theme.listCardStyle
 import kotlin.uuid.Uuid
-import heizige.kk.khatkit.app.core.ui.icons.utility.check
 import heizige.kk.khatkit.app.core.ui.icons.utility.editNote
 import heizige.kk.khatkit.app.core.ui.icons.chat.groups
 import heizige.kk.khatkit.app.core.ui.icons.utility.search
+import ui.feice.mochi.list.mochiListSection
+import ui.feice.mochi.list.rows
 
 @Composable
 fun AssistantPicker(
@@ -152,24 +147,23 @@ fun AssistantPickerSheet(
     var selectedTagIds by remember { mutableStateOf(emptySet<Uuid>()) }
 
     // 根据选中的标签过滤助手
-    val filteredAssistants = remember(settings.assistants, selectedTagIds) {
-        if (selectedTagIds.isEmpty()) {
-            settings.assistants
-        } else {
-            settings.assistants.filter { assistant ->
-                assistant.tags.any { tagId -> tagId in selectedTagIds }
+    val filteredAssistants =
+        remember(settings.assistants, selectedTagIds) {
+            if (selectedTagIds.isEmpty()) {
+                settings.assistants
+            } else {
+                settings.assistants.filter { assistant -> assistant.tags.any { tagId -> tagId in selectedTagIds } }
             }
         }
-    }
 
     val navController = LocalNavController.current
 
     // 管理动作保留在共享 header 右侧，列表独占剩余高度。
     val manageAssistants = {
         onDismiss()
-        navController.navigate(conversationId?.let {
-            Screen.RoleChatPanel(currentAssistant.id.toString(), it.toString())
-        } ?: Screen.Assistant)
+        navController.navigate(
+            conversationId?.let { Screen.RoleChatPanel(currentAssistant.id.toString(), it.toString()) } ?: Screen.Assistant
+        )
     }
     PrimaryBottomSheet(
         state = sheetState,
@@ -180,10 +174,7 @@ fun AssistantPickerSheet(
         onDismiss = onDismiss,
         scrollable = false,
     ) { _ ->
-        Column(
-            modifier = Modifier.fillMaxSize(),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
+        Column(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             // 标签过滤器
             if (settings.assistantTags.isNotEmpty()) {
                 val horizontalListState = rememberLazyListState()
@@ -197,11 +188,12 @@ fun AssistantPickerSheet(
                     items(settings.assistantTags, key = { tag -> tag.id }) { tag ->
                         KkFilterChip(
                             onClick = {
-                                selectedTagIds = if (tag.id in selectedTagIds) {
-                                    selectedTagIds - tag.id
-                                } else {
-                                    selectedTagIds + tag.id
-                                }
+                                selectedTagIds =
+                                    if (tag.id in selectedTagIds) {
+                                        selectedTagIds - tag.id
+                                    } else {
+                                        selectedTagIds + tag.id
+                                    }
                             },
                             label = tag.name,
                             selected = tag.id in selectedTagIds,
@@ -212,72 +204,35 @@ fun AssistantPickerSheet(
                 Spacer(modifier = Modifier.height(8.dp))
             }
 
-            // 助手列表：成组 option item（与设置页 / 抽屉角色列表 / 角色面板同一套
-            // listCardStyle 圆角与行间空隙），不再每行单独一张 surface 卡片。
-            val cards = listCardStyle()
-            LazyColumn(
-                modifier = Modifier.weight(1f),
-                flingBehavior = MochiScrollDefaults.flingBehavior(),
-            ) {
-                itemsIndexed(filteredAssistants, key = { _, assistant -> assistant.id }) { index, assistant ->
-                    val checked = assistant.id == currentAssistant.id
-                    // 行本身与助手页共用 AssistantItem（core 里的唯一实现）；
-                    // 选中态只用行尾一个勾，底色/字色保持 option item 默认值。
-                    // gap 为 0 时逐项拼成一张 Mochi 分组卡片：非首项在顶边补分隔线
-                    KkGroupedColumn(
-                        modifier = Modifier
-                            .animateItem()
-                            .padding(bottom = if (index == filteredAssistants.lastIndex) 0.dp else cards.gap),
-                        shape = cards.indexedShape(index, filteredAssistants.size),
-                        containerColor = MochiListDefaults.colors().container,
-                        topDivider = index > 0 && cards.gap == 0.dp,
-                    ) {
-                        AssistantItem(
+            LazyColumn(modifier = Modifier.weight(1f), flingBehavior = MochiScrollDefaults.flingBehavior()) {
+                mochiListSection("assistant-choices") {
+                    rows(filteredAssistants, key = { it.id }) { assistant ->
+                        AssistantChoiceRow(
                             assistant = assistant,
                             defaultAssistantName = defaultAssistantName,
-                            shape = cards.indexedShape(index, filteredAssistants.size),
-                            avatarSize = 32.dp,
+                            selected = assistant.id == currentAssistant.id,
                             onClick = {
                                 onAssistantSelected(assistant)
-                                onDismiss()
+                                sheetState.hide()
                             },
-                            supportingContent = {
-                                Column {
-                                    Text(
-                                        listOfNotNull(
-                                            if (assistant.canManageRoles) stringResource(R.string.assistant_manager) else null,
-                                            settings.findModelById(assistant.chatModelId ?: settings.chatModelId)?.displayName,
-                                        ).joinToString(" · "),
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
+                            subtitle =
+                                listOfNotNull(
+                                        assistant.description.takeIf { it.isNotBlank() },
+                                        if (assistant.canManageRoles) stringResource(R.string.assistant_manager) else null,
+                                        settings.findModelById(assistant.chatModelId ?: settings.chatModelId)?.displayName,
                                     )
-                                }
-                            },
-                            providerName = settings.findModelProviderName(
-                                assistant.chatModelId ?: settings.chatModelId
-                            ),
-                            trailingContent = {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    if (checked) {
-                                        Icon(
-                                            imageVector = check,
-                                            contentDescription = stringResource(R.string.assistant_current_role),
-                                            tint = MaterialTheme.colorScheme.primary,
-                                            modifier = Modifier.padding(end = 4.dp).size(18.dp),
-                                        )
-                                    }
-                                    MochiIconButton(
-                                        onClick = {
-                                            onDismiss()
-                                            navController.navigate(Screen.AssistantDetail(assistant.id.toString()))
-                                        },
-                                        shapes = IconButtonDefaults.shapes(),
-                                    ) {
-                                        Icon(
-                                            imageVector = editNote,
-                                            contentDescription = null
-                                        )
-                                    }
+                                    .joinToString("\n")
+                                    .takeIf { it.isNotBlank() },
+                            providerName = settings.findModelProviderName(assistant.chatModelId ?: settings.chatModelId),
+                            trailing = {
+                                MochiIconButton(
+                                    onClick = {
+                                        onDismiss()
+                                        navController.navigate(Screen.AssistantDetail(assistant.id.toString()))
+                                    },
+                                    shapes = IconButtonDefaults.shapes(),
+                                ) {
+                                    Icon(imageVector = editNote, contentDescription = stringResource(R.string.edit))
                                 }
                             },
                         )

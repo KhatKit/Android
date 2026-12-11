@@ -3,7 +3,6 @@ package heizige.kk.khatkit.app.feature.settings
 import ui.feice.mochi.effect.overscroll.MochiScrollDefaults
 import androidx.compose.ui.platform.LocalResources
 import heizige.kk.khatkit.app.feature.settings.data.SettingLeafEntries
-import heizige.kk.khatkit.app.core.ui.components.ui.InlineCardGroup
 import heizige.kk.khatkit.uikit.mochi.MochiTextButton
 import heizige.kk.khatkit.uikit.mochi.MochiIconButton
 import heizige.kk.khatkit.uikit.mochi.KkCard
@@ -13,8 +12,6 @@ import android.content.Intent
 import heizige.kk.khatkit.uikit.mochi.Toast
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -27,7 +24,6 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import ui.feice.mochi.navigation.MochiScrollEdgeDefaults
-import heizige.kk.khatkit.app.core.ui.components.ui.AppDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
@@ -95,12 +91,10 @@ import heizige.kk.khatkit.app.core.ui.icons.files.shelves
 import heizige.kk.khatkit.app.core.ui.icons.utility.travelExplore
 import heizige.kk.khatkit.app.core.ui.icons.utility.verifiedUser
 import heizige.kk.khatkit.app.core.ui.icons.utility.warning
-import heizige.kk.khatkit.app.core.ui.icons.settings.wavingHand
 import heizige.kk.khatkit.app.core.ui.icons.files.inventory2
 import heizige.kk.khatkit.app.core.data.model.Assistant
-import heizige.kk.khatkit.app.core.ui.components.ui.PrimaryBottomSheet
-
-
+import ui.feice.mochi.list.MochiListRow
+import ui.feice.mochi.list.MochiListSection
 
 @Composable
 fun SettingPage(vm: SettingViewModel = hiltViewModel()) {
@@ -531,10 +525,7 @@ private val QQ_GROUPS = listOf(
 )
 
 @Composable
-internal fun QQGroupBottomSheet(
-    sheetState: MochiSheetState,
-    onDismiss: () -> Unit,
-) {
+internal fun QQGroupBottomSheet(sheetState: MochiSheetState, onDismiss: () -> Unit) {
     val context = LocalContext.current
     val resources = LocalResources.current
     PrimaryBottomSheet(
@@ -543,14 +534,11 @@ internal fun QQGroupBottomSheet(
         imageVector = groups,
         onDismiss = onDismiss,
     ) { dismiss ->
-        InlineCardGroup(
-            modifier = Modifier
-                .fillMaxWidth(),
-        ) {
-            val cards = heizige.kk.khatkit.app.core.ui.theme.listCardStyle()
-            QQ_GROUPS.forEachIndexed { index, group ->
-                MochiOptionItem(
-                    shape = cards.indexedShape(index, QQ_GROUPS.size),
+        MochiListSection {
+            QQ_GROUPS.forEach { group ->
+                MochiListRow(
+                    title = stringResource(group.name),
+                    subtitle = group.number,
                     onClick = {
                         if (group.number != null) {
                             if (context.writeClipboardText(group.number)) Toast.show(resources.getString(R.string.setting_group_copied))
@@ -559,17 +547,7 @@ internal fun QQGroupBottomSheet(
                         }
                         dismiss()
                     },
-                    leadingContent = {
-                        Icon(
-                            imageVector = group.icon(),
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.secondary
-                        )
-                    },
-                    titleContent = { Text(stringResource(group.name)) },
-                    supportingContent = group.number?.let { number ->
-                        { Text(number) }
-                    },
+                    leading = { Icon(imageVector = group.icon(), contentDescription = null, tint = MaterialTheme.colorScheme.secondary) },
                 )
             }
         }

@@ -1,7 +1,6 @@
 package heizige.kk.khatkit.app.feature.extensions
 
 import heizige.kk.khatkit.app.core.data.terminal.TerminalPluginInfo
-
 import androidx.compose.ui.res.stringResource
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -18,7 +17,6 @@ import androidx.compose.foundation.layout.imeAnimationTarget
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.Icon
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -28,7 +26,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.res.ResourcesCompat
@@ -45,17 +42,14 @@ import heizige.kk.khatkit.app.core.ui.theme.ColorMode
 import heizige.kk.khatkit.app.core.ui.theme.KhatKitTheme
 import heizige.kk.khatkit.app.core.ui.shell.MochiSettingsPageScaffold
 import heizige.kk.khatkit.uikit.mochi.KkSwitch
-import heizige.kk.khatkit.uikit.mochi.MochiOptionItem
 import heizige.kk.khatkit.uikit.mochi.kkBarButtonColors
 import ui.feice.mochi.basic.MochiBarIconButton
-import ui.feice.mochi.theme.MochiTheme
+import ui.feice.mochi.list.MochiListRow
+import ui.feice.mochi.list.MochiListSection
 
 private const val TERMINAL_WIDGET_NAME = "__khatkit_terminal"
 
-/**
- * 独立终端插件页面。终端绘制、输入、选区和软键盘全部交给 Termux TerminalView，
- * 宿主只负责页面壳和插件设置，不再维护另一套 Compose 终端模拟器。
- */
+/** 独立终端插件页面。终端绘制、输入、选区和软键盘全部交给 Termux TerminalView， 宿主只负责页面壳和插件设置，不再维护另一套 Compose 终端模拟器。 */
 @Composable
 fun TerminalPluginPage() {
     val context = LocalContext.current
@@ -65,30 +59,24 @@ fun TerminalPluginPage() {
     var shortcutEnabled by remember { mutableStateOf(provider.widgetEnabled(TERMINAL_WIDGET_NAME)) }
     val terminal = remember(context) { StandaloneTermuxSession(context) }
 
-    DisposableEffect(terminal) {
-        onDispose { terminal.close() }
-    }
+    DisposableEffect(terminal) { onDispose { terminal.close() } }
 
     KhatKitTheme(colorMode = ColorMode.DARK) {
         MochiSettingsPageScaffold(
             scrollUnderTopBar = false,
             title = TerminalPluginInfo.DISPLAY_NAME,
             actions = {
-                MochiBarIconButton(
-                    onClick = { showSettings = true },
-                    navId = "terminal.settings",
-                    colors = kkBarButtonColors(),
-                ) {
+                MochiBarIconButton(onClick = { showSettings = true }, navId = "terminal.settings", colors = kkBarButtonColors()) {
                     Icon(settings, contentDescription = stringResource(R.string.extensions_terminal_settings))
                 }
             },
         ) { innerPadding ->
             AndroidView(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(innerPadding)
-                    .consumeWindowInsets(innerPadding)
-                    .windowInsetsPadding(WindowInsets.imeAnimationTarget),
+                modifier =
+                    Modifier.fillMaxSize()
+                        .padding(innerPadding)
+                        .consumeWindowInsets(innerPadding)
+                        .windowInsetsPadding(WindowInsets.imeAnimationTarget),
                 factory = { viewContext ->
                     TerminalView(viewContext, null).apply {
                         isFocusable = true
@@ -120,31 +108,30 @@ fun TerminalPluginPage() {
             imageVector = settings,
             onDismiss = { showSettings = false },
         ) { _ ->
-            MochiOptionItem(
-                onClick = {
-                    val next = !shortcutEnabled
-                    shortcutEnabled = next
-                    provider.setWidgetEnabled(TERMINAL_WIDGET_NAME, next)
-                },
-                leadingContent = { Icon(settings, null) },
-                titleContent = { Text(stringResource(R.string.extensions_welcome_shortcut)) },
-                supportingContent = {
-                    Text(
-                        if (shortcutEnabled) stringResource(R.string.extensions_terminal_shortcut_shown)
-                        else stringResource(R.string.extensions_terminal_shortcut_add),
-                        color = MochiTheme.colorScheme.onSurfaceVariant,
-                    )
-                },
-                trailingContent = {
-                    KkSwitch(
-                        checked = shortcutEnabled,
-                        onCheckedChange = {
-                            shortcutEnabled = it
-                            provider.setWidgetEnabled(TERMINAL_WIDGET_NAME, it)
-                        },
-                    )
-                },
-            )
+            MochiListSection {
+                MochiListRow(
+                    title = stringResource(R.string.extensions_welcome_shortcut),
+                    subtitle =
+                        stringResource(
+                            if (shortcutEnabled) R.string.extensions_terminal_shortcut_shown else R.string.extensions_terminal_shortcut_add
+                        ),
+                    onClick = {
+                        val next = !shortcutEnabled
+                        shortcutEnabled = next
+                        provider.setWidgetEnabled(TERMINAL_WIDGET_NAME, next)
+                    },
+                    leading = { Icon(settings, null) },
+                    trailing = {
+                        KkSwitch(
+                            checked = shortcutEnabled,
+                            onCheckedChange = {
+                                shortcutEnabled = it
+                                provider.setWidgetEnabled(TERMINAL_WIDGET_NAME, it)
+                            },
+                        )
+                    },
+                )
+            }
         }
     }
 }

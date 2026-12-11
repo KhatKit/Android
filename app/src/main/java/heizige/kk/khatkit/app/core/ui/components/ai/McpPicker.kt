@@ -24,7 +24,6 @@ import androidx.compose.material3.Text
 import heizige.kk.khatkit.uikit.mochi.MochiBadge
 import heizige.kk.khatkit.uikit.mochi.KkActivityIndicator
 import heizige.kk.khatkit.uikit.mochi.KkSkeletonBlock
-import heizige.kk.khatkit.uikit.mochi.MochiOptionItem
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -33,7 +32,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
@@ -44,7 +42,6 @@ import heizige.kk.khatkit.app.R
 import heizige.kk.khatkit.app.core.data.ai.mcp.McpManager
 import heizige.kk.khatkit.app.core.data.ai.mcp.McpServerConfig
 import heizige.kk.khatkit.app.core.data.ai.mcp.McpStatus
-import heizige.kk.khatkit.app.core.ui.theme.listCardStyle
 import heizige.kk.khatkit.app.core.data.model.Assistant
 import heizige.kk.khatkit.app.core.ui.components.ui.ToggleSurface
 import heizige.kk.khatkit.app.core.di.rememberAppEntryPoint
@@ -58,8 +55,6 @@ import ui.feice.mochi.list.MochiListRow
 import ui.feice.mochi.list.mochiListSection
 import ui.feice.mochi.list.rows
 import ui.feice.mochi.theme.MochiTheme
-
-
 
 @Composable
 fun McpPickerButton(
@@ -161,61 +156,38 @@ fun McpPickerListItem(
     servers: List<McpServerConfig>,
     mcpManager: McpManager,
     modifier: Modifier = Modifier,
-    /** 嵌在别的分组卡片里时由外面给首末行圆角；不给就单行自成一组。 */
-    shape: Shape? = null,
-    onUpdateAssistant: (Assistant) -> Unit
+    onUpdateAssistant: (Assistant) -> Unit,
 ) {
     var showMcpPicker by remember { mutableStateOf(false) }
     val status by mcpManager.syncingStatus.collectAsStateWithLifecycle()
     val loading = status.values.any { it.isRequestPending() }
-    val enabledServers = servers.fastFilter {
-        it.commonOptions.enable && assistant.mcpServers.contains(it.id)
-    }
+    val enabledServers = servers.fastFilter { it.commonOptions.enable && assistant.mcpServers.contains(it.id) }
 
-    // 入口行也是 option item：原来自己按 MaterialTheme 的大圆角 clip + clickable，
-    // 与同文件服务器行的圆角/底色/按压反馈两套写法；现在形状与间距统一取
-    // listCardStyle()，单行自成一组（index 0 / count 1）⇒ 四角同大圆角。
-    val cards = listCardStyle()
-    MochiOptionItem(
-        // 整行可点（点开 MCP 选择弹层），与改动前 clickable 语义一致。
+    MochiListRow(
+        title = stringResource(R.string.mcp_picker_title),
         onClick = { showMcpPicker = true },
         modifier = modifier.fillMaxWidth(),
-        shape = shape ?: cards.indexedShape(index = 0, count = 1),
-        leadingContent = {
+        leading = {
             if (loading) {
                 KkActivityIndicator(size = 24.dp)
             } else {
-                Icon(
-                    imageVector = dns,
-                    contentDescription = stringResource(R.string.mcp_picker_title),
-                )
+                Icon(imageVector = dns, contentDescription = stringResource(R.string.mcp_picker_title))
             }
         },
-        titleContent = {
-            Text(stringResource(R.string.mcp_picker_title))
-        },
-        trailingContent = {
-            if (enabledServers.isNotEmpty()) {
-                Text(
-                    text = enabledServers.size.toString(),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.primary,
-                )
-            }
-        },
+        value = enabledServers.size.takeIf { it > 0 }?.toString(),
     )
 
     // U7b-6：state 由这里持有，去 if 门控。
     val mcpSheet = rememberMochiSheetState()
     LaunchedEffect(showMcpPicker) { if (showMcpPicker) mcpSheet.show() else mcpSheet.hide() }
     McpPickerSheet(
-            sheetState = mcpSheet,
-            assistant = assistant,
-            servers = servers,
-            loading = loading,
-            onUpdateAssistant = onUpdateAssistant,
-            onDismiss = { showMcpPicker = false },
-        )
+        sheetState = mcpSheet,
+        assistant = assistant,
+        servers = servers,
+        loading = loading,
+        onUpdateAssistant = onUpdateAssistant,
+        onDismiss = { showMcpPicker = false },
+    )
 }
 
 @Composable

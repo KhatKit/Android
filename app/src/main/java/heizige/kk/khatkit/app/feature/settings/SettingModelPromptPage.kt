@@ -1,7 +1,6 @@
 package heizige.kk.khatkit.app.feature.settings
 
 import ui.feice.mochi.effect.overscroll.MochiScrollDefaults
-import heizige.kk.khatkit.uikit.mochi.MochiTextButton
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -9,9 +8,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -37,8 +34,7 @@ import heizige.kk.khatkit.app.core.ui.components.ui.PrimaryBottomSheet // 项目
 import heizige.kk.khatkit.app.core.ui.icons.utility.editNote
 import ui.feice.mochi.list.MochiListRow
 import ui.feice.mochi.list.MochiListSection
-
-
+import androidx.compose.foundation.layout.padding
 
 @Composable
 internal fun PromptSettingsPage(settings: Settings, vm: SettingViewModel, contentPadding: PaddingValues, listState: LazyListState) {
@@ -112,50 +108,29 @@ private fun PromptSettingItem(
         subtitle = promptDescription,
         onClick = { showEditor = true },
         trailing = {
-            MochiIconButton(
-                onClick = { showEditor = true },
-            ) {
-                Icon(
-                    imageVector = editNote,
-                    contentDescription = stringResource(R.string.setting_model_page_prompt),
-                )
+            MochiIconButton(onClick = { showEditor = true }) {
+                Icon(imageVector = editNote, contentDescription = stringResource(R.string.setting_model_page_prompt))
             }
         },
     )
     if (reasoningLevel != null && onUpdateReasoningLevel != null) {
-        ReasoningSettingRow(
-            reasoningLevel = reasoningLevel,
-            onUpdateReasoningLevel = onUpdateReasoningLevel,
-        )
+        ReasoningSettingRow(reasoningLevel = reasoningLevel, onUpdateReasoningLevel = onUpdateReasoningLevel)
     }
 
-    PrimaryBottomSheet(
-        visible = showEditor,
-        title = title,
-        imageVector = editNote,
-        onDismiss = { showEditor = false },
-    ) { _ ->
-        Column(
-            modifier = Modifier.fillMaxWidth(),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            Text(
-                text = promptDescription,
-                style = MochiTheme.textStyles.footnote,
-                color = MochiTheme.colorScheme.onSurfaceVariant,
-            )
-            MochiTextField(
-                value = promptValue,
-                onValueChange = onPromptChange,
-                modifier = Modifier.fillMaxWidth(),
-                singleLine = false,
-                maxLines = 15,
-                textStyle = MochiTheme.textStyles.body,
-                colors = MochiTextFieldDefaults.colors(),
-            )
-            MochiTextButton(onClick = onResetPrompt, shapes = ButtonDefaults.shapes()) {
-                Text(stringResource(R.string.setting_model_page_reset_to_default))
+    PrimaryBottomSheet(visible = showEditor, title = title, imageVector = editNote, onDismiss = { showEditor = false }) { _ ->
+        MochiListSection(footer = promptDescription) {
+            Column(Modifier.padding(ui.feice.mochi.list.MochiListDefaults.RowPadding)) {
+                MochiTextField(
+                    value = promptValue,
+                    onValueChange = onPromptChange,
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = false,
+                    maxLines = 15,
+                    textStyle = MochiTheme.textStyles.body,
+                    colors = MochiTextFieldDefaults.colors(),
+                )
             }
         }
+        MochiListSection { MochiListRow(title = stringResource(R.string.setting_model_page_reset_to_default), onClick = onResetPrompt) }
     }
 }
