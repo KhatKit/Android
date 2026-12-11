@@ -1,5 +1,16 @@
 <?xml version='1.0' encoding='UTF-8'?>
 <resources>
+    <string name="chat_welcome_connect_model">Connect a model</string>
+    <string name="chat_welcome_model_required">Write a draft and add files now. Connect a chat model before sending.</string>
+    <string name="chat_welcome_draft_ideas">Start with a request</string>
+    <string name="chat_welcome_document">Summarize a document</string>
+    <string name="chat_welcome_image">Explain an image</string>
+    <string name="chat_welcome_writing">Improve a piece of writing</string>
+    <string name="chat_welcome_document_draft">Summarize this document and list its key points.</string>
+    <string name="chat_welcome_image_draft">Explain what is in this image.</string>
+    <string name="chat_welcome_writing_draft">Help me organize the following text:\n</string>
+    <string name="chat_welcome_image_configure">Choose a model for images</string>
+    <string name="chat_welcome_image_requirement">Image questions require a model that accepts images.</string>
   <string name="dialog_announcement_title">Announcement</string>
   <string name="dialog_announcement_hold_to_confirm">Hold to confirm</string>
   <string name="about_page_github">Github</string>

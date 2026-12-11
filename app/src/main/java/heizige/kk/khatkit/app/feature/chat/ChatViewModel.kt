@@ -51,8 +51,6 @@ import heizige.kk.khatkit.app.core.util.UpdateChecker
 import java.util.Locale
 import kotlin.uuid.Uuid
 import heizige.kk.khatkit.app.feature.chat.data.selectRoleChat
-import heizige.kk.khatkit.app.core.data.ai.tools.KhatKitToolProvider
-import heizige.kk.khatkit.app.feature.chat.helper.ChatWelcomeManager
 import heizige.kk.khatkit.app.feature.chat.helper.VoiceSessionManager
 import heizige.kk.khatkit.ai.core.MessageRole
 import heizige.kk.khatkit.app.core.data.repository.WorkspaceRepository
@@ -83,13 +81,10 @@ class ChatViewModel @AssistedInject constructor(
     val updateChecker: UpdateChecker,
     private val analytics: AppAnalytics,
     private val filesManager: FilesManager,
-    cardProvider: KhatKitToolProvider,
     private val codingRunRepository: CodingRunRepository,
     private val codingChangeRepository: CodingChangeRepository,
     private val workspaceRepository: WorkspaceRepository,
 ) : ViewModel() {
-    internal val welcome = ChatWelcomeManager(viewModelScope, cardProvider)
-
     @AssistedFactory
     interface Factory {
         fun create(id: String): ChatViewModel

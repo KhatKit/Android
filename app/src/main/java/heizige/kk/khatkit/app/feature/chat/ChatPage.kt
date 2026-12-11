@@ -743,8 +743,11 @@ internal fun ChatScaffold(
                 // 「滚到底部」的目标索引、自动跟随这几套算术都得跟着改口径。
                 ChatWelcomeHost(
                     visible = showWelcome,
-                    sessionKey = conversation.id.toString(),
-                    manager = vm.welcome,
+                    model = currentChatModel,
+                    onConnectModel = { navController.navigate(Screen.SettingProvider) },
+                    onDraft = inputState::appendText,
+                    onPickDocument = attachmentPickerActions.onPickFile,
+                    onPickImage = attachmentPickerActions.onPickImage,
                     inputBarHeight = inputBarHeight,
                     topInset = innerPadding.calculateTopPadding(),
                     listState = welcomeListState,
