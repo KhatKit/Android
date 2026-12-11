@@ -268,6 +268,46 @@ TalkBack 使用按钮长按语义可完成确认；系统返回与预测性返�
 另已只读确认部署中的 `GET https://heizige.top/api/app/announcements` 返回兼容的已启用公告。
 该接口检查不表示设备 UI 或长按交互已经验收。
 
+### 6.3 角色标签与聊天工具的 Mochi 交互（2026-12-11，待手动验收）
+
+**改动点**：
+
+- `app/src/main/java/heizige/kk/khatkit/app/core/ui/components/ui/mochi/MochiTabRow.kt:20`
+  与 `MochiTabPageScaffold.kt:17`：标签轨道直接透出页面底色，移除额外背景层。
+- `app/src/main/java/heizige/kk/khatkit/app/feature/assistant/AssistantPage.kt:258`
+  与 `components/ui/TagList.kt:40`：状态与标签使用 Mochi 芯片，描述和标签分行；
+  添加、移除及重名校验复用库组件，补充移除标签的无障碍文案。
+- `app/src/main/java/heizige/kk/khatkit/app/feature/chat/ChatWelcome.kt:237`：
+  推荐工具的加载、内容和错误状态使用库的内容切换；刷新按钮保留 44dp 点击区域，
+  系统减弱动效时直接切换；推荐行使用 Mochi 列表交互。
+- `app/src/main/java/heizige/kk/khatkit/app/feature/chat/components/ai/CompressContextDialog.kt:141`：
+  压缩确认使用主题形状和字阶，警告图标改用 Ionicons，同步清理各语言文案中的警告 emoji。
+
+**复现路径**：角色管理 → 准备有描述、多个标签和记忆状态的角色 → 筛选、拖动与编辑标签；
+打开新聊天 → 等待推荐工具加载 → 刷新并打开推荐卡片；已有消息的聊天 → 底部「＋」
+→ 压缩历史；另打开带顶部标签栏的设置页并切换标签。
+
+**预期结果**：
+
+- [ ] 角色描述与状态标签不互相遮挡，多标签自动换行，额外标签数量正确。
+- [ ] 标签筛选和拖动排序可用；编辑时可添加、移除标签，重名时显示错误并保留输入。
+- [ ] 推荐内容在加载、成功、空结果及失败时显示对应状态；刷新期间按钮不可重复触发。
+- [ ] 推荐卡片可正常打开，打开过程中不会重复进入；切换时退出中的旧内容不可点击。
+- [ ] 压缩对话框的参数与确认行为不变，警告图标只出现一次，文字完整可读。
+- [ ] 顶部标签栏与页面背景衔接，标签选择和页面切换可用。
+
+**边界**：浅色 / 深色、Mochi / iOS / Nothing、玻璃开 / 关、系统大字号和窄屏；
+系统减弱动效 / 关闭动画时检查推荐内容切换；TalkBack 检查标签移除文案；
+返回手势检查标签对话框和压缩对话框。以上设备和视觉交互项目均待手动验收。
+
+**Mochi 接入核对**：沿用根主题、导航和弹层宿主；标签、列表、内容切换、按压和惯性复用库组件，
+不新增页面外观分支或返回处理器；英文和简体中文资源同步，警告使用 Ionicons；
+推荐卡片关闭自身高度动画，由内容切换组件管理高度，避免重复动画。
+
+**自动检查**：`:app:compileDebugKotlin` 与 `:app:testDebugUnitTest` 均通过（Gradle 增量检查）；
+当前 JVM 报告共 172 个测试类、1226 个用例，1223 个通过、3 个跳过，0 个失败或错误。
+`git diff --check` 通过；未操作设备。
+
 ## 7. 已知缺口（验证时请忽略，不要报缺陷）
 
 1. 抽屉背景**无模糊**（已退回 MD3 不透明层次色）。
