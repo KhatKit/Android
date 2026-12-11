@@ -4,6 +4,8 @@
 依赖版本 `0.4.0-khatkit.10`。组件通过 `build-mochi.sh` 加载受控兼容补丁后发布；
 聊天输入栏、玻璃渲染及浏览器均使用库组件。
 
+2026-12-12 更新：聊天输入栏的全屏编辑器已删除，More 动作改为 Mochi 芯片；下列历史清单中的全屏编辑项不再适用，当前输入栏验收见 [聊天输入栏收尾](chat-editor-verification.md)。
+
 自动检查：库构建、`:app:compileDebugKotlin`、`:app:testDebugUnitTest`、
 `:khatkit-ui:testDebugUnitTest` 通过。app 1,234 项（3 项跳过），UI 模块 23 项，失败 0。
 新增测试覆盖旧设置兼容、触感枚举与音效持久化、浏览器策略映射和地区语言匹配。

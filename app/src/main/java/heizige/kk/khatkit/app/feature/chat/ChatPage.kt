@@ -3,8 +3,6 @@ package heizige.kk.khatkit.app.feature.chat
 import androidx.compose.ui.platform.LocalResources
 import heizige.kk.khatkit.uikit.mochi.MochiPageTitleBar
 import ui.feice.mochi.effect.content.mochiBlurReveal
-import ui.feice.mochi.effect.content.mochiBlur
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.runtime.SideEffect
 import ui.feice.mochi.navigation.MochiTitleBarDefaults
@@ -123,7 +121,6 @@ import heizige.kk.khatkit.app.core.data.repository.WorkspaceRepository
 import heizige.kk.khatkit.app.feature.chat.data.ChatError
 import heizige.kk.khatkit.app.feature.chat.components.ai.ChatAttachmentPickerActions
 import heizige.kk.khatkit.app.feature.chat.components.ai.ChatInput
-import heizige.kk.khatkit.app.feature.chat.components.ai.editorBackdropProgress
 import heizige.kk.khatkit.app.core.ui.components.ai.AssistantPickerSheet
 import heizige.kk.khatkit.app.core.data.datastore.getAssistantById
 import heizige.kk.khatkit.app.core.data.datastore.findModelById
@@ -351,7 +348,6 @@ internal fun ChatScaffold(
     var previewMode by rememberSaveable { mutableStateOf(false) }
     var previewSearchQuery by rememberSaveable { mutableStateOf("") }
     val assistant = setting.getAssistantById(conversation.assistantId) ?: setting.getCurrentAssistant()
-    val editorReveal = remember(conversation.id, archived) { mutableFloatStateOf(0f) }
     var showRolePicker by remember { mutableStateOf(false) }
     var showFilesSheet by remember { mutableStateOf(false) }
     var showCompressDialog by remember { mutableStateOf(false) }
@@ -439,7 +435,6 @@ internal fun ChatScaffold(
                 CodingRunPanel(vm = vm, generating = loadingJob != null)
                 heizige.kk.khatkit.app.feature.chat.components.ui.ChatCardRunStatus(vm)
                 ChatInput(
-                editorRevealState = editorReveal,
                 onStartVoiceMode = onStartVoiceMode,
                 voiceState = voiceState,
                 onStopVoiceMode = vm.voiceSession::stop,
@@ -568,11 +563,7 @@ internal fun ChatScaffold(
         val welcomeListState = rememberLazyListState()
         val showWelcome = !archived && !previewMode && conversation.messageNodes.isEmpty()
         MochiPageScaffold(
-            modifier = activeNestedScroll.clipToBounds().mochiBlur(continuous = true) {
-                if (setting.displaySetting.effectsEnabled) {
-                    24.dp * editorBackdropProgress(editorReveal.floatValue)
-                } else 0.dp
-            },
+            modifier = activeNestedScroll.clipToBounds(),
             scrollUnderTopBar = true,
             scrollEdgeProgress = MochiScrollEdgeDefaults.progress(
                 when {

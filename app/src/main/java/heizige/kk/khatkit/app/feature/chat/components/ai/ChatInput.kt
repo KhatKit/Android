@@ -1,88 +1,51 @@
 package heizige.kk.khatkit.app.feature.chat.components.ai
 
-import ui.feice.mochi.effect.mask.mochiScrollFadeMask
-import ui.feice.mochi.anim.MochiSprings
-import ui.feice.mochi.shape.drawG2RoundRect
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.Brush
 import heizige.kk.khatkit.uikit.mochi.MochiTextButton
 import heizige.kk.khatkit.uikit.mochi.MochiDialog
 import heizige.kk.khatkit.uikit.mochi.rememberKkHaptics
-import heizige.kk.khatkit.uikit.mochi.rememberKkReduceMotion
-import heizige.kk.khatkit.uikit.mochi.MochiIconButton
 import heizige.kk.khatkit.uikit.mochi.rememberKkIcon
 import heizige.kk.khatkit.uikit.mochi.KkSurface
 import ui.feice.mochi.theme.MochiTheme
-import android.os.Build
-import android.view.RoundedCorner
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.height
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.launch
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.graphics.compositeOver
-import heizige.kk.khatkit.app.core.ui.theme.CustomColors
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.animation.core.Animatable
-import androidx.activity.BackEventCompat
 import heizige.kk.khatkit.app.core.ui.icons.files.insertDriveFile
 import heizige.kk.khatkit.app.core.ui.icons.media.image
 import heizige.kk.khatkit.app.core.ui.icons.media.mic
 import heizige.kk.khatkit.app.core.ui.icons.media.photoCamera
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalView
-import androidx.compose.animation.core.animate
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.content.MediaType
 import androidx.compose.foundation.content.ReceiveContentListener
 import androidx.compose.foundation.content.consume
 import androidx.compose.foundation.content.contentReceiver
 import androidx.compose.foundation.content.hasMediaType
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import ui.feice.mochi.effect.overscroll.MochiScrollDefaults
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.MutableFloatState
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -93,15 +56,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.input.pointer.PointerEventPass
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -118,14 +74,11 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.debounce
-import heizige.kk.khatkit.app.core.ui.components.ui.PrimaryBottomSheet // 项目内转发，按风格分流：Miuix 走 MochiPrimaryBottomSheet
 import heizige.kk.khatkit.uikit.mochi.Toast
 import heizige.kk.khatkit.ai.provider.ModelAbility
 import heizige.kk.khatkit.ai.ui.UIMessagePart
 import heizige.kk.khatkit.asr.ASRStatus
 import heizige.kk.khatkit.app.R
-import heizige.kk.khatkit.app.LocalPageRoute
-import heizige.kk.khatkit.app.PageBackInterceptor
 import heizige.kk.khatkit.app.core.data.datastore.Settings
 import heizige.kk.khatkit.app.core.data.datastore.getSelectedASRProvider
 import heizige.kk.khatkit.app.core.data.datastore.getCurrentAssistant
@@ -163,66 +116,19 @@ import heizige.kk.khatkit.app.core.ui.icons.utility.add
 import heizige.kk.khatkit.app.core.ui.icons.navigation.arrowUpward
 import heizige.kk.khatkit.app.core.ui.icons.automation.bolt
 import heizige.kk.khatkit.app.core.ui.icons.navigation.close
-import heizige.kk.khatkit.app.core.ui.icons.media.fullscreen
-import heizige.kk.khatkit.app.core.ui.icons.settings.title
-import heizige.kk.khatkit.app.core.ui.icons.settings.formatListBulleted
-import heizige.kk.khatkit.app.core.ui.icons.utility.code
-import heizige.kk.khatkit.app.core.ui.icons.utility.link
-import heizige.kk.khatkit.app.core.ui.icons.utility.preview
-import heizige.kk.khatkit.app.core.ui.icons.utility.edit
-import heizige.kk.khatkit.app.core.ui.components.richtext.MarkdownBlock
-import com.mohamedrejeb.richeditor.model.RichTextState
-import ui.feice.mochi.effect.glass.LocalMochiBackdrop
-import ui.feice.mochi.effect.glass.MochiGlassSurface
-import ui.feice.mochi.effect.metaball.MochiBlob
-import ui.feice.mochi.effect.metaball.MochiMetaballColors
-import ui.feice.mochi.effect.metaball.MochiMetaballFrame
-import ui.feice.mochi.effect.metaball.drawMochiMetaball
-import ui.feice.mochi.effect.metaball.proximityFuse
-import ui.feice.mochi.effect.metaball.rememberMochiMetaballRenderer
-import ui.feice.mochi.effect.content.mochiBlurReveal
-import ui.feice.mochi.theme.MochiGlass
-import ui.feice.mochi.theme.MochiGraphics
-import androidx.compose.ui.unit.toSize
-import androidx.compose.ui.util.lerp
-import ui.feice.mochi.basic.MochiIconButton as MochiRealIconButton
-import ui.feice.mochi.basic.MochiTextFieldDefaults
 import ui.feice.mochi.basic.MochiComposerBar
 import ui.feice.mochi.basic.MochiComposerBarDefaults
 import ui.feice.mochi.basic.MochiComposerReplyBanner
 import ui.feice.mochi.basic.MochiComposerIconButton
-import androidx.compose.foundation.layout.FlowRow
-import ui.feice.mochi.basic.MochiButtonStyle
 import ui.feice.mochi.effect.elastic.mochiPressDeform
-import kotlinx.collections.immutable.toPersistentList
-import ui.feice.mochi.basic.MochiAlign
 import ui.feice.mochi.basic.MochiDropdownDefaults
-import ui.feice.mochi.basic.MochiIconDropdown
-import ui.feice.mochi.basic.MochiItem
 import ui.feice.mochi.basic.MochiPopoverButton
 import ui.feice.mochi.effect.content.MochiBlurCrossfade
-import androidx.compose.ui.input.pointer.util.VelocityTracker
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
-import kotlinx.coroutines.flow.first
-import ui.feice.mochi.basic.MochiButton
-import androidx.compose.animation.core.FastOutSlowInEasing
-import ui.feice.mochi.anim.MochiMotions
 import heizige.kk.khatkit.uikit.mochi.kkPressState
-import androidx.compose.ui.text.style.TextDecoration
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.foundation.Canvas
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.graphics.BlendMode
-import androidx.compose.ui.graphics.Paint
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
-import kotlin.math.abs
-import kotlin.math.hypot
-import heizige.kk.khatkit.app.core.ui.components.ai.MochiRichTextEditor
 import heizige.kk.khatkit.app.core.ui.components.ai.ReasoningButton
 import heizige.kk.khatkit.app.core.ui.components.ui.PrimaryBottomSheet
+import ui.feice.mochi.basic.MochiChip
+import ui.feice.mochi.basic.MochiChipGroup
 
 
 
@@ -233,7 +139,6 @@ fun ChatInput(
     state: ChatInputState,
     loading: Boolean,
     settings: Settings,
-    editorRevealState: MutableFloatState,
     enableSearch: Boolean,
     onUpdateSearchMode: (SearchMode) -> Unit,
     modifier: Modifier = Modifier,
@@ -260,141 +165,12 @@ fun ChatInput(
 ) {
 
     val assistant = settings.getCurrentAssistant()
-    val composerFieldColor = MochiTextFieldDefaults.colors().container.compositeOver(CustomColors.pageContainerColor)
 
     val keyboardController = LocalSoftwareKeyboardController.current
     val focusManager = LocalFocusManager.current
 
-    val scope = rememberCoroutineScope()
     var trayExpanded by rememberSaveable { mutableStateOf(false) }
     var permissionSheetVisible by remember { mutableStateOf(false) }
-
-    // —— FLB（浮动输入胶囊）实测窗口坐标 ——
-    // genie 的 collapsedBounds 直接取输入胶囊的真实 bounds（对齐 KodeHeap Post.kt:3925
-    // 的 onGloballyPositioned { it.boundsInRoot() }），不再硬编码 60×56dp 矩形。
-    var flbBounds by remember { mutableStateOf(Rect.Zero) }
-    var fabBounds by remember { mutableStateOf(Rect.Zero) }
-    // —— 全屏编辑器：同 window 的页内浮层，进度单一来源 ——
-    var editorOpen by remember { mutableStateOf(false) }
-    var editorOverlayReady by remember { mutableStateOf(false) }
-    var editorSettled by remember { mutableStateOf(false) }
-    var openedByTap by remember { mutableStateOf(false) }
-    var fullscreenButtonCenter by remember { mutableStateOf(Offset.Unspecified) }
-    var editorOpeningX by remember { mutableFloatStateOf(Float.NaN) }
-    var editorBackMotion by remember { mutableStateOf(EditorBackMotion()) }
-    var editorReveal by editorRevealState
-    val editorRevealDistancePx = with(LocalDensity.current) { 160.dp.toPx() }
-    val editorFlingVelocityPx = with(LocalDensity.current) { 600.dp.toPx() }
-    val editorJobRef = remember { object { var job: Job? = null } }
-    val reduceMotion = rememberKkReduceMotion()
-    DisposableEffect(editorRevealState) {
-        onDispose { editorRevealState.floatValue = 0f }
-    }
-
-    // velocity：松手时的揭示速度（进度/秒），弹簧从手指的速度接着走，松手那一帧不顿
-    fun settleEditor(open: Boolean, velocity: Float = 0f, waitForOverlay: Boolean = false) {
-        editorJobRef.job?.cancel()
-        editorSettled = false
-        editorJobRef.job = scope.launch {
-            if (waitForOverlay) snapshotFlow { editorOverlayReady }.first { it }
-            val target = if (open) 1f else 0f
-            animate(
-                initialValue = editorReveal,
-                targetValue = target,
-                initialVelocity = velocity.coerceIn(-9f, 9f),
-                animationSpec = when {
-                    reduceMotion -> androidx.compose.animation.core.snap()
-                    open && waitForOverlay -> EditorTapSpring
-                    open -> MochiMotions.Ios27Menu.openSpatial
-                    else -> MochiMotions.Ios27Menu.closeSpatial
-                },
-            ) { value, _ -> editorReveal = value }
-            editorReveal = target
-            editorSettled = open
-            if (!open) {
-                editorOpen = false
-            }
-        }
-    }
-
-    fun changeEditorOpen(open: Boolean) {
-        if (open) {
-            openedByTap = true
-            editorOpeningX = if (fullscreenButtonCenter != Offset.Unspecified) fullscreenButtonCenter.x else flbBounds.center.x
-            editorOpen = true
-        }
-        settleEditor(open = open, waitForOverlay = open)
-    }
-
-    // 编辑器把预测手势登记给页面唯一返回 owner，由 RouteActivity.PageBackGuard 分发。
-    // 这样页面级 BackHandler 不会先于本地编辑器处理器接到系统手势。
-    val editorBackToken = remember { Any() }
-    val pageRoute = LocalPageRoute.current
-    DisposableEffect(editorOpen) {
-        if (editorOpen) {
-            PageBackInterceptor.pushPredictive(
-                token = editorBackToken,
-                ownerRoute = pageRoute,
-                handler = {
-                    settleEditor(open = false)
-                    true
-                },
-                predictiveHandler = { events ->
-                    editorJobRef.job?.cancel()
-                    val startReveal = editorReveal.coerceIn(0f, 1f)
-                    var touchStart = Offset.Unspecified
-                    try {
-                        events.collect { event ->
-                            if (touchStart == Offset.Unspecified) touchStart = Offset(event.touchX, event.touchY)
-                            val direction = when (event.swipeEdge) {
-                                BackEventCompat.EDGE_LEFT -> 1f
-                                BackEventCompat.EDGE_RIGHT -> -1f
-                                else -> 0f
-                            }
-                            val follow = event.progress.coerceIn(0f, 1f)
-                            editorReveal = startReveal * (1f - follow)
-                            editorBackMotion = EditorBackMotion(
-                                direction = direction,
-                                progress = follow,
-                                touchY = event.touchY,
-                                travelX = (direction * (event.touchX - touchStart.x)).coerceAtLeast(0f),
-                                travelY = event.touchY - touchStart.y,
-                            )
-                        }
-                        focusManager.clearFocus(force = true)
-                        keyboardController?.hide()
-                        val releaseReveal = editorReveal
-                        val releaseMotion = editorBackMotion
-                        animate(0f, 1f, animationSpec = if (reduceMotion) androidx.compose.animation.core.snap() else MochiMotions.Ios27Menu.closeSpatial) { value, _ ->
-                            val remaining = 1f - value.coerceIn(0f, 1f)
-                            editorReveal = releaseReveal * remaining
-                            editorBackMotion = releaseMotion.copy(progress = releaseMotion.progress * remaining)
-                        }
-                        editorReveal = 0f
-                        editorBackMotion = EditorBackMotion()
-                        editorSettled = false
-                        editorOpen = false
-                    } catch (e: CancellationException) {
-                        val cancelReveal = editorReveal
-                        val cancelMotion = editorBackMotion
-                        editorJobRef.job = scope.launch {
-                            animate(0f, 1f, animationSpec = if (reduceMotion) androidx.compose.animation.core.snap() else MochiMotions.Ios27Menu.openSpatial) { value, _ ->
-                                val fraction = value.coerceIn(0f, 1f)
-                                editorReveal = cancelReveal + (startReveal - cancelReveal) * fraction
-                                editorBackMotion = cancelMotion.copy(progress = cancelMotion.progress * (1f - fraction))
-                            }
-                            editorBackMotion = EditorBackMotion()
-                            if (!editorSettled) settleEditor(open = true)
-                        }
-                        throw e
-                    }
-                },
-            )
-        } else {
-            PageBackInterceptor.pop(editorBackToken)
-        }
-        onDispose { PageBackInterceptor.pop(editorBackToken) }
-    }
 
     fun runCommand(command: ChatInputCommand) {
         state.setMessageText("")
@@ -495,79 +271,6 @@ fun ChatInput(
         if (voiceState.phase != VoicePhase.Off) {
             VoiceModeRow(state = voiceState, onStop = onStopVoiceMode, onRetry = { onStartVoiceMode?.invoke() })
         }
-            val composerSwipe = Modifier
-                    // 收起态「一次上滑」＝ 拉起编辑器（KodeHeap 帖子详情页 FLB 手势模型）。
-                    // Initial pass 抢在按钮/文本框之前处理并 consume，保证在它们之上也能稳定拖动。
-                    .pointerInput(editorRevealDistancePx) {
-                        val touchSlop = viewConfiguration.touchSlop
-                        awaitEachGesture {
-                            val down = awaitFirstDown(
-                                requireUnconsumed = false,
-                                pass = PointerEventPass.Initial,
-                            )
-                            var totalX = 0f
-                            var totalY = 0f
-                            var passedSlop = false
-                            var drivingEditor = false
-                            var lastReveal = editorReveal.coerceIn(0f, 1f)
-                            val velocityTracker = VelocityTracker()
-                            velocityTracker.addPosition(down.uptimeMillis, down.position)
-                            // 松手：快甩按方向决定开合，慢放按距离阈值；弹簧接上手指的速度
-                            fun releaseEditor() {
-                                val velocityY = velocityTracker.calculateVelocity().y
-                                val open = when {
-                                    velocityY < -editorFlingVelocityPx -> true
-                                    velocityY > editorFlingVelocityPx -> false
-                                    else -> composerAiRevealCommitOnRelease(lastReveal.coerceIn(0f, 1f))
-                                }
-                                settleEditor(open, velocity = -velocityY / editorRevealDistancePx)
-                            }
-                            try {
-                                while (true) {
-                                    val event = awaitPointerEvent(PointerEventPass.Initial)
-                                    val change = event.changes.firstOrNull { it.id == down.id } ?: break
-                                    velocityTracker.addPosition(change.uptimeMillis, change.position)
-                                    val delta = change.positionChange()
-                                    totalX += delta.x
-                                    totalY += delta.y
-                                    if (!passedSlop && hypot(totalX, totalY) > touchSlop) {
-                                        // 只用纵向位移推进展开，横向位移留给页面形变。
-                                        if (abs(totalY) < abs(totalX) || totalY >= 0f) break
-                                        passedSlop = true
-                                        editorJobRef.job?.cancel()
-                                        editorJobRef.job = null
-                                        editorSettled = false
-                                        openedByTap = false
-                                    }
-
-                                    if (passedSlop) {
-                                        change.consume()
-                                        if (totalY < 0f || drivingEditor) {
-                                            drivingEditor = true
-                                            editorOpeningX = flbBounds.left + change.position.x
-                                            lastReveal = composerAiRevealProgressFromDrag(
-                                                rawY = (totalY + touchSlop).coerceAtMost(0f),
-                                                commitDistance = editorRevealDistancePx,
-                                            )
-                                            editorReveal = lastReveal.coerceAtLeast(0f)
-                                            if (!editorOpen && lastReveal > 0.001f) {
-                                                editorOpen = true
-                                            }
-                                        }
-                                    }
-
-                                    if (!change.pressed) break
-                                }
-                            } catch (cancelled: CancellationException) {
-                                if (drivingEditor) settleEditor(open = false)
-                                throw cancelled
-                            }
-
-                            if (drivingEditor) {
-                                releaseEditor()
-                            }
-                        }
-                    }
         MochiComposerBar(
             value = state.textContent.text.toString(),
             onValueChange = state::setMessageText,
@@ -576,9 +279,6 @@ fun ChatInput(
             placeholder = stringResource(R.string.chat_input_placeholder),
             trayExpanded = trayExpanded,
             onTrayExpandedChange = { trayExpanded = it },
-            modifier = Modifier.graphicsLayer {
-                alpha = if (editorOverlayReady) 1f - editorSurfaceHandoff(editorReveal) else 1f
-            },
             replyBanner = if (state.isEditing()) ({
                 MochiComposerReplyBanner(
                     sender = stringResource(R.string.editing),
@@ -594,15 +294,9 @@ fun ChatInput(
                     commands = commands,
                     onRunCommand = ::runCommand,
                     onSendMessage = ::sendMessage,
-                    isFullScreen = editorOpen,
                     onFocused = { trayExpanded = false },
                     textStyle = textStyle,
                     placeholderColor = placeholderColor,
-                    modifier = Modifier.onGloballyPositioned { coords ->
-                        if (!editorOpen || flbBounds == Rect.Zero) {
-                            flbBounds = Rect(coords.localToWindow(Offset.Zero), coords.size.toSize())
-                        }
-                    }.then(composerSwipe),
                 )
             },
             trailingAction = {
@@ -623,11 +317,6 @@ fun ChatInput(
                             else sendMessage()
                         },
                         onLongClick = ::startVoiceInput,
-                        modifier = Modifier.onGloballyPositioned { coords ->
-                            if (!editorOpen || fabBounds == Rect.Zero) {
-                                fabBounds = Rect(coords.localToWindow(Offset.Zero), coords.size.toSize())
-                            }
-                        },
                     )
                 }
             },
@@ -666,44 +355,21 @@ fun ChatInput(
                         }
                         add(PanelTile(tune, stringResource(R.string.chat_input_context)) { trayExpanded = false; onMoreClick() })
                         add(PanelTile(verifiedUser, stringResource(R.string.chat_input_permissions)) { permissionSheetVisible = true })
-                        add(PanelTile(fullscreen, stringResource(R.string.text_area_fullscreen_edit)) {
-                            trayExpanded = false
-                            changeEditorOpen(true)
-                        })
                         if (!state.isEmpty()) {
                             add(PanelTile(arrowUpward, stringResource(R.string.chat_input_send_without_reply)) { trayExpanded = false; sendMessageWithoutAnswer() })
                         }
                     }
-                    FlowRow(
-                        maxItemsInEachRow = 4,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        verticalArrangement = Arrangement.spacedBy(16.dp),
+                    MochiChipGroup(
+                        modifier = Modifier.fillMaxWidth(),
+                        wrap = true,
+                        contentPadding = PaddingValues(0.dp),
                     ) {
-                        tiles.forEach { tile -> PanelAction(tile, Modifier.width(64.dp)) }
+                        tiles.forEach { tile -> PanelAction(tile) }
                     }
                 }
             },
         )
         if (loading) KeepScreenOn()
-    }
-
-    if (editorOpen) {
-        FullScreenEditor(
-            state = state,
-            flbBounds = flbBounds,
-            fabBounds = fabBounds,
-            fallback = composerFieldColor,
-            blurChatPage = settings.displaySetting.effectsEnabled && MochiGraphics.blur,
-            revealProgress = editorReveal,
-            tapOrigin = fullscreenButtonCenter.takeIf { openedByTap && !reduceMotion } ?: Offset.Unspecified,
-            openingAnchorX = editorOpeningX,
-            backMotion = editorBackMotion,
-            settled = editorSettled,
-            onOverlayReady = { editorOverlayReady = it },
-            attachmentActions = attachmentActions,
-            onSend = { sendMessage(); changeEditorOpen(false) },
-            onDone = { changeEditorOpen(false) },
-        )
     }
 
     // 长按发送键但没配语音识别模型：只提示去配置，不进录音
@@ -821,7 +487,6 @@ private fun SendButton(
         }
     }
 }
-
 @Composable
 private fun TextInputRow(
     state: ChatInputState,
@@ -829,7 +494,6 @@ private fun TextInputRow(
     commands: List<ChatInputCommand>,
     onRunCommand: (ChatInputCommand) -> Unit,
     onSendMessage: () -> Unit,
-    isFullScreen: Boolean,
     textStyle: androidx.compose.ui.text.TextStyle,
     placeholderColor: Color,
     onFocused: () -> Unit = {},
@@ -927,7 +591,7 @@ private fun TextInputRow(
         }
 
         fun commandContext() = ChatCompletionContext(state.textContent.text.toString(), state.textContent.selection)
-        val commandMatches = if (isFocused && !isFullScreen && !state.isEditing() && commands.isNotEmpty()) {
+        val commandMatches = if (isFocused && !state.isEditing() && commands.isNotEmpty()) {
             commands.suggestCommands(commandContext())
         } else emptyList()
         if (commandMatches.isNotEmpty()) {
@@ -1185,816 +849,25 @@ private fun QuickMessageButton(
     }
 }
 
-internal const val EditorFusionContact = 0.14f
-internal const val EditorFullWidth = 0.25f
-private val EditorTapSpring = MochiMotions.responseSpring(response = 0.43f, damping = 0.82f)
-
-private fun editorTapPulse(reveal: Float) =
-    editorPhase(reveal, 0f, 0.16f) * (1f - editorPhase(reveal, 0.16f, 0.66f))
-
-private fun editorPhase(progress: Float, start: Float, end: Float): Float {
-    val t = ((progress - start) / (end - start)).coerceIn(0f, 1f)
-    return t * t * (3f - 2f * t)
-}
-
-private fun Rect.asGlassBlob() = MochiBlob(this, minOf(width, height).coerceAtLeast(0f) / 2f)
-
-internal fun editorBackdropProgress(reveal: Float) = editorPhase(reveal, 0f, 0.84f)
-
-internal fun editorSurfaceHandoff(reveal: Float) = editorPhase(reveal, 0f, 0.16f)
-
-internal fun editorGlassAlpha(reveal: Float) = 1f - editorPhase(reveal, 0.92f, 1f)
-
-private fun editorExpansion(reveal: Float): Float {
-    return editorPhase(reveal, EditorFusionContact, 1f)
-}
-
-private fun editorComposerLift(reveal: Float) =
-    editorPhase(reveal, 0f, EditorFusionContact) * (1f - editorPhase(reveal, 0.45f, 1f))
-
-internal fun editorComposerBounds(pill: Rect, fab: Rect, viewport: Rect, reveal: Float, liftPx: Float): Rect {
-    if (pill.isEmpty) return viewport
-    val contact = editorPhase(reveal, 0f, EditorFusionContact)
-    val overlap = fab.minDimension * 0.2f
-    val joined = if (fab.isEmpty) {
-        pill
-    } else if (fab.center.x < pill.center.x) {
-        pill.copy(left = lerp(pill.left, minOf(pill.left, fab.right - overlap), contact))
-    } else {
-        pill.copy(right = lerp(pill.right, maxOf(pill.right, fab.left + overlap), contact))
-    }
-    val widen = editorPhase(reveal, EditorFusionContact, EditorFullWidth)
-    val rise = editorExpansion(reveal)
-    val lift = liftPx * editorComposerLift(reveal)
-    return Rect(
-        left = lerp(joined.left, viewport.left, widen),
-        top = lerp(joined.top, viewport.top, rise) - lift,
-        right = lerp(joined.right, viewport.right, widen),
-        bottom = lerp(joined.bottom, viewport.bottom, rise) - lift,
-    )
-}
-
-@Composable
-private fun EditorBackdropSurface(
-    modifier: Modifier,
-    main: MochiBlob,
-    fab: MochiBlob,
-    fusePx: Float,
-    tint: Color,
-    rimAlpha: Float,
-) {
-    val renderer = rememberMochiMetaballRenderer()
-    val innerRenderer = rememberMochiMetaballRenderer()
-    val layerPaint = remember { Paint() }
-    val erasePaint = remember { Paint().apply { blendMode = BlendMode.DstOut } }
-    val outline = remember { Path() }
-    val rim = MochiTheme.colorScheme.outlineVariant.copy(alpha = rimAlpha.coerceIn(0f, 1f))
-    Canvas(modifier) {
-        if (main.rect.isEmpty) return@Canvas
-        val rimWidth = 0.8.dp.toPx()
-        if (fab.rect.minDimension <= rimWidth * 2f) {
-            drawG2RoundRect(outline, main.rect, main.cornerRadius, tint)
-            if (rimAlpha > 0f) {
-                val inset = rimWidth / 2f
-                val strokeRect = main.rect.deflate(inset)
-                drawG2RoundRect(
-                    outline, strokeRect, (main.cornerRadius - inset).coerceAtLeast(0f), rim,
-                    style = Stroke(rimWidth),
-                )
-            }
-            return@Canvas
-        }
-
-        val fuse = if (fusePx > 0f) fusePx * proximityFuse(main.rect, fab.rect, fusePx) else 0f
-        val frame = MochiMetaballFrame(main, fab, fuse)
-        drawMochiMetaball(renderer, frame, MochiMetaballColors(tint, tint, Color.Transparent))
-        if (rimAlpha <= 0f) return@Canvas
-
-        // Keep only the outer edge of the fused shapes. The live ChatPage supplies all blur.
-        val bounds = Rect(
-            minOf(main.rect.left, fab.rect.left), minOf(main.rect.top, fab.rect.top),
-            maxOf(main.rect.right, fab.rect.right), maxOf(main.rect.bottom, fab.rect.bottom),
-        ).inflate(fuse + 2f)
-        val mask = MochiMetaballColors(Color.White, Color.White, Color.Transparent)
-        val inner = MochiMetaballFrame(
-            MochiBlob(main.rect.deflate(rimWidth), (main.cornerRadius - rimWidth).coerceAtLeast(0f)),
-            MochiBlob(fab.rect.deflate(rimWidth), (fab.cornerRadius - rimWidth).coerceAtLeast(0f)),
-            fuse,
-        )
-        drawIntoCanvas { canvas ->
-            canvas.saveLayer(bounds, layerPaint)
-            drawMochiMetaball(renderer, frame, mask)
-            canvas.saveLayer(bounds, erasePaint)
-            drawMochiMetaball(innerRenderer, inner, mask)
-            canvas.restore()
-            drawRect(rim, bounds.topLeft, bounds.size, blendMode = BlendMode.SrcIn)
-            canvas.restore()
-        }
-    }
-}
-
-@Composable
-private fun FullScreenEditor(
-    state: ChatInputState,
-    flbBounds: Rect,
-    fabBounds: Rect,
-    fallback: Color,
-    blurChatPage: Boolean,
-    revealProgress: Float = 0f,
-    tapOrigin: Offset,
-    openingAnchorX: Float,
-    backMotion: EditorBackMotion,
-    settled: Boolean,
-    onOverlayReady: (Boolean) -> Unit,
-    attachmentActions: ChatAttachmentPickerActions? = null,
-    onSend: () -> Unit,
-    onDone: () -> Unit,
-) {
-    val reveal = revealProgress.coerceIn(0f, 1f)
-    val screenCornerRadiusPx = rememberScreenCornerRadiusPx()
-    val density = LocalDensity.current
-    // 系统栏 / IME 内边距在父组合里取值再传进浮层：父组合的 insets holder 就是输入框自己用的那个
-    // MochiComposerBar 自己处理输入栏的 IME；编辑器在同一窗口读取安全区并跟随键盘动画。
-    val safeDrawingInsets = WindowInsets.safeDrawing
-    val imeInsets = WindowInsets.ime
-    val popupPadTop = with(density) { safeDrawingInsets.getTop(density).toDp() }
-    val layoutDirection = LocalLayoutDirection.current
-    val popupPadStart = with(density) {
-        safeDrawingInsets.getLeft(density, layoutDirection).toDp()
-    }
-    val popupPadEnd = with(density) {
-        safeDrawingInsets.getRight(density, layoutDirection).toDp()
-    }
-    val popupPadBottom = with(density) {
-        maxOf(safeDrawingInsets.getBottom(density), imeInsets.getBottom(density)).toDp()
-    }
-
-    // 同步建好：第一帧就带着输入框里的字，揭示途中不会先空白再跳出内容
-    val richState = remember { RichTextState().apply { setMarkdown(state.textContent.text.toString()) } }
-    fun commitRichText() {
-        state.setMessageText(richState.toMarkdown())
-    }
-    val hasContent = richState.annotatedString.text.isNotBlank() || state.messageContent.isNotEmpty()
-    var previewMode by remember { mutableStateOf(false) }
-    val editorScrollState = rememberScrollState()
-    val previewScrollState = rememberScrollState()
-    var toolbarHeightPx by remember { mutableIntStateOf(0) }
-    var overlayBounds by remember { mutableStateOf(Rect.Zero) }
-    val latestReveal by androidx.compose.runtime.rememberUpdatedState(revealProgress)
-    val latestSettled by androidx.compose.runtime.rememberUpdatedState(settled)
-    val latestOverlayReady by androidx.compose.runtime.rememberUpdatedState(onOverlayReady)
-    val hasOverlayBounds = !overlayBounds.isEmpty
-    DisposableEffect(Unit) {
-        onDispose { latestOverlayReady(false) }
-    }
-    LaunchedEffect(hasOverlayBounds) {
-        if (hasOverlayBounds) latestOverlayReady(true)
-    }
-
-    // 同一窗口的浮层（挂在 DecorView 上）：不开独立 Dialog 窗口，没有窗口动画和压暗跳变，
-    // 上滑那一下的手势也不会被新窗口打断；坐标系和输入胶囊一致，不用再换算原点。
-    EditorWindowOverlay(passThrough = { latestReveal < 0.5f }) {
-        val focusRequester = remember { FocusRequester() }
-        val editorFocusManager = LocalFocusManager.current
-        val keyboard = LocalSoftwareKeyboardController.current
-        val editorHaptics = rememberKkHaptics()
-        val editorMotion = !heizige.kk.khatkit.uikit.mochi.rememberKkReduceMotion()
-        fun leave(action: () -> Unit) {
-            editorFocusManager.clearFocus(force = true)
-            keyboard?.hide()
-            action()
-        }
-        // 揭示完成后再聚焦：键盘在窗口铺满后升起，不和揭示动画抢同一段时间
-        LaunchedEffect(Unit) {
-            snapshotFlow { latestSettled }.first { it }
-            runCatching { focusRequester.requestFocus() }
-        }
-
-        val cs = MochiTheme.colorScheme
-        val toolbarHeight = with(density) { toolbarHeightPx.toDp() }
-        val toolbarMargin = 12.dp
-        val expansion = editorExpansion(reveal)
-        val liftPx = with(density) { 20.dp.toPx() }
-        val tapCenter = tapOrigin - overlayBounds.topLeft
-        val tapPulse = if (tapOrigin != Offset.Unspecified) editorTapPulse(reveal) else 0f
-        val tapLift = with(density) { 14.dp.toPx() } * tapPulse
-        val windowRect = editorComposerBounds(flbBounds, fabBounds, overlayBounds, reveal, liftPx)
-            .translate(-overlayBounds.topLeft - Offset(0f, tapLift))
-        val backStrength = if (editorMotion) backMotion.progress else 0f
-        val windowRadius = flbBounds.asGlassBlob().cornerRadius * (1f - expansion) +
-            screenCornerRadiusPx * expansion
-        val fabSize = 1f - editorPhase(reveal, EditorFusionContact, EditorFullWidth)
-        val fabCenter = fabBounds.center - overlayBounds.topLeft -
-            Offset(0f, liftPx * 0.8f * editorComposerLift(reveal) + tapLift * 0.65f)
-        val fabRect = Rect(
-            center = fabCenter,
-            radius = minOf(fabBounds.width, fabBounds.height) * 0.5f * fabSize,
-        )
-        val fusePx = with(density) { 26.dp.toPx() } *
-            editorPhase(reveal, 0f, 0.08f) * fabSize
-        val surfaceHandoff = editorSurfaceHandoff(reveal)
-        val rimAlpha = if (blurChatPage) {
-            surfaceHandoff * maxOf(editorGlassAlpha(reveal), 0.75f * backStrength)
-        } else 0f
-        val windowShape = androidx.compose.foundation.shape.GenericShape { _, _ ->
-            addRoundRect(androidx.compose.ui.geometry.RoundRect(
-                windowRect, androidx.compose.ui.geometry.CornerRadius(windowRadius),
-            ))
-        }
-        val backing = if (blurChatPage) {
-            val tintAlpha = 0.12f + 0.10f * editorBackdropProgress(reveal) + 0.14f * backStrength
-            cs.surface.copy(alpha = tintAlpha * surfaceHandoff)
-        } else {
-            val solid = androidx.compose.ui.graphics.lerp(fallback, cs.surface, expansion)
-            solid.copy(alpha = solid.alpha * surfaceHandoff)
-        }
-        val backdrop = LocalMochiBackdrop.current
-
-        Box(Modifier.fillMaxSize().onGloballyPositioned {
-            overlayBounds = Rect(it.localToWindow(Offset.Zero), it.size.toSize())
-        }) {
-        Box(
-            // Record the editor surface, title and draft together. The format bar is a sibling.
-            Modifier.matchParentSize().editorGenieWarp(
-                window = windowRect,
-                reveal = reveal,
-                openingAnchorX = if (openingAnchorX.isFinite()) openingAnchorX - overlayBounds.left else windowRect.center.x,
-                back = backMotion.copy(touchY = backMotion.touchY - overlayBounds.top),
-                enabled = editorMotion,
-            ),
-        ) {
-        Box(Modifier.matchParentSize()) {
-            if (reveal > 0f && !overlayBounds.isEmpty) {
-                EditorBackdropSurface(
-                    modifier = Modifier.matchParentSize(),
-                    main = MochiBlob(windowRect, windowRadius),
-                    fab = fabRect.asGlassBlob(),
-                    fusePx = fusePx,
-                    tint = backing,
-                    rimAlpha = rimAlpha,
-                )
-            }
-            Box(Modifier.matchParentSize().clip(windowShape)) {
-            if (tapPulse > 0f && blurChatPage) {
-                Canvas(Modifier.matchParentSize()) {
-                    val glassLight = androidx.compose.ui.graphics.lerp(cs.primary, Color.White, 0.58f)
-                    drawRect(
-                        Brush.radialGradient(
-                            colors = listOf(glassLight.copy(alpha = 0.22f * tapPulse), Color.Transparent),
-                            center = tapCenter - Offset(0f, tapLift),
-                            radius = (36.dp + 112.dp * reveal).toPx(),
-                        ),
-                    )
-                }
-            }
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(
-                        start = popupPadStart,
-                        top = popupPadTop,
-                        end = popupPadEnd,
-                        bottom = popupPadBottom,
-                    ),
-            ) {
-                // 顶部：左边关闭（不保存），右边预览切换 + 完成（保存回输入框）
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .mochiBlurReveal({ editorPhase(reveal, 0.52f, 0.92f) }, rise = if (editorMotion) 12.dp else 0.dp)
-                        .padding(horizontal = 16.dp, vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    MochiRealIconButton(
-                        onClick = { leave(onDone) },
-                        style = MochiButtonStyle.Glass,
-                        size = 44.dp,
-                    ) {
-                        Icon(
-                            imageVector = close,
-                            contentDescription = stringResource(R.string.cancel),
-                            tint = cs.onSurface,
-                            modifier = Modifier.size(20.dp),
-                        )
-                    }
-                    Spacer(Modifier.weight(1f))
-                    MochiRealIconButton(
-                        onClick = { previewMode = !previewMode },
-                        style = MochiButtonStyle.Glass,
-                        size = 44.dp,
-                    ) {
-                        MochiBlurCrossfade(previewMode) { isPreview ->
-                            Icon(
-                                imageVector = if (isPreview) edit else preview,
-                                contentDescription = if (isPreview) stringResource(R.string.editor_preview_edit) else stringResource(R.string.editor_preview_preview),
-                                tint = cs.onSurface,
-                                modifier = Modifier.size(20.dp),
-                            )
-                        }
-                    }
-                    MochiButton(
-                        onClick = {
-                            commitRichText()
-                            leave(onDone)
-                        },
-                        style = MochiButtonStyle.Glass,
-                        minHeight = 44.dp,
-                    ) {
-                        ui.feice.mochi.basic.Text(
-                            text = stringResource(R.string.chat_page_save),
-                            style = MochiTheme.textStyles.body,
-                            color = cs.onSurface,
-                        )
-                    }
-                }
-                // Keep the transition layers within the viewport; scrolling outside the
-                // crossfade would make those layers grow to the full document height.
-                MochiBlurCrossfade(
-                    targetState = previewMode,
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxWidth()
-                        .mochiBlurReveal({ editorPhase(reveal, 0.38f, 0.84f) }, rise = if (editorMotion) 16.dp else 0.dp),
-                    contentAlignment = Alignment.TopStart,
-                ) { preview ->
-                    Column(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .verticalScroll(
-                                state = if (preview) previewScrollState else editorScrollState,
-                                flingBehavior = MochiScrollDefaults.flingBehavior(),
-                            )
-                            .padding(horizontal = 20.dp)
-                            .padding(top = 8.dp, bottom = toolbarHeight + toolbarMargin * 2),
-                    ) {
-                        if (preview) {
-                            MarkdownBlock(
-                                content = richState.toMarkdown(),
-                                modifier = Modifier.fillMaxWidth(),
-                            )
-                        } else {
-                            // KodeHeap 移植的弹簧光标编辑器（头尾双弹簧拖尾 + 呼吸闪烁 + 打字脉冲）
-                            MochiRichTextEditor(
-                                state = richState,
-                                textStyle = MochiTheme.textStyles.body.copy(color = cs.onSurface),
-                                placeholder = stringResource(R.string.chat_input_placeholder),
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .heightIn(min = 240.dp)
-                                    .focusRequester(focusRequester),
-                            )
-                        }
-                    }
-                }
-            }
-            }
-        }
-        }
-
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(
-                    start = popupPadStart,
-                    top = popupPadTop,
-                    end = popupPadEnd,
-                    bottom = popupPadBottom,
-                )
-                .padding(horizontal = toolbarMargin, vertical = toolbarMargin),
-        ) {
-            Box(
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .fillMaxWidth()
-                    .onSizeChanged { toolbarHeightPx = it.height }
-                    .mochiBlurReveal({ editorPhase(reveal, 0.57f, 0.92f) }, rise = if (editorMotion) 12.dp else 0.dp),
-            ) {
-                if (reveal > 0.57f) {
-                    MochiGlassSurface(
-                        modifier = Modifier.matchParentSize(),
-                        material = (MochiTheme.materials.controlGlass ?: MochiGlass())
-                            .copy(adaptive = false, fallback = cs.surfaceContainerHigh),
-                        backdrop = backdrop.takeIf { MochiTheme.materials.controlGlass != null },
-                    ) {}
-                }
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(6.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    // 格式与附件按钮可以横向滚，发送键固定在最右边，不会被挤出屏幕
-                    val toolbarScroll = rememberScrollState()
-                    Row(
-                        modifier = Modifier
-                            .weight(1f)
-                            .mochiScrollFadeMask(toolbarScroll, vertical = false)
-                            .horizontalScroll(toolbarScroll, flingBehavior = MochiScrollDefaults.flingBehavior()),
-                        horizontalArrangement = Arrangement.spacedBy(2.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        val span = richState.currentSpanStyle
-                        var index = 0
-                        // 每个按钮按顺序错开 0.045 的揭示进度弹出来（从左往右一个接一个）
-                        fun Modifier.entrance(): Modifier = editorToolEntrance(reveal, index++)
-                        EditorHeadingTool(richState = richState, modifier = Modifier.entrance())
-                        EditorToolButton(
-                            description = stringResource(R.string.editor_bold),
-                            active = span.fontWeight == FontWeight.Bold,
-                            modifier = Modifier.entrance(),
-                            onClick = { richState.toggleSpanStyle(SpanStyle(fontWeight = FontWeight.Bold)) },
-                        ) { tint -> EditorToolGlyph("B", tint, fontWeight = FontWeight.Bold) }
-                        EditorToolButton(
-                            description = stringResource(R.string.editor_italic),
-                            active = span.fontStyle == FontStyle.Italic,
-                            modifier = Modifier.entrance(),
-                            onClick = { richState.toggleSpanStyle(SpanStyle(fontStyle = FontStyle.Italic)) },
-                        ) { tint -> EditorToolGlyph("I", tint, fontStyle = FontStyle.Italic) }
-                        EditorToolButton(
-                            description = stringResource(R.string.editor_strike),
-                            active = span.textDecoration?.contains(TextDecoration.LineThrough) == true,
-                            modifier = Modifier.entrance(),
-                            onClick = {
-                                richState.toggleSpanStyle(SpanStyle(textDecoration = TextDecoration.LineThrough))
-                            },
-                        ) { tint -> EditorToolGlyph("S", tint, textDecoration = TextDecoration.LineThrough) }
-                        EditorToolButton(
-                            description = stringResource(R.string.editor_code),
-                            active = richState.isCodeSpan,
-                            modifier = Modifier.entrance(),
-                            onClick = { richState.toggleCodeSpan() },
-                        ) { tint -> Icon(code, null, tint = tint, modifier = Modifier.size(20.dp)) }
-                        EditorToolButton(
-                            description = stringResource(R.string.editor_list_bullet),
-                            active = richState.isUnorderedList,
-                            modifier = Modifier.entrance(),
-                            onClick = { richState.toggleUnorderedList() },
-                        ) { tint -> Icon(formatListBulleted, null, tint = tint, modifier = Modifier.size(20.dp)) }
-                        EditorToolButton(
-                            description = stringResource(R.string.editor_list_numbered),
-                            active = richState.isOrderedList,
-                            modifier = Modifier.entrance(),
-                            onClick = { richState.toggleOrderedList() },
-                        ) { tint -> EditorToolGlyph("1.", tint, fontWeight = FontWeight.SemiBold) }
-                        EditorToolButton(
-                            description = stringResource(R.string.editor_link),
-                            modifier = Modifier.entrance(),
-                            onClick = {
-                                val selected = richState.toMarkdown(richState.selection)
-                                richState.insertMarkdownAfterSelection("[$selected](url)")
-                            },
-                        ) { tint -> Icon(link, null, tint = tint, modifier = Modifier.size(20.dp)) }
-                        attachmentActions?.let { actions ->
-                            Box(
-                                Modifier
-                                    .entrance()
-                                    .padding(horizontal = 4.dp)
-                                    .size(width = 1.dp, height = 20.dp)
-                                    .background(cs.outlineVariant, CircleShape),
-                            )
-                            EditorToolButton(
-                                description = stringResource(R.string.editor_image),
-                                modifier = Modifier.entrance(),
-                                onClick = actions.onPickImage,
-                            ) { tint -> Icon(image, null, tint = tint, modifier = Modifier.size(20.dp)) }
-                            EditorToolButton(
-                                description = stringResource(R.string.editor_video),
-                                modifier = Modifier.entrance(),
-                                onClick = actions.onPickVideo,
-                            ) { tint -> Icon(videocam, null, tint = tint, modifier = Modifier.size(20.dp)) }
-                            EditorToolButton(
-                                description = stringResource(R.string.chat_input_file),
-                                modifier = Modifier.entrance(),
-                                onClick = actions.onPickFile,
-                            ) { tint -> Icon(insertDriveFile, null, tint = tint, modifier = Modifier.size(20.dp)) }
-                        }
-                    }
-                    Spacer(Modifier.width(6.dp))
-                    val sendPop = remember { Animatable(1f) }
-                    LaunchedEffect(hasContent) {
-                        if (hasContent && editorMotion) {
-                            sendPop.snapTo(0.82f)
-                            sendPop.animateTo(1f, MochiSprings.bouncy(300))
-                        }
-                    }
-                    SendButton(
-                        state = if (hasContent) SendButtonState.Send else SendButtonState.Idle,
-                        onClick = {
-                            if (hasContent) {
-                                editorHaptics.confirm()
-                                commitRichText()
-                                leave(onSend)
-                            }
-                        },
-                        onLongClick = {},
-                        modifier = Modifier.graphicsLayer {
-                            scaleX = sendPop.value
-                            scaleY = sendPop.value
-                        },
-                    )
-                }
-            }
-        }
-        }
-    }
-}
-
-/** 揭示后段按顺序弹出：每个按钮晚 0.045，0.4 的进度跑完；减弱动效时 [aiFlbToolbarAlpha] 之外不再加效果。 */
-private fun Modifier.editorToolEntrance(reveal: Float, index: Int): Modifier = graphicsLayer {
-    val t = ((reveal - 0.35f - index * 0.045f) / 0.4f).coerceIn(0f, 1f)
-    val eased = FastOutSlowInEasing.transform(t)
-    alpha = eased
-    val scale = 0.6f + 0.4f * eased
-    scaleX = scale
-    scaleY = scale
-    translationY = (1f - eased) * 10.dp.toPx()
-}
-
-/**
- * Editor actions use the library's press, cancellation and scroll handoff.
- */
-@Composable
-private fun EditorToolButton(
-    description: String,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    active: Boolean = false,
-    content: @Composable (tint: Color) -> Unit,
-) {
-    val cs = MochiTheme.colorScheme
-    val reduceMotion = heizige.kk.khatkit.uikit.mochi.rememberKkReduceMotion()
-    val activeFraction by androidx.compose.animation.core.animateFloatAsState(
-        targetValue = if (active) 1f else 0f,
-        animationSpec = if (reduceMotion) androidx.compose.animation.core.snap()
-        else MochiSprings.smooth(300),
-        label = "editor_tool_active",
-    )
-    val tint = androidx.compose.ui.graphics.lerp(cs.onSurfaceVariant, cs.primary, activeFraction)
-    MochiRealIconButton(
-        onClick = onClick,
-        modifier = modifier.semantics { contentDescription = description },
-        size = 44.dp,
-        style = MochiButtonStyle.Text,
-        colors = ui.feice.mochi.basic.MochiButtonDefaults.colors(MochiButtonStyle.Text).copy(
-            container = cs.primary.copy(alpha = 0.14f * activeFraction),
-            content = tint,
-            outline = cs.outlineVariant,
-        ),
-        behavior = ui.feice.mochi.basic.MochiButtonDefaults.behavior().copy(yieldToScroll = true),
-    ) {
-        content(tint)
-    }
-}
-
-private val EditorHeadingOptions = listOf(
-    com.mohamedrejeb.richeditor.model.HeadingStyle.Normal to R.string.editor_style_normal,
-    com.mohamedrejeb.richeditor.model.HeadingStyle.H1 to R.string.editor_style_h1,
-    com.mohamedrejeb.richeditor.model.HeadingStyle.H2 to R.string.editor_style_h2,
-    com.mohamedrejeb.richeditor.model.HeadingStyle.H3 to R.string.editor_style_h3,
-    com.mohamedrejeb.richeditor.model.HeadingStyle.H4 to R.string.editor_style_h4,
-)
-
-/** Mochi's in-window menu leaves the editor and its keyboard in the same window. */
-@Composable
-private fun EditorHeadingTool(
-    richState: RichTextState,
-    modifier: Modifier = Modifier,
-) {
-    val current = richState.currentHeadingStyle
-    val active = current.level > 0
-    val headingLabel = stringResource(R.string.editor_heading)
-    val colors = MochiTheme.colorScheme
-    var open by remember { mutableStateOf(false) }
-    LaunchedEffect(richState.selection) { open = false }
-    val items = EditorHeadingOptions.map { (style, label) ->
-        MochiItem(stringResource(label), icon = { tint ->
-                EditorToolGlyph(if (style.level == 0) "T" else "H${style.level}", tint, fontWeight = FontWeight.Bold)
-            })
-    }.toPersistentList()
-    MochiIconDropdown(
-        expanded = open,
-        onExpandedChange = { open = it },
-        items = items,
-        selectedIndex = EditorHeadingOptions.indexOfFirst { it.first == current },
-        onItemClick = { index -> richState.setHeadingStyle(EditorHeadingOptions[index].first) },
-        modifier = modifier,
-        size = 44.dp,
-        menuWidth = 208.dp,
-        colors = MochiDropdownDefaults.iconDropdownColors(
-            buttonColor = if (active) colors.primary.copy(alpha = 0.14f) else Color.Transparent,
-            buttonContentColor = if (active) colors.primary else colors.onSurfaceVariant,
-        ),
-        behavior = MochiDropdownDefaults.behavior(align = MochiAlign.Center),
-    ) {
-        if (active) {
-            Box(Modifier.semantics { contentDescription = headingLabel }) {
-                EditorToolGlyph("H${current.level}", colors.primary, fontWeight = FontWeight.Bold)
-            }
-        } else {
-            Icon(title, headingLabel, modifier = Modifier.size(20.dp))
-        }
-    }
-}
-
-@Composable
-private fun EditorToolGlyph(
-    glyph: String,
-    tint: Color,
-    fontWeight: FontWeight? = null,
-    fontStyle: FontStyle? = null,
-    textDecoration: TextDecoration? = null,
-) {
-    ui.feice.mochi.basic.Text(
-        text = glyph,
-        color = tint,
-        style = MochiTheme.textStyles.body.copy(
-            fontWeight = fontWeight,
-            fontStyle = fontStyle,
-            textDecoration = textDecoration,
-        ),
-    )
-}
-
-/**
- * 编辑器浮层：直接挂到当前 Activity 的 DecorView 上（同一个窗口，edge-to-edge 下铺满整屏），
- * CompositionLocal 通过父 CompositionContext 继承（同 Mochi 的 InWindowOverlay）。
- * [passThrough] 在按下时问一次：收起中返回 true，这一整个手势直接交给下面的页面。
- */
-@Composable
-private fun EditorWindowOverlay(passThrough: () -> Boolean, content: @Composable () -> Unit) {
-    val hostView = LocalView.current
-    val parent = androidx.compose.runtime.rememberCompositionContext()
-    val currentContent by androidx.compose.runtime.rememberUpdatedState(content)
-    val currentPassThrough by androidx.compose.runtime.rememberUpdatedState(passThrough)
-    val overlay = remember(hostView) {
-        EditorOverlayFrame(hostView.context) { currentPassThrough() }.apply {
-            addView(
-                androidx.compose.ui.platform.ComposeView(hostView.context).apply {
-                    // 独立 id：SaveableStateRegistry 按 view id 注册，和别的无 id 浮层（Mochi 弹窗）错开
-                    id = android.view.View.generateViewId()
-                    setParentCompositionContext(parent)
-                    setContent { currentContent() }
-                },
-                android.view.ViewGroup.LayoutParams(
-                    android.view.ViewGroup.LayoutParams.MATCH_PARENT,
-                    android.view.ViewGroup.LayoutParams.MATCH_PARENT,
-                ),
-            )
-        }
-    }
-    DisposableEffect(overlay) {
-        val decor = hostView.rootView as android.view.ViewGroup
-        decor.addView(
-            overlay,
-            android.view.ViewGroup.LayoutParams(
-                android.view.ViewGroup.LayoutParams.MATCH_PARENT,
-                android.view.ViewGroup.LayoutParams.MATCH_PARENT,
-            ),
-        )
-        onDispose {
-            if (overlay.hasFocus()) {
-                // 浮层里的编辑器聚焦着直接移除，系统会把焦点交回页面、键盘又弹出来：
-                // 移除那一刻先不让页面接焦点，下一帧恢复
-                val old = decor.descendantFocusability
-                decor.descendantFocusability = android.view.ViewGroup.FOCUS_BLOCK_DESCENDANTS
-                decor.removeView(overlay)
-                decor.post { decor.descendantFocusability = old }
-            } else {
-                decor.removeView(overlay)
-            }
-            (overlay.getChildAt(0) as androidx.compose.ui.platform.ComposeView).disposeComposition()
-        }
-    }
-}
-
-private class EditorOverlayFrame(
-    context: android.content.Context,
-    private val passThrough: () -> Boolean,
-) : android.widget.FrameLayout(context) {
-    private var passing = false
-
-    override fun dispatchTouchEvent(ev: android.view.MotionEvent): Boolean {
-        if (ev.actionMasked == android.view.MotionEvent.ACTION_DOWN) passing = passThrough()
-        return if (passing) false else super.dispatchTouchEvent(ev)
-    }
-}
-
-@Composable
-private fun MarkdownEditButton(
-    state: ChatInputState,
-    icon: ImageVector,
-    label: String,
-    wrapper: () -> Pair<String, String>,
-) {
-    MochiIconButton(
-        onClick = {
-            val (prefix, suffix) = wrapper()
-            val selectedRange = state.textContent.selection
-            val text = state.textContent.text.toString()
-            val start = selectedRange.min.coerceIn(0, text.length)
-            val end = selectedRange.max.coerceIn(start, text.length)
-            val selected = text.substring(start, end)
-            state.textContent.edit {
-                replace(start, end, prefix + selected + suffix)
-                selection = TextRange(start + prefix.length, start + prefix.length + selected.length)
-            }
-        },
-        shapes = IconButtonDefaults.shapes(),
-    ) {
-        Icon(icon, contentDescription = label)
-    }
-}
-
-@Composable
-private fun MarkdownEditTextButton(
-    state: ChatInputState,
-    glyph: String,
-    label: String,
-    wrapper: () -> Pair<String, String>,
-) {
-    MochiIconButton(
-        onClick = {
-            val (prefix, suffix) = wrapper()
-            val selectedRange = state.textContent.selection
-            val text = state.textContent.text.toString()
-            val start = selectedRange.min.coerceIn(0, text.length)
-            val end = selectedRange.max.coerceIn(start, text.length)
-            val selected = text.substring(start, end)
-            state.textContent.edit {
-                replace(start, end, prefix + selected + suffix)
-                selection = TextRange(start + prefix.length, start + prefix.length + selected.length)
-            }
-        },
-        shapes = IconButtonDefaults.shapes(),
-    ) {
-        Text(
-            text = glyph,
-            modifier = Modifier,
-            fontWeight = if (glyph == "B") androidx.compose.ui.text.font.FontWeight.Bold else null,
-            fontStyle = if (glyph == "I") androidx.compose.ui.text.font.FontStyle.Italic else null,
-        )
-    }
-}
-
 private class PanelTile(
     val icon: ImageVector,
     val label: String,
     val onClick: () -> Unit,
 )
 
-/** ＋ 面板的一个动作：Mochi Tonal 圆按钮（按压形变 / 触觉由按钮自己给）+ 下面一行脚注字。 */
+/** 展开栏里的动作使用 Mochi 芯片，统一图标、文字、按压反馈和换行间距。 */
 @Composable
-private fun PanelAction(
-    tile: PanelTile,
-    modifier: Modifier = Modifier,
-) {
-    val cs = MochiTheme.colorScheme
-    Column(
-        modifier = modifier,
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
-        MochiRealIconButton(
-            onClick = tile.onClick,
-            style = MochiButtonStyle.Tonal,
-            size = 48.dp,
-            modifier = Modifier.semantics { contentDescription = tile.label },
-        ) {
+private fun PanelAction(tile: PanelTile) {
+    MochiChip(
+        label = tile.label,
+        selected = false,
+        onClick = tile.onClick,
+        leadingIcon = {
             Icon(
                 imageVector = tile.icon,
                 contentDescription = null,
-                tint = cs.onSurface,
-                modifier = Modifier.size(22.dp),
+                modifier = Modifier.size(16.dp),
             )
-        }
-        ui.feice.mochi.basic.Text(
-            text = tile.label,
-            color = cs.onSurfaceVariant,
-            style = MochiTheme.textStyles.footnote,
-            maxLines = 1,
-        )
-    }
-}
-
-/**
- * 屏幕物理圆角（px）。取不到就返回 0，等价于 KodeHeap `AndroidHelper().getCornerRadius()`
- * 的默认值（Post.kt:2035）。只在 API 31+ 且窗口 insets 带圆角时有值。
- */
-@Composable
-private fun rememberScreenCornerRadiusPx(): Float {
-    val view = LocalView.current
-    val density = LocalDensity.current
-    var cornerRadiusPx by remember { mutableFloatStateOf(0f) }
-    LaunchedEffect(view) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            val insets = view.rootWindowInsets
-            val radius = insets?.getRoundedCorner(RoundedCorner.POSITION_BOTTOM_LEFT)?.radius
-                ?: insets?.getRoundedCorner(RoundedCorner.POSITION_TOP_LEFT)?.radius
-            if (radius != null && radius > 0) {
-                cornerRadiusPx = with(density) { radius.toDp().toPx() }
-            }
-        }
-    }
-    return cornerRadiusPx
+        },
+    )
 }
