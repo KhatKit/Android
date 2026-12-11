@@ -470,6 +470,7 @@ internal fun ChatScaffold(
                 )
             } else Column {
                 CodingRunPanel(vm = vm, generating = loadingJob != null)
+                heizige.kk.khatkit.app.feature.chat.components.ui.ChatCardRunStatus(vm)
                 ChatInput(
                 editorRevealState = editorReveal,
                 onStartVoiceMode = onStartVoiceMode,

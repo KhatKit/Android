@@ -1,5 +1,12 @@
 <?xml version='1.0' encoding='UTF-8'?>
 <resources>
+    <string name="card_runs_source_conversation">Return to conversation</string>
+    <string name="card_runs_source_missing">The source conversation is no longer available.</string>
+    <string name="card_runs_record_id">Run: %1$s</string>
+    <string name="card_runs_parent_id">Previous run: %1$s</string>
+    <string name="card_run_interaction_expired">The interaction wait expired. Execution may already have performed actions. It will not restart automatically; review the result before explicitly continuing.</string>
+    <string name="card_run_late_cancelled">%1$s: the expired interaction was closed. The task will not restart.</string>
+    <string name="card_run_late_answer">%1$s: the answer arrived after the execution context expired and was not applied. Review the task before explicitly continuing; earlier actions may already be complete.</string>
     <string name="assistant_capabilities">Capabilities</string>
     <string name="assistant_cloud_discovery">Discover cloud extensions</string>
     <string name="assistant_cloud_discovery_desc">Allow this assistant to search for and prepare AI extensions when needed.</string>

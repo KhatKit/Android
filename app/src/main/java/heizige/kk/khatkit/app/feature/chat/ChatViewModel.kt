@@ -84,6 +84,7 @@ class ChatViewModel @AssistedInject constructor(
     private val codingRunRepository: CodingRunRepository,
     private val codingChangeRepository: CodingChangeRepository,
     private val workspaceRepository: WorkspaceRepository,
+    private val cardRunDao: heizige.kk.khatkit.app.core.data.db.dao.CardRunDAO,
 ) : ViewModel() {
     @AssistedFactory
     interface Factory {
@@ -91,6 +92,8 @@ class ChatViewModel @AssistedInject constructor(
     }
     private val _conversationId: Uuid = Uuid.parse(id)
     val conversation: StateFlow<Conversation> = chatService.getConversationFlow(_conversationId)
+    val cardRuns = cardRunDao.observeForConversation(id, 20)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     /** A task from an unselected message branch must never supply controls to this page. */
     val codingRun: StateFlow<CodingRun?> = conversation.map { current ->

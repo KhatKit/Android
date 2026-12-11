@@ -43,6 +43,10 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import heizige.kk.khatkit.uikit.mochi.MochiOptionItem
 import heizige.kk.khatkit.app.BuildConfig
 import heizige.kk.khatkit.app.R
+import heizige.kk.khatkit.app.Screen
+import heizige.kk.khatkit.app.core.ui.context.LocalNavController
+import ui.feice.mochi.list.MochiListRow
+import ui.feice.mochi.list.MochiListSection
 import heizige.kk.khatkit.app.core.data.db.entity.CardArtifactEntity
 import heizige.kk.khatkit.app.core.data.db.entity.CardRunEntity
 import heizige.kk.khatkit.app.core.ui.components.ui.AppDialog
@@ -60,6 +64,8 @@ fun CardRunsPage(vm: CardRunsViewModel = hiltViewModel()) {
     val runs by vm.runs.collectAsStateWithLifecycle()
     val artifacts by vm.artifacts.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    val nav = LocalNavController.current
+    val sourceMissing = stringResource(R.string.card_runs_source_missing)
     // 文案在组合期解析（LocalContext.getString 不是配置感知的，lint 会报）。
     val artifactOpenFailed = stringResource(R.string.card_runs_artifact_open_failed)
     val rerunStarted = stringResource(R.string.card_runs_rerun_started)
@@ -69,20 +75,21 @@ fun CardRunsPage(vm: CardRunsViewModel = hiltViewModel()) {
     var historyCard by remember { mutableStateOf<String?>(null) }
     var pendingText by remember { mutableStateOf<CardArtifactEntity?>(null) }
     MochiSettingsPageScaffold(title = stringResource(R.string.card_runs_title)) { padding ->
-        if (runs.isEmpty()) {
-            Column(
-                modifier = Modifier.fillMaxSize().padding(padding).padding(24.dp),
-                verticalArrangement = Arrangement.Center,
-            ) {
-                Text(stringResource(R.string.card_runs_empty), style = MaterialTheme.typography.bodyLarge)
-            }
-        } else {
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = padding + PaddingValues(horizontal = 16.dp, vertical = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
                 flingBehavior = MochiScrollDefaults.flingBehavior(),
             ) {
+                item {
+                    MochiListSection {
+                        MochiListRow(
+                            title = stringResource(R.string.download_center_title),
+                            onClick = { nav.navigate(Screen.DownloadCenter) }, chevron = true,
+                        )
+                    }
+                }
+                if (runs.isEmpty()) item { Text(stringResource(R.string.card_runs_empty)) }
                 items(runs, key = { it.id }) { run ->
                     CardRunRow(
                         run = run,
@@ -105,10 +112,16 @@ fun CardRunsPage(vm: CardRunsViewModel = hiltViewModel()) {
                         },
                         onRerun = { pendingRerun = run },
                         onViewInputHistory = { historyCard = run.cardName },
+                        onSourceConversation = {
+                            scope.launch {
+                                val id = vm.sourceConversation(run)
+                                if (id != null) nav.navigate(Screen.Chat(id.toString()))
+                                else Toast.show(sourceMissing, true)
+                            }
+                        },
                     )
                 }
             }
-        }
     }
     historyCard?.let { cardName ->
         val historyFlow = remember(vm, cardName) { vm.observeInputHistory(cardName) }
@@ -189,14 +202,28 @@ private fun CardRunRow(
     onShareArtifact: (CardArtifactEntity) -> Unit,
     onRerun: () -> Unit,
     onViewInputHistory: () -> Unit,
+    onSourceConversation: () -> Unit,
 ) {
+    var expanded by remember(run.id) { mutableStateOf(false) }
     MochiOptionItem(
         modifier = Modifier.fillMaxWidth(),
-        onClick = {},
+        onClick = { expanded = !expanded },
         titleContent = { Text(run.cardName, maxLines = 1) },
         supportingContent = {
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text("${cardRunStatusLabel(run.status)} · ${run.trigger} · ${DateFormat.getDateTimeInstance().format(Date(run.startedAt))}")
+                if (run.conversationId != null) {
+                    MochiTextButton(onClick = onSourceConversation) {
+                        Text(stringResource(R.string.card_runs_source_conversation))
+                    }
+                }
+                if (expanded) {
+                    Text(stringResource(R.string.card_runs_record_id, run.id))
+                    run.parentRunId?.let { Text(stringResource(R.string.card_runs_parent_id, it)) }
+                    if (run.argsSummary.isNotBlank()) Text(run.argsSummary)
+                    if (run.outputSummary.isNotBlank()) Text(run.outputSummary)
+                    run.errorCode?.let { Text(it) }
+                }
                 if (run.trigger == CardRunEntity.USER_TRIGGER) {
                     MochiTextButton(onClick = onViewInputHistory) {
                         Text(stringResource(R.string.card_runs_input_history))
@@ -252,7 +279,7 @@ private fun CardRunRow(
 }
 
 @Composable
-private fun cardRunStatusLabel(status: String): String = stringResource(
+internal fun cardRunStatusLabel(status: String): String = stringResource(
     when (status) {
         CardRunEntity.QUEUED -> R.string.card_runs_status_queued
         CardRunEntity.PREPARING -> R.string.card_runs_status_preparing

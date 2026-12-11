@@ -159,7 +159,7 @@ class ConversationGroupCardsSchemaTest {
         )
         assertTrue("文本产物迁移必须注册 Migration_35_36", importBlock.contains("Migration_35_36"))
         // Coding tasks add explicit 38→39 DDL; earlier FTS/group/card migrations remain registered.
-        assertTrue("AppDatabase 必须使用当前 schema 39", database.contains("version = 39"))
+        assertTrue("AppDatabase 必须使用当前 schema 40", database.contains("version = 40"))
         assertFalse(
             "31→32 **刻意不用 AutoMigration**：Room 的 DROP TABLE 会删掉三个 FTS5 触发器",
             Regex("AutoMigration\\(from = 31").containsMatchIn(database),

@@ -1,5 +1,12 @@
 <?xml version='1.0' encoding='UTF-8'?>
 <resources>
+    <string name="card_runs_source_conversation">回到会话</string>
+    <string name="card_runs_source_missing">原会话已不存在，无法返回。</string>
+    <string name="card_runs_record_id">运行：%1$s</string>
+    <string name="card_runs_parent_id">上一次运行：%1$s</string>
+    <string name="card_run_interaction_expired">交互等待已超时，执行可能已经产生操作。不会自动重新执行，请查看结果后明确继续。</string>
+    <string name="card_run_late_cancelled">%1$s：超时的交互已关闭，任务不会自动重新执行。</string>
+    <string name="card_run_late_answer">%1$s：提交时执行上下文已过期，参数尚未应用。之前的操作可能已完成，请查看任务后明确继续。</string>
     <string name="assistant_capabilities">能力</string>
     <string name="assistant_cloud_discovery">发现云端扩展</string>
     <string name="assistant_cloud_discovery_desc">允许当前助手按需搜索和准备 AI 扩展。</string>
