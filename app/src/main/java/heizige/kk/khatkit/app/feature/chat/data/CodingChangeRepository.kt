@@ -74,12 +74,13 @@ class CodingChangeRepository @Inject constructor(
     private val workspaces: WorkspaceRepository,
 ) {
     private val journalRoot = File(context.filesDir, "coding_changes")
-    private val store = CodingChangeFileStore(journalRoot)
+    private val store = CodingChangeFileRepository(journalRoot)
 
     /** Part of explicitly deleting its owning conversation; project files remain intact. */
-    suspend fun deleteTaskHistory(workspaceId: String, runId: String) = withContext(Dispatchers.IO) {
+    suspend fun deleteTaskHistory(runId: String) = withContext(Dispatchers.IO) {
         require(runId.matches(Regex("[A-Za-z0-9_-]{1,128}"))) { "Invalid coding task ID" }
-        store.recorded(workspaceId, runId) // Validate the persisted owner binding before deletion.
+        // The caller resolves this ID from its conversation's database records. A damaged
+        // journal must not prevent explicit deletion of that conversation's private history.
         val directory = File(journalRoot, runId)
         require(directory.canonicalFile.parentFile == journalRoot.canonicalFile) { "Invalid task history path" }
         if (directory.exists()) check(directory.deleteRecursively()) { "Could not delete task snapshots" }

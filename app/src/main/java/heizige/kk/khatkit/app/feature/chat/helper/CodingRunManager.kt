@@ -40,10 +40,13 @@ class CodingRunManager @Inject constructor(
         recovery.await()
         val workspace = workspaces.getById(binding.workspaceId)
             ?: error("Bound workspace is missing; restore it before continuing this task")
-        if (workspace.shellStatus != WorkspaceShellStatus.READY.name) return@withLock null
+        val previous = repository.latestForBranch(binding.conversationId, binding.branchId)
+        if (workspace.shellStatus != WorkspaceShellStatus.READY.name) {
+            check(previous == null) { "Coding task workspace is not ready; restore its environment before continuing" }
+            return@withLock null
+        }
         // Force a missing/restored mount to fail before any model request or effect.
         workspaces.requireCodingEnvironment(binding.workspaceId, binding.cwd)
-        val previous = repository.latestForBranch(binding.conversationId, binding.branchId)
         if (previous != null) {
             previous.requireMatchingBinding(binding)
             check(previous.status != CodingRunStatus.COMPLETED) {
@@ -89,6 +92,8 @@ class CodingRunManager @Inject constructor(
                 Start long checks with workspace_start_command, then read their actual logs and exit
                 codes with workspace_read_command. Never equate starting a process with a passed check.
                 Unknown executions must be inspected, never replayed. Report unverified work explicitly.
+                Use coding_reconcile_execution only after inspecting their actual file or command
+                state and obtaining its required user approval.
                 Only controlled write/edit operations appear in the reversible change journal;
                 shell edits must be inspected with git diff. Never reset/stash/commit existing user work
                 unless the user explicitly requests that operation.
@@ -200,7 +205,7 @@ class CodingRunManager @Inject constructor(
         recovery.await()
         repository.forConversation(conversationId).forEach { run ->
             workspaces.deleteTaskCommands(run.binding.workspaceId, run.id)
-            changes.deleteTaskHistory(run.binding.workspaceId, run.id)
+            changes.deleteTaskHistory(run.id)
         }
         repository.deleteForConversation(conversationId)
     }

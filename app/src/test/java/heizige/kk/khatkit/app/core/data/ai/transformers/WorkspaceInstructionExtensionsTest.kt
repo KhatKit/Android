@@ -47,8 +47,11 @@ class WorkspaceInstructionExtensionsTest {
     }
 
     @Test
-    fun `paths outside workspace and control characters are rejected`() {
-        listOf("/root", "/workspace-other/a", "../root", "src/../../root", "a\nb", "/workspace/../workspace/a")
+    fun `paths outside workspace control characters and alternative separators are rejected`() {
+        listOf(
+            "/root", "/workspace-other/a", "../root", "src/../../root", "a\nb",
+            "/workspace/../workspace/a", "/workspace/src\\..\\server/main.kt", "src\\main.kt",
+        )
             .forEach { path ->
                 try {
                     normalizeWorkspaceDirectory(path)

@@ -172,13 +172,15 @@ class WorkspaceCommandManager(
     private fun execute(record: Record, context: WorkspaceShellContext) {
         var process: Process? = null
         try {
+            val completion = WorkspaceCommandCompletion(context.command)
             val runningProcess = synchronized(record.lock) {
                 if (record.session.state != WorkspaceCommandState.RUNNING) return
-                runner.startProcess(context).also { record.process = it }
+                runner.startProcess(context.copy(command = completion.guardedCommand))
+                    .also { record.process = it }
             }
             process = runningProcess
             val stdout = collector(record, runningProcess.inputStream, STDOUT_FILE)
-            val stderr = collector(record, runningProcess.errorStream, STDERR_FILE)
+            val stderr = collector(record, runningProcess.errorStream, STDERR_FILE, completion)
             val stdin = if (context.stdin == null) {
                 runCatching { runningProcess.outputStream.close() }
                 null
@@ -190,8 +192,22 @@ class WorkspaceCommandManager(
                     start()
                 }
             }
-            val finished = runningProcess.waitFor(context.timeoutMillis, TimeUnit.MILLISECONDS)
-            if (!finished) {
+            val deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(context.timeoutMillis)
+            while (completion.exitCode == null && runningProcess.isAlive) {
+                val remaining = deadline - System.nanoTime()
+                if (remaining <= 0) break
+                runningProcess.waitFor(
+                    minOf(TimeUnit.NANOSECONDS.toMillis(remaining).coerceAtLeast(1), 25),
+                    TimeUnit.MILLISECONDS,
+                )
+            }
+            val commandExitCode = completion.exitCode
+            val finished = commandExitCode != null || !runningProcess.isAlive
+            if (commandExitCode != null) {
+                // The guardian is still live: capture identities and stop ordinary background
+                // descendants before publishing EXITED and admitting another project mutation.
+                runningProcess.terminateWorkspaceTree()
+            } else if (!finished) {
                 stopRecord(record, WorkspaceCommandState.TIMED_OUT)
             }
             stdout.join(COLLECTOR_JOIN_MILLIS)
@@ -203,7 +219,7 @@ class WorkspaceCommandManager(
             stdout.join(COLLECTOR_JOIN_MILLIS)
             stderr.join(COLLECTOR_JOIN_MILLIS)
             if (finished) {
-                finish(record, WorkspaceCommandState.EXITED, runningProcess.exitValue())
+                finish(record, WorkspaceCommandState.EXITED, commandExitCode ?: runningProcess.exitValue())
             }
         } catch (interrupted: InterruptedException) {
             stopRecord(record, WorkspaceCommandState.INTERRUPTED)
@@ -219,7 +235,12 @@ class WorkspaceCommandManager(
         }
     }
 
-    private fun collector(record: Record, input: InputStream, fileName: String): Thread =
+    private fun collector(
+        record: Record,
+        input: InputStream,
+        fileName: String,
+        completion: WorkspaceCommandCompletion? = null,
+    ): Thread =
         Thread({
             var output: FileOutputStream? = null
             var saveFailed = false
@@ -233,23 +254,25 @@ class WorkspaceCommandManager(
                 val buffer = ByteArray(8192)
                 while (true) {
                     val read = input.read(buffer)
-                    if (read < 0) break
+                    val visible = if (completion == null) {
+                        if (read < 0) break else buffer.copyOf(read)
+                    } else if (read < 0) completion.finish() else completion.consume(buffer, read)
                     if (!saveFailed) {
                         try {
                             synchronized(record.lock) {
                                 synchronized(storageLock) {
                                     val count = minOf(
-                                        read.toLong(),
+                                        visible.size.toLong(),
                                         (maxSessionLogBytes - record.retainedBytes).coerceAtLeast(0),
                                         (maxWorkspaceLogBytes - retainedWorkspaceBytes).coerceAtLeast(0),
                                     ).toInt()
                                     if (count > 0) {
-                                        output!!.write(buffer, 0, count)
+                                        output!!.write(visible, 0, count)
                                         output!!.flush()
                                         record.retainedBytes += count
                                         retainedWorkspaceBytes += count
                                     }
-                                    if (count < read && !record.session.truncated) {
+                                    if (count < visible.size && !record.session.truncated) {
                                         record.session = record.session.copy(truncated = true)
                                         persist(record)
                                     }
@@ -261,6 +284,7 @@ class WorkspaceCommandManager(
                             runCatching { output?.close() }
                         }
                     }
+                    if (read < 0) break
                 }
             } catch (error: Exception) {
                 // Closing a still-open pipe on a terminal command is expected.

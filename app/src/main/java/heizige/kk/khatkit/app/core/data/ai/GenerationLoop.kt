@@ -181,6 +181,7 @@ class GenerationLoop(
                             val compressed = onContextOverflow(original)
                             if (compressed != original) {
                                 messages = compressed
+                                onCheckpoint(messages)
                                 emit(GenerationChunk.Messages(messages))
                                 if (stepIndex == maxSteps - 1) onStopped(GenerationStopReason.STEP_LIMIT)
                                 continue@stepLoop
@@ -426,6 +427,7 @@ class GenerationLoop(
                 if (compressed != messages) {
                     messages = compressed
                     autoCompressedAssistantId = latestAssistant.id
+                    onCheckpoint(messages)
                     emit(
                         GenerationChunk.Messages(
                             messages.transforms(

@@ -23,6 +23,47 @@ class WorkspaceReadToolsTest {
     val temporaryFolder = TemporaryFolder()
 
     @Test
+    fun `rootfs path aliases apply project validation to the actual normalized project path`() = runBlocking {
+        val validated = mutableListOf<String>()
+        val path = resolveWorkspaceReadPath("//other/../workspace/src/../server/main.kt") { validated.add(it) }
+        assertEquals("/workspace/server/main.kt", path)
+        assertEquals(listOf(path), validated)
+    }
+
+    @Test
+    fun `non project mounted reads remain available without project validation`() = runBlocking {
+        listOf("/skills/builtin/SKILL.md", "/upload/image.png", "/tool_outputs/result.txt", "/root/.agents/AGENTS.md")
+            .forEach { path ->
+                assertEquals(path, resolveWorkspaceReadPath(path) { fail("Unexpected project validation: $it") })
+            }
+    }
+
+    @Test
+    fun `project path validation failure rejects the read before export`() = runBlocking {
+        try {
+            resolveWorkspaceReadPath("/workspace/alias/file.kt") {
+                throw IllegalArgumentException("Symbolic project paths are unsupported")
+            }
+            fail("Project path validation was bypassed")
+        } catch (error: IllegalArgumentException) {
+            assertEquals("Symbolic project paths are unsupported", error.message)
+        }
+    }
+
+    @Test
+    fun `ambiguous rootfs separators controls and escape paths are rejected`() = runBlocking {
+        listOf("/workspace/src\\..\\server/main.kt", "/workspace/file\n", "/../workspace/a", "/upload/file.txt ")
+            .forEach { path ->
+                try {
+                    resolveWorkspaceReadPath(path) { fail("Invalid path reached project validation") }
+                    fail("Accepted invalid Rootfs path: $path")
+                } catch (_: IllegalArgumentException) {
+                    // Expected.
+                }
+            }
+    }
+
+    @Test
     fun `read pages preserve utf8 boundaries and hash the full small file`() = runBlocking {
         val content = "中中🙂尾".toByteArray(Charsets.UTF_8)
         val first = readWorkspaceFileSlice(content.size.toLong(), 0, 4) { it.write(content) }

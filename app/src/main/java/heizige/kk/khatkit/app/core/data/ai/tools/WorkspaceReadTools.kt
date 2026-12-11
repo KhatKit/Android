@@ -77,7 +77,9 @@ fun createWorkspaceReadTools(
         needsApproval = { needsApproval("workspace_read_file") },
         execute = { input ->
             val params = input.jsonObject
-            val path = params.requiredAbsoluteReadPath()
+            val path = resolveWorkspaceReadPath(params.readString("path") ?: error("path is required")) {
+                repository.resolveProjectPath(workspaceId, it)
+            }
             val size = repository.rootfsFileSize(workspaceId, path)
             if (path.substringAfterLast('.', "").lowercase() in READ_IMAGE_EXTENSIONS) {
                 require(size <= MAX_FULL_HASH_BYTES) { "Image exceeds 8 MiB; use a smaller image" }
@@ -596,10 +598,35 @@ private class LiteralLineMatcher(query: String, private val ignoreCase: Boolean)
     }
 }
 
-private fun JsonObject.requiredAbsoluteReadPath(): String {
-    val path = readString("path") ?: error("path is required")
-    require(path.startsWith("/") && path.none { it.code < 32 || it.code == 127 }) { "path must be an absolute Rootfs path" }
-    return path
+/**
+ * Resolve lexical aliases before selecting a Rootfs mount, then apply the same project
+ * validation as list/search/write. Rootfs exports also accept non-project mounts.
+ */
+internal suspend fun resolveWorkspaceReadPath(
+    path: String,
+    validateProjectPath: suspend (String) -> Unit,
+): String {
+    require(path.startsWith("/") && path.none { it.code < 32 || it.code == 127 } && '\\' !in path) {
+        "path must be an absolute Rootfs path using forward slashes"
+    }
+    // The legacy Rootfs resolver trims its argument; reject ambiguous filenames.
+    require(path == path.trim()) { "Rootfs paths cannot have surrounding whitespace" }
+    val segments = mutableListOf<String>()
+    path.split('/').forEach { segment ->
+        when (segment) {
+            "", "." -> Unit
+            ".." -> {
+                require(segments.isNotEmpty()) { "Path escapes Rootfs" }
+                segments.removeAt(segments.lastIndex)
+            }
+            else -> segments.add(segment)
+        }
+    }
+    val normalized = "/" + segments.joinToString("/")
+    if (normalized == WORKSPACE_PROJECT_ROOT || normalized.startsWith("$WORKSPACE_PROJECT_ROOT/")) {
+        validateProjectPath(normalizeWorkspacePath(normalized))
+    }
+    return normalized
 }
 
 private fun JsonObject.readString(name: String): String? = this[name]?.jsonPrimitive?.contentOrNull
