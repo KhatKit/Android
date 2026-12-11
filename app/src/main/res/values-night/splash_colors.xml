@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <color name="splash_ios_background">@color/splash_ios_background_dark</color>
+  <color name="splash_ios_foreground">@color/splash_ios_foreground_dark</color>
+  <color name="splash_nothing_background">@color/splash_nothing_background_dark</color>
+  <color name="splash_nothing_foreground">@color/splash_nothing_foreground_dark</color>
+</resources>

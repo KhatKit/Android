@@ -8,6 +8,7 @@ import android.content.Context
 import android.content.Intent
 import android.os.Bundle
 import android.view.KeyEvent
+import android.view.ViewTreeObserver
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import ui.feice.mochi.utils.mochiEnableEdgeToEdge
@@ -29,6 +30,7 @@ import heizige.kk.khatkit.uikit.mochi.KkProgressIndicator
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -238,8 +240,20 @@ class RouteActivity : ComponentActivity() {
             active = savedInstanceState == null && intent?.action == Intent.ACTION_MAIN,
         )
         splashIntro.attach(this)
+        // 等持久化设置进入组合后才交出首帧，避免先用 dummy 的 Mochi 默认色画一帧再换主题。
+        var themeReady = false
+        window.decorView.viewTreeObserver.addOnPreDrawListener(object : ViewTreeObserver.OnPreDrawListener {
+            override fun onPreDraw(): Boolean {
+                if (!themeReady) return false
+                window.decorView.viewTreeObserver.removeOnPreDrawListener(this)
+                return true
+            }
+        })
         setContent {
-            KhatKitTheme {
+            val startupSettings by settingsStore.settingsFlow.collectAsStateWithLifecycle()
+            if (startupSettings.init) return@setContent
+            KhatKitTheme(syncStartupTheme = true) {
+                SideEffect { themeReady = true }
                 // P3a：Mochi 的 overscroll（拉伸/回弹）接管全 app 的滚动容器。
                 // 放在主题内、路由外 —— 所有页面共享同一份效果，不再各自 remember。
                 ui.feice.mochi.effect.overscroll.ProvideMochiOverscroll {

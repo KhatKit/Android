@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <!-- 平台启动页无法读取 Compose token；这里导出当前 Mochi 的 background / primary。
+       iOS / Nothing 来自对应的库色板，Mochi 沿用默认 TonalSpot 回退色。 -->
+  <color name="splash_mochi_background_light">#FFF6FAF7</color>
+  <color name="splash_mochi_foreground_light">#FF256A59</color>
+  <color name="splash_mochi_background_dark">#FF0A0F0D</color>
+  <color name="splash_mochi_foreground_dark">#FF9ED1C0</color>
+  <color name="splash_ios_background_light">#FFF2F2F7</color>
+  <color name="splash_ios_foreground_light">#FF0088FF</color>
+  <color name="splash_ios_background_dark">#FF000000</color>
+  <color name="splash_ios_foreground_dark">#FF0091FF</color>
+  <color name="splash_nothing_background_light">#FFF2F2F2</color>
+  <color name="splash_nothing_foreground_light">#FFD71921</color>
+  <color name="splash_nothing_background_dark">#FF000000</color>
+  <color name="splash_nothing_foreground_dark">#FFD71921</color>
+  <color name="splash_ios_background">@color/splash_ios_background_light</color>
+  <color name="splash_ios_foreground">@color/splash_ios_foreground_light</color>
+  <color name="splash_nothing_background">@color/splash_nothing_background_light</color>
+  <color name="splash_nothing_foreground">@color/splash_nothing_foreground_light</color>
+</resources>

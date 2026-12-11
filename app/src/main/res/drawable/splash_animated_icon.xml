@@ -22,9 +22,9 @@
         android:translateX="4"
         android:translateY="4">
         <path
-          android:fillColor="@color/splash_foreground"
+          android:fillColor="?android:colorAccent"
           android:pathData="M193.43,193.43L193.43,310.57L206.84,310.57L206.84,193.43Z"
-          android:strokeColor="@color/splash_foreground"
+          android:strokeColor="?android:colorAccent"
           android:strokeWidth="12.9705" />
         <group android:name="cursor_clip">
           <clip-path
@@ -35,15 +35,15 @@
           android:translateY="131">
         <path
           android:name="chevron"
-          android:fillColor="@color/splash_foreground"
+          android:fillColor="?android:colorAccent"
           android:pathData="M273.30,193.43L273.30,230.32L273.30,230.32L273.30,267.20L286.70,267.20L286.70,230.32L286.70,193.43Z"
-          android:strokeColor="@color/splash_foreground"
+          android:strokeColor="?android:colorAccent"
           android:strokeWidth="12.9705" />
         <path
           android:name="underscore"
-          android:fillColor="@color/splash_foreground"
+          android:fillColor="?android:colorAccent"
           android:pathData="M273.30,310.57L286.70,310.57L286.70,279.17L273.30,279.17Z"
-          android:strokeColor="@color/splash_foreground"
+          android:strokeColor="?android:colorAccent"
           android:strokeWidth="12.9705" />
           </group>
         </group>

@@ -126,6 +126,7 @@ fun KhatKitTheme(
     colorMode: ColorMode = rememberCurrentColorMode(),
     hostNotices: Boolean = true,
     compactWindow: Boolean = false,
+    syncStartupTheme: Boolean = false,
     content: @Composable () -> Unit
 ) {
     val settings by rememberUserSettingsState()
@@ -168,6 +169,9 @@ fun KhatKitTheme(
         )
     }
     val appearance = display.resolvedMochiAppearance
+    if (syncStartupTheme && !settings.init) {
+        SyncSystemSplashTheme(appearance, colorMode)
+    }
     val colors = when (appearance) {
         MochiAppearance.IOS -> iosColorScheme(darkTheme)
         MochiAppearance.NOTHING -> nothingColorScheme(darkTheme)

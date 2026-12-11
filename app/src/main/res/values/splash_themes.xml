@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:tools="http://schemas.android.com/tools">
+  <!-- 系统保存这些名称供下一次启动使用，升级时须保留。仅供系统启动页，应用仍由 MochiTheme 配色。 -->
+  <style name="Theme.KhatKit.Splash.Mochi" parent="Theme.KhatKit" />
+  <style name="Theme.KhatKit.Splash.Mochi.Light" parent="Theme.KhatKit.Splash.Mochi">
+    <item name="android:colorBackground">@color/splash_mochi_background_light</item>
+    <item name="android:colorAccent">@color/splash_mochi_foreground_light</item>
+    <item name="android:windowLightStatusBar">true</item>
+    <item name="android:windowLightNavigationBar" tools:targetApi="26">true</item>
+  </style>
+  <style name="Theme.KhatKit.Splash.Mochi.Dark" parent="Theme.KhatKit.Splash.Mochi">
+    <item name="android:colorBackground">@color/splash_mochi_background_dark</item>
+    <item name="android:colorAccent">@color/splash_mochi_foreground_dark</item>
+    <item name="android:windowLightStatusBar">false</item>
+    <item name="android:windowLightNavigationBar" tools:targetApi="26">false</item>
+  </style>
+
+  <style name="Theme.KhatKit.Splash.Ios" parent="Theme.KhatKit">
+    <item name="android:colorBackground">@color/splash_ios_background</item>
+    <item name="android:colorAccent">@color/splash_ios_foreground</item>
+  </style>
+  <style name="Theme.KhatKit.Splash.Ios.Light" parent="Theme.KhatKit.Splash.Ios">
+    <item name="android:colorBackground">@color/splash_ios_background_light</item>
+    <item name="android:colorAccent">@color/splash_ios_foreground_light</item>
+    <item name="android:windowLightStatusBar">true</item>
+    <item name="android:windowLightNavigationBar" tools:targetApi="26">true</item>
+  </style>
+  <style name="Theme.KhatKit.Splash.Ios.Dark" parent="Theme.KhatKit.Splash.Ios">
+    <item name="android:colorBackground">@color/splash_ios_background_dark</item>
+    <item name="android:colorAccent">@color/splash_ios_foreground_dark</item>
+    <item name="android:windowLightStatusBar">false</item>
+    <item name="android:windowLightNavigationBar" tools:targetApi="26">false</item>
+  </style>
+
+  <style name="Theme.KhatKit.Splash.Nothing" parent="Theme.KhatKit">
+    <item name="android:colorBackground">@color/splash_nothing_background</item>
+    <item name="android:colorAccent">@color/splash_nothing_foreground</item>
+  </style>
+  <style name="Theme.KhatKit.Splash.Nothing.Light" parent="Theme.KhatKit.Splash.Nothing">
+    <item name="android:colorBackground">@color/splash_nothing_background_light</item>
+    <item name="android:colorAccent">@color/splash_nothing_foreground_light</item>
+    <item name="android:windowLightStatusBar">true</item>
+    <item name="android:windowLightNavigationBar" tools:targetApi="26">true</item>
+  </style>
+  <style name="Theme.KhatKit.Splash.Nothing.Dark" parent="Theme.KhatKit.Splash.Nothing">
+    <item name="android:colorBackground">@color/splash_nothing_background_dark</item>
+    <item name="android:colorAccent">@color/splash_nothing_foreground_dark</item>
+    <item name="android:windowLightStatusBar">false</item>
+    <item name="android:windowLightNavigationBar" tools:targetApi="26">false</item>
+  </style>
+</resources>

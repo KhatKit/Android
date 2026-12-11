@@ -10,7 +10,5 @@ import heizige.kk.khatkit.app.core.di.rememberAppEntryPoint
 @Composable
 fun rememberUserSettingsState(): State<Settings> {
     val store = rememberAppEntryPoint().settingsStore()
-    return store.settingsFlow.collectAsStateWithLifecycle(
-        initialValue = Settings.dummy(),
-    )
+    return store.settingsFlow.collectAsStateWithLifecycle()
 }

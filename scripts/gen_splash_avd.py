@@ -165,9 +165,9 @@ def main():
         android:translateX="4"
         android:translateY="4">
         <path
-          android:fillColor="@color/splash_foreground"
+          android:fillColor="?android:colorAccent"
           android:pathData="M193.43,193.43L193.43,310.57L206.84,310.57L206.84,193.43Z"
-          android:strokeColor="@color/splash_foreground"
+          android:strokeColor="?android:colorAccent"
           android:strokeWidth="{STROKE_WIDTH}" />
         <group android:name="cursor_clip">
           <clip-path
@@ -178,15 +178,15 @@ def main():
           android:translateY="{SLIDE_DISTANCE}">
         <path
           android:name="chevron"
-          android:fillColor="@color/splash_foreground"
+          android:fillColor="?android:colorAccent"
           android:pathData="{chevron[0]}"
-          android:strokeColor="@color/splash_foreground"
+          android:strokeColor="?android:colorAccent"
           android:strokeWidth="{STROKE_WIDTH}" />
         <path
           android:name="underscore"
-          android:fillColor="@color/splash_foreground"
+          android:fillColor="?android:colorAccent"
           android:pathData="{underscore[0]}"
-          android:strokeColor="@color/splash_foreground"
+          android:strokeColor="?android:colorAccent"
           android:strokeWidth="{STROKE_WIDTH}" />
           </group>
         </group>
