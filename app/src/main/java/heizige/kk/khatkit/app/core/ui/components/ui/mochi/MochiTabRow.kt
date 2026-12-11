@@ -1,6 +1,5 @@
 package heizige.kk.khatkit.app.core.ui.components.ui.mochi
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
 import kotlinx.collections.immutable.toImmutableList
@@ -9,7 +8,6 @@ import ui.feice.mochi.basic.MochiChipGroup
 import ui.feice.mochi.basic.MochiSegmentedControl
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
@@ -25,13 +23,12 @@ fun MochiTabRow(
     onTabSelected: (Int) -> Unit,
     modifier: Modifier = Modifier,
     scrollable: Boolean = false,
-    containerColor: Color = Color.Transparent,
     edgePadding: Dp = 0.dp,
 ) {
     if (titles.isEmpty()) return
     if (scrollable || titles.size > 3) {
         MochiChipGroup(
-            modifier = modifier.background(containerColor),
+            modifier = modifier,
             contentPadding = PaddingValues(horizontal = edgePadding),
         ) {
             titles.forEachIndexed { index, title ->
@@ -41,7 +38,7 @@ fun MochiTabRow(
     } else {
         MochiSegmentedControl(
             selectedIndex = selectedTabIndex, onSelect = onTabSelected,
-            items = titles.toImmutableList(), modifier = modifier.fillMaxWidth().background(containerColor),
+            items = titles.toImmutableList(), modifier = modifier.fillMaxWidth(),
         )
     }
 }
