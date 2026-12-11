@@ -18,13 +18,12 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.LargeFlexibleTopAppBar
+import ui.feice.mochi.navigation.MochiTitleBar
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ProvideTextStyle
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.CompositionLocalProvider
@@ -312,12 +311,7 @@ private fun inlineGroupContainerColor(): Color = MochiListDefaults.colors().cont
 private fun CardGroupPreview() {
     Scaffold(
         topBar = {
-            LargeFlexibleTopAppBar(
-                title = {
-                    Text("Card Group")
-                },
-                colors = CustomColors.topBarColors,
-            )
+            MochiTitleBar(title = "Card Group", backgroundProgress = { 0f })
         },
         containerColor = CustomColors.pageContainerColor,
     ) { innerPadding ->

@@ -23,7 +23,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
+import ui.feice.mochi.navigation.MochiTitleBar
 import heizige.kk.khatkit.uikit.mochi.MochiExpandableOptionItem
 import androidx.compose.material3.LocalContentColor
 import heizige.kk.khatkit.uikit.mochi.MochiOptionItem
@@ -778,11 +778,7 @@ private fun ChainOfThoughtPreview() {
     MaterialTheme {
         Scaffold(
             topBar = {
-                TopAppBar(
-                    title = {
-                        Text("Chain of thought")
-                    }
-                )
+                MochiTitleBar(title = "Chain of thought", backgroundProgress = { 0f })
             }
         ) { innerPadding ->
             Column(

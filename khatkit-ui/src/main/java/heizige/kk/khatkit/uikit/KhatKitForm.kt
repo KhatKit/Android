@@ -101,7 +101,7 @@ private fun FormContent(
     BoxWithConstraints(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp)
+            .padding(horizontal = LocalKhatKitContentHorizontalInset.current)
             .padding(bottom = 8.dp),
     ) {
         val twoColumn = maxWidth >= TWO_COLUMN_WIDTH

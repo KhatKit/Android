@@ -52,7 +52,9 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.Text
 import heizige.kk.khatkit.app.core.ui.components.ui.KkFilterChip
-import heizige.kk.khatkit.app.core.ui.components.ui.MochiPageTopBar
+import ui.feice.mochi.navigation.MochiTitleBar
+import ui.feice.mochi.basic.MochiBarIconButton
+import heizige.kk.khatkit.app.core.ui.shell.LocalKkBarBackdrop
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -161,16 +163,20 @@ fun ImageGenPage(
         scrollEdgeProgress = navPages::scrollEdgeProgress,
         // 底部输入栏保持清晰，顶部的渐进模糊由骨架单独处理。
         edgeFade = false,
-       topBar = {
-            MochiPageTopBar(
+        topBar = {
+            MochiTitleBar(
                 title = stringResource(R.string.imggen_page_title),
+                backgroundProgress = navPages::scrollEdgeProgress,
+                backdrop = LocalKkBarBackdrop.current,
                 navigationIcon = {
                     BackButton()
                 },
                 actions = {
-                    // 顶栏按钮统一用 Miuix IconButton（MD3 下 MochiPageTopBar 会自行分支，
-                    // 这里显式给 Miuix 分支原生控件）
-                                        MochiIconButton(onClick = vm::startNewSession, shapes = IconButtonDefaults.shapes()) {
+                    MochiBarIconButton(
+                        onClick = vm::startNewSession,
+                        navId = "session.new",
+                        contentKey = "plus",
+                    ) {
                         Icon(
                             imageVector = add,
                             contentDescription = stringResource(R.string.imggen_page_new_session)
@@ -184,7 +190,6 @@ fun ImageGenPage(
             BottomBar(navPages)
         },
 
-        md3ScrollBehavior = null,
     ) { innerPadding ->
         MochiNavPages(
             state = navPages,

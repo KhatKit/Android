@@ -1,5 +1,7 @@
 package heizige.kk.khatkit.app.feature.search
 
+import ui.feice.mochi.basic.MochiBarIconDropdown
+
 import ui.feice.mochi.effect.overscroll.MochiScrollDefaults
 import heizige.kk.khatkit.uikit.mochi.KkLoadingSkeleton
 import androidx.compose.foundation.layout.Arrangement
@@ -198,8 +200,10 @@ private fun SortMenuButton(
         *(sortItems + MochiItem(label = stringResource(R.string.search_page_rebuild_index))).toTypedArray(),
     )
 
-    MochiDropdown(
+    MochiBarIconDropdown(
         expanded = expanded,
+        navId = "sort",
+        contentKey = sort.name,
         onExpandedChange = { expanded = it },
         items = items,
         onItemClick = { index ->
@@ -211,22 +215,7 @@ private fun SortMenuButton(
             }
         },
         selectedIndex = options.indexOf(current),
-        // 触发器用栏里的透明玻璃 iconbutton（和页面其它顶栏按钮同一枚），
-        // 下拉自身的胶囊底/发光全部透明，只借它的面板与选中态。
-        colors = MochiDropdownDefaults.dropdownColors(
-            buttonColor = Color.Transparent,
-            glowColor = Color.Transparent,
-        ),
-        buttonPadding = PaddingValues(0.dp),
-        onClick = { expanded = !expanded },
-        buttonContent = {
-            MochiIconButton(
-                onClick = { expanded = !expanded },
-                shapes = IconButtonDefaults.shapes(),
-            ) {
-                Icon(sort, contentDescription = stringResource(R.string.search_page_sort))
-            }
-        },
+        icon = { Icon(sort, contentDescription = stringResource(R.string.search_page_sort)) },
     )
 }
 

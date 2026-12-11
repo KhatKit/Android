@@ -23,13 +23,15 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.rememberLazyListState
+import ui.feice.mochi.navigation.MochiScrollEdgeDefaults
 import androidx.compose.foundation.lazy.itemsIndexed as lazyItemsIndexed
 import androidx.compose.foundation.text.KeyboardOptions
 import heizige.kk.khatkit.app.core.ui.components.ui.AppDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBarDefaults
 import heizige.kk.khatkit.uikit.mochi.MochiOptionItem
 import heizige.kk.khatkit.uikit.mochi.KkActivityIndicator
 import heizige.kk.khatkit.uikit.mochi.KkLoadingSkeleton
@@ -82,7 +84,6 @@ fun SkillsPage() {
     val skills by vm.skills.collectAsStateWithLifecycle()
     val invalidSkillDirs by vm.invalidSkillDirs.collectAsStateWithLifecycle()
     var searchQuery by rememberSaveable { mutableStateOf("") }
-    val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
 
     val skillsPageImportSuccess = stringResource(R.string.skills_page_import_success)
     val skillsPageImportFailed = stringResource(R.string.skills_page_import_failed)
@@ -112,8 +113,10 @@ fun SkillsPage() {
     val visibleInvalidSkillDirs = remember(invalidSkillDirs, searchQuery) {
         invalidSkillDirs.filter { searchQuery.isBlank() || it.dirName.contains(searchQuery, true) }
     }
+    val listState = rememberLazyListState()
+    val searchListState = rememberLazyListState()
     // 技能列表：折叠态挂在页面里，展开态搬进搜索框的全屏槽，所以抽成 lambda 复用。
-    val skillsList: @Composable (Modifier) -> Unit = { listModifier ->
+    val skillsList: @Composable (Modifier, LazyListState) -> Unit = { listModifier, state ->
         // 与助手/提供商列表同款分组：整列看着是一张卡片，圆角按 index/count 逐项算
         // （首项只圆上边、末项只圆下边、中间项直角），项间距取全局列表卡片样式。
         // 不能换成 CardGroup —— 那会把所有项收进一个 Column，就没了「每项一个 lazy item」
@@ -121,6 +124,7 @@ fun SkillsPage() {
         // LazyColumn 自己不再给 contentPadding，否则会和 listPadding 叠成 32dp。
         val cards = listCardStyle()
         LazyColumn(
+            state = state,
             // 搜索栏 / 筛选条是固定的，交界渐隐加在它下面的列表上（这一页骨架级的关了）
             modifier = listModifier,
             verticalArrangement = Arrangement.spacedBy(cards.gap),
@@ -167,16 +171,16 @@ fun SkillsPage() {
         query = searchQuery,
         onQueryChange = { searchQuery = it },
         placeholder = stringResource(R.string.skills_page_search_placeholder),
-        searchResults = { skillsList(Modifier.weight(1f)) },
+        searchResults = { skillsList(Modifier.weight(1f), searchListState) },
     ) { openSearch, searching ->
     MochiSettingsPageScaffold(
+        scrollEdgeProgress = MochiScrollEdgeDefaults.progress(listState),
         scrollUnderTopBar = false,
         // 正文里有固定的搜索栏 / 工具条 / 全屏视图，骨架级的交界渐隐会糊到它们
         edgeFade = false,
         title = stringResource(R.string.skills_page_title),
-        scrollBehavior = scrollBehavior,
         actions = {
-            MochiBarIconButton(onClick = importSheet::show, navId = "skills.add", colors = kkBarButtonColors()) {
+            MochiBarIconButton(onClick = importSheet::show, navId = "skills.add", contentKey = "plus", colors = kkBarButtonColors()) {
                 Icon(add, contentDescription = stringResource(R.string.skills_page_add_title))
             }
         },
@@ -213,6 +217,7 @@ fun SkillsPage() {
                 Modifier
                     .fillMaxSize()
                     .then(listPadding),
+                listState,
             )
         }
     }

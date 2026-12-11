@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
@@ -17,16 +16,14 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.rememberLazyListState
 import heizige.kk.khatkit.app.core.ui.context.NoHeroTransition
-import heizige.kk.khatkit.app.core.ui.components.ui.activeNestedScroll
+import androidx.compose.foundation.lazy.LazyListScope
+import ui.feice.mochi.navigation.MochiLazyLargeTitleScaffold
 import androidx.compose.material3.Icon
-import heizige.kk.khatkit.uikit.mochi.MochiPageTitleBar
 import heizige.kk.khatkit.app.core.ui.components.ui.PrimaryBottomSheet // 项目内转发，按风格分流：Miuix 走 MochiPrimaryBottomSheet
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBarDefaults
 import ui.feice.mochi.basic.MochiChip
 import ui.feice.mochi.basic.MochiChipDefaults
 import ui.feice.mochi.basic.MochiIconDropdown
@@ -70,7 +67,6 @@ import heizige.kk.khatkit.app.core.ui.hooks.EditStateContent
 import heizige.kk.khatkit.app.core.ui.hooks.useEditState
 import heizige.kk.khatkit.app.core.ui.hooks.SearchBackInterceptor
 import heizige.kk.khatkit.app.feature.assistant.detail.AssistantImporter
-import heizige.kk.khatkit.app.core.ui.theme.CustomColors
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
@@ -79,8 +75,6 @@ import androidx.compose.foundation.lazy.items as lazyItems
 import heizige.kk.khatkit.app.core.ui.icons.utility.contentCopy
 import heizige.kk.khatkit.app.core.ui.icons.utility.delete
 import heizige.kk.khatkit.app.core.ui.icons.ai.neurology
-import heizige.kk.khatkit.app.core.ui.shell.LocalKkBarBackdrop
-import heizige.kk.khatkit.app.core.ui.shell.MochiPageScaffold
 import ui.feice.mochi.basic.MochiSearchBar
 import ui.feice.mochi.basic.MochiSearchOverlay
 import ui.feice.mochi.effect.glass.mochiBackdropSource
@@ -97,7 +91,6 @@ fun AssistantPage(vm: AssistantViewModel = hiltViewModel()) {
     }
     val navController = LocalNavController.current
     val mochiNavController = LocalKkNavController.current
-    val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
 
     // 搜索关键词状态
     var searchQuery by remember { mutableStateOf("") }
@@ -130,147 +123,123 @@ fun AssistantPage(vm: AssistantViewModel = hiltViewModel()) {
     }
     SearchBackInterceptor(enabled = searchExpanded, onDismiss = dismissSearch)
 
-    // 页面与搜索结果复用条目实现，各自保留滚动位置，避免退场期间共享同一个滚动状态。
-    val assistantList: @Composable (Modifier, LazyListState, PaddingValues) -> Unit =
-        { listModifier, lazyListState, listPadding ->
-            LazyColumn(
-                modifier = listModifier,
-                contentPadding = listPadding,
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-                state = lazyListState,
-                flingBehavior = MochiScrollDefaults.flingBehavior(),
-            ) {
-                if (filteredAssistants.isEmpty()) {
-                    item(key = "assistant-empty") {
-                        val filtering = searchQuery.isNotBlank() || selectedTagIds.isNotEmpty()
-                        MochiEmptyState(
-                            title = stringResource(
-                                if (filtering) R.string.role_drawer_empty_search else R.string.role_drawer_empty
-                            ),
-                            icon = { MochiIonicon(if (filtering) "search-outline" else "people-outline") },
-                        )
-                    }
-                }
-                lazyItems(
-                    items = filteredAssistants,
-                    key = { it.id.toString() },
-                    contentType = { "role-nameplate" },
-                ) { assistant ->
-                    val assistantIndex = settings.assistants.indexOfFirst { it.id == assistant.id }
-                    val memoryCount by remember(assistant.id) {
-                        vm.getMemoryCount(assistant.id)
-                    }.collectAsStateWithLifecycle()
-                    val isCurrent = assistant.id == settings.assistantId
-                    val sourceKey = "role-nameplate:" +
-                        (if (lazyListState === searchListState) "search:" else "list:") + assistant.id
-                    AssistantRoleNameplate(
-                        assistant = assistant,
-                        settings = settings,
-                        memoryCount = memoryCount,
-                        isCurrent = isCurrent,
-                        sourceKey = sourceKey,
-                        onClick = {
-                            val screen = Screen.AssistantDetail(id = assistant.id.toString())
-                            if (mochiNavController != null) {
-                                mochiNavController.navigate(screen, source = sourceKey)
-                            } else {
-                                navController.navigate(screen)
-                            }
-                        },
-                        onDelete = { deleteTarget = assistant },
-                        actions = {
-                            AssistantRoleActions(
-                                isCurrent = isCurrent,
-                                canMoveUp = assistantIndex > 0,
-                                canMoveDown = assistantIndex >= 0 && assistantIndex < settings.assistants.lastIndex,
-                                onAction = { action ->
-                                    when (action) {
-                                        0 -> if (!isCurrent) vm.setCurrentAssistant(assistant)
-                                        1 -> navController.navigate(
-                                            Screen.AssistantDetail(id = assistant.id.toString())
-                                        )
-                                        2 -> vm.copyAssistant(assistant)
-                                        3 -> vm.copyAssistant(assistant, copyMemories = true)
-                                        4 -> vm.moveAssistant(assistant, -1)
-                                        5 -> vm.moveAssistant(assistant, 1)
-                                        6 -> deleteTarget = assistant
-                                    }
-                                },
-                            )
-                        },
-                    )
-                }
+    // 页面与搜索结果共用业务条目，两个容器分别持有滚动状态。
+    val assistantItems: LazyListScope.(Boolean) -> Unit = { searchResults ->
+        if (filteredAssistants.isEmpty()) {
+            item(key = "assistant-empty") {
+                val filtering = searchQuery.isNotBlank() || selectedTagIds.isNotEmpty()
+                MochiEmptyState(
+                    title = stringResource(
+                        if (filtering) R.string.role_drawer_empty_search else R.string.role_drawer_empty
+                    ),
+                    icon = { MochiIonicon(if (filtering) "search-outline" else "people-outline") },
+                )
             }
         }
+        lazyItems(
+            items = filteredAssistants,
+            key = { it.id.toString() },
+            contentType = { "role-nameplate" },
+        ) { assistant ->
+            val assistantIndex = settings.assistants.indexOfFirst { it.id == assistant.id }
+            val memoryCount by remember(assistant.id) {
+                vm.getMemoryCount(assistant.id)
+            }.collectAsStateWithLifecycle()
+            val isCurrent = assistant.id == settings.assistantId
+            val sourceKey = "role-nameplate:" +
+                (if (searchResults) "search:" else "list:") + assistant.id
+            AssistantRoleNameplate(
+                assistant = assistant,
+                settings = settings,
+                memoryCount = memoryCount,
+                isCurrent = isCurrent,
+                sourceKey = sourceKey,
+                onClick = {
+                    val screen = Screen.AssistantDetail(id = assistant.id.toString())
+                    if (mochiNavController != null) {
+                        mochiNavController.navigate(screen, source = sourceKey)
+                    } else {
+                        navController.navigate(screen)
+                    }
+                },
+                onDelete = { deleteTarget = assistant },
+                actions = {
+                    AssistantRoleActions(
+                        isCurrent = isCurrent,
+                        canMoveUp = assistantIndex > 0,
+                        canMoveDown = assistantIndex >= 0 && assistantIndex < settings.assistants.lastIndex,
+                        onAction = { action ->
+                            when (action) {
+                                0 -> if (!isCurrent) vm.setCurrentAssistant(assistant)
+                                1 -> navController.navigate(
+                                    Screen.AssistantDetail(id = assistant.id.toString())
+                                )
+                                2 -> vm.copyAssistant(assistant)
+                                3 -> vm.copyAssistant(assistant, copyMemories = true)
+                                4 -> vm.moveAssistant(assistant, -1)
+                                5 -> vm.moveAssistant(assistant, 1)
+                                6 -> deleteTarget = assistant
+                            }
+                        },
+                    )
+                },
+            )
+        }
+    }
 
     Box(Modifier.fillMaxSize()) {
-        MochiPageScaffold(
-            scrollUnderTopBar = false,
-            edgeFade = false,
-            topBar = {
-                MochiPageTitleBar(
-                    title = stringResource(R.string.assistant_page_title),
-                    backdrop = LocalKkBarBackdrop.current,
-                    navigationIcon = { BackButton() },
-                    actions = {
-                        MochiBarIconButton(
-                            onClick = {
-                                createState.open(
-                                    Assistant(
-                                        chatModelId = settings.getCurrentChatModel()?.id,
-                                        enableMemory = true,
-                                        autoExtractMemory = true,
-                                        enableRecentChatsReference = true,
-                                    )
-                                )
-                            },
-                            navId = "assistant.add",
-                            contentKey = "plus",
-                        ) {
-                            MochiLucideIcon("plus", contentDescription = stringResource(R.string.assistant_page_new))
-                        }
+        MochiLazyLargeTitleScaffold(
+            title = stringResource(R.string.assistant_page_title),
+            listState = listState,
+            contentSpacing = 12.dp,
+            navigationIcon = { BackButton() },
+            actions = {
+                MochiBarIconButton(
+                    onClick = {
+                        createState.open(
+                            Assistant(
+                                chatModelId = settings.getCurrentChatModel()?.id,
+                                enableMemory = true,
+                                autoExtractMemory = true,
+                                enableRecentChatsReference = true,
+                            )
+                        )
                     },
-                )
+                    navId = "assistant.add",
+                    contentKey = "plus",
+                ) {
+                    MochiLucideIcon("plus", contentDescription = stringResource(R.string.assistant_page_new))
+                }
             },
-            modifier = activeNestedScroll(scrollBehavior)
+            modifier = Modifier
                 .mochiBackdropSource(searchBackdrop)
                 .focusProperties {
                     onEnter = { if (searchExpanded) cancelFocusChange() }
                 }
                 .focusGroup()
                 .then(if (searchExpanded) Modifier.clearAndSetSemantics {} else Modifier),
-            containerColor = CustomColors.pageContainerColor,
-            md3ScrollBehavior = scrollBehavior,
-        ) { padding ->
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(padding)
-                    .consumeWindowInsets(padding),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                MochiSearchBar(
-                    query = searchQuery,
-                    onQueryChange = { searchQuery = it },
-                    placeholder = stringResource(R.string.assistant_page_search_placeholder),
-                    onFocusChange = { if (it.isFocused) searchExpanded = true },
-                    height = 44.dp,
-                    enabled = !searchExpanded,
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-                )
+            searchBar = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    MochiSearchBar(
+                        query = searchQuery,
+                        onQueryChange = { searchQuery = it },
+                        placeholder = stringResource(R.string.assistant_page_search_placeholder),
+                        onFocusChange = { if (it.isFocused) searchExpanded = true },
+                        height = 44.dp,
+                        enabled = !searchExpanded,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
 
-                AssistantTagsFilterRow(
-                    settings = settings,
-                    vm = vm,
-                    selectedTagIds = selectedTagIds,
-                    onUpdateSelectedTagIds = { selectedTagIds = it },
-                )
-                assistantList(
-                    Modifier.weight(1f).fillMaxWidth().imePadding(),
-                    listState,
-                    PaddingValues(start = 16.dp, end = 16.dp, bottom = 16.dp),
-                )
-            }
+                    AssistantTagsFilterRow(
+                        settings = settings,
+                        vm = vm,
+                        selectedTagIds = selectedTagIds,
+                        onUpdateSelectedTagIds = { selectedTagIds = it },
+                    )
+                }
+            },
+        ) {
+            assistantItems(false)
         }
         MochiSearchOverlay(
             expanded = searchExpanded,
@@ -283,11 +252,15 @@ fun AssistantPage(vm: AssistantViewModel = hiltViewModel()) {
         ) {
             if (searchQuery.isNotBlank()) {
                 NoHeroTransition {
-                    assistantList(
-                        Modifier.weight(1f).fillMaxWidth().navigationBarsPadding().imePadding(),
-                        searchListState,
-                        PaddingValues(bottom = 16.dp),
-                    )
+                    LazyColumn(
+                        modifier = Modifier.weight(1f).fillMaxWidth().navigationBarsPadding().imePadding(),
+                        state = searchListState,
+                        contentPadding = PaddingValues(bottom = 16.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                        flingBehavior = MochiScrollDefaults.flingBehavior(),
+                    ) {
+                        assistantItems(true)
+                    }
                 }
             }
         }
@@ -328,7 +301,7 @@ private fun AssistantTagsFilterRow(
         }
 
         LazyRow(
-            contentPadding = PaddingValues(horizontal = MochiListDefaults.RowPadding),
+            contentPadding = PaddingValues(0.dp),
             horizontalArrangement = Arrangement.spacedBy(MochiChipDefaults.Spacing),
             modifier = Modifier
                 .fillMaxWidth()

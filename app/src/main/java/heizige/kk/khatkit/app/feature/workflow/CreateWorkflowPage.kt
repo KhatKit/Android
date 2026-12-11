@@ -1,5 +1,10 @@
 package heizige.kk.khatkit.app.feature.workflow
 
+import ui.feice.mochi.basic.MochiBarButton
+
+import androidx.compose.foundation.lazy.rememberLazyListState
+import ui.feice.mochi.navigation.MochiScrollEdgeDefaults
+
 import ui.feice.mochi.effect.overscroll.MochiScrollDefaults
 import ui.feice.mochi.shape.MochiRoundedRectangle
 import androidx.compose.ui.platform.LocalResources
@@ -97,11 +102,15 @@ fun CreateWorkflowPage(workflowId: String? = null) {
         WorkflowPreset("sub_flow", "流程", "子流程", mapOf("workflow" to "")),
     )
 
+    val barListState = rememberLazyListState()
     MochiSettingsPageScaffold(
+        scrollEdgeProgress = MochiScrollEdgeDefaults.progress(barListState),
         title = stringResource(R.string.setting_workflow_create),
         navigationIcon = { BackButton() },
         actions = {
-            MochiTextButton(
+            MochiBarButton(
+                text = stringResource(R.string.common_save),
+                navId = "save",
                 onClick = {
                     val saved = currentDefinition(editing?.id, name, nodes.toList(), resources.getString(R.string.setting_trigger_unnamed))
                     WorkflowPreferencesRepository.save(context, saved)
@@ -115,12 +124,11 @@ fun CreateWorkflowPage(workflowId: String? = null) {
                         popUpTo(Screen.CreateWorkflow()) { inclusive = true }
                     }
                 },
-            ) {
-                Text(stringResource(R.string.common_save))
-            }
+            )
         },
     ) { innerPadding ->
         LazyColumn(
+            state = barListState,
             modifier = Modifier
                 .fillMaxSize(),
             contentPadding = innerPadding + PaddingValues(12.dp),

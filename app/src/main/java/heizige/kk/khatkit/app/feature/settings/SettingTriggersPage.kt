@@ -1,5 +1,8 @@
 package heizige.kk.khatkit.app.feature.settings
 
+import androidx.compose.foundation.lazy.rememberLazyListState
+import ui.feice.mochi.navigation.MochiScrollEdgeDefaults
+
 import ui.feice.mochi.effect.overscroll.MochiScrollDefaults
 import ui.feice.mochi.shape.MochiRoundedRectangle
 import androidx.compose.ui.platform.LocalResources
@@ -27,7 +30,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.CardDefaults
 import heizige.kk.khatkit.app.core.ui.components.ui.KkFilterChip
 import androidx.compose.runtime.Composable
@@ -56,7 +58,6 @@ import heizige.kk.khatkit.app.feature.automation.data.TriggerSettingsRepository
 import heizige.kk.khatkit.app.feature.automation.data.computeTriggerLogStats
 import heizige.kk.khatkit.app.core.ui.components.nav.BackButton
 import heizige.kk.khatkit.app.core.ui.components.ui.CardGroup
-import heizige.kk.khatkit.app.core.ui.components.ui.MochiPageLargeTopBar
 import heizige.kk.khatkit.app.core.ui.components.ui.permission.PermissionInfo
 import heizige.kk.khatkit.app.core.ui.components.ui.permission.PermissionManager
 import heizige.kk.khatkit.app.core.ui.components.ui.permission.PermissionNotification
@@ -107,7 +108,6 @@ fun SettingTriggersPage() {
     val context = LocalContext.current
     val resources = LocalResources.current
     val scope = rememberCoroutineScope()
-    val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     val triggerState by controller.settings.state.collectAsStateWithLifecycle()
     val cards by controller.cards.collectAsStateWithLifecycle()
     val logEntries by controller.logs.entries.collectAsStateWithLifecycle()
@@ -224,11 +224,13 @@ fun SettingTriggersPage() {
         )
     }
 
+    val barListState = rememberLazyListState()
     MochiSettingsPageScaffold(
+        scrollEdgeProgress = MochiScrollEdgeDefaults.progress(barListState),
         title = stringResource(R.string.setting_triggers_title),
-        scrollBehavior = scrollBehavior,
     ) { innerPadding ->
         LazyColumn(
+            state = barListState,
             modifier = Modifier.fillMaxSize(),
             contentPadding = innerPadding + PaddingValues(
                 start = 8.dp,

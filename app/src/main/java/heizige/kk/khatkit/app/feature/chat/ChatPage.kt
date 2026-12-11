@@ -1,10 +1,10 @@
 package heizige.kk.khatkit.app.feature.chat
 
 import androidx.compose.ui.platform.LocalResources
-import heizige.kk.khatkit.uikit.mochi.MochiPageTitleBar
+import ui.feice.mochi.navigation.MochiTitleBar
+import heizige.kk.khatkit.uikit.mochi.LocalMochiScrollEdgeProgress
 import ui.feice.mochi.effect.content.mochiBlurReveal
 import androidx.compose.ui.draw.clipToBounds
-import androidx.compose.runtime.SideEffect
 import ui.feice.mochi.navigation.MochiTitleBarDefaults
 import ui.feice.mochi.navigation.MochiScrollEdgeDefaults
 import ui.feice.mochi.basic.MochiBarIconButton
@@ -52,7 +52,6 @@ import androidx.compose.foundation.layout.navigationBarsIgnoringVisibility
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
-import heizige.kk.khatkit.app.core.ui.components.ui.activeNestedScroll
 import ui.feice.mochi.navigation.MochiSidebarLayout
 import ui.feice.mochi.navigation.MochiSidebarState
 import ui.feice.mochi.navigation.MochiSidebarStyle
@@ -64,12 +63,8 @@ import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import heizige.kk.khatkit.app.core.ui.components.ui.scrollLinkedTopBarColors
 import heizige.kk.khatkit.app.feature.chat.components.ui.greetingMessage
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.LargeFlexibleTopAppBar
-import androidx.compose.material3.TopAppBarDefaults
-import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.material3.adaptive.currentWindowDpSize
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.runtime.Composable
@@ -396,17 +391,6 @@ internal fun ChatScaffold(
 
     TTSAutoPlay(vm = vm, setting = setting, conversation = conversation)
 
-    // 滚动消息列表时折叠/展开顶栏。
-    //
-    // Miuix 下由 MochiPageScaffold 建立**唯一**一个 Miuix 折叠行为，同时接上
-    // nestedScroll 并通过 LocalKedgePageScrollBehavior 下发给顶栏（顶栏读同一个
-    // 实例才能折叠大标题）。这里不要再自己 remember 一个，否则会出现多个实例、
-    // 顶栏观察的那个没人喂滚动。
-    // MD3 仍是页面自己接 scrollBehavior 的 nestedScroll —— 但要按风格取，
-    // 详见 activeNestedScroll 的注释（多挂一个 MD3 连接会吃掉全部滚动增量）。
-    val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
-    val activeNestedScroll = activeNestedScroll(scrollBehavior)
-
     KkSurface(
         color = androidx.compose.material3.MaterialTheme.colorScheme.surface,
         modifier = Modifier
@@ -563,7 +547,7 @@ internal fun ChatScaffold(
         val welcomeListState = rememberLazyListState()
         val showWelcome = !archived && !previewMode && conversation.messageNodes.isEmpty()
         MochiPageScaffold(
-            modifier = activeNestedScroll.clipToBounds(),
+            modifier = Modifier.clipToBounds(),
             scrollUnderTopBar = true,
             scrollEdgeProgress = MochiScrollEdgeDefaults.progress(
                 when {
@@ -590,7 +574,6 @@ internal fun ChatScaffold(
                             previewMode = false
                             previewSearchQuery = ""
                         },
-                        scrollBehavior = scrollBehavior,
                         onClickMenu = {
                             previewMode = !previewMode
                         },
@@ -923,13 +906,9 @@ private fun TopBar(
     searchQuery: String,
     onSearchQueryChange: (String) -> Unit,
     onCollapseSearch: () -> Unit,
-    scrollBehavior: TopAppBarScrollBehavior,
     onClickMenu: () -> Unit,
     onRoleClick: () -> Unit,
 ) {
-    // 大标题由页面骨架折叠，旧的 Material 滚动行为不再消费高度。
-    SideEffect { scrollBehavior.state.heightOffsetLimit = 0f }
-
     // 搜索（预览）展开进度：预测返回手势跟手收起
     val searchExpand = rememberSearchExpandState(
         expanded = previewMode,
@@ -1011,7 +990,7 @@ private fun TopBar(
             }
         }
         // MochiBlurText 换字时自己做模糊交叉淡化，这里只换字符串
-        MochiPageTitleBar(
+        MochiTitleBar(
             title = if (welcome) greetingMessage() else roleName,
             subtitle = if (welcome) {
                 stringResource(R.string.chat_welcome_question)
@@ -1021,12 +1000,7 @@ private fun TopBar(
             background = CustomColors.pageContainerColor,
             // 搜索展开时标题模糊退场，让位给搜索框
             titleProgress = { 1f - searchProgress.value },
-            collapsible = true,
-            expandedTitleModifier = if (searchVisible || settings.init) Modifier else Modifier.combinedClickable(
-                interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
-                indication = null,
-                onClick = onRoleClick,
-            ),
+            backgroundProgress = LocalMochiScrollEdgeProgress.current,
             // 页面骨架（MochiPageScaffold）统一录正文、下发来源；材质没开玻璃时它是 null
             backdrop = LocalKkBarBackdrop.current,
             navigationIcon = { KkBarIconScope {

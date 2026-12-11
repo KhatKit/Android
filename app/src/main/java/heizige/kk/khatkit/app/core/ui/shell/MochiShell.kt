@@ -65,22 +65,17 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import ui.feice.mochi.navigation.MochiSidebarItem
-import androidx.compose.material3.TopAppBarScrollBehavior
 import heizige.kk.khatkit.app.core.ui.components.nav.BackButton
-import heizige.kk.khatkit.uikit.mochi.LocalMochiTitleScroll
 import heizige.kk.khatkit.uikit.mochi.LocalMochiScrollEdgeProgress
-import heizige.kk.khatkit.uikit.mochi.MochiPageTitleBar
-import heizige.kk.khatkit.uikit.mochi.mochiTitleScroll
-import heizige.kk.khatkit.uikit.mochi.rememberMochiTitleScroll
+import heizige.kk.khatkit.uikit.mochi.rememberMochiPageScrollState
+import ui.feice.mochi.navigation.MochiTitleBar
+import ui.feice.mochi.navigation.MochiLargeTitleScaffold
+import ui.feice.mochi.navigation.MochiCompactTitleScaffold
 import ui.feice.mochi.navigation.MochiScrollEdgeDefaults
 
 /**
- * P3a 外壳层：把原来走 Kedge 的「页面骨架 + 底部导航栏」换成 Mochi 实现。
- *
- * 这里刻意保留原来 Kedge 的**槽位形状**（topBar / bottomBar / content(PaddingValues)），
- * 这样 10 个页面只改调用名、不动页面结构，P4 再把各页的 Kedge 顶栏换成
- * `MochiLargeTitleScaffold` 自己的标题管线。真正的 Mochi 骨架
- * （`MochiTabScaffold` / `MochiTabBar`）在 [MochiNavBottomBar] 与 SettingModelPage 里。
+ * 自持滚动页面的栏与自适应导航布局。标题、材质、按压及共享导航由 Mochi 组件负责。
+ * 大标题短页直接使用库标题骨架；自持列表的页面只在正文上方叠固定 MochiTitleBar。
  */
 
 /** 底部导航项（对应原 MochiNavTab 的字段）。 */
@@ -214,16 +209,14 @@ fun MochiNavBottomBar(
  *
  * 默认顶栏参与流式布局。选择 scrollUnderTopBar 的页面使用实际栏高作为列表的顶部 contentPadding。
  *
- * @param md3ScrollBehavior 仅为兼容旧调用点保留，Mochi 侧不使用（P4 删）。
- *
- * 标题模式和自定义 [topBar] 共用 Mochi 标题组件与页面折叠手势。
+ * 标题模式使用库滚动骨架，自定义顶栏模式只观察正文消费的滚动，不消费手势。
  */
 /**
  * 当前页面骨架给顶栏的玻璃取样源（材质开了玻璃才非空）。
  *
  * 栏里的返回键、动作按钮都是玻璃：只有拿到取样源时才会真正模糊背后的内容，
  * 否则按材质 fallback 画纯色。页面骨架统一在这里录一份正文、下发本地的来源，
- * 页面的顶栏（Mochi 的 [MochiTitleBar] / Kedge 的顶栏）读它即可 ——
+ * 页面的 [MochiTitleBar] 读它即可 ——
  * 不要再让每个页面各自 remember 一份。
  */
 internal val LocalKkBarBackdrop = staticCompositionLocalOf<MochiBackdrop?> { null }
@@ -246,34 +239,28 @@ fun MochiSettingsPageScaffold(
     rail: (@Composable () -> Unit)? = null,
     floatingActionButton: @Composable () -> Unit = {},
     floatingActionButtonPosition: Any? = null,
-    @Suppress("UNUSED_PARAMETER") largeTitle: Boolean = true,
-    @Suppress("UNUSED_PARAMETER") scrollBehavior: TopAppBarScrollBehavior? = null,
+    largeTitle: Boolean = false,
     edgeFade: Boolean = true,
     scrollUnderTopBar: Boolean = true,
     scrollEdgeProgress: (() -> Float)? = null,
     content: @Composable (PaddingValues) -> Unit,
 ) {
-    MochiPageScaffold(
+    heizige.kk.khatkit.app.core.ui.components.ui.mochi.MochiSettingsPageScaffold(
+        title = title,
         modifier = modifier,
-        topBar = {
-            MochiPageTitleBar(
-                title = title,
-                navigationIcon = { KkBarIconScope { navigationIcon() } },
-                actions = { KkBarIconScope { actions() } },
-                background = MochiTheme.colorScheme.background,
-                backdrop = LocalKkBarBackdrop.current,
-                collapsible = largeTitle,
-            )
-        },
+        navigationIcon = navigationIcon,
+        actions = actions,
         bottomBar = bottomBar,
         rail = rail,
         floatingActionButton = floatingActionButton,
-        floatingActionButtonPosition = floatingActionButtonPosition,
-        containerColor = MochiDefaults.groupedBackground(),
+        floatingActionButtonPosition = floatingActionButtonPosition as? androidx.compose.material3.FabPosition
+            ?: androidx.compose.material3.FabPosition.End,
+        largeTitle = largeTitle,
         edgeFade = edgeFade,
         scrollUnderTopBar = scrollUnderTopBar,
         scrollEdgeProgress = scrollEdgeProgress,
-    ) { innerPadding -> content(innerPadding) }
+        content = content,
+    )
 }
 
 /** 浮动底栏的滚动收起（往下滚收成小圆、往上滚展开）；只在 [MochiPageScaffold] 的底部 rail 里有。 */
@@ -349,7 +336,6 @@ fun MochiPageScaffold(
      */
     barBackdropColor: Color = containerColor,
     floatingActionButtonPosition: Any? = null,
-    md3ScrollBehavior: Any? = null,
     /** 非空时由骨架提供标题和适合普通 Column 内容的滚动容器。 */
     title: String? = null,
     subtitle: String? = null,
@@ -370,7 +356,6 @@ fun MochiPageScaffold(
     content: @Composable (PaddingValues) -> Unit,
 ) {
     if (title != null) {
-        val bodyScroll = rememberScrollState()
         MochiPageScaffold(
             modifier = modifier,
             containerColor = containerColor,
@@ -380,29 +365,31 @@ fun MochiPageScaffold(
             snackbarHost = snackbarHost,
             floatingActionButton = floatingActionButton,
             floatingActionButtonPosition = floatingActionButtonPosition,
-            edgeFade = edgeFade,
-            scrollUnderTopBar = true,
-            scrollEdgeProgress = scrollEdgeProgress ?: MochiScrollEdgeDefaults.progress(bodyScroll),
+            edgeFade = false,
             captureBodyBackdrop = captureBodyBackdrop,
-            topBar = {
-                MochiPageTitleBar(
+        ) {
+            val body: @Composable ColumnScope.() -> Unit = { content(PaddingValues.Zero) }
+            val leading: (@Composable () -> Unit)? = navigationIcon?.let { icon -> { KkBarIconScope { icon() } } }
+            val trailing: (@Composable RowScope.() -> Unit)? = actions?.let { acts -> { KkBarIconScope { acts() } } }
+            if (largeTitle) {
+                MochiLargeTitleScaffold(
                     title = title,
                     subtitle = subtitle,
-                    navigationIcon = navigationIcon?.let { icon -> { KkBarIconScope { icon() } } },
-                    actions = actions?.let { acts -> { KkBarIconScope { acts() } } },
+                    navigationIcon = leading,
+                    actions = trailing,
                     background = containerColor,
-                    backdrop = LocalKkBarBackdrop.current,
-                    collapsible = largeTitle,
+                    content = body,
                 )
-            },
-        ) { innerPadding ->
-            Column(
-                Modifier.fillMaxSize().verticalScroll(bodyScroll, flingBehavior = MochiScrollDefaults.flingBehavior())
-                    .padding(innerPadding)
-                    .padding(horizontal = 16.dp)
-                    .padding(bottom = MochiTabScaffoldDefaults.contentBottomPadding()),
-                verticalArrangement = Arrangement.spacedBy(ui.feice.mochi.list.MochiListDefaults.SectionSpacing),
-            ) { content(PaddingValues.Zero) }
+            } else {
+                MochiCompactTitleScaffold(
+                    title = title,
+                    subtitle = subtitle,
+                    navigationIcon = leading,
+                    actions = trailing,
+                    background = containerColor,
+                    content = body,
+                )
+            }
         }
         return
     }
@@ -413,27 +400,25 @@ fun MochiPageScaffold(
     } else {
         rememberMochiBarBackdrop(background = barBackdropColor)
     }
-    val titleScroll = rememberMochiTitleScroll()
+    val pageScroll = rememberMochiPageScrollState()
     val edgeExtent = with(LocalDensity.current) { MochiScrollEdgeDefaults.Extent.toPx() }
     val edgeProgress: () -> Float = if (scrollUnderTopBar) {
-        scrollEdgeProgress ?: { titleScroll.scrollEdgeProgress(edgeExtent) }
+        scrollEdgeProgress ?: { pageScroll.edgeProgress(edgeExtent) }
     } else {
         { 0f }
     }
     val pageTopBar: @Composable () -> Unit = {
         CompositionLocalProvider(
-            LocalMochiTitleScroll provides titleScroll,
             LocalMochiScrollEdgeProgress provides edgeProgress,
             content = topBar,
         )
     }
     val pageContent: @Composable (PaddingValues) -> Unit = { padding ->
         CompositionLocalProvider(
-            LocalMochiTitleScroll provides titleScroll,
             LocalKkPageContentPadding provides padding,
         ) { content(padding) }
     }
-    val titleGestures = Modifier.mochiTitleScroll(titleScroll)
+    val scrollObserver = Modifier.nestedScroll(pageScroll.nestedScrollConnection)
     // 栏量出来高度为 0 = 这一页没有那条栏，那一边就没有交界、不遮
     var bottomBarHeight by remember { mutableIntStateOf(0) }
     CompositionLocalProvider(LocalKkBarBackdrop provides barBackdrop) {
@@ -447,7 +432,7 @@ fun MochiPageScaffold(
                     }
                     Box(modifier = Modifier.weight(1f).fillMaxHeight()) {
                         PageTopBarLayout(pageTopBar, barBackdrop, scrollUnderTopBar, edgeProgress, edgeFade, bottomEdge = false,
-                            bodyModifier = titleGestures, content = pageContent)
+                            bodyModifier = scrollObserver, content = pageContent)
                     }
                 }
             } else if (rail != null) {
@@ -458,7 +443,7 @@ fun MochiPageScaffold(
                     scrollUnderTopBar = scrollUnderTopBar,
                     scrollEdgeProgress = edgeProgress,
                     edgeFade = edgeFade,
-                    bodyModifier = titleGestures,
+                    bodyModifier = scrollObserver,
                     rail = rail,
                     content = pageContent,
                 )
@@ -466,7 +451,7 @@ fun MochiPageScaffold(
                 Column(modifier = Modifier.fillMaxSize()) {
                     Box(modifier = Modifier.weight(1f)) {
                         PageTopBarLayout(pageTopBar, barBackdrop, scrollUnderTopBar, edgeProgress, edgeFade, bottomEdge = bottomBarHeight > 0,
-                            bodyModifier = titleGestures, content = pageContent)
+                            bodyModifier = scrollObserver, content = pageContent)
                     }
                     MeasuredBar(onHeight = { bottomBarHeight = it }, bar = bottomBar)
                 }

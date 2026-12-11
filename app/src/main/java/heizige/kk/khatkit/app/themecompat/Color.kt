@@ -8,8 +8,6 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ListItemColors
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme.colorScheme
-import androidx.compose.material3.TopAppBarColors
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 
@@ -179,31 +177,12 @@ object CustomColors {
      * 页面底色。Miuix 与 MD3Exp 都用不透明的 surface：
      * 顶栏色是半透明的（surface@0.87，供毛玻璃透出内容），若拿它当页面底色，
      * 整页会透出下层背景导致正文比顶栏暗，看起来像顶栏/背景配色反了。
-     * MD3Exp 下也不能取 [topBarColors]：那是 surfaceContainer，比正文深一档，
-     * 页面底色会比顶栏深，正好又成了「配色反了」。
      */
     val pageContainerColor: Color
         // Mochi 分组页底色（iOS systemGroupedBackground）：浅色 surfaceContainer、深色 surfaceContainerLowest，
         // 卡片/分组行用 MochiDefaults.groupedContainer()（浅色纯白、深色 surfaceContainer），两级刚好反向拉开。
         @Composable get() = MochiDefaults.groupedBackground()
 
-
-    /**
-     * 顶栏配色。MD3Exp 下**深浅主题都给 surfaceContainer**：顶栏必须比页面底色
-     * （surface）深一档才有自己的颜色；暗色下退回 MD3 默认（AppBarTokens 的
-     * ContainerColor = surface）会与页面底色同色，顶栏就「消失」了。
-     */
-    val topBarColors: TopAppBarColors
-        @Composable get() {
-            // Miuix 风格：顶栏与页面背景同为 Miuix surface（对齐 KernelSU：
-            // 顶栏和背景不区分色，只有卡片用 surfaceContainer）。
-            // 之前给顶栏加 0.87 透明度会让顶栏比背景更亮/更暗，看着像配色反了。
-            
-            return TopAppBarDefaults.topAppBarColors(
-                containerColor = colorScheme.surfaceContainer,
-                scrolledContainerColor = colorScheme.surfaceContainer
-            )
-        }
 
     // 以下三个在 Miuix 风格下取 Miuix 的表面色，否则深色 Miuix 主题下
     // MD3 的 surfaceContainer 会明显偏灰、与 Miuix 卡片不搭。

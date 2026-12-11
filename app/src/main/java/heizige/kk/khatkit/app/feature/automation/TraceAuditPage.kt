@@ -1,5 +1,8 @@
 package heizige.kk.khatkit.app.feature.automation
 
+import androidx.compose.foundation.lazy.rememberLazyListState
+import ui.feice.mochi.navigation.MochiScrollEdgeDefaults
+
 import ui.feice.mochi.effect.overscroll.MochiScrollDefaults
 import heizige.kk.khatkit.app.R
 import androidx.compose.ui.res.pluralStringResource
@@ -47,11 +50,14 @@ fun TraceAuditPage() {
     var cursor by remember(selectedId) { mutableStateOf(TraceBrowseState(0, views.size)) }
     val current = views.getOrNull(cursor.index)
 
+    val barListState = rememberLazyListState()
     MochiSettingsPageScaffold(
+        scrollEdgeProgress = MochiScrollEdgeDefaults.progress(barListState),
         title = stringResource(R.string.trace_audit_title),
         navigationIcon = { BackButton() },
     ) { padding ->
         LazyColumn(
+            state = barListState,
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(
                 start = padding.calculateStartPadding(LayoutDirection.Ltr) + 16.dp,

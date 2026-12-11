@@ -1,5 +1,7 @@
 package heizige.kk.khatkit.app.feature.download
 
+import ui.feice.mochi.basic.MochiBarIconButton
+
 import ui.feice.mochi.effect.overscroll.MochiScrollDefaults
 import heizige.kk.khatkit.app.R
 import androidx.compose.ui.res.pluralStringResource
@@ -138,7 +140,9 @@ fun DownloadCenterPage(vm: DownloadCenterViewModel = hiltViewModel()) {
         titleProgress = { 1f - searchProgress.value },
         actions = {
             // 图标变化走 Mochi 的内容变换（MochiMorphIcon 原位变形），不是直接换一张图。
-            MochiIconButton(
+            MochiBarIconButton(
+                navId = "search",
+                contentKey = if (searchActive) close.name else search.name,
                 onClick = {
                     if (searchActive) {
                         searchActive = false
@@ -157,7 +161,9 @@ fun DownloadCenterPage(vm: DownloadCenterViewModel = hiltViewModel()) {
             // 清空是普通态的动作：搜索时按进度淡出，不做尺寸补间。
             val deleteAlpha = 1f - searchProgress.value
             if (deleteAlpha > 0.001f) {
-                MochiIconButton(
+                MochiBarIconButton(
+                    navId = "downloads.clear",
+                    contentKey = delete.name,
                     onClick = { showClearDialog = true },
                     enabled = tasks.isNotEmpty(),
                     modifier = Modifier.graphicsLayer { alpha = deleteAlpha },

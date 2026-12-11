@@ -1,5 +1,7 @@
 package heizige.kk.khatkit.app.feature.log
 
+import ui.feice.mochi.basic.MochiBarIconButton
+
 import ui.feice.mochi.effect.overscroll.MochiScrollDefaults
 import heizige.kk.khatkit.uikit.mochi.MochiIconButton
 import heizige.kk.khatkit.uikit.mochi.KkSwitch
@@ -16,10 +18,12 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.rememberLazyListState
+import ui.feice.mochi.navigation.MochiScrollEdgeDefaults
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBarDefaults
 import heizige.kk.khatkit.uikit.mochi.MochiOptionItem
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -62,15 +66,17 @@ import ui.feice.mochi.list.rows
 
 @Composable
 fun LogPage() {
+    val listState = rememberLazyListState()
     var logs by remember { mutableStateOf(Logging.getRecentLogs()) }
     var requestLoggingEnabled by remember { mutableStateOf(Logging.isRequestLoggingEnabled()) }
-    val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
 
     MochiSettingsPageScaffold(
+        scrollEdgeProgress = MochiScrollEdgeDefaults.progress(listState),
         title = stringResource(R.string.log_page_title),
-        scrollBehavior = scrollBehavior,
         actions = {
-            MochiIconButton(
+            MochiBarIconButton(
+                navId = "log.clear",
+                contentKey = delete.name,
                 onClick = {
                     Logging.clear()
                     logs = Logging.getRecentLogs()
@@ -81,6 +87,7 @@ fun LogPage() {
         },
     ) { contentPadding ->
         UnifiedLogList(
+            listState = listState,
             logs = logs,
             requestLoggingEnabled = requestLoggingEnabled,
             onRequestLoggingChange = {
@@ -96,6 +103,7 @@ fun LogPage() {
 
 @Composable
 private fun UnifiedLogList(
+    listState: LazyListState,
     logs: List<LogEntry>,
     requestLoggingEnabled: Boolean,
     onRequestLoggingChange: (Boolean) -> Unit,
@@ -106,6 +114,7 @@ private fun UnifiedLogList(
     val sortedLogs = remember(logs) { logs.sortedByDescending { it.timestamp } }
 
     LazyColumn(
+        state = listState,
         modifier = modifier,
         verticalArrangement = Arrangement.spacedBy(8.dp),
         contentPadding = contentPadding,

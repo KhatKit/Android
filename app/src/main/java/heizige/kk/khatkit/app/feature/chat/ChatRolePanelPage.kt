@@ -16,7 +16,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -101,7 +100,6 @@ fun ChatRolePanelPage(roleId: String, conversationId: String? = null) {
     val appSettings by vm.settings.collectAsStateWithLifecycle()
     val roleChats by vm.roleChats.collectAsStateWithLifecycle()
     val navController = LocalNavController.current
-    val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     val cards = listCardStyle()
 
     val roleUuid = remember(roleId) { runCatching { Uuid.parse(roleId) }.getOrNull() }
@@ -114,7 +112,6 @@ fun ChatRolePanelPage(roleId: String, conversationId: String? = null) {
     if (role == null) {
         MochiSettingsPageScaffold(
             title = stringResource(R.string.chat_role_panel_title),
-            scrollBehavior = scrollBehavior,
         ) { innerPadding ->
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
@@ -186,7 +183,6 @@ fun ChatRolePanelPage(roleId: String, conversationId: String? = null) {
 
     MochiSettingsPageScaffold(
         title = roleName,
-        scrollBehavior = scrollBehavior,
     ) { innerPadding ->
         LazyColumn(
             modifier = Modifier.fillMaxSize(),

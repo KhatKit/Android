@@ -1,5 +1,8 @@
 package heizige.kk.khatkit.app.feature.settings
 
+import androidx.compose.foundation.lazy.rememberLazyListState
+import ui.feice.mochi.navigation.MochiScrollEdgeDefaults
+
 import ui.feice.mochi.effect.overscroll.MochiScrollDefaults
 import heizige.kk.khatkit.app.core.ui.components.ui.settingAnchor
 import androidx.compose.foundation.layout.Arrangement
@@ -7,7 +10,6 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -38,13 +40,14 @@ fun SettingPreferencesUICodePage(vm: SettingViewModel = hiltViewModel()) {
         vm.updateSettings(settings.copy(displaySetting = setting))
     }
 
-    val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
 
+    val barListState = rememberLazyListState()
     MochiSettingsPageScaffold(
+        scrollEdgeProgress = MochiScrollEdgeDefaults.progress(barListState),
         title = stringResource(R.string.setting_page_preferences_ui_code),
-        scrollBehavior = scrollBehavior,
     ) { contentPadding ->
         LazyColumn(
+            state = barListState,
             modifier = Modifier.fillMaxSize(),
             contentPadding = contentPadding + PaddingValues(
                 start = 8.dp,

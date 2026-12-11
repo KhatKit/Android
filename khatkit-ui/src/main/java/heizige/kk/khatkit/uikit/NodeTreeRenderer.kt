@@ -42,7 +42,6 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import heizige.kk.khatkit.uikit.mochi.MochiHorizontalDivider
@@ -120,23 +119,6 @@ fun NodeTreePage(
     val pageKey = options.navigation?.selected ?: title
     val lazyState = key(pageKey) { rememberLazyListState() }
     val counterHost = rememberCounterButtonHost()
-    // 顶栏小标题折叠：卡片页顶部的 page_title 还在视野里时栏里不显示标题，
-    // 内容往上滚过一段后标题才渐现（和 codex_resets 等分页卡片一致）。
-    // 非懒加载路径由 KhatKitPage 内部的 ScrollState 驱动，懒加载路径用列表状态。
-    val density = LocalDensity.current
-    val collapsePx = with(density) { 72.dp.toPx() }
-    val titleProgress: (() -> Float)? = if (!options.usesLargeSheet || !lazy) {
-        null
-    } else {
-        {
-            val raw = if (lazyState.firstVisibleItemIndex > 0) {
-                collapsePx
-            } else {
-                lazyState.firstVisibleItemScrollOffset.toFloat()
-            }
-            (raw / collapsePx).coerceIn(0f, 1f)
-        }
-    }
     KhatKitPage(
         title = title,
         imageVector = rememberKkIcon("pencil"),
@@ -152,16 +134,15 @@ fun NodeTreePage(
         // 内容更新后复位触底加载守卫。
         contentKey = root,
         lazyListState = if (lazy) lazyState else null,
-        titleProgress = titleProgress,
     ) {
         NodeTreeContent(root, values, errors, pickerHost, readOnly, submit, markdown, image,
             if (lazy) lazyState else null, form && !hasSubmit, onDismiss, counterHost)
     }
 }
 
+/** A page-level Column uses the page's lazy scroller, including explicit scrollable roots. */
 internal fun UiNode.lazyScreenRoot(): Boolean = type == "Column" &&
-    props["scrollable"] != true &&
-    ops().none { it[0] == "scrollable" || it[0] == "visible" && it[1] == false }
+    ops().none { it[0] == "visible" && it[1] == false }
 
 @Composable
 internal fun NodeTreeContent(
@@ -181,7 +162,7 @@ internal fun NodeTreeContent(
     overscroll: androidx.compose.foundation.OverscrollEffect? = null,
     /** 刷新中让内容往下让出的高度（[ui.feice.mochi.basic.mochiRefreshHold]）。 */
     refreshHold: Modifier = Modifier,
-    /** 列表顶部的不可滚动内容（卡片大标题等），只在懒加载列表路径用。 */
+    /** 列表首项内容（卡片大标题等），随正文滚动。 */
     header: (@Composable () -> Unit)? = null,
     /** 折叠顶栏让出的高度：列表顶部留白（懒加载路径）。 */
     contentTopInset: androidx.compose.ui.unit.Dp = LocalKhatKitContentTopInset.current,
@@ -190,6 +171,12 @@ internal fun NodeTreeContent(
     val bottomInset = LocalKhatKitContentBottomInset.current
     CompositionLocalProvider(LocalCounterButtonHost provides counterHost) {
         if (lazyState != null) {
+            val pageTitle = LocalKhatKitContentPageTitle.current
+            val titleHeader: (@Composable () -> Unit)? = when {
+                header != null -> header
+                pageTitle != null -> { { KhatKitPageLargeTitle(pageTitle, { khatKitListTitleProgress(lazyState) }) } }
+                else -> null
+            }
             val alignment = when (root.props["hAlign"]) {
                 "center" -> Alignment.CenterHorizontally
                 "end" -> Alignment.End
@@ -199,10 +186,10 @@ internal fun NodeTreeContent(
                 state = lazyState,
                 // fillMaxHeight 优先于节点自带的 modifier 尺寸：卡片把整页写死高度时，
                 // LazyColumn 的视口会撑到内容高度，整页就再也滚不动。
-                modifier = root.nodeModifier(Modifier.fillMaxWidth()).fillMaxHeight().then(refreshHold),
+                modifier = root.nodeModifier(Modifier.fillMaxSize(), allowScroll = false).then(refreshHold),
                 contentPadding = PaddingValues(
                     start = 16.dp,
-                    top = contentTopInset + if (header != null) 0.dp else 16.dp,
+                    top = contentTopInset + if (titleHeader != null) 0.dp else 16.dp,
                     end = 16.dp,
                     bottom = 16.dp + bottomInset,
                 ),
@@ -211,7 +198,7 @@ internal fun NodeTreeContent(
                 overscrollEffect = overscroll,
                 flingBehavior = MochiScrollDefaults.flingBehavior(),
             ) {
-                header?.let { title -> item(key = "__khatkit_header") { title() } }
+                titleHeader?.let { title -> item(key = "__khatkit_header") { title() } }
                 itemsIndexed(root.children,
                     key = { index, node -> node.props["key"]?.let { "node:$it" } ?: "index:$index" },
                     contentType = { _, node -> node.type },
@@ -230,12 +217,13 @@ internal fun NodeTreeContent(
                 }
             }
         } else {
+            val horizontalInset = LocalKhatKitContentHorizontalInset.current
             Column(
                 Modifier
                     .fillMaxWidth()
-                    .padding(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 16.dp + bottomInset),
+                    .padding(start = horizontalInset, top = 16.dp, end = horizontalInset, bottom = 16.dp + bottomInset),
             ) {
-                root.Render(values, errors, pickerHost, readOnly, submit, markdown, image, animateLayout = false)
+                root.Render(values, errors, pickerHost, readOnly, submit, markdown, image, animateLayout = false, allowScroll = false)
                 if (cancelButton) {
                     MochiTextButton(onClick = onDismiss, modifier = Modifier.align(Alignment.End)) {
                         Text(stringResource(R.string.khatkit_form_cancel), style = StyleResolvers.current().textStyle("label"))
@@ -308,7 +296,7 @@ private fun UiNode.ops() = UiNodeParser.modifierOps(props["modifier"])
 private fun UiNode.weight(): Float? = ops().lastOrNull { it[0] == "weight" }?.get(1)?.let { (it as Number).toFloat() }
 
 @Composable
-private fun UiNode.nodeModifier(base: Modifier): Modifier {
+private fun UiNode.nodeModifier(base: Modifier, allowScroll: Boolean = true): Modifier {
     var result = base
     val operations = ops()
     for (op in operations) {
@@ -330,7 +318,7 @@ private fun UiNode.nodeModifier(base: Modifier): Modifier {
             else -> result
         }
     }
-    if (props["scrollable"] == true || operations.any { it[0] == "scrollable" }) {
+    if (allowScroll && (props["scrollable"] == true || operations.any { it[0] == "scrollable" })) {
         // Sheets already scroll; give nested scrolling containers a bounded viewport.
         result = result.heightIn(max = 360.dp).verticalScroll(rememberScrollState(), flingBehavior = MochiScrollDefaults.flingBehavior())
     }
@@ -349,9 +337,11 @@ fun UiNode.Render(
     modifier: Modifier = Modifier,
     /** The page's root and scroll viewports leave size changes to their independent content blocks. */
     animateLayout: Boolean = true,
+    /** Page hosts own root scrolling; nested nodes keep their bounded scroll containers. */
+    allowScroll: Boolean = true,
 ) {
     if (ops().lastOrNull { it[0] == "visible" }?.get(1) == false) return
-    val m = nodeModifier(modifier)
+    val m = nodeModifier(modifier, allowScroll = allowScroll)
     val style = StyleResolvers.current()
     fun text(key: String, default: String = "") = props[key] as? String ?: default
     fun number(key: String, default: Float = 0f) = (props[key] as? Number)?.toFloat() ?: default

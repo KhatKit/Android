@@ -1,5 +1,8 @@
 package heizige.kk.khatkit.app.feature.settings
 
+import androidx.compose.foundation.lazy.rememberLazyListState
+import ui.feice.mochi.navigation.MochiScrollEdgeDefaults
+
 import ui.feice.mochi.effect.overscroll.MochiScrollDefaults
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
@@ -8,7 +11,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -48,15 +50,16 @@ fun SettingMemoryPage() {
     val memoryVm: SettingMemoryViewModel = hiltViewModel()
     val settings by settingVm.settings.collectAsStateWithLifecycle()
     val navController = LocalNavController.current
-    val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     // stringResource 不能进 CardGroup 的收集期（那是普通 lambda，不是 @Composable），先取出来。
     val defaultAssistantName = stringResource(R.string.assistant_page_default_assistant)
 
+    val barListState = rememberLazyListState()
     MochiSettingsPageScaffold(
+        scrollEdgeProgress = MochiScrollEdgeDefaults.progress(barListState),
         title = stringResource(R.string.setting_page_memory),
-        scrollBehavior = scrollBehavior,
     ) { innerPadding ->
         LazyColumn(
+            state = barListState,
             modifier = Modifier.fillMaxSize(),
             contentPadding = innerPadding + PaddingValues(vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),

@@ -1,5 +1,8 @@
 package heizige.kk.khatkit.app.feature.settings
 
+import androidx.compose.foundation.lazy.rememberLazyListState
+import ui.feice.mochi.navigation.MochiScrollEdgeDefaults
+
 import ui.feice.mochi.effect.overscroll.MochiScrollDefaults
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.animation.AnimatedVisibility
@@ -21,7 +24,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -141,9 +143,10 @@ fun SettingAboutPage() {
         }
     }
 
+    val barListState = rememberLazyListState()
     MochiSettingsPageScaffold(
+        scrollEdgeProgress = MochiScrollEdgeDefaults.progress(barListState),
         title = stringResource(R.string.about_page_title),
-        scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior(),
     ) { innerPadding ->
         // 粒子宿主铺满正文区：emoji 从图标处炸开、落到页面底部；正文照常滚，粒子不跟着滚
         EmojiBurstHost(
@@ -152,6 +155,7 @@ fun SettingAboutPage() {
             modifier = Modifier.fillMaxSize(),
         ) {
             LazyColumn(
+                state = barListState,
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = innerPadding + PaddingValues(
                     start = 8.dp,

@@ -1,5 +1,7 @@
 package heizige.kk.khatkit.app.feature.translator
 
+import ui.feice.mochi.navigation.MochiScrollEdgeDefaults
+
 import ui.feice.mochi.effect.overscroll.MochiScrollDefaults
 import heizige.kk.khatkit.uikit.mochi.KkLoadingSkeleton
 import heizige.kk.khatkit.uikit.mochi.kkAnimateContentSize
@@ -31,7 +33,6 @@ import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import heizige.kk.khatkit.uikit.mochi.MochiMenuRow
-import heizige.kk.khatkit.app.core.ui.components.ui.MochiPageTopBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -96,7 +97,9 @@ fun TranslatorPage(vm: TranslatorViewModel = hiltViewModel()) {
         }
     }
 
+    val barScrollState = rememberScrollState()
     MochiSettingsPageScaffold(
+        scrollEdgeProgress = MochiScrollEdgeDefaults.progress(barScrollState),
         title = stringResource(R.string.translator_page_title),
         bottomBar = {
             BottomBar(
@@ -117,7 +120,7 @@ fun TranslatorPage(vm: TranslatorViewModel = hiltViewModel()) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .verticalScroll(rememberScrollState(), flingBehavior = MochiScrollDefaults.flingBehavior())
+                .verticalScroll(barScrollState, flingBehavior = MochiScrollDefaults.flingBehavior())
                 .padding(paddingValues)
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)

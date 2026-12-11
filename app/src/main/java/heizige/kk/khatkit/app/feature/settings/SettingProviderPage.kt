@@ -13,7 +13,6 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import ui.feice.mochi.navigation.MochiScrollEdgeDefaults
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -68,7 +67,6 @@ import ui.feice.mochi.theme.MochiTheme
 fun SettingProviderPage(vm: SettingViewModel = hiltViewModel()) {
     val settings by vm.settings.collectAsStateWithLifecycle()
     val navController = LocalNavController.current
-    val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     var searchQuery by rememberSaveable { mutableStateOf("") }
     val searchBarState = rememberKkSearchBarState(searchQuery, onQueryChange = { searchQuery = it })
     val listState = rememberLazyListState()
@@ -213,7 +211,6 @@ fun SettingProviderPage(vm: SettingViewModel = hiltViewModel()) {
         MochiSettingsPageScaffold(
             title = stringResource(R.string.setting_provider_page_title),
             scrollEdgeProgress = MochiScrollEdgeDefaults.progress(listState),
-            scrollBehavior = scrollBehavior,
             actions = {
                 AddButton(enabled = !settings.init) { added ->
                     vm.updateSettings { current -> current.copy(providers = listOf(added) + current.providers) }

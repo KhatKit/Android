@@ -45,7 +45,8 @@ import androidx.compose.material3.Surface
 import heizige.kk.khatkit.uikit.mochi.KkOptionSwitch
 import heizige.kk.khatkit.app.core.ui.components.ui.PrimaryBottomSheet // 项目内转发，按风格分流：Miuix 走 MochiPrimaryBottomSheet
 import androidx.compose.material3.Text
-import heizige.kk.khatkit.uikit.mochi.MochiPageTitleBar
+import ui.feice.mochi.navigation.MochiTitleBar
+import ui.feice.mochi.basic.MochiBarIconButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -174,24 +175,23 @@ fun SettingProviderDetailPage(id: Uuid, vm: SettingViewModel = hiltViewModel()) 
         edgeFade = false,
         containerColor = CustomColors.pageContainerColor,
         topBar = {
-            MochiPageTitleBar(
+            MochiTitleBar(
                 navigationIcon = {
                     BackButton()
                 },
                 background = CustomColors.pageContainerColor,
                 backdrop = LocalKkBarBackdrop.current,
                 title = provider.name,
-                expandedTitleLeading = { AutoAIIcon(provider.name, modifier = Modifier.size(22.dp)) },
+                backgroundProgress = navPages::scrollEdgeProgress,
                 actions = {
                     val shareSheetState = rememberShareSheetState()
                     ShareSheet(shareSheetState)
-                    MochiIconButton(
-                        onClick = {
-                            shareSheetState.show(provider)
-                        },
-                        shapes = IconButtonDefaults.shapes(),
+                    MochiBarIconButton(
+                        onClick = { shareSheetState.show(provider) },
+                        navId = "share",
+                        contentKey = "share",
                     ) {
-                        Icon(share, null)
+                        Icon(share, contentDescription = stringResource(R.string.share))
                     }
                 }
             )
@@ -214,7 +214,6 @@ fun SettingProviderDetailPage(id: Uuid, vm: SettingViewModel = hiltViewModel()) 
                 },
             )
         },
-        md3ScrollBehavior = null,
     ) { _ ->
         // 底栏浮在正文上：各页自己按 MochiTabScaffoldDefaults.contentBottomPadding() 在底部留白
         MochiNavPages(

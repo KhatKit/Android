@@ -187,10 +187,9 @@ internal fun CardWidgetPage(name: String, title: String) {
     var cardEdgeProgress by remember { mutableStateOf<State<Float>?>(null) }
     MochiSettingsPageScaffold(
         title = requestTitle,
-        largeTitle = requestOptions.largeTopBar,
         showTopBar = !requestOptions.hideTopBar,
         titleProgress = {
-            cardTitleProgress?.value ?: 0f
+            cardTitleProgress?.value ?: 1f
         },
         scrollEdgeProgress = { cardEdgeProgress?.value ?: 0f },
         actions = {
@@ -205,7 +204,7 @@ internal fun CardWidgetPage(name: String, title: String) {
                     },
                     enabled = screenRequest != null,
                     navId = "card.action.${action.event}",
-                    contentKey = action.icon ?: action.event,
+                    contentKey = icon.name,
                 ) {
                     Icon(icon, contentDescription = action.label)
                 }

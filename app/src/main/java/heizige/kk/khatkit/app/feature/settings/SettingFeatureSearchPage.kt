@@ -7,6 +7,9 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.rememberLazyListState
+import ui.feice.mochi.navigation.MochiScrollEdgeDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -31,6 +34,7 @@ import ui.feice.mochi.list.mochiListSection
 import ui.feice.mochi.list.rows
 @Composable
 fun SettingFeatureSearchPage() {
+    val listState = rememberLazyListState()
     var query by remember { mutableStateOf("") }
     val entries = rememberSettingSearchEntries()
     // 选项级结果（「最小选项」）跟页面级结果一起筛：同一份过滤口径，页面级排在前面，
@@ -47,6 +51,7 @@ fun SettingFeatureSearchPage() {
         searchResults = { SettingSearchResults(filteredEntries, Modifier.weight(1f)) },
     ) { openSearch, searching ->
         MochiSettingsPageScaffold(
+            scrollEdgeProgress = MochiScrollEdgeDefaults.progress(listState),
             title = stringResource(R.string.search_picker_title),
             scrollUnderTopBar = false,
             edgeFade = false,
@@ -60,16 +65,21 @@ fun SettingFeatureSearchPage() {
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
                     placeholder = stringResource(R.string.search_picker_title),
                 )
-                SettingSearchResults(filteredEntries)
+                SettingSearchResults(filteredEntries, listState = listState)
             }
         }
     }
 }
 
 @Composable
-internal fun SettingSearchResults(entries: List<SettingSearchEntry>, modifier: Modifier = Modifier.fillMaxSize()) {
+internal fun SettingSearchResults(
+    entries: List<SettingSearchEntry>,
+    modifier: Modifier = Modifier.fillMaxSize(),
+    listState: LazyListState = rememberLazyListState(),
+) {
     val nav = LocalNavController.current
     LazyColumn(
+        state = listState,
         modifier = modifier.fillMaxSize(),
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
         flingBehavior = MochiScrollDefaults.flingBehavior(),

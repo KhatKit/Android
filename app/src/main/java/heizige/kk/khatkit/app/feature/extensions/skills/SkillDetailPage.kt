@@ -28,7 +28,6 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
@@ -73,7 +72,6 @@ fun SkillDetailPage(skillName: String) {
 
     val tree by vm.tree.collectAsStateWithLifecycle()
     val readOnly by vm.readOnly.collectAsStateWithLifecycle()
-    val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
 
 
     var editingFile by remember { mutableStateOf<SkillFile?>(null) }
@@ -94,7 +92,6 @@ fun SkillDetailPage(skillName: String) {
     MochiSettingsPageScaffold(
         title = skillName,
         scrollEdgeProgress = MochiScrollEdgeDefaults.progress(scrollState),
-        scrollBehavior = scrollBehavior,
         floatingActionButton = {
             AnimatedVisibility(
                 visible = fabVisible && !readOnly,

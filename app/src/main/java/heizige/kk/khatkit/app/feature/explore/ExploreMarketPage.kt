@@ -141,7 +141,8 @@ import ui.feice.mochi.list.MochiListRow
 import ui.feice.mochi.list.MochiListSection
 import ui.feice.mochi.icons.MochiIonicon
 import ui.feice.mochi.list.MochiListLeadingStyle
-import heizige.kk.khatkit.uikit.mochi.MochiPageTitleBar
+import ui.feice.mochi.navigation.MochiTitleBar
+import heizige.kk.khatkit.uikit.mochi.LocalMochiScrollEdgeProgress
 import ui.feice.mochi.navigation.MochiScrollEdgeDefaults
 import ui.feice.mochi.effect.scroll.mochiVelocityBlur
 import heizige.kk.khatkit.uikit.mochi.rememberKkReduceMotion
@@ -271,8 +272,7 @@ internal fun TagChip(
 /**
  * 页面顶栏：Mochi 的紧凑标题栏。
  *
- * 大标题与搜索框是正文首项（见 [ExploreMarketPage] 的 page_header），所以栏里的标题只在
- * 探索与卡片市场共用页面大标题和栏内操作。
+ * 分组内容由正文小标题组织；固定紧凑顶栏只读取正文的滚动边缘进度。
  */
 @Composable
 private fun MarketTopBar(
@@ -280,9 +280,10 @@ private fun MarketTopBar(
     subtitle: String?,
     actions: @Composable RowScope.() -> Unit,
 ) {
-    MochiPageTitleBar(
+    MochiTitleBar(
         title = title,
         subtitle = subtitle,
+        backgroundProgress = LocalMochiScrollEdgeProgress.current,
         // 页面骨架统一录正文、下发来源；材质没开玻璃时它是 null
         backdrop = LocalKkBarBackdrop.current,
         navigationIcon = { BackButton() },
@@ -2104,12 +2105,15 @@ fun ExploreLocalPage() {
     }
 
 
+    val localListState = rememberLazyListState()
     MochiSettingsPageScaffold(
         title = stringResource(R.string.explore_market_local_page_title),
+        scrollEdgeProgress = MochiScrollEdgeDefaults.progress(localListState),
     ) { innerPadding ->
         // 每组一个 MochiListSection：有现成文案的组带分区标题，其余只靠分区间距分块；
         // 类型仍由每行的前置图标自报（卡片 extension / 工具 build / 技能 school / MCP dns / 依赖 deployedCode）。
         LazyColumn(
+            state = localListState,
             modifier = Modifier.fillMaxSize(),
             contentPadding = innerPadding +
                 PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 32.dp),

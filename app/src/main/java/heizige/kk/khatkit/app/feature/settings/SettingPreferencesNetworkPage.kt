@@ -1,5 +1,8 @@
 package heizige.kk.khatkit.app.feature.settings
 
+import androidx.compose.foundation.lazy.rememberLazyListState
+import ui.feice.mochi.navigation.MochiScrollEdgeDefaults
+
 import ui.feice.mochi.effect.overscroll.MochiScrollDefaults
 import heizige.kk.khatkit.app.core.ui.components.ui.settingAnchor
 import heizige.kk.khatkit.uikit.mochi.Md3OutlinedTextFieldWithSlots
@@ -23,7 +26,6 @@ import androidx.compose.material3.Icon
 import heizige.kk.khatkit.app.core.ui.components.ui.mochi.MochiSettingsPageScaffold
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBarDefaults
 import heizige.kk.khatkit.uikit.mochi.KkActivityIndicator
 import heizige.kk.khatkit.uikit.mochi.KkSkeleton
 import androidx.compose.runtime.Composable
@@ -89,7 +91,6 @@ fun SettingPreferencesNetworkPage(vm: SettingViewModel = hiltViewModel()) {
     var proxyDialogVisible by remember { mutableStateOf(false) }
     val defaultUserAgent = "KhatKit-Android/${BuildConfig.VERSION_NAME}"
     val proxyUrlInvalid = proxyUrlDraft.isNotBlank() && proxyUrlDraft.toProxyOrNull() == null
-    val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     val scope = rememberCoroutineScope()
     val resources = LocalResources.current
 
@@ -271,11 +272,13 @@ fun SettingPreferencesNetworkPage(vm: SettingViewModel = hiltViewModel()) {
         )
     }
 
+    val barListState = rememberLazyListState()
     MochiSettingsPageScaffold(
+        scrollEdgeProgress = MochiScrollEdgeDefaults.progress(barListState),
         title = stringResource(R.string.setting_page_preferences_network),
-        scrollBehavior = scrollBehavior,
     ) { contentPadding ->
         LazyColumn(
+            state = barListState,
             modifier = Modifier
                 .fillMaxSize()
                 .imePadding(),

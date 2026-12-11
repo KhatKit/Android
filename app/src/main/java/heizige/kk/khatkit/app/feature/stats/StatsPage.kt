@@ -1,5 +1,8 @@
 package heizige.kk.khatkit.app.feature.stats
 
+import androidx.compose.foundation.lazy.rememberLazyListState
+import ui.feice.mochi.navigation.MochiScrollEdgeDefaults
+
 import ui.feice.mochi.effect.mask.mochiScrollFadeMask
 import ui.feice.mochi.effect.overscroll.MochiScrollDefaults
 import androidx.compose.animation.core.Animatable
@@ -104,11 +107,14 @@ internal fun StatsPage(vm: StatsViewModel = hiltViewModel()) {
     // 路由快照只在进页时取一次：它是进程级计数器，没必要跟着每一次重组重读。
     val routeRows = remember { routeSummary() }
 
+    val barListState = rememberLazyListState()
     MochiSettingsPageScaffold(
+        scrollEdgeProgress = MochiScrollEdgeDefaults.progress(barListState),
         title = stringResource(R.string.stats_page_title),
         navigationIcon = { BackButton() },
     ) { innerPadding ->
         LazyColumn(
+            state = barListState,
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(
                 start = 16.dp, end = 16.dp,

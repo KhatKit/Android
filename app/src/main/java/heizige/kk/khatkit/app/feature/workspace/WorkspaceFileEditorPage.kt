@@ -1,5 +1,7 @@
 package heizige.kk.khatkit.app.feature.workspace
 
+import ui.feice.mochi.basic.MochiBarButton
+
 import androidx.compose.ui.platform.LocalResources
 import heizige.kk.khatkit.app.R
 import androidx.compose.ui.res.stringResource
@@ -97,15 +99,19 @@ fun WorkspaceFileEditorPage(
         title = fileName,
         actions = {
             if (supportsPreview && !loading && loadError == null) {
-                MochiTextButton(onClick = { showPreview = !showPreview }) {
-                    Text(if (showPreview) stringResource(R.string.workspace_source) else stringResource(R.string.workspace_preview))
-                }
+                MochiBarButton(
+                    text = stringResource(if (showPreview) R.string.workspace_source else R.string.workspace_preview),
+                    navId = "workspace.preview",
+                    onClick = { showPreview = !showPreview },
+                )
             }
             if (editable && !loading && loadError == null) {
-                MochiTextButton(
+                MochiBarButton(
+                    text = stringResource(R.string.common_save),
+                    navId = "save",
                     enabled = !saving,
                     onClick = {
-                        if (saving) return@MochiTextButton
+                        if (saving) return@MochiBarButton
                         saving = true
                         scope.launch {
                             runCatching {
@@ -123,9 +129,7 @@ fun WorkspaceFileEditorPage(
                             saving = false
                         }
                     },
-                ) {
-                    Text(stringResource(R.string.common_save))
-                }
+                )
             }
         },
     ) { innerPadding ->

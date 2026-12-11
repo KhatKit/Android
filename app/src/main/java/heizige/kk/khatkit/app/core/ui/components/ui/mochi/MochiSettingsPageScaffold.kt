@@ -3,7 +3,6 @@ package heizige.kk.khatkit.app.core.ui.components.ui.mochi
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
@@ -14,18 +13,20 @@ import heizige.kk.khatkit.app.core.ui.components.ui.LocalSettingFocusKey
 import heizige.kk.khatkit.app.core.ui.components.ui.rememberSettingFocusKey
 import heizige.kk.khatkit.app.core.ui.shell.LocalKkBarBackdrop
 import heizige.kk.khatkit.uikit.mochi.KkBarIconScope
-import heizige.kk.khatkit.uikit.mochi.MochiPageTitleBar
+import ui.feice.mochi.navigation.MochiTitleBar
+import ui.feice.mochi.theme.MochiDefaults
+import heizige.kk.khatkit.uikit.mochi.LocalMochiScrollEdgeProgress
 import heizige.kk.khatkit.app.core.ui.shell.MochiPageScaffold
-import ui.feice.mochi.theme.MochiTheme
 
 /**
  * 设置/详情类页面的统一骨架：Mochi 标题栏 + Mochi 分组页底色，正文拿到 PaddingValues。
  *
  * 顶栏沿用 Mochi 的安全区、按钮及标题转场，
- * 页面底色取 MochiTheme.colorScheme.background（与聊天页同一角色），正文左右边距由各页面自己负责 ——
+ * 页面底色取 MochiDefaults.groupedBackground，正文左右边距由各页面自己负责 ——
  * 与 Mochi 分组列表 MochiListSection 的 16dp 外边对齐即可。
  *
- * 大标题默认随手势折叠。提供 [titleProgress] 的页面可以直接用自己的滚动状态控制标题。
+ * 自持滚动的分组页使用固定紧凑顶栏；[titleProgress] 可连接正文介绍标题的实际位置。
+ * 仅不含滚动容器的短正文可用 [largeTitle]，由库 MochiLargeTitleScaffold 拥有滚动。
  */
 @Composable
 fun MochiSettingsPageScaffold(
@@ -38,18 +39,17 @@ fun MochiSettingsPageScaffold(
     floatingActionButton: @Composable () -> Unit = {},
     floatingActionButtonPosition: androidx.compose.material3.FabPosition =
         androidx.compose.material3.FabPosition.End,
-    /** 默认像 Mochi 示例子页：大标题常显，往上滚收起后顶栏才出现小标题。 */
-    largeTitle: Boolean = true,
+    /** 短正文的大标题由库骨架提供；自持 LazyList/Grid 的页面保持 false。 */
+    largeTitle: Boolean = false,
     showTopBar: Boolean = true,
-    @Suppress("UNUSED_PARAMETER") scrollBehavior: TopAppBarScrollBehavior? = null,
     /** 是否启用正文底边的渐隐。 */
     edgeFade: Boolean = true,
     /**
      * 顶栏小标题的显隐进度（0 = 藏起来，1 = 完全显示）。
      *
      * 页面正文自带滚动容器、又希望「栏里的标题等正文大标题滚走后再出现」时传它：
-     * 由页面读自己的滚动状态算进度（见 CardWidgetPage 的 rememberCardTitleProgress）。
-     * 不传时，大标题模式跟随手势，紧凑模式常显。
+     * 由页面读自己的滚动状态算进度（例如 CardWidgetPage 的正文进度登记）。
+     * 不传时紧凑标题常显；库大标题骨架自行完成正文与顶栏的交接。
      */
     titleProgress: (() -> Float)? = null,
     /**
@@ -73,17 +73,21 @@ fun MochiSettingsPageScaffold(
     val focusKey = rememberSettingFocusKey(LocalPageRoute.current)
     MochiPageScaffold(
         modifier = modifier,
+        title = title.takeIf { showTopBar && largeTitle },
+        largeTitle = largeTitle,
+        navigationIcon = navigationIcon,
+        actions = actions,
         topBar = {
             Box(Modifier.fillMaxWidth()) {
                 if (showTopBar) {
-                    MochiPageTitleBar(
+                    MochiTitleBar(
                         title = title,
                         navigationIcon = { KkBarIconScope { navigationIcon() } },
                         actions = { KkBarIconScope { actions() } },
-                        background = MochiTheme.colorScheme.background,
+                        background = MochiDefaults.groupedBackground(),
                         backdrop = LocalKkBarBackdrop.current,
-                        titleProgress = titleProgress,
-                        collapsible = largeTitle,
+                        titleProgress = titleProgress ?: { 1f },
+                        backgroundProgress = LocalMochiScrollEdgeProgress.current,
                     )
                 }
                 overlayTitle?.invoke(this)
@@ -93,11 +97,7 @@ fun MochiSettingsPageScaffold(
         rail = rail,
         floatingActionButton = floatingActionButton,
         floatingActionButtonPosition = floatingActionButtonPosition,
-        // 页面底色跟**聊天页**一致：ChatPage 的 MochiPageScaffold 不传 containerColor，
-        // 用的就是骨架默认值 MochiTheme.colorScheme.background；这里原来传 groupedBackground()
-        // （深色下 surfaceContainerLowest）比聊天页暗一档，从聊天进设置会有一下明显的底色跳变。
-        // 分组卡片仍用更亮一档的 groupedContainer()，层级关系不变。
-        containerColor = MochiTheme.colorScheme.background,
+        containerColor = MochiDefaults.groupedBackground(),
         edgeFade = edgeFade,
         scrollUnderTopBar = scrollUnderTopBar && showTopBar,
         scrollEdgeProgress = scrollEdgeProgress,

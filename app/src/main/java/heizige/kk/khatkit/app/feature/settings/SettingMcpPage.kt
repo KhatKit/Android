@@ -1,5 +1,10 @@
 package heizige.kk.khatkit.app.feature.settings
 
+import ui.feice.mochi.basic.MochiBarIconButton
+
+import androidx.compose.foundation.lazy.rememberLazyListState
+import ui.feice.mochi.navigation.MochiScrollEdgeDefaults
+
 import ui.feice.mochi.effect.overscroll.MochiScrollDefaults
 import heizige.kk.khatkit.uikit.mochi.MochiButton
 import heizige.kk.khatkit.uikit.mochi.MochiTextButton
@@ -40,7 +45,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import heizige.kk.khatkit.uikit.mochi.KkActivityIndicator
@@ -129,24 +133,26 @@ fun SettingMcpPage(vm: SettingViewModel = hiltViewModel()) {
             ))
     }
     var showImportDialog by remember { mutableStateOf(false) }
-    val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
+    val barListState = rememberLazyListState()
     MochiSettingsPageScaffold(
+        scrollEdgeProgress = MochiScrollEdgeDefaults.progress(barListState),
         title = stringResource(R.string.setting_mcp_page_title),
-        scrollBehavior = scrollBehavior,
         actions = {
-            MochiIconButton(
+            MochiBarIconButton(
+                navId = "mcp.import",
+                contentKey = uploadFile.name,
                 onClick = {
                     showImportDialog = true
                 },
-                shapes = IconButtonDefaults.shapes(),
             ) {
                 Icon(uploadFile, null)
             }
-            MochiIconButton(
+            MochiBarIconButton(
+                navId = "mcp.add",
+                contentKey = add.name,
                 onClick = {
                     creationState.open(McpServerConfig.StreamableHTTPServer())
                 },
-                shapes = IconButtonDefaults.shapes(),
             ) {
                 Icon(add, null)
             }
@@ -168,6 +174,7 @@ fun SettingMcpPage(vm: SettingViewModel = hiltViewModel()) {
             modifier = Modifier.fillMaxSize()
         ) {
             LazyColumn(
+                state = barListState,
                 modifier = Modifier
                     .fillMaxSize(),
                 verticalArrangement = Arrangement.spacedBy(8.dp),

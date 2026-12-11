@@ -1,5 +1,8 @@
 package heizige.kk.khatkit.app.feature.tools
 
+import androidx.compose.foundation.lazy.rememberLazyListState
+import ui.feice.mochi.navigation.MochiScrollEdgeDefaults
+
 import ui.feice.mochi.effect.overscroll.MochiScrollDefaults
 import heizige.kk.khatkit.app.R
 import androidx.compose.ui.res.pluralStringResource
@@ -68,19 +71,22 @@ internal fun ToolApiHealthPage() {
         }.sortedWith(compareByDescending<Pair<ApiCard, List<ToolApiStatus>>> { (_, rows) -> rows.any { it.issue } }
             .thenBy { it.first.title })
     }
+    val barListState = rememberLazyListState()
     MochiSettingsPageScaffold(
+        scrollEdgeProgress = MochiScrollEdgeDefaults.progress(barListState),
         title = stringResource(R.string.tools_api_health_title),
         actions = {
             if (observations.isNotEmpty()) {
                 MochiBarIconButton(
                     onClick = { provider.apiHealth.clear() },
                     navId = "tools.api.clear",
+                    contentKey = "trash",
                     colors = kkBarButtonColors(),
                 ) { MochiIonicon("trash", contentDescription = stringResource(R.string.tools_clear_request_status)) }
             }
         },
     ) { pagePadding ->
-        LazyColumn(Modifier.fillMaxSize(), contentPadding = pagePadding + PaddingValues(16.dp),
+        LazyColumn(Modifier.fillMaxSize(), state = barListState, contentPadding = pagePadding + PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
             flingBehavior = MochiScrollDefaults.flingBehavior(),) {
             item {

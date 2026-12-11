@@ -7,12 +7,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material3.ExperimentalMaterial3Api
-import heizige.kk.khatkit.app.core.ui.components.ui.MochiPageLargeTopBar
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SecondaryScrollableTabRow
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -41,7 +39,6 @@ fun BackupPage(vm: BackupViewModel = hiltViewModel()) {
     val pagerState = rememberPagerState { 4 }
     val scope = rememberCoroutineScope()
     var showRestartDialog by remember { mutableStateOf(false) }
-    val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
 
     MochiTabPageScaffold(
         title = stringResource(R.string.backup_page_title),
@@ -54,7 +51,6 @@ fun BackupPage(vm: BackupViewModel = hiltViewModel()) {
         selectedTabIndex = pagerState.currentPage,
         onTabSelected = { scope.launch { pagerState.animateScrollToPage(it) } },
         scrollableTab = true,
-        scrollBehavior = scrollBehavior,
     ) { pagerModifier ->
             HorizontalPager(
                 state = pagerState,

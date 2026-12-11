@@ -47,7 +47,7 @@ private const val MAX_NAV_ITEMS = 5
  *   否则用户点不到东西就出不去了；
  * - [navigation]：底部导航栏（宿主用 Kedge 的 `KedgeNavigationBar` 画），固定在弹层底部、
  *   不随内容滚动；出现时操作底栏自动让位；
- * - [largeTopBar]：顶栏换成 Kedge 的 `KedgeLargeTopAppBar`（折叠大标题），内容滚动时标题收缩；
+ * - [largeTopBar]：正文使用 Mochi 大标题；自持短页由库标题骨架滚动，懒列表将大标题作为正文首项；
  * - [topActions]：大顶栏右侧的图标动作（`top_actions`），点击回传 event，和导航条目同一套解析；
  * - [dismissable]：false = 锁定，点击遮罩、返回键、下滑都不能关闭，只能点弹层里的按钮（含宿主补的关闭按钮）；
  * - [orientation]：弹层期间把 Activity 方向锁到 `landscape` / `portrait` / `auto`（全传感器），关闭后还原；

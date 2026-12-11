@@ -90,7 +90,7 @@ import ui.feice.mochi.effect.elastic.mochiPressDeform
 import ui.feice.mochi.list.MochiListDefaults
 import ui.feice.mochi.list.MochiListRow
 import ui.feice.mochi.list.MochiListSection
-import heizige.kk.khatkit.uikit.mochi.MochiPageTitleBar
+import ui.feice.mochi.navigation.MochiTitleBar
 import ui.feice.mochi.navigation.MochiScrollEdgeDefaults
 import ui.feice.mochi.shape.MochiRoundedRectangle
 import ui.feice.mochi.theme.MochiDefaults
@@ -157,8 +157,9 @@ fun ExploreCardDetailPage(name: String) {
         scrollUnderTopBar = true,
         scrollEdgeProgress = MochiScrollEdgeDefaults.progress(listState),
         topBar = {
-            MochiPageTitleBar(
+            MochiTitleBar(
                 title = name,
+                backgroundProgress = MochiScrollEdgeDefaults.progress(listState),
                 backdrop = LocalKkBarBackdrop.current,
                 navigationIcon = { BackButton() },
             )

@@ -2,9 +2,11 @@ package heizige.kk.khatkit.app.feature.webview
 
 import heizige.kk.khatkit.app.LocalPageRoute
 import heizige.kk.khatkit.app.R
-import ui.feice.mochi.basic.MochiDropdown
+import ui.feice.mochi.basic.MochiBarIconDropdown
+import ui.feice.mochi.basic.MochiBarIconButton
+import heizige.kk.khatkit.app.core.ui.shell.LocalKkBarBackdrop
+import heizige.kk.khatkit.uikit.mochi.LocalMochiScrollEdgeProgress
 import ui.feice.mochi.basic.MochiItem
-import heizige.kk.khatkit.uikit.mochi.MochiIconButton
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -13,9 +15,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.Text
-import heizige.kk.khatkit.app.core.ui.components.ui.MochiPageTopBar
+import ui.feice.mochi.navigation.MochiTitleBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -127,20 +128,31 @@ fun WebViewPage(url: String, contentId: String) {
         // 正文里有固定的搜索栏 / 工具条 / 全屏视图，骨架级的交界渐隐会糊到它们
         edgeFade = false,
         topBar = {
-            MochiPageTopBar(
+            MochiTitleBar(
                 title = state.pageTitle?.takeIf { it.isNotEmpty() } ?: state.currentUrl ?: "",
                 navigationIcon = { BackButton() },
+                backgroundProgress = LocalMochiScrollEdgeProgress.current,
+                backdrop = LocalKkBarBackdrop.current,
                 actions = {
-                    MochiIconButton(onClick = { state.reload() }, shapes = IconButtonDefaults.shapes()) {
+                    MochiBarIconButton(
+                        onClick = { state.reload() },
+                        navId = "refresh",
+                        contentKey = "refresh",
+                    ) {
                         Icon(refresh, contentDescription = stringResource(R.string.webview_refresh))
                     }
 
-                    MochiIconButton(onClick = { state.goForward() }, enabled = state.canGoForward, shapes = IconButtonDefaults.shapes()) {
+                    MochiBarIconButton(
+                        onClick = { state.goForward() },
+                        enabled = state.canGoForward,
+                        navId = "forward",
+                        contentKey = "arrow-forward",
+                    ) {
                         Icon(arrowForward, contentDescription = stringResource(R.string.webview_forward))
                     }
 
                     val urlHandler = LocalUriHandler.current
-                    MochiDropdown(
+                    MochiBarIconDropdown(
                         expanded = showDropdown,
                         onExpandedChange = { showDropdown = it },
                         items =
@@ -161,13 +173,13 @@ fun WebViewPage(url: String, contentId: String) {
                                 1 -> showConsoleSheet = true
                             }
                         },
-                        onClick = { showDropdown = !showDropdown },
-                        buttonContent = { Icon(moreVert, contentDescription = stringResource(R.string.webview_more_options)) },
+                        navId = "more",
+                        contentKey = "ellipsis-vertical",
+                        icon = { Icon(moreVert, contentDescription = stringResource(R.string.webview_more_options)) },
                     )
                 },
             )
         },
-        md3ScrollBehavior = null,
     ) {
         WebView(state = state, modifier = Modifier.fillMaxSize().padding(it))
     }

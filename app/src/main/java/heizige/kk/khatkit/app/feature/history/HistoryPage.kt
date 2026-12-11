@@ -1,5 +1,7 @@
 package heizige.kk.khatkit.app.feature.history;
 
+import ui.feice.mochi.basic.MochiBarIconButton
+
 import ui.feice.mochi.effect.overscroll.MochiScrollDefaults
 import ui.feice.mochi.effect.scroll.mochiVelocityBlur
 import heizige.kk.khatkit.uikit.mochi.rememberKkReduceMotion
@@ -79,7 +81,9 @@ fun HistoryPage(vm: HistoryViewModel = hiltViewModel()) {
             // 栏底色仍然跟滚动走：滚动时淡入，停下时透明。
             titleProgress = { 1f },
             actions = {
-                MochiIconButton(
+                MochiBarIconButton(
+                    navId = "search",
+                    contentKey = travelExplore.name,
                     onClick = {
                         navController.navigate(Screen.MessageSearch)
                     }
@@ -89,7 +93,7 @@ fun HistoryPage(vm: HistoryViewModel = hiltViewModel()) {
                         contentDescription = stringResource(R.string.history_page_search_messages)
                     )
                 }
-                MochiIconButton(onClick = { showDeleteAllDialog = true }) {
+                MochiBarIconButton(navId = "history.clear", contentKey = delete.name, onClick = { showDeleteAllDialog = true }) {
                     Icon(delete, contentDescription = stringResource(R.string.history_page_delete_all))
                 }
             },

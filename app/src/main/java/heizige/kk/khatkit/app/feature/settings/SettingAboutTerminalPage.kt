@@ -1,5 +1,7 @@
 package heizige.kk.khatkit.app.feature.settings
 
+import ui.feice.mochi.basic.MochiBarIconButton
+
 import ui.feice.mochi.effect.overscroll.MochiScrollDefaults
 import androidx.compose.ui.platform.LocalResources
 import android.content.Context
@@ -80,9 +82,10 @@ fun AboutTerminalPage() {
         scrollUnderTopBar = false,
         title = stringResource(R.string.setting_terminal_title),
         actions = {
-            MochiIconButton(
+            MochiBarIconButton(
+                navId = "replay",
+                contentKey = refresh.name,
                 onClick = { replay += 1 },
-                shapes = IconButtonDefaults.shapes(),
             ) {
                 Icon(
                     imageVector = refresh,

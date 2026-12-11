@@ -36,7 +36,6 @@ import kotlinx.collections.immutable.persistentListOf
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBarDefaults
 import heizige.kk.khatkit.uikit.mochi.KkSwipeToDismissBox
 import heizige.kk.khatkit.uikit.mochi.rememberKkSwipeToDismissState
 import heizige.kk.khatkit.uikit.mochi.MochiOptionItem
@@ -119,14 +118,12 @@ import ui.feice.mochi.list.rows
 fun PromptPage(vm: PromptViewModel = hiltViewModel()) {
     val settings by vm.settings.collectAsStateWithLifecycle()
     val navPages = rememberMochiNavPagesState(2)
-    val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
 
     MochiSettingsPageScaffold(
         // 正文里有固定的搜索栏 / 工具条 / 全屏视图，骨架级的交界渐隐会糊到它们
         edgeFade = false,
         title = stringResource(R.string.prompt_page_title),
         scrollEdgeProgress = navPages::scrollEdgeProgress,
-        scrollBehavior = scrollBehavior,
         rail = {
             MochiNavBottomBar(
                 items = listOf(

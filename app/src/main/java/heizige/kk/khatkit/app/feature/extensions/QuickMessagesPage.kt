@@ -1,5 +1,12 @@
 package heizige.kk.khatkit.app.feature.extensions
 
+import androidx.compose.runtime.CompositionLocalProvider
+import ui.feice.mochi.navigation.LocalMochiBottomBarInset
+import ui.feice.mochi.navigation.MochiLazyLargeTitleScaffold
+
+import androidx.compose.foundation.lazy.rememberLazyListState
+import ui.feice.mochi.navigation.MochiScrollEdgeDefaults
+
 import ui.feice.mochi.effect.overscroll.MochiScrollDefaults
 import heizige.kk.khatkit.uikit.mochi.KkGroupedColumn
 import ui.feice.mochi.list.MochiListDefaults
@@ -23,7 +30,6 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBarDefaults
 import heizige.kk.khatkit.uikit.mochi.MochiMenuRow
 import heizige.kk.khatkit.uikit.mochi.MochiMenuPopup
 import heizige.kk.khatkit.uikit.mochi.MochiOptionItem
@@ -65,82 +71,72 @@ import ui.feice.mochi.theme.MochiTheme
 @Composable
 fun QuickMessagesPage(vm: QuickMessagesViewModel = hiltViewModel()) {
     val settings = vm.settings.collectAsStateWithLifecycle().value
-    val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     var showAddDialog by rememberSaveable { mutableStateOf(false) }
     var editTarget by remember { mutableStateOf<QuickMessage?>(null) }
     var deleteTarget by remember { mutableStateOf<QuickMessage?>(null) }
 
-    MochiSettingsPageScaffold(
-        title = stringResource(R.string.assistant_page_quick_messages),
-        scrollBehavior = scrollBehavior,
-        floatingActionButton = {
-            MochiFab(
-                icon = add,
-                contentDescription = stringResource(R.string.quick_messages_page_add_title),
-                onClick = { showAddDialog = true },
-                modifier = Modifier.navigationBarsPadding().padding(16.dp),
-            )
-        },
-    ) { innerPadding ->
-        // 与助手列表/提供商列表同款分组：整列看着是一张卡片，圆角按 index/count 逐项算
-        // （首项只圆上边、末项只圆下边、中间项直角），项间距取全局列表卡片样式。
-        // 刻意不用 CardGroup —— 那会把所有项收进一个 Column，丢掉「每项一个 lazy item」。
-        val cards = listCardStyle()
-        LazyColumn(
-            modifier = Modifier.fillMaxSize(),
-            contentPadding = innerPadding + PaddingValues(
-                start = 16.dp,
-                top = 16.dp,
-                end = 16.dp,
-                bottom = MochiFabDefaults.stackHeight() + 16.dp,
-            ) + WindowInsets.navigationBars.asPaddingValues(),
-            verticalArrangement = Arrangement.spacedBy(cards.gap),
-            flingBehavior = MochiScrollDefaults.flingBehavior(),
-        ) {
-            if (settings.quickMessages.isEmpty()) {
-                item {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = 48.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(12.dp),
+    val listState = rememberLazyListState()
+    val cards = listCardStyle()
+    val fabInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + MochiFabDefaults.stackHeight()
+    Box(Modifier.fillMaxSize()) {
+        CompositionLocalProvider(LocalMochiBottomBarInset provides fabInset) {
+            MochiLazyLargeTitleScaffold(
+                title = stringResource(R.string.assistant_page_quick_messages),
+                listState = listState,
+                navigationIcon = { BackButton() },
+                contentSpacing = cards.gap,
+            ) {
+                if (settings.quickMessages.isEmpty()) {
+                    item {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 48.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            Icon(
+                                imageVector = bolt,
+                                contentDescription = null,
+                                modifier = Modifier.size(48.dp),
+                                tint = MochiTheme.colorScheme.onSurfaceVariant,
+                            )
+                            Text(
+                                text = stringResource(R.string.quick_messages_page_empty_title),
+                                style = MochiTheme.textStyles.body,
+                                color = MochiTheme.colorScheme.onSurfaceVariant,
+                            )
+                            Text(
+                                text = stringResource(R.string.quick_messages_page_empty_hint),
+                                style = MochiTheme.textStyles.body,
+                                color = MochiTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                }
+
+                lazyItemsIndexed(settings.quickMessages, key = { _, quickMessage -> quickMessage.id }) { index, quickMessage ->
+                    KkGroupedColumn(
+                        shape = cards.indexedShape(index, settings.quickMessages.size),
+                        containerColor = MochiListDefaults.colors().container,
+                        topDivider = index > 0 && cards.gap == 0.dp,
                     ) {
-                        Icon(
-                            imageVector = bolt,
-                            contentDescription = null,
-                            modifier = Modifier.size(48.dp),
-                            tint = MochiTheme.colorScheme.onSurfaceVariant,
-                        )
-                        Text(
-                            text = stringResource(R.string.quick_messages_page_empty_title),
-                            style = MochiTheme.textStyles.body,
-                            color = MochiTheme.colorScheme.onSurfaceVariant,
-                        )
-                        Text(
-                            text = stringResource(R.string.quick_messages_page_empty_hint),
-                            style = MochiTheme.textStyles.body,
-                            color = MochiTheme.colorScheme.onSurfaceVariant,
+                        QuickMessageItem(
+                            quickMessage = quickMessage,
+                            shape = cards.indexedShape(index, settings.quickMessages.size),
+                            onEdit = { editTarget = quickMessage },
+                            onDelete = { deleteTarget = quickMessage },
                         )
                     }
                 }
             }
-
-            lazyItemsIndexed(settings.quickMessages, key = { _, quickMessage -> quickMessage.id }) { index, quickMessage ->
-                KkGroupedColumn(
-                    shape = cards.indexedShape(index, settings.quickMessages.size),
-                    containerColor = MochiListDefaults.colors().container,
-                    topDivider = index > 0 && cards.gap == 0.dp,
-                ) {
-                    QuickMessageItem(
-                        quickMessage = quickMessage,
-                        shape = cards.indexedShape(index, settings.quickMessages.size),
-                        onEdit = { editTarget = quickMessage },
-                        onDelete = { deleteTarget = quickMessage },
-                    )
-                }
-            }
         }
+        MochiFab(
+            icon = add,
+            contentDescription = stringResource(R.string.quick_messages_page_add_title),
+            onClick = { showAddDialog = true },
+            modifier = Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(16.dp),
+        )
     }
 
     if (showAddDialog) {

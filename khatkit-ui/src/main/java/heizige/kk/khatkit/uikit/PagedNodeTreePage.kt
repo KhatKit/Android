@@ -16,6 +16,7 @@ import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -106,6 +107,7 @@ internal fun PagedNodeTreePage(
         key("fields:$id") { remember { mutableStateOf<Map<String, Any?>>(emptyMap()) } }
     }
     val counterHosts = pageIds.associateWith { id -> key("counter:$id") { rememberCounterButtonHost() } }
+    val titleHeights = pageIds.associateWith { id -> key("title:$id") { remember { mutableIntStateOf(0) } } }
     val refreshWaits = pageIds.associateWith { id ->
         key("refresh-wait:$id") { remember { mutableStateOf<CompletableDeferred<Unit>?>(null) } }
     }
@@ -167,21 +169,18 @@ internal fun PagedNodeTreePage(
     }
 
     val density = LocalDensity.current
-    val collapsePx = with(density) { 72.dp.toPx() }
-    fun pageScrollProgress(id: String, edgePx: Float): Float {
-        val page = pages[id] ?: return 0f
-        val scroll = if (page.root.lazyScreenRoot()) {
-            val list = lists[id] ?: return 0f
-            if (list.firstVisibleItemIndex > 0) Float.MAX_VALUE / 4f
-            else list.firstVisibleItemScrollOffset.toFloat()
-        } else {
-            scrolls[id]?.value?.toFloat() ?: 0f
+    val pageTitle = title.takeIf { options.largeTopBar && !options.hideTopBar }
+    // Each retained page keeps its real scroll position and measured body title.
+    val titleProgress: () -> Float = {
+        when {
+            pageTitle == null -> 1f
+            activePage.root.lazyScreenRoot() -> khatKitListTitleProgress(lists.getValue(activeId))
+            else -> khatKitTitleProgress(
+                scrolls.getValue(activeId).value.toFloat(),
+                titleHeights.getValue(activeId).intValue.toFloat(),
+            )
         }
-        return smoothstep(0f, edgePx, scroll)
     }
-    // MochiPeerTransition intentionally exposes no intermediate progress callback. The card's
-    // own title remains tied to the committed stable page and its vertical scroll state.
-    val titleProgress: () -> Float = { pageScrollProgress(activeId, collapsePx) }
 
     // Keep load-more page-scoped and active-only. A retained offscreen page must not fire when
     // a script refresh changes its tree while that page is not selected.
@@ -326,6 +325,13 @@ internal fun PagedNodeTreePage(
                                 .then(refresh.hold),
                         ) {
                             Spacer(Modifier.height(topInset))
+                            if (pageTitle != null) {
+                                KhatKitPageLargeTitle(
+                                    pageTitle,
+                                    { khatKitTitleProgress(scrolls.getValue(id).value.toFloat(), titleHeights.getValue(id).intValue.toFloat()) },
+                                    Modifier.padding(horizontal = 16.dp).onSizeChanged { titleHeights.getValue(id).intValue = it.height },
+                                )
+                            }
                             NodeTreeContent(
                                 page.root,
                                 pageValues,
@@ -363,9 +369,3 @@ private data class PageRefreshController(
     val state: MochiRefreshState,
     val hold: Modifier,
 )
-
-private fun smoothstep(edge0: Float, edge1: Float, x: Float): Float {
-    if (edge1 <= edge0) return if (x >= edge1) 1f else 0f
-    val t = ((x - edge0) / (edge1 - edge0)).coerceIn(0f, 1f)
-    return t * t * (3f - 2f * t)
-}

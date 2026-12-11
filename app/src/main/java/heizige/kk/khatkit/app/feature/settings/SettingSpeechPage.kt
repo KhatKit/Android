@@ -1,5 +1,9 @@
 package heizige.kk.khatkit.app.feature.settings
 
+import ui.feice.mochi.basic.MochiBarIconDropdown
+
+import ui.feice.mochi.basic.MochiBarIconButton
+
 import ui.feice.mochi.effect.overscroll.MochiScrollDefaults
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -21,7 +25,6 @@ import heizige.kk.khatkit.app.core.ui.shell.rememberMochiNavPagesState
 import ui.feice.mochi.navigation.MochiScrollEdgeDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButtonDefaults
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -87,14 +90,12 @@ fun SettingSpeechPage(vm: SettingViewModel = hiltViewModel()) {
     // Bottom bar and committed library swipes share one saveable target.
     val navPages = rememberMochiNavPagesState(2)
     val selectedPage = navPages.currentPage
-    val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
 
     MochiSettingsPageScaffold(
         // 两页各自处理列表边缘，骨架不再对整个转场重复渐隐。
         edgeFade = false,
         title = stringResource(R.string.speech_page_title),
         scrollEdgeProgress = navPages::scrollEdgeProgress,
-        scrollBehavior = scrollBehavior,
         actions = {
             if (selectedPage == 0) {
                 AddTTSProviderButton {
@@ -406,12 +407,13 @@ internal fun AddTTSProviderButton(onAdd: (TTSProviderSetting) -> Unit) {
     var showBottomSheet by remember { mutableStateOf(false) }
     var currentProvider: TTSProviderSetting by remember { mutableStateOf(TTSProviderSetting.SystemTTS()) }
 
-    KkIconButton(
+    MochiBarIconButton(
+        navId = "speech.add",
+        contentKey = add.name,
         onClick = {
             currentProvider = TTSProviderSetting.SystemTTS()
             showBottomSheet = true
         },
-        shapes = IconButtonDefaults.shapes(),
     ) {
         Icon(add, stringResource(R.string.setting_tts_page_add_provider_content_description))
     }
@@ -457,8 +459,10 @@ internal fun AddASRProviderButton(onAdd: (ASRProviderSetting) -> Unit) {
     var currentProvider: ASRProviderSetting by remember { mutableStateOf(ASRProviderSetting.OpenAIRealtime()) }
 
     Box {
-        MochiDropdown(
+        MochiBarIconDropdown(
             expanded = showTypeMenu,
+            navId = "speech.add",
+            contentKey = add.name,
             onExpandedChange = { showTypeMenu = it },
             items = kotlinx.collections.immutable.persistentListOf(
                 MochiItem(label = stringResource(heizige.kk.khatkit.speech.R.string.speech_provider_openai_realtime)),
@@ -480,8 +484,7 @@ internal fun AddASRProviderButton(onAdd: (ASRProviderSetting) -> Unit) {
                 showTypeMenu = false
                 showBottomSheet = true
             },
-            onClick = { showTypeMenu = !showTypeMenu },
-            buttonContent = { Icon(add, stringResource(R.string.setting_asr_page_add_provider)) },
+            icon = { Icon(add, stringResource(R.string.setting_asr_page_add_provider)) },
         )
     }
 

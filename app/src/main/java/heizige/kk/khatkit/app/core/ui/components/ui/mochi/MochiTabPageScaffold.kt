@@ -3,7 +3,6 @@ package heizige.kk.khatkit.app.core.ui.components.ui.mochi
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import heizige.kk.khatkit.app.core.ui.components.nav.BackButton
@@ -23,7 +22,6 @@ fun MochiTabPageScaffold(
     navigationIcon: @Composable () -> Unit = { BackButton() },
     scrollableTab: Boolean = false,
     rail: (@Composable () -> Unit)? = null,
-    scrollBehavior: TopAppBarScrollBehavior? = null,
     pageContent: @Composable (Modifier) -> Unit,
 ) {
     MochiSettingsPageScaffold(
@@ -32,7 +30,6 @@ fun MochiTabPageScaffold(
         title = title,
         modifier = modifier,
         navigationIcon = navigationIcon,
-        scrollBehavior = scrollBehavior,
         rail = rail,
         edgeFade = false,
     ) { innerPadding ->

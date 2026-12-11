@@ -1,5 +1,8 @@
 package heizige.kk.khatkit.app.feature.onboarding
 
+import androidx.compose.foundation.lazy.rememberLazyListState
+import ui.feice.mochi.navigation.MochiScrollEdgeDefaults
+
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -41,12 +44,15 @@ fun GreetingPage(onFinish: () -> Unit, onExit: () -> Unit) {
         PageBackInterceptor.push(token, route) { back(); true }
         onDispose { PageBackInterceptor.pop(token) }
     }
+    val barListState = rememberLazyListState()
     MochiSettingsPageScaffold(
+        scrollEdgeProgress = MochiScrollEdgeDefaults.progress(barListState),
         title = if (agreement) stringResource(R.string.greeting_title_agreement)
             else stringResource(R.string.greeting_welcome_title, stringResource(R.string.app_name)),
         navigationIcon = { MochiBackButton(onClick = back) },
     ) { padding ->
         LazyColumn(
+            state = barListState,
             modifier = Modifier.fillMaxSize(),
             contentPadding = padding,
             verticalArrangement = Arrangement.spacedBy(MochiListDefaults.SectionSpacing),

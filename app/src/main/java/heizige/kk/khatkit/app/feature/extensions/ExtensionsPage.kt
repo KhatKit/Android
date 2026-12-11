@@ -1,5 +1,8 @@
 package heizige.kk.khatkit.app.feature.extensions
 
+import androidx.compose.foundation.lazy.rememberLazyListState
+import ui.feice.mochi.navigation.MochiScrollEdgeDefaults
+
 import ui.feice.mochi.effect.overscroll.MochiScrollDefaults
 import heizige.kk.khatkit.app.core.data.terminal.TerminalPluginInfo
 import androidx.compose.foundation.layout.Arrangement
@@ -60,10 +63,13 @@ fun ExtensionsPage(vm: ExtensionsViewModel = hiltViewModel()) {
         onPauseOrDispose { }
     }
 
+    val barListState = rememberLazyListState()
     MochiSettingsPageScaffold(
+        scrollEdgeProgress = MochiScrollEdgeDefaults.progress(barListState),
         title = stringResource(R.string.extensions_page_title),
     ) { innerPadding ->
         LazyColumn(
+            state = barListState,
             modifier = Modifier.fillMaxSize(),
             contentPadding = innerPadding + PaddingValues(8.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),

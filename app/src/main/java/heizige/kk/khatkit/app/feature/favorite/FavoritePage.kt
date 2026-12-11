@@ -1,5 +1,10 @@
 package heizige.kk.khatkit.app.feature.favorite
 
+import ui.feice.mochi.navigation.MochiLazyLargeTitleScaffold
+
+import androidx.compose.foundation.lazy.rememberLazyListState
+import ui.feice.mochi.navigation.MochiScrollEdgeDefaults
+
 import ui.feice.mochi.theme.MochiTheme
 import ui.feice.mochi.effect.overscroll.MochiScrollDefaults
 import heizige.kk.khatkit.uikit.mochi.KkCard
@@ -17,11 +22,9 @@ import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LargeFlexibleTopAppBar
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
@@ -56,40 +59,34 @@ import heizige.kk.khatkit.app.feature.favorite.data.NodeFavoriteListItem
 
 @Composable
 fun FavoritePage(vm: FavoriteViewModel = hiltViewModel()) {
-    val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     val navController = LocalNavController.current
     val scope = rememberCoroutineScope()
     val snackbarHostState = rememberMochiSnackbarHostState()
     val favorites = vm.nodeFavorites.collectAsStateWithLifecycle().value
     val favoriteRemovedText = stringResource(R.string.favorite_page_removed)
     val undoText = stringResource(R.string.history_page_undo)
+    val listState = rememberLazyListState()
 
-    Box {
-        MochiSettingsPageScaffold(
+    Box(Modifier.fillMaxSize()) {
+        MochiLazyLargeTitleScaffold(
             title = stringResource(R.string.favorite_page_title),
-            scrollBehavior = scrollBehavior,
-        ) { innerPadding ->
-        if (favorites.isEmpty()) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(innerPadding),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    text = stringResource(R.string.favorite_page_no_favorites),
-                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f),
-                )
-            }
-            return@MochiSettingsPageScaffold
-        }
-
-        LazyColumn(
-            contentPadding = innerPadding + PaddingValues(8.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-            modifier = Modifier.fillMaxSize(),
-            flingBehavior = MochiScrollDefaults.flingBehavior(),
+            listState = listState,
+            navigationIcon = { BackButton() },
+            contentSpacing = 8.dp,
         ) {
+            if (favorites.isEmpty()) {
+                item(key = "favorites-empty") {
+                    Box(
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 48.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            text = stringResource(R.string.favorite_page_no_favorites),
+                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f),
+                        )
+                    }
+                }
+            }
             items(favorites, key = { it.id }) { item ->
                 SwipeableFavoriteCard(
                     item = item,
@@ -108,15 +105,10 @@ fun FavoritePage(vm: FavoriteViewModel = hiltViewModel()) {
                             }
                         }
                     },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 8.dp)
-                        .animateItem(),
+                    modifier = Modifier.fillMaxWidth().animateItem(),
                 )
             }
         }
-    }
-
         MochiSnackbarHost(state = snackbarHostState)
     }
 }

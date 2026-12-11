@@ -1,5 +1,7 @@
 package heizige.kk.khatkit.app.feature.lanshare
 
+import ui.feice.mochi.navigation.MochiScrollEdgeDefaults
+
 import ui.feice.mochi.effect.overscroll.MochiScrollDefaults
 import androidx.compose.ui.platform.LocalResources
 import android.Manifest
@@ -60,9 +62,13 @@ internal fun LanSharePage() {
     val sessionUrl = state.url
     val active = sessionUrl != null
     val canEditDirectory = !active && !state.isBusy
-    MochiSettingsPageScaffold(title = stringResource(R.string.lanshare_page_title)) { padding ->
+    val barScrollState = rememberScrollState()
+    MochiSettingsPageScaffold(
+        scrollEdgeProgress = MochiScrollEdgeDefaults.progress(barScrollState),
+        title = stringResource(R.string.lanshare_page_title),
+    ) { padding ->
         Column(
-            Modifier.verticalScroll(rememberScrollState(), flingBehavior = MochiScrollDefaults.flingBehavior()).padding(padding).padding(16.dp),
+            Modifier.verticalScroll(barScrollState, flingBehavior = MochiScrollDefaults.flingBehavior()).padding(padding).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             MochiListSection {

@@ -1,5 +1,12 @@
 package heizige.kk.khatkit.app.feature.workspace
 
+import androidx.compose.runtime.CompositionLocalProvider
+import ui.feice.mochi.navigation.LocalMochiBottomBarInset
+import ui.feice.mochi.navigation.MochiLazyLargeTitleScaffold
+
+import androidx.compose.foundation.lazy.rememberLazyListState
+import ui.feice.mochi.navigation.MochiScrollEdgeDefaults
+
 import ui.feice.mochi.effect.overscroll.MochiScrollDefaults
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -25,7 +32,6 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBarDefaults
 import heizige.kk.khatkit.uikit.mochi.MochiMenuRow
 import heizige.kk.khatkit.uikit.mochi.MochiMenuPopup
 import heizige.kk.khatkit.uikit.mochi.MochiOptionItem
@@ -73,7 +79,6 @@ import java.io.File
 fun WorkspacePage(vm: WorkspaceViewModel = hiltViewModel()) {
     val navController = LocalNavController.current
     val workspaces by vm.workspaces.collectAsStateWithLifecycle()
-    val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     var showAddDialog by rememberSaveable { mutableStateOf(false) }
     var selectedDirectory by rememberSaveable { mutableStateOf<String?>(null) }
     var editTarget by remember { mutableStateOf<WorkspaceEntity?>(null) }
@@ -87,56 +92,46 @@ fun WorkspacePage(vm: WorkspaceViewModel = hiltViewModel()) {
         showAddDialog = true
     }
 
-    MochiSettingsPageScaffold(
-        title = stringResource(R.string.workspace_page_title),
-        scrollBehavior = scrollBehavior,
-        floatingActionButton = {
-            MochiFab(
-                icon = add,
-                contentDescription = stringResource(R.string.workspace_page_create),
-                onClick = { directoryLauncher.launch(null) },
-                modifier = Modifier.navigationBarsPadding().padding(16.dp),
-            )
-        },
-    ) { innerPadding ->
-        // 与助手/提供商列表同一套分组：整列看着是一张卡片，圆角按 index/count 逐项算
-        // （首项只圆上边、末项只圆下边、中间项直角），项间距取全局列表卡片样式。
-        // 不用 CardGroup —— 那会把所有项收进一个 Column，丢掉「每项一个 lazy item」
-        // 与稳定 key。
-        val cards = listCardStyle()
-        LazyColumn(
-            modifier = Modifier.fillMaxSize(),
-            contentPadding = innerPadding + PaddingValues(
-                start = 16.dp,
-                top = 16.dp,
-                end = 16.dp,
-                bottom = MochiFabDefaults.stackHeight() + 16.dp,
-            ) + WindowInsets.navigationBars.asPaddingValues(),
-            verticalArrangement = Arrangement.spacedBy(cards.gap),
-            flingBehavior = MochiScrollDefaults.flingBehavior(),
-        ) {
-            if (workspaces.isEmpty()) {
-                item {
-                    EmptyWorkspaceState()
+    val listState = rememberLazyListState()
+    val cards = listCardStyle()
+    val fabInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + MochiFabDefaults.stackHeight()
+    Box(Modifier.fillMaxSize()) {
+        CompositionLocalProvider(LocalMochiBottomBarInset provides fabInset) {
+            MochiLazyLargeTitleScaffold(
+                title = stringResource(R.string.workspace_page_title),
+                listState = listState,
+                navigationIcon = { BackButton() },
+                contentSpacing = cards.gap,
+            ) {
+                if (workspaces.isEmpty()) {
+                    item {
+                        EmptyWorkspaceState()
+                    }
                 }
-            }
 
-            lazyItemsIndexed(workspaces, key = { _, workspace -> workspace.id }) { index, workspace ->
-                KkGroupedColumn(
-                    shape = cards.indexedShape(index, workspaces.size),
-                    containerColor = MochiListDefaults.colors().container,
-                    topDivider = index > 0 && cards.gap == 0.dp,
-                ) {
-                    WorkspaceItem(
-                        workspace = workspace,
+                lazyItemsIndexed(workspaces, key = { _, workspace -> workspace.id }) { index, workspace ->
+                    KkGroupedColumn(
                         shape = cards.indexedShape(index, workspaces.size),
-                        onRename = { editTarget = workspace },
-                        onDelete = { deleteTarget = workspace },
-                        onOpen = { navController.navigate(Screen.WorkspaceDetail(workspace.id)) },
-                    )
+                        containerColor = MochiListDefaults.colors().container,
+                        topDivider = index > 0 && cards.gap == 0.dp,
+                    ) {
+                        WorkspaceItem(
+                            workspace = workspace,
+                            shape = cards.indexedShape(index, workspaces.size),
+                            onRename = { editTarget = workspace },
+                            onDelete = { deleteTarget = workspace },
+                            onOpen = { navController.navigate(Screen.WorkspaceDetail(workspace.id)) },
+                        )
+                    }
                 }
             }
         }
+        MochiFab(
+            icon = add,
+            contentDescription = stringResource(R.string.workspace_page_create),
+            onClick = { directoryLauncher.launch(null) },
+            modifier = Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(16.dp),
+        )
     }
 
     if (showAddDialog) {

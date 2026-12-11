@@ -1,5 +1,10 @@
 package heizige.kk.khatkit.app.feature.settings
 
+import ui.feice.mochi.basic.MochiBarIconButton
+
+import androidx.compose.foundation.lazy.rememberLazyListState
+import ui.feice.mochi.navigation.MochiScrollEdgeDefaults
+
 import ui.feice.mochi.theme.MochiTheme
 import ui.feice.mochi.effect.overscroll.MochiScrollDefaults
 import heizige.kk.khatkit.uikit.mochi.KkLoadingSkeleton
@@ -28,7 +33,6 @@ import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import heizige.kk.khatkit.uikit.mochi.KkOptionSwitch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBarDefaults
 import heizige.kk.khatkit.uikit.mochi.KkProgressIndicator
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalConfiguration
@@ -95,7 +99,6 @@ fun SettingSearchDetailPage(
 ) {
 
     val settings by vm.settings.collectAsStateWithLifecycle()
-    val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     val nav = LocalNavController.current
 
     val service = settings.searchServices.find { it.id == serviceId } ?: return
@@ -111,18 +114,20 @@ fun SettingSearchDetailPage(
         vm.updateSettings(settings.copy(searchServices = newServices))
     }
 
+    val barListState = rememberLazyListState()
     MochiSettingsPageScaffold(
+        scrollEdgeProgress = MochiScrollEdgeDefaults.progress(barListState),
         title = displayName,
-        scrollBehavior = scrollBehavior,
         actions = {
             if (settings.searchServices.size > 1) {
-                MochiIconButton(
+                MochiBarIconButton(
+                    navId = "delete",
+                    contentKey = delete.name,
                     onClick = {
                         // 走统一入口：删掉的服务若正好是「当前使用的搜索服务」，选中下标要跟着重绑。
                         removeSearchService(vm = vm, settings = settings, service = service)
                         nav.popBackStack()
                     },
-                    shapes = IconButtonDefaults.shapes(),
                 ) {
                     Icon(
                         imageVector = delete,
@@ -133,6 +138,7 @@ fun SettingSearchDetailPage(
         },
     ) { padding ->
         LazyColumn(
+            state = barListState,
             modifier = Modifier
                 .fillMaxSize()
                 .imePadding(),

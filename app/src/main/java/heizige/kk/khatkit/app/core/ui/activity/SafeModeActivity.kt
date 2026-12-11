@@ -76,7 +76,8 @@ import heizige.kk.khatkit.uikit.mochi.MochiIconButton
 import heizige.kk.khatkit.uikit.mochi.MochiIconButtonVariant
 import heizige.kk.khatkit.uikit.mochi.MochiStatusLevel
 import heizige.kk.khatkit.uikit.mochi.MochiStatusTag
-import heizige.kk.khatkit.uikit.mochi.MochiTopAppBar
+import ui.feice.mochi.navigation.MochiTitleBar
+import heizige.kk.khatkit.app.core.ui.shell.LocalKkBarBackdrop
 import kotlinx.coroutines.launch
 import heizige.kk.khatkit.app.core.ui.components.ui.PrimaryBottomSheet
 import heizige.kk.khatkit.app.core.ui.icons.chat.groups
@@ -122,7 +123,13 @@ class SafeModeActivity : ComponentActivity() {
 
                 Scaffold(
                     modifier = Modifier.fillMaxSize(),
-                    topBar = { MochiTopAppBar(title = stringResource(R.string.safe_mode_title)) },
+                    topBar = {
+                        MochiTitleBar(
+                            title = stringResource(R.string.safe_mode_title),
+                            backgroundProgress = { 0f },
+                            backdrop = LocalKkBarBackdrop.current,
+                        )
+                    },
                 ) { innerPadding ->
                     Column(
                         modifier = Modifier

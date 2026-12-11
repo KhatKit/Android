@@ -1,5 +1,8 @@
 package heizige.kk.khatkit.app.feature.tasks
 
+import androidx.compose.foundation.lazy.rememberLazyListState
+import ui.feice.mochi.navigation.MochiScrollEdgeDefaults
+
 import ui.feice.mochi.effect.overscroll.MochiScrollDefaults
 import heizige.kk.khatkit.uikit.mochi.Toast
 import heizige.kk.khatkit.uikit.mochi.MochiTextButton
@@ -74,8 +77,10 @@ fun CardRunsPage(vm: CardRunsViewModel = hiltViewModel()) {
     var pendingRerun by remember { mutableStateOf<CardRunEntity?>(null) }
     var historyCard by remember { mutableStateOf<String?>(null) }
     var pendingText by remember { mutableStateOf<CardArtifactEntity?>(null) }
-    MochiSettingsPageScaffold(title = stringResource(R.string.card_runs_title)) { padding ->
+    val barListState = rememberLazyListState()
+    MochiSettingsPageScaffold(scrollEdgeProgress = MochiScrollEdgeDefaults.progress(barListState), title = stringResource(R.string.card_runs_title)) { padding ->
             LazyColumn(
+                state = barListState,
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = padding + PaddingValues(horizontal = 16.dp, vertical = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),

@@ -1,5 +1,7 @@
 package heizige.kk.khatkit.app.feature.workspace
 
+import ui.feice.mochi.basic.MochiBarIconButton
+
 import ui.feice.mochi.effect.overscroll.MochiScrollDefaults
 import ui.feice.mochi.navigation.MochiTabScaffoldDefaults
 import heizige.kk.khatkit.app.LocalPageRoute
@@ -185,14 +187,14 @@ fun WorkspaceDetailPage(id: String) {
         scrollEdgeProgress = navPages::scrollEdgeProgress,
         actions = {
             if (navPages.currentPage == 1) {
-                MochiIconButton(onClick = { filePicker.launch(arrayOf("*/*")) }) {
+                MochiBarIconButton(navId = "workspace.import", contentKey = uploadFile.name, onClick = { filePicker.launch(arrayOf("*/*")) }) {
                     Icon(
                         uploadFile,
                         contentDescription = stringResource(R.string.workspace_detail_import_file),
                     )
                 }
             }
-            MochiIconButton(onClick = { vm.refresh() }) {
+            MochiBarIconButton(navId = "refresh", contentKey = refresh.name, onClick = { vm.refresh() }) {
                 Icon(refresh, contentDescription = null)
             }
         },

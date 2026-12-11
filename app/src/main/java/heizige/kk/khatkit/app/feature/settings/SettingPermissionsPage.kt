@@ -1,5 +1,8 @@
 package heizige.kk.khatkit.app.feature.settings
 
+import androidx.compose.foundation.lazy.rememberLazyListState
+import ui.feice.mochi.navigation.MochiScrollEdgeDefaults
+
 import ui.feice.mochi.effect.overscroll.MochiScrollDefaults
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
@@ -36,13 +39,16 @@ fun SettingPermissionsPage() {
     ).toImmutableList()
     val selectedSection = PermissionChecklistSection.entries[selectedSectionIndex]
 
+    val barListState = rememberLazyListState()
     MochiSettingsPageScaffold(
+        scrollEdgeProgress = MochiScrollEdgeDefaults.progress(barListState),
         title = stringResource(R.string.setting_page_permissions),
         navigationIcon = { BackButton() },
         largeTitle = false,
     ) { innerPadding ->
         LazyColumn(
             Modifier.fillMaxSize(),
+            state = barListState,
             contentPadding = PaddingValues(
                 start = 16.dp, end = 16.dp,
                 top = innerPadding.calculateTopPadding(),

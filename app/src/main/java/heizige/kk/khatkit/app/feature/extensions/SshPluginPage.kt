@@ -1,5 +1,10 @@
 package heizige.kk.khatkit.app.feature.extensions
 
+import ui.feice.mochi.basic.MochiBarButton
+
+import androidx.compose.foundation.lazy.rememberLazyListState
+import ui.feice.mochi.navigation.MochiScrollEdgeDefaults
+
 import ui.feice.mochi.effect.overscroll.MochiScrollDefaults
 import androidx.compose.ui.platform.LocalResources
 import heizige.kk.khatkit.app.R
@@ -71,11 +76,15 @@ fun SshPluginPage(
 
     // 用设置页骨架（顶栏 + 受约束的正文槽）：MochiPageScaffold 的大标题分支会把正文放进可滚容器，
     // 正文里的 LazyColumn 在无限高约束下会崩（IllegalStateException: infinity max height）。
+    val barListState = rememberLazyListState()
     MochiSettingsPageScaffold(
+        scrollEdgeProgress = MochiScrollEdgeDefaults.progress(barListState),
         title = SshPluginInfo.displayName(context),
         navigationIcon = { BackButton() },
         actions = {
-            MochiTextButton(
+            MochiBarButton(
+                text = stringResource(R.string.explore_market_uninstall),
+                navId = "uninstall",
                 onClick = {
                     scope.launch {
                         withContext(Dispatchers.IO) { SshPluginInstaller.uninstall(context) }
@@ -83,10 +92,11 @@ fun SshPluginPage(
                         onUninstalled()
                     }
                 },
-            ) { Text(stringResource(R.string.explore_market_uninstall)) }
+            )
         },
     ) { innerPadding ->
         LazyColumn(
+            state = barListState,
             modifier = Modifier.fillMaxSize(),
             contentPadding = innerPadding + PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),

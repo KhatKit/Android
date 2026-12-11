@@ -386,10 +386,13 @@ fun SettingThemeMaterialsPage(vm: SettingViewModel = hiltViewModel()) {
 fun SettingThemeListCardsPage(vm: SettingViewModel = hiltViewModel()) {
     val settings by vm.settings.collectAsStateWithLifecycle()
 
+    val barListState = rememberLazyListState()
     MochiSettingsPageScaffold(
         title = stringResource(R.string.setting_theme_list_cards),
+        scrollEdgeProgress = MochiScrollEdgeDefaults.progress(barListState),
     ) { innerPadding ->
         LazyColumn(
+            state = barListState,
             modifier = Modifier.fillMaxSize(),
             contentPadding = innerPadding + PaddingValues(
                 start = 16.dp,
@@ -473,10 +476,13 @@ fun SettingThemeNavBarPage(vm: SettingViewModel = hiltViewModel()) {
         stringResource(R.string.setting_theme_nav_icons),
     ).toImmutableList()
 
+    val barListState = rememberLazyListState()
     MochiSettingsPageScaffold(
         title = stringResource(R.string.setting_preferences_navigation_title),
+        scrollEdgeProgress = MochiScrollEdgeDefaults.progress(barListState),
     ) { innerPadding ->
         LazyColumn(
+            state = barListState,
             modifier = Modifier.fillMaxSize(),
             contentPadding = innerPadding + PaddingValues(
                 start = 16.dp,
