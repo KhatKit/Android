@@ -1,58 +1,34 @@
 package heizige.kk.khatkit.app.feature.chat
 
-import heizige.kk.khatkit.uikit.mochi.KkLoadingSkeleton
-
-import heizige.kk.khatkit.app.core.ui.components.ui.InlineCardGroup
-import ui.feice.mochi.theme.MochiTheme
-import heizige.kk.khatkit.uikit.mochi.MochiTooltipIconButton
-import heizige.kk.khatkit.uikit.mochi.KkSwitch
-import heizige.kk.khatkit.uikit.mochi.KkSurface
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.animateContentSize
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInVertically
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import ui.feice.mochi.basic.rememberMochiSheetState
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.RectangleShape
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -60,50 +36,47 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
-import coil3.compose.AsyncImage
-import heizige.kk.khatkit.uikit.mochi.MochiOptionItem
-import heizige.kk.khatkit.uikit.mochi.KkProgressIndicator
-import heizige.kk.khatkit.app.R
 import heizige.kk.khatkit.app.LocalKkNavController
+import heizige.kk.khatkit.app.R
 import heizige.kk.khatkit.app.Screen
-import heizige.kk.khatkit.app.core.ui.components.richtext.MarkdownBlock
 import heizige.kk.khatkit.app.core.ui.components.ui.PrimaryBottomSheet
-import heizige.kk.khatkit.app.core.ui.hooks.rememberIsDarkTheme
+import heizige.kk.khatkit.app.core.ui.icons.navigation.refresh
 import heizige.kk.khatkit.app.core.ui.icons.utility.add
 import heizige.kk.khatkit.app.core.ui.icons.utility.check
-import heizige.kk.khatkit.app.core.ui.icons.navigation.chevronRight
 import heizige.kk.khatkit.app.core.ui.icons.utility.dashboard
 import heizige.kk.khatkit.app.core.ui.icons.utility.edit
-import heizige.kk.khatkit.app.core.ui.icons.navigation.refresh
 import heizige.kk.khatkit.app.core.ui.icons.utility.terminal
-import heizige.kk.khatkit.app.core.ui.theme.listCardStyle
-import heizige.kk.khatkit.card.CardStrings
-import heizige.kk.khatkit.uikit.Render
-import kotlinx.coroutines.awaitCancellation
-import ui.feice.mochi.effect.content.MochiMorphIcon
-import kotlinx.coroutines.delay
-import heizige.kk.khatkit.uikit.mochi.kkAnimateContentSize
-import heizige.kk.khatkit.app.feature.tools.ToolCatalogueWidget
-import heizige.kk.khatkit.app.feature.tools.ToolCatalogueViewModel
-import heizige.kk.khatkit.app.feature.tools.ToolEntryIcon
+import heizige.kk.khatkit.app.core.util.recommendedTools
 import heizige.kk.khatkit.app.core.util.toolCategory
 import heizige.kk.khatkit.app.core.util.toolDescription
 import heizige.kk.khatkit.app.core.util.toolTitle
-import heizige.kk.khatkit.app.core.util.recommendedTools
-import heizige.kk.khatkit.hub.CardIndexEntry
-import heizige.kk.khatkit.app.feature.chat.helper.ChatWelcomeManager
 import heizige.kk.khatkit.app.feature.chat.data.ChatWelcomeState
+import heizige.kk.khatkit.app.feature.chat.helper.ChatWelcomeManager
+import heizige.kk.khatkit.app.feature.tools.ToolCatalogueViewModel
+import heizige.kk.khatkit.app.feature.tools.ToolCatalogueWidget
+import heizige.kk.khatkit.app.feature.tools.ToolEntryIcon
+import heizige.kk.khatkit.card.CardStrings
+import heizige.kk.khatkit.hub.CardIndexEntry
+import heizige.kk.khatkit.uikit.mochi.KkLoadingSkeleton
+import heizige.kk.khatkit.uikit.mochi.KkProgressIndicator
+import heizige.kk.khatkit.uikit.mochi.KkSwitch
 import heizige.kk.khatkit.uikit.mochi.LocalKkEffectsEnabled
+import heizige.kk.khatkit.uikit.mochi.MochiTooltipIconButton
 import heizige.kk.khatkit.uikit.mochi.rememberKkReduceMotion
+import kotlinx.coroutines.awaitCancellation
+import ui.feice.mochi.basic.rememberMochiSheetState
 import ui.feice.mochi.effect.content.MochiBlurCrossfade
 import ui.feice.mochi.effect.content.MochiBlurTransition
 import ui.feice.mochi.effect.content.MochiBlurTransitions
-import ui.feice.mochi.effect.elastic.mochiPressDeform
+import ui.feice.mochi.effect.content.MochiMorphIcon
+import ui.feice.mochi.effect.overscroll.MochiScrollDefaults
 import ui.feice.mochi.list.MochiListCard
+import ui.feice.mochi.list.MochiListDefaults
 import ui.feice.mochi.list.MochiListLeadingStyle
 import ui.feice.mochi.list.MochiListRow
-
-
+import ui.feice.mochi.list.mochiListSection
+import ui.feice.mochi.list.rows
+import ui.feice.mochi.theme.MochiTheme
 
 /** An independent overlay: it never changes message-list keys or scroll indices. */
 @Composable
@@ -169,43 +142,45 @@ private fun ChatWelcome(
     LazyColumn(
         state = listState,
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = topInset + 20.dp, bottom = inputBarHeight + 32.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        contentPadding = PaddingValues(
+            start = MochiListDefaults.RowPadding,
+            end = MochiListDefaults.RowPadding,
+            top = topInset + MochiListDefaults.HeaderGap,
+            bottom = inputBarHeight + MochiListDefaults.RowPadding,
+        ),
+        verticalArrangement = Arrangement.spacedBy(MochiListDefaults.SectionSpacing),
+        flingBehavior = MochiScrollDefaults.flingBehavior(),
     ) {
         // 这一区常驻：没有开着的组件时，标题右侧是管理入口、列表里是全宽「添加小组件」；
         // 有组件时标题按钮切编辑态，编辑态的网格末尾多一格「添加小组件」打开管理 sheet。
         if (hasWidgetOptions) {
-            item(key = "widgets_title", contentType = "section") {
+            item(key = "widgets", contentType = "section") {
                 val manage = !hasEnabledWidgets
-                WelcomeSection(
-                    stringResource(R.string.chat_widgets),
-                    if (!manage && editing) check else edit,
-                    stringResource(
-                        when {
-                            manage -> R.string.chat_widgets_manage
-                            editing -> R.string.chat_widgets_done
-                            else -> R.string.chat_widgets_edit
-                        },
-                    ),
-                    onClick = { if (manage) widgetSheet.show() else editing = !editing },
-                )
-            }
-            if (!hasEnabledWidgets) {
-                item(key = "widgets_add", contentType = "widget") {
-                    AddWidgetRow(Modifier.welcomeReveal(1)) { widgetSheet.show() }
-                }
-            } else {
-                // 格子网格：尺寸、顺序都由用户在编辑态拖出来（manager 落盘），内容由卡片按格数给。
-                item(key = "widgets", contentType = "widget") {
-                    WelcomeWidgetBoard(
-                        widgets = widgets,
-                        locales = locales,
-                        manager = manager,
-                        terminalEnabled = state.terminalEnabled,
-                        editing = editing,
-                        onAdd = { widgetSheet.show() },
-                        modifier = Modifier.welcomeReveal(1),
+                Column {
+                    WelcomeSection(
+                        stringResource(R.string.chat_widgets),
+                        if (!manage && editing) check else edit,
+                        stringResource(
+                            when {
+                                manage -> R.string.chat_widgets_manage
+                                editing -> R.string.chat_widgets_done
+                                else -> R.string.chat_widgets_edit
+                            },
+                        ),
+                        onClick = { if (manage) widgetSheet.show() else editing = !editing },
                     )
+                    if (!hasEnabledWidgets) {
+                        AddWidgetRow { widgetSheet.show() }
+                    } else {
+                        WelcomeWidgetBoard(
+                            widgets = widgets,
+                            locales = locales,
+                            manager = manager,
+                            terminalEnabled = state.terminalEnabled,
+                            editing = editing,
+                            onAdd = { widgetSheet.show() },
+                        )
+                    }
                 }
             }
         }
@@ -214,52 +189,62 @@ private fun ChatWelcome(
                 ToolCatalogueWidget()
             }
         }
-        item(key = "recommendations_title", contentType = "section") {
-            WelcomeSection(
-                stringResource(R.string.chat_welcome_ideas), refresh,
-                stringResource(R.string.chat_welcome_shuffle),
-                onClick = {
-                    when {
-                        tools.cards.size > recommendations.size -> variation++
-                        tools.cards.isNotEmpty() && !tools.complete -> catalogue.loadMore()
-                        else -> catalogue.refresh()
-                    }
-                },
-                loading = tools.loading,
-            )
-        }
-        item(key = "recommendations", contentType = "recommendation") {
-            val content = WelcomeRecommendations(
-                recommendations,
-                loading = tools.loading && recommendations.isEmpty(),
-                error = tools.error,
-            )
-            MochiBlurCrossfade(
-                targetState = content,
-                modifier = Modifier.fillMaxWidth(),
-                transition = welcomeContentTransition(),
-                contentAlignment = Alignment.TopStart,
-            ) { displayed ->
-                Column(Modifier.fillMaxWidth()) {
-                    if (displayed.entries.isNotEmpty()) {
-                        WelcomeRecommendedTools(
-                            displayed.entries, locales, tools.opening, headerIcons,
-                            interactive = displayed == content,
-                        ) { entry ->
-                            val sourcePage = nav?.current as? Screen.Chat ?: return@WelcomeRecommendedTools
-                            catalogue.open(entry) {
-                                if (nav.current == sourcePage) {
-                                    nav.navigate(Screen.CardWidget(entry.name, entry.toolTitle(locales)))
+        item(key = "recommendations", contentType = "section") {
+            Column {
+                WelcomeSection(
+                    stringResource(R.string.chat_welcome_ideas), refresh,
+                    stringResource(R.string.chat_welcome_shuffle),
+                    onClick = {
+                        when {
+                            tools.cards.size > recommendations.size -> variation++
+                            tools.cards.isNotEmpty() && !tools.complete -> catalogue.loadMore()
+                            else -> catalogue.refresh()
+                        }
+                    },
+                    loading = tools.loading,
+                )
+                val content = WelcomeRecommendations(
+                    recommendations,
+                    loading = tools.loading && recommendations.isEmpty(),
+                    error = tools.error,
+                )
+                MochiBlurCrossfade(
+                    targetState = content,
+                    modifier = Modifier.fillMaxWidth(),
+                    transition = welcomeContentTransition(),
+                    contentAlignment = Alignment.TopStart,
+                ) { displayed ->
+                    Column(Modifier.fillMaxWidth()) {
+                        if (displayed.entries.isNotEmpty()) {
+                            WelcomeRecommendedTools(
+                                displayed.entries, locales, tools.opening, headerIcons,
+                                interactive = displayed == content,
+                            ) { entry ->
+                                val sourcePage = nav?.current as? Screen.Chat ?: return@WelcomeRecommendedTools
+                                catalogue.open(entry) {
+                                    if (nav.current == sourcePage) {
+                                        nav.navigate(Screen.CardWidget(entry.name, entry.toolTitle(locales)))
+                                    }
                                 }
                             }
+                        } else if (displayed.loading) {
+                            KkLoadingSkeleton(Modifier.padding(horizontal = MochiListDefaults.RowPadding), rows = 2)
+                        } else if (displayed.error == null) {
+                            Text(
+                                stringResource(R.string.chat_welcome_no_recommended_cards),
+                                Modifier.padding(horizontal = MochiListDefaults.RowPadding),
+                                style = MochiTheme.textStyles.body,
+                                color = MochiTheme.colorScheme.onSurfaceVariant,
+                            )
                         }
-                    } else if (displayed.loading) {
-                        KkLoadingSkeleton(Modifier.padding(horizontal = 16.dp), rows = 2)
-                    } else if (displayed.error == null) {
-                        Text(stringResource(R.string.chat_welcome_no_recommended_cards), Modifier.padding(horizontal = 16.dp), color = MochiTheme.colorScheme.onSurfaceVariant)
-                    }
-                    displayed.error?.let { error ->
-                        Text(error, Modifier.padding(horizontal = 16.dp, vertical = 4.dp), color = MochiTheme.colorScheme.error)
+                        displayed.error?.let { error ->
+                            Text(
+                                error,
+                                Modifier.padding(horizontal = MochiListDefaults.RowPadding),
+                                style = MochiTheme.textStyles.footnote,
+                                color = MochiTheme.colorScheme.error,
+                            )
+                        }
                     }
                 }
             }
@@ -272,42 +257,22 @@ private fun ChatWelcome(
         onDismiss = { widgetSheet.hide() },
         scrollable = false,
     ) {
-        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
-            // 行照抄欢迎页那批选项行（[MochiOptionItem] + [listCardStyle] 的整组圆角）：
-            // 24dp 裸图标、title 字阶的标题、body 的说明、尾部一颗 KkSwitch。
-            // 外面套 InlineCardGroup：gap 为 0 时整组是一张 Mochi 分组卡片（行间分隔线）。
-            val cards = listCardStyle()
-            InlineCardGroup(Modifier.fillMaxWidth()) {
-                state.widgets.forEachIndexed { index, widget ->
+        LazyColumn(
+            Modifier.fillMaxWidth(),
+            flingBehavior = MochiScrollDefaults.flingBehavior(),
+        ) {
+            mochiListSection(key = "widget_options") {
+                rows(state.widgets, key = { it.card.manifest.name }) { widget ->
                     val strings = remember(widget.card.manifest, locales) { CardStrings(widget.card.manifest, locales) }
-                    MochiOptionItem(
+                    MochiListRow(
+                        title = strings.widgetTitle,
+                        subtitle = strings.description.takeIf { it.isNotBlank() },
                         onClick = { manager.setEnabled(widget.card.manifest.name, !widget.enabled) },
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = cards.indexedShape(index, state.widgets.size),
-                        leadingContent = {
+                        leading = {
                             Icon(dashboard, null, Modifier.size(24.dp), tint = MochiTheme.colorScheme.onSurfaceVariant)
                         },
-                        titleContent = {
-                            Text(
-                                strings.widgetTitle,
-                                style = MochiTheme.textStyles.titleMedium,
-                                fontWeight = FontWeight.Medium,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        },
-                        supportingContent = strings.description.takeIf { it.isNotBlank() }?.let { description ->
-                            {
-                                Text(
-                                    description,
-                                    style = MochiTheme.textStyles.body,
-                                    color = MochiTheme.colorScheme.onSurfaceVariant,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                            }
-                        },
-                        trailingContent = {
+                        leadingStyle = MochiListLeadingStyle.Symbol,
+                        trailing = {
                             KkSwitch(
                                 checked = widget.enabled,
                                 onCheckedChange = { manager.setEnabled(widget.card.manifest.name, it) },
@@ -316,43 +281,30 @@ private fun ChatWelcome(
                     )
                 }
                 if (state.terminalAvailable) {
-                    val terminalIndex = state.widgets.size
-                    MochiOptionItem(
-                        onClick = { manager.setTerminalEnabled(!state.terminalEnabled) },
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = cards.indexedShape(terminalIndex, state.widgets.size + 1),
-                        leadingContent = {
-                            Icon(terminal, null, Modifier.size(24.dp), tint = MochiTheme.colorScheme.onSurfaceVariant)
-                        },
-                        titleContent = { Text(stringResource(R.string.chat_welcome_terminal_shortcut), style = MochiTheme.textStyles.titleMedium, fontWeight = FontWeight.Medium) },
-                        supportingContent = { Text(stringResource(R.string.chat_welcome_terminal_shortcut_desc), style = MochiTheme.textStyles.body, color = MochiTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                        trailingContent = {
-                            KkSwitch(
-                                checked = state.terminalEnabled,
-                                onCheckedChange = manager::setTerminalEnabled,
-                            )
-                        },
-                    )
+                    row(key = "terminal") {
+                        MochiListRow(
+                            title = stringResource(R.string.chat_welcome_terminal_shortcut),
+                            subtitle = stringResource(R.string.chat_welcome_terminal_shortcut_desc),
+                            onClick = { manager.setTerminalEnabled(!state.terminalEnabled) },
+                            leading = {
+                                Icon(terminal, null, Modifier.size(24.dp), tint = MochiTheme.colorScheme.onSurfaceVariant)
+                            },
+                            leadingStyle = MochiListLeadingStyle.Symbol,
+                            trailing = {
+                                KkSwitch(
+                                    checked = state.terminalEnabled,
+                                    onCheckedChange = manager::setTerminalEnabled,
+                                )
+                            },
+                        )
+                    }
                 }
             }
         }
     }
 }
 
-/**
- * 顶部问候区：大号问候语 + 一句引导。
- *
- * 原先那根渐变饰条已删 — 全屏唯一的强调色块会和下方的中性卡片抢视线，
- * 语气层级现在只靠字号和留白拉开。
- */
-/**
- * 分区标题行：左边标题，右边一颗长按显示提示的 Mochi 图标按钮。
- *
- * 标题字号刻意抬到 OptionItem 的标题档（`title()` + Medium + onSurface）：
- * 以前用小字号的 footnote + onSurfaceVariant，和下面整组选项行不像同一套东西。
- *
- * 操作按钮保留 44dp 触摸区域；[loading] 只替换图标，不移动锚点。
- */
+/** 分组标题和卡片共用一个列表项；操作按钮保留 44dp 触摸区域。 */
 @Composable
 private fun WelcomeSection(
     title: String,
@@ -365,14 +317,14 @@ private fun WelcomeSection(
     Row(
         Modifier
             .fillMaxWidth()
-            .padding(top = 8.dp, start = 16.dp),
+            .padding(bottom = MochiListDefaults.HeaderGap),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
             title,
-            Modifier.weight(1f),
-            style = MochiTheme.textStyles.titleMedium.copy(fontWeight = FontWeight.Medium),
-            color = MochiTheme.colorScheme.onSurface,
+            Modifier.weight(1f).padding(horizontal = MochiListDefaults.TextRowPadding),
+            style = MochiTheme.textStyles.navTitle,
+            color = MochiTheme.colorScheme.onSurfaceVariant,
         )
         WelcomeRefreshButton(action, icon, loading, onClick, Modifier.size(44.dp))
     }
@@ -386,9 +338,10 @@ internal fun WelcomeRefreshButton(
     loading: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    enabled: Boolean = true,
 ) {
     val reduceMotion = rememberKkReduceMotion()
-    MochiTooltipIconButton(label, onClick = onClick, modifier = modifier, enabled = !loading) {
+    MochiTooltipIconButton(label, onClick = onClick, modifier = modifier, enabled = enabled && !loading) {
         MochiBlurCrossfade(targetState = loading, transition = welcomeContentTransition()) { busy ->
             if (busy) {
                 KkProgressIndicator(modifier = Modifier.size(20.dp))
@@ -417,32 +370,19 @@ private data class WelcomeRecommendations(
     val error: String?,
 )
 
-/**
- * 小组件全部关掉时的占位入口：一整行「添加小组件」，点开管理 sheet。
- *
- * 不用实心按钮，直接复用下面提示行那套 [MochiOptionItem]：24dp 裸图标 + title 字阶标题
- * + 尾部箭头。整页只有一种行，空态不会突然冒出一颗白胶囊把视觉重量抢走。
- */
+/** 小组件全部关掉时，用标准单行卡片打开管理面板。 */
 @Composable
 private fun AddWidgetRow(modifier: Modifier = Modifier, onClick: () -> Unit) {
     val label = stringResource(R.string.chat_widgets_add)
-    val cards = listCardStyle()
-    MochiOptionItem(
-        onClick = onClick,
-        modifier = modifier.fillMaxWidth(),
-        shape = cards.indexedShape(0, 1),
-        leadingContent = { Icon(add, null, Modifier.size(24.dp), tint = MochiTheme.colorScheme.onSurfaceVariant) },
-        titleContent = {
-            Text(
-                label,
-                style = MochiTheme.textStyles.titleMedium,
-                fontWeight = FontWeight.Medium,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        },
-        trailingContent = { Icon(chevronRight, null, Modifier.size(18.dp), tint = MochiTheme.colorScheme.onSurfaceVariant) },
-    )
+    MochiListCard(modifier) {
+        MochiListRow(
+            title = label,
+            onClick = onClick,
+            leading = { Icon(add, null, Modifier.size(24.dp), tint = MochiTheme.colorScheme.onSurfaceVariant) },
+            leadingStyle = MochiListLeadingStyle.Symbol,
+            chevron = true,
+        )
+    }
 }
 
 @Composable
@@ -454,8 +394,6 @@ private fun WelcomeRecommendedTools(
     interactive: Boolean,
     onOpen: (CardIndexEntry) -> Unit,
 ) {
-    val reduceMotion = rememberKkReduceMotion()
-    val motion = !reduceMotion && LocalKkEffectsEnabled.current
     // The crossfade owns changing height; rows share Mochi's real list interaction.
     MochiListCard(animateHeight = false) {
         entries.forEach { entry ->
@@ -464,8 +402,7 @@ private fun WelcomeRecommendedTools(
                 title = entry.toolTitle(locales),
                 subtitle = entry.toolDescription(locales).ifBlank { entry.toolCategory().title },
                 onClick = if (clickable) ({ onOpen(entry) }) else null,
-                enabled = opening == null,
-                modifier = if (clickable && motion) Modifier.mochiPressDeform() else Modifier,
+                enabled = interactive && opening == null,
                 leading = {
                     ToolEntryIcon(entry, headerIcons[entry.name], 24.dp, MochiTheme.colorScheme.onSurfaceVariant)
                 },
@@ -474,29 +411,5 @@ private fun WelcomeRecommendedTools(
                 chevron = opening != entry.name,
             )
         }
-    }
-}
-
-/**
- * 入场：整层按 40ms 阶梯淡入并上浮 14dp。
- *
- * 只动 `alpha` / `translationY`（都是合成层属性），不参与布局，所以不会让
- * LazyColumn 的测量结果在动画期间抖动；`order` 由调用点固定，不进 key。
- */
-@Composable
-private fun Modifier.welcomeReveal(order: Int): Modifier {
-    var shown by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) {
-        delay(40L * order)
-        shown = true
-    }
-    val progress by animateFloatAsState(
-        targetValue = if (shown) 1f else 0f,
-        animationSpec = tween(durationMillis = 360, easing = FastOutSlowInEasing),
-        label = "welcomeReveal",
-    )
-    return graphicsLayer {
-        alpha = progress
-        translationY = (1f - progress) * 14.dp.toPx()
     }
 }

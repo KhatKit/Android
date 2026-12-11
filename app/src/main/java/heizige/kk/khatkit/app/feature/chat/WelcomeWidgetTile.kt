@@ -12,11 +12,11 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -56,7 +56,6 @@ import heizige.kk.khatkit.app.core.data.terminal.TerminalPluginInfo
 import heizige.kk.khatkit.app.core.ui.components.richtext.MarkdownBlock
 import heizige.kk.khatkit.app.core.ui.icons.utility.add
 import heizige.kk.khatkit.app.core.ui.icons.navigation.close
-import heizige.kk.khatkit.app.core.ui.icons.utility.dashboard
 import heizige.kk.khatkit.app.core.ui.icons.navigation.refresh
 import heizige.kk.khatkit.app.core.ui.icons.utility.terminal
 import heizige.kk.khatkit.app.core.ui.theme.listCardStyle
@@ -73,6 +72,8 @@ import heizige.kk.khatkit.uikit.mochi.rememberKkHaptics
 import heizige.kk.khatkit.uikit.mochi.rememberKkReduceMotion
 import ui.feice.mochi.anim.MochiSprings
 import ui.feice.mochi.effect.elastic.mochiPressDeform
+import ui.feice.mochi.effect.glow.mochiPressGlow
+import ui.feice.mochi.effect.glow.rememberMochiGlowState
 import ui.feice.mochi.list.MochiListDefaults
 import ui.feice.mochi.navigation.mochiNavSource
 import ui.feice.mochi.shape.MochiCapsule
@@ -97,8 +98,8 @@ import heizige.kk.khatkit.app.feature.chat.helper.WidgetResizeState
 
 
 
-/** 外框内边距，和设置行（[MochiOptionItem]）的水平内边距一致；PLAIN / HEADER 的内容按它取同心圆角。 */
-private val TilePadding: Dp = 16.dp
+/** 标题与内容共用 Mochi 行内边距，内层圆角由同一份内缩推导。 */
+private val TilePadding: Dp = MochiListDefaults.RowPadding
 
 /** 编辑态「添加小组件」那一格占的格数。 */
 private val AddTileCells = WidgetCells(2, 1)
@@ -277,7 +278,7 @@ internal fun WelcomeWidgetBoard(
                                 } else Modifier,
                             ),
                     ) {
-                        ToolCatalogueWidget(Modifier.fillMaxSize())
+                        ToolCatalogueWidget(Modifier.fillMaxSize(), enabled = !editing)
                         if (editing) {
                             Box(Modifier.matchParentSize().mochiBorder(2.dp, MochiTheme.colorScheme.primary.copy(alpha = 0.55f), MochiRoundedRectangle(tileCorner()))) {
                                 WidgetResizeHandles(
@@ -310,7 +311,6 @@ internal fun WelcomeWidgetBoard(
                 WelcomeWidgetTile(
                     widget = widget,
                     title = title,
-                    description = strings.description,
                     editing = editing,
                     geometry = geometry,
                     state = state,
@@ -361,7 +361,6 @@ private fun tileCorner(): Dp = listCardStyle().largeCorner
 private fun WelcomeWidgetTile(
     widget: WelcomeWidget,
     title: String,
-    description: String,
     editing: Boolean,
     geometry: WidgetGridGeometry,
     state: WidgetResizeState,
@@ -470,6 +469,11 @@ private fun WelcomeWidgetTile(
                     .background(color, shape)
                     .clip(shape)
                     .then(
+                        if (onOpen != null && !editing) {
+                            Modifier.mochiPressGlow(rememberMochiGlowState(), shape)
+                        } else Modifier,
+                    )
+                    .then(
                         when {
                             // 编辑态按住卡片直接拖，越过触摸阈值就拿起来；把手和移除按钮盖在上面，先接到手势。
                             editing -> Modifier.pointerInput(Unit) {
@@ -492,7 +496,7 @@ private fun WelcomeWidgetTile(
                         },
                     ),
             ) {
-                WidgetTileContent(widget, title, description, corner, readOnly = editing || widget.loading, manager)
+                WidgetTileContent(widget, title, corner, readOnly = editing || widget.loading, manager)
             }
             if (edit > 0.01f) {
                 Box(
@@ -590,6 +594,7 @@ private fun AddWidgetTile(onClick: () -> Unit, modifier: Modifier = Modifier) {
                 .background(MochiListDefaults.colors().container.copy(alpha = 0.6f), shape)
                 .mochiBorder(1.5.dp, MochiTheme.colorScheme.outlineVariant, shape)
                 .clip(shape)
+                .mochiPressGlow(rememberMochiGlowState(), shape)
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null,
@@ -603,7 +608,7 @@ private fun AddWidgetTile(onClick: () -> Unit, modifier: Modifier = Modifier) {
             Icon(add, null, Modifier.size(20.dp), tint = MochiTheme.colorScheme.primary)
             Text(
                 label,
-                style = MaterialTheme.typography.titleMedium,
+                style = MochiTheme.textStyles.body,
                 fontWeight = FontWeight.Medium,
                 color = MochiTheme.colorScheme.primary,
                 maxLines = 1,
@@ -661,7 +666,6 @@ private fun TerminalShortcutWidget(
 private fun WidgetTileContent(
     widget: WelcomeWidget,
     title: String,
-    description: String,
     corner: Dp,
     readOnly: Boolean,
     manager: ChatWelcomeManager,
@@ -685,7 +689,6 @@ private fun WidgetTileContent(
     when (layout?.frame ?: WidgetFrame.HEADER) {
         WidgetFrame.HEADER -> WelcomeWidgetFrame(
             title = title,
-            description = description,
             corner = corner,
             loading = widget.loading,
             onRefresh = {
@@ -695,6 +698,7 @@ private fun WidgetTileContent(
                 if (errors.isEmpty()) manager.refreshFromHeader(name, root?.collect(values).orEmpty())
             },
             modifier = Modifier.fillMaxSize(),
+            enabled = !readOnly,
             content = body,
         )
         WidgetFrame.PLAIN -> Box(Modifier.fillMaxSize().padding(TilePadding)) {
@@ -767,57 +771,53 @@ private fun WidgetBody(
     )
 }
 
-/**
- * 默认外框（`frame = "header"`）：顶上一行就是设置里的选项行（[MochiOptionItem]：图标 + 标题 + 说明，
- * 行尾刷新），下面接卡片内容。底色和圆角归格子，这里只排版。
- */
+/** 紧凑小组件标题：给名称留出整行宽度，刷新按钮保留 44dp 触摸区域。 */
 @Composable
 internal fun WelcomeWidgetFrame(
     title: String,
-    description: String,
     loading: Boolean,
     onRefresh: () -> Unit,
     modifier: Modifier = Modifier,
     corner: Dp = listCardStyle().largeCorner,
+    enabled: Boolean = true,
     content: @Composable () -> Unit,
 ) {
     Column(modifier) {
-        MochiOptionItem(
-            onClick = null,
-            modifier = Modifier.fillMaxWidth(),
-            shape = RectangleShape,
-            backgroundColor = Color.Transparent,
-            leadingContent = {
-                Icon(dashboard, null, Modifier.size(24.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-            },
-            titleContent = {
-                Text(
-                    title,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Medium,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            },
-            supportingContent = description.takeIf { it.isNotBlank() }?.let {
-                {
-                    Text(
-                        it,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-            },
-            trailingContent = {
-                WelcomeRefreshButton(stringResource(R.string.chat_widget_refresh), refresh, loading, onRefresh)
-            },
-        )
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .heightIn(min = MochiListDefaults.RowMinHeight)
+                .padding(horizontal = TilePadding),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                title,
+                Modifier.weight(1f),
+                style = MochiTheme.textStyles.body,
+                fontWeight = FontWeight.Medium,
+                color = MochiTheme.colorScheme.onSurface,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+            WelcomeRefreshButton(
+                stringResource(R.string.chat_widget_refresh),
+                refresh,
+                loading,
+                onRefresh,
+                Modifier.size(44.dp),
+                enabled = enabled,
+            )
+        }
         Column(Modifier.fillMaxWidth()) {
             MochiHorizontalDivider(Modifier.padding(horizontal = TilePadding))
-            Box(Modifier.fillMaxWidth().padding(start = TilePadding, end = TilePadding, top = 4.dp, bottom = TilePadding)) {
+            Box(
+                Modifier.fillMaxWidth().padding(
+                    start = TilePadding,
+                    end = TilePadding,
+                    top = MochiListDefaults.HeaderGap,
+                    bottom = TilePadding,
+                ),
+            ) {
                 MochiConcentricContainer(corner, TilePadding, content)
             }
         }
