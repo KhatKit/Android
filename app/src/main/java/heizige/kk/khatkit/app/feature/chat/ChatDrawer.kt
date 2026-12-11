@@ -210,6 +210,10 @@ fun ChatDrawerContent(
                                 navigateToChatPage(navController, target)
                             }
                         },
+                        onEditRole = { role ->
+                            sidebarState?.close()
+                            navController.navigate(Screen.AssistantDetail(role.id.toString()))
+                        },
                         providerName = { role -> settings.findModelProviderName(role.chatModelId ?: settings.chatModelId) },
                         onManage = { navController.navigate(Screen.Assistant) },
                         header = {

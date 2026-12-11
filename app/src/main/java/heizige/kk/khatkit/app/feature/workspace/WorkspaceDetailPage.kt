@@ -21,6 +21,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
+import ui.feice.mochi.effect.content.MochiCounterText
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -724,7 +725,13 @@ private fun WorkspaceFilesPage(
                         onClick = { onBatchExport(selectedFiles) },
                         enabled = selectedFiles.isNotEmpty() && !state.exporting,
                         shapes = ButtonDefaults.shapes(),
-                    ) { Text(stringResource(R.string.workspace_export_selected, selectedFiles.size)) }
+                    ) {
+                        MochiCounterText(
+                            text = stringResource(R.string.workspace_export_selected, selectedFiles.size),
+                            direction = 0,
+                            style = MochiTheme.textStyles.body,
+                        )
+                    }
                 }
                 if (state.exporting) {
                     KkProgressIndicator(
@@ -734,7 +741,11 @@ private fun WorkspaceFilesPage(
                         },
                         modifier = Modifier.fillMaxWidth(),
                     )
-                    Text(stringResource(R.string.workspace_exporting, state.exportCompleted, state.exportTotal))
+                    MochiCounterText(
+                        text = stringResource(R.string.workspace_exporting, state.exportCompleted, state.exportTotal),
+                        direction = 1,
+                        style = MochiTheme.textStyles.body,
+                    )
                 }
             }
         }
