@@ -41,4 +41,3 @@ internal fun CardIndexEntry.toolCategory(): ToolCategory {
         }
     }
 }
-

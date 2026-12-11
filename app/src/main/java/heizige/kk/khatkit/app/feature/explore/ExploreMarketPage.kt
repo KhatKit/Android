@@ -1349,7 +1349,7 @@ private fun cardsList(
  * 按优先级展开成 BCP-47 标签）—— 同一个工具在两个页面解析出的标题 / 简介因此一致。
  */
 @Composable
-private fun rememberToolLocales(): List<String> {
+internal fun rememberToolLocales(): List<String> {
     val configuration = LocalConfiguration.current
     return remember(configuration) {
         (0 until configuration.locales.size()).map { configuration.locales[it].toLanguageTag() }
