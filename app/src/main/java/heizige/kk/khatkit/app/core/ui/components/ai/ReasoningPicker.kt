@@ -50,6 +50,8 @@ fun ReasoningButton(
     @Suppress("UNUSED_PARAMETER") chip: Boolean = false,
     reasoningLevel: ReasoningLevel,
     onUpdateReasoningLevel: (ReasoningLevel) -> Unit,
+    /** 自定义入口，保留思考等级的无障碍语义与同一个选择面板。 */
+    button: (@Composable (Modifier, Boolean, () -> Unit) -> Unit)? = null,
 ) {
     var showPicker by rememberSaveable { mutableStateOf(false) }
     val title = stringResource(R.string.reasoning_picker_title)
@@ -61,7 +63,9 @@ fun ReasoningButton(
             stateDescription = levelLabel
         }
 
-    if (onlyIcon) {
+    if (button != null) {
+        button(semantics, reasoningLevel.isEnabled) { showPicker = true }
+    } else if (onlyIcon) {
         MochiIconButton(
             onClick = { showPicker = true },
             modifier = semantics,

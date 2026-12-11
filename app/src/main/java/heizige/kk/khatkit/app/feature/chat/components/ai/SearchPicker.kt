@@ -72,6 +72,8 @@ fun SearchPickerButton(
     onUpdateSearchRepository: (Int) -> Unit,
     model: Model?,
     chip: Boolean = false,
+    /** 自定义入口，参数依次为修饰符、启用状态和打开选择器的回调。 */
+    button: (@Composable (Modifier, Boolean, () -> Unit) -> Unit)? = null,
 ) {
     var showSearchPicker by remember { mutableStateOf(false) }
     val currentService = settings.searchServices.getOrNull(settings.searchServiceSelected)
@@ -88,7 +90,9 @@ fun SearchPickerButton(
             }
         }
     }
-    if (chip) {
+    if (button != null) {
+        button(modifier, checked) { showSearchPicker = true }
+    } else if (chip) {
         KkSurface(
             onClick = { showSearchPicker = true },
             modifier = modifier,

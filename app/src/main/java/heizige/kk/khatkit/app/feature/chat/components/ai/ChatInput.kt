@@ -127,8 +127,15 @@ import ui.feice.mochi.effect.content.MochiBlurCrossfade
 import heizige.kk.khatkit.uikit.mochi.kkPressState
 import heizige.kk.khatkit.app.core.ui.components.ai.ReasoningButton
 import heizige.kk.khatkit.app.core.ui.components.ui.PrimaryBottomSheet
-import ui.feice.mochi.basic.MochiChip
-import ui.feice.mochi.basic.MochiChipGroup
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
+import heizige.kk.khatkit.app.core.ui.icons.ai.psychology
+import heizige.kk.khatkit.app.core.ui.icons.utility.search
+import ui.feice.mochi.shape.MochiRoundedRectangle
+import ui.feice.mochi.theme.MochiDefaults
 
 
 
@@ -321,50 +328,53 @@ fun ChatInput(
                 }
             },
             attachmentTray = {
-                Column(
-                    Modifier.fillMaxWidth().padding(horizontal = 4.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        val model = settings.getCurrentChatModel()
-                        SearchPickerButton(
+                val model = settings.getCurrentChatModel()
+                val hasReasoning = model?.abilities?.contains(ModelAbility.REASONING) == true
+                val pickerCount = if (hasReasoning) 2 else 1
+                val tiles = buildList {
+                    attachmentActions?.let { actions ->
+                        add(PanelTile(image, stringResource(R.string.chat_input_photo), PanelTone.Primary) { trayExpanded = false; actions.onPickImage() })
+                        add(PanelTile(photoCamera, stringResource(R.string.chat_input_camera), PanelTone.Secondary) { trayExpanded = false; actions.onTakePicture() })
+                        add(PanelTile(insertDriveFile, stringResource(R.string.chat_input_file), PanelTone.Tertiary) { trayExpanded = false; actions.onPickFile() })
+                    }
+                    add(PanelTile(mic, stringResource(R.string.chat_input_voice), PanelTone.Secondary) { trayExpanded = false; startVoiceInput() })
+                    onStartVoiceMode?.let { start ->
+                        add(PanelTile(videocam, stringResource(R.string.chat_input_voice_mode), PanelTone.Primary) { trayExpanded = false; start() })
+                    }
+                    add(PanelTile(tune, stringResource(R.string.chat_input_context), PanelTone.Tertiary) { trayExpanded = false; onMoreClick() })
+                    add(PanelTile(verifiedUser, stringResource(R.string.chat_input_permissions), PanelTone.Secondary) { permissionSheetVisible = true })
+                    if (!state.isEmpty()) {
+                        add(PanelTile(arrowUpward, stringResource(R.string.chat_input_send_without_reply), PanelTone.Primary) { trayExpanded = false; sendMessageWithoutAnswer() })
+                    }
+                }
+                ComposerAttachmentGrid(itemCount = tiles.size + pickerCount) { index ->
+                    when {
+                        index < tiles.size -> PanelAction(tiles[index])
+                        index == tiles.size -> SearchPickerButton(
                             enableSearch = enableSearch,
                             settings = settings,
                             onUpdateSearchMode = onUpdateSearchMode,
                             onUpdateSearchRepository = onUpdateSearchRepository,
                             model = model,
-                            chip = true,
+                            button = { buttonModifier, checked, onClick ->
+                                PanelAction(
+                                    tile = PanelTile(search, stringResource(R.string.search_picker_search), PanelTone.Primary, onClick),
+                                    modifier = buttonModifier,
+                                    selected = checked,
+                                )
+                            },
                         )
-                        if (model?.abilities?.contains(ModelAbility.REASONING) == true) {
-                            ReasoningButton(
-                                chip = true,
-                                reasoningLevel = assistant.reasoningLevel,
-                                onUpdateReasoningLevel = { onUpdateAssistant(assistant.copy(reasoningLevel = it)) },
-                            )
-                        }
-                    }
-                    val tiles = buildList {
-                        attachmentActions?.let { actions ->
-                            add(PanelTile(photoCamera, stringResource(R.string.chat_input_camera)) { trayExpanded = false; actions.onTakePicture() })
-                            add(PanelTile(image, stringResource(R.string.chat_input_photo)) { trayExpanded = false; actions.onPickImage() })
-                            add(PanelTile(insertDriveFile, stringResource(R.string.chat_input_file)) { trayExpanded = false; actions.onPickFile() })
-                        }
-                        add(PanelTile(mic, stringResource(R.string.chat_input_voice)) { trayExpanded = false; startVoiceInput() })
-                        onStartVoiceMode?.let { start ->
-                            add(PanelTile(videocam, stringResource(R.string.chat_input_voice_mode)) { trayExpanded = false; start() })
-                        }
-                        add(PanelTile(tune, stringResource(R.string.chat_input_context)) { trayExpanded = false; onMoreClick() })
-                        add(PanelTile(verifiedUser, stringResource(R.string.chat_input_permissions)) { permissionSheetVisible = true })
-                        if (!state.isEmpty()) {
-                            add(PanelTile(arrowUpward, stringResource(R.string.chat_input_send_without_reply)) { trayExpanded = false; sendMessageWithoutAnswer() })
-                        }
-                    }
-                    MochiChipGroup(
-                        modifier = Modifier.fillMaxWidth(),
-                        wrap = true,
-                        contentPadding = PaddingValues(0.dp),
-                    ) {
-                        tiles.forEach { tile -> PanelAction(tile) }
+                        else -> ReasoningButton(
+                            reasoningLevel = assistant.reasoningLevel,
+                            onUpdateReasoningLevel = { onUpdateAssistant(assistant.copy(reasoningLevel = it)) },
+                            button = { buttonModifier, checked, onClick ->
+                                PanelAction(
+                                    tile = PanelTile(psychology, stringResource(R.string.reasoning_picker_title), PanelTone.Tertiary, onClick),
+                                    modifier = buttonModifier,
+                                    selected = checked,
+                                )
+                            },
+                        )
                     }
                 }
             },
@@ -849,25 +859,80 @@ private fun QuickMessageButton(
     }
 }
 
+private enum class PanelTone { Primary, Secondary, Tertiary }
+
 private class PanelTile(
     val icon: ImageVector,
     val label: String,
+    val tone: PanelTone,
     val onClick: () -> Unit,
 )
 
-/** 展开栏里的动作使用 Mochi 芯片，统一图标、文字、按压反馈和换行间距。 */
+/** 与 Mochi ComposerAttachmentGrid 示例同一套底板、四列尺寸和图标间距。 */
 @Composable
-private fun PanelAction(tile: PanelTile) {
-    MochiChip(
-        label = tile.label,
-        selected = false,
-        onClick = tile.onClick,
-        leadingIcon = {
-            Icon(
-                imageVector = tile.icon,
-                contentDescription = null,
-                modifier = Modifier.size(16.dp),
-            )
-        },
-    )
+private fun ComposerAttachmentGrid(itemCount: Int, itemContent: @Composable (Int) -> Unit) {
+    val cardShape = remember { MochiRoundedRectangle(20.dp) }
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(MochiDefaults.groupedContainer(), cardShape)
+            .padding(horizontal = 12.dp, vertical = 14.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        repeat((itemCount + 3) / 4) { row ->
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceEvenly,
+                verticalAlignment = Alignment.Top,
+            ) {
+                repeat(4) { column ->
+                    val index = row * 4 + column
+                    if (index < itemCount) {
+                        Box(Modifier.weight(1f)) { itemContent(index) }
+                    } else {
+                        Spacer(Modifier.weight(1f))
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PanelAction(tile: PanelTile, modifier: Modifier = Modifier, selected: Boolean? = null) {
+    val colors = MochiTheme.colorScheme
+    val (container, content) = when (tile.tone) {
+        PanelTone.Primary -> if (selected == true) colors.primary to colors.onPrimary
+            else colors.primaryContainer to colors.onPrimaryContainer
+        PanelTone.Secondary -> if (selected == true) colors.secondary to colors.onSecondary
+            else colors.secondaryContainer to colors.onSecondaryContainer
+        PanelTone.Tertiary -> if (selected == true) colors.tertiary to colors.onTertiary
+            else colors.tertiaryContainer to colors.onTertiaryContainer
+    }
+    val iconShape = remember { MochiRoundedRectangle(14.dp) }
+    val interaction = remember { MutableInteractionSource() }
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .kkPressState(interaction)
+            .semantics { if (selected != null) this.selected = selected }
+            .clickable(interactionSource = interaction, indication = null, role = Role.Button, onClick = tile.onClick),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Box(
+            modifier = Modifier.size(48.dp).background(container, iconShape),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(tile.icon, contentDescription = null, modifier = Modifier.size(28.dp), tint = content)
+        }
+        Text(
+            text = tile.label,
+            style = MochiTheme.textStyles.footnote,
+            color = colors.onSurface,
+            textAlign = TextAlign.Center,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
 }

@@ -1,11 +1,12 @@
 # 聊天输入栏收尾验收（2026-12-12）
 
-More 展开区使用 Mochi 芯片；聊天输入栏的全屏编辑按钮、上滑展开、Genie 动画、格式工具栏及其专用测试已删除。此前的全屏编辑验收不再适用，历史实现与验证记录可通过 Git 查看。助手设置等独立的多行文本编辑入口不属于此次删除范围。
+加号展开区改为 Mochi 消息输入框示例同款四列图标网格；聊天输入栏的全屏编辑按钮、上滑展开、Genie 动画、格式工具栏及其专用测试已删除。此前的全屏编辑验收不再适用，历史实现与验证记录可通过 Git 查看。助手设置等独立的多行文本编辑入口不属于此次删除范围。
 
 ## 改动点
 
-- `app/src/main/java/heizige/kk/khatkit/app/feature/chat/components/ai/ChatInput.kt:323`：附件盘使用 `MochiChipGroup(wrap = true)` 和 `MochiChip`，保留相机、图片、文件、语音、上下文、权限和发送不回复的业务回调。
-- 同文件 `:274`：保留 `MochiComposerBar`、草稿、附件、编辑横幅、命令补全、发送与语音状态，不再承载全屏编辑或上滑手势。
+- `app/src/main/java/heizige/kk/khatkit/app/feature/chat/components/ai/ChatInput.kt:330`：展开区对照项目实际依赖 Mochi `ab16d1a` 的 `ComposerBarPage.kt` / `ComposerAttachmentGrid`，使用 20dp 连续圆角底板、四个等宽列、48dp 图标块、14dp 图标圆角与 6dp 图文间距；操作较多时继续按四列分行，末行保留列宽。
+- 同文件的 `MochiComposerBar` 继续负责加号旋转、键盘焦点互斥和展开收起；保留图片、拍照、文件、语音、上下文、权限和发送不回复的业务回调。
+- `SearchPicker.kt`、`core/ui/components/ai/ReasoningPicker.kt`：提供自定义入口插槽，让搜索和思考使用同款图标格，启用状态显示强调色，思考等级继续暴露无障碍状态；弹层仍由原选择器持有。
 - `app/src/main/java/heizige/kk/khatkit/app/feature/chat/ChatPage.kt`：删除全屏编辑进度状态和页面背景模糊接线。
 - 删除 `AiChatGenieEffect`、`EditorComposerMotionTest`、`FlbToolbarMorphTest` 及不再使用的默认英文和简体中文格式按钮文案。
 
@@ -15,7 +16,9 @@ More 展开区使用 Mochi 芯片；聊天输入栏的全屏编辑按钮、上�
 
 ## 预期结果（待手动验收）
 
-- [ ] More 动作为 Mochi 芯片并在窄屏自动换行，标签、图标和按压区域可见。
+- [ ] 加号展开后显示与 Mochi 消息输入框 demo 一致的圆角底板，操作按四列等宽排列；每格上方为 48dp 彩色图标块，下方为文字标签，末行没有拉宽。
+- [ ] 搜索和思考入口也使用图标格；已启用时图标底色加深，点击仍打开原选择面板，修改后状态同步。
+- [ ] 窄屏和大字号下标签可分两行，图标、文字和点击区域不重叠；思考仅在模型支持时显示，发送不回复仅在草稿非空时显示。
 - [ ] 相机、图片、文件、语音、语音对话、上下文与权限仍进入各自流程，取消后草稿不丢失。
 - [ ] 输入或粘贴长文只在原输入栏内编辑，上滑不会打开全屏编辑器；页面没有遗留的编辑器模糊背景。
 - [ ] 中文组合输入、选区、命令补全、快捷消息、附件移除、编辑横幅取消和消息队列正常。
@@ -28,12 +31,13 @@ More 展开区使用 Mochi 芯片；聊天输入栏的全屏编辑按钮、上�
 
 ## Mochi 接入核对
 
-已接入：展开区直接使用库的芯片和换行容器，复用根主题、按压与触感；输入沿用库的 Composer 和既有状态输入槽，没有新增外观分支或自绘动效。
+已接入：展开区几何与配色对照 Mochi 输入框 demo，连续圆角使用 `MochiRoundedRectangle`，底板和三组图标颜色均来自 `MochiTheme` / `MochiDefaults`；按压使用现有 `kkPressState`，系统减弱动效时关闭形变。输入沿用库的 Composer 和既有状态输入槽，搜索 / 思考沿用原面板与状态，没有新增外观分支或自绘动效。文字使用已有字符串资源，点击语义为按钮、可点区域不小于 48dp。
 
 不适用：此次未新增页面、导航、共享顶栏、列表分组、搜索、HDR 或主题开关。
 
 ## 自动检查
 
-- `./gradlew :app:compileDebugKotlin :app:testDebugUnitTest --console=plain` 通过（退出码 0）。
-- app JVM 测试共 1,303 项，0 失败、0 错误、3 项跳过；已删除编辑器专用的 13 项测试。
+- `./gradlew :app:compileDebugKotlin :app:testDebugUnitTest --console=plain` 通过（退出码 0，1 分 17 秒；Kotlin 编译和 JVM 单测任务均实际执行）。
+- 当前工作区 app JVM 报告共 190 个测试类、1,308 项用例，1,305 项通过、0 失败、0 错误、3 项跳过；本次 5 个文件的 `git diff --check` 通过（退出码 0）。
+- 当前工作区有并行的顶栏迁移改动，本轮提交范围为展开区样式、选择器入口插槽与相关文档。
 - 自动检查不能替代以上视觉、触摸、语音和键盘验收。
