@@ -1,7 +1,7 @@
 package heizige.kk.khatkit.app.feature.settings.provider
 
 import androidx.compose.material3.MaterialTheme
-import heizige.kk.khatkit.uikit.mochi.Md3OutlinedTextFieldWithSlots
+import heizige.kk.khatkit.app.core.ui.components.ui.KkSearchBar
 import heizige.kk.khatkit.uikit.mochi.MochiTextButton
 import heizige.kk.khatkit.uikit.mochi.MochiIconButton
 import heizige.kk.khatkit.uikit.mochi.KkCard
@@ -196,17 +196,18 @@ internal fun ModelPicker(
                         }
                     }
                 }
-                Md3OutlinedTextFieldWithSlots(
-                    value = filterText,
-                    onValueChange = {
+                Text(
+                    text = stringResource(R.string.setting_provider_page_filter_placeholder),
+                    style = MochiTheme.textStyles.footnote,
+                    color = MochiTheme.colorScheme.onSurfaceVariant,
+                )
+                KkSearchBar(
+                    query = filterText,
+                    onQueryChange = {
                         filterText = it
                     },
-                    label = { Text(stringResource(R.string.setting_provider_page_filter_placeholder)) },
                     modifier = Modifier.fillMaxWidth(),
-                    placeholder = {
-                        Text(stringResource(R.string.setting_provider_page_filter_example))
-                    },
-                    shape = MochiTheme.shapes.medium,
+                    placeholder = stringResource(R.string.setting_provider_page_filter_example),
                 )
             }
         }

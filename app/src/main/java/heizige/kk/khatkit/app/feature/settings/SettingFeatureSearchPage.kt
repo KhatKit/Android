@@ -44,7 +44,8 @@ import heizige.kk.khatkit.app.core.ui.icons.files.shelves
 import heizige.kk.khatkit.app.core.ui.icons.utility.travelExplore
 import heizige.kk.khatkit.app.core.ui.icons.utility.verifiedUser
 import heizige.kk.khatkit.app.core.util.plus
-import ui.feice.mochi.basic.MochiSearchBar
+import heizige.kk.khatkit.app.core.ui.components.ui.KkSearchBar
+import heizige.kk.khatkit.app.core.ui.components.ui.rememberKkSearchBarState
 import heizige.kk.khatkit.app.feature.settings.data.SettingSearchEntry
 import heizige.kk.khatkit.app.core.data.model.Assistant
 
@@ -54,6 +55,7 @@ import heizige.kk.khatkit.app.core.data.model.Assistant
 fun SettingFeatureSearchPage() {
     val navController = LocalNavController.current
     var query by remember { mutableStateOf("") }
+    val searchBarState = rememberKkSearchBarState(query, onQueryChange = { query = it })
     val entries = rememberSettingSearchEntries()
     // 选项级结果（「最小选项」）跟页面级结果一起筛：同一份过滤口径，页面级排在前面，
     // 选项级按归属页分组接在后面（见 filteredSettingResults）。
@@ -77,9 +79,10 @@ fun SettingFeatureSearchPage() {
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             item("search") {
-                MochiSearchBar(
+                KkSearchBar(
                     query = query,
                     onQueryChange = { query = it },
+                    state = searchBarState,
                     modifier = Modifier.padding(horizontal = 8.dp),
                     placeholder = stringResource(R.string.search_picker_title),
                 )

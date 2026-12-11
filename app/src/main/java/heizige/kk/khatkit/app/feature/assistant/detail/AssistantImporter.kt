@@ -1,9 +1,6 @@
 package heizige.kk.khatkit.app.feature.assistant.detail
 
 import heizige.kk.khatkit.uikit.mochi.MochiButton
-import android.content.Context
-import android.net.Uri
-import android.util.Base64
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
@@ -11,7 +8,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.SplitButtonLayout
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -23,20 +19,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.res.stringResource
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import heizige.kk.khatkit.uikit.mochi.Toast
 import heizige.kk.khatkit.app.core.data.model.Assistant
 import heizige.kk.khatkit.app.core.data.files.FilesManager
 import heizige.kk.khatkit.app.core.ui.components.ui.AutoAIIcon
-import heizige.kk.khatkit.app.core.data.ai.tavern.CharacterCardCodec
-import heizige.kk.khatkit.app.core.data.ai.tavern.CharacterCardException
-import heizige.kk.khatkit.app.core.data.ai.tavern.PngCharacterCard
-import heizige.kk.khatkit.app.core.util.ImageHelper
 import heizige.kk.khatkit.app.R
 import heizige.kk.khatkit.app.core.di.rememberAppEntryPoint
 import heizige.kk.khatkit.app.feature.assistant.detail.helper.importAssistantFromUri
@@ -161,50 +150,19 @@ private fun SillyTavernImporter(
         }
         val cardJson = assistant?.tavernCardJson
         if (!cardJson.isNullOrBlank()) {
-            val exportFailed = stringResource(R.string.assistant_importer_export_failed)
-            val exportName = assistant.name.ifBlank { "character" }.replace(Regex("""[\\/:*?"<>|]"""), "_")
-            val exportJsonLauncher = rememberLauncherForActivityResult(
-                contract = ActivityResultContracts.CreateDocument("application/json"),
-            ) { uri ->
-                uri ?: return@rememberLauncherForActivityResult
-                scope.launch {
-                    runCatching {
-                        val text = CharacterCardCodec.export(cardJson, assistant.name)
-                        withContext(Dispatchers.IO) {
-                            context.contentResolver.openOutputStream(uri)?.use { it.write(text.toByteArray()) }
-                                ?: error(exportFailed)
-                        }
-                    }.onFailure { Toast.show(it.message ?: exportFailed) }
-                }
-            }
-            val exportPngLauncher = rememberLauncherForActivityResult(
-                contract = ActivityResultContracts.CreateDocument("image/png"),
-            ) { uri ->
-                uri ?: return@rememberLauncherForActivityResult
-                scope.launch {
-                    runCatching {
-                        val bytes = PngCharacterCard.embed(CharacterCardCodec.export(cardJson, assistant.name))
-                        withContext(Dispatchers.IO) {
-                            context.contentResolver.openOutputStream(uri)?.use { it.write(bytes) }
-                                ?: error(exportFailed)
-                        }
-                    }.onFailure { Toast.show(it.message ?: exportFailed) }
-                }
-            }
+            var showShare by remember { mutableStateOf(false) }
             MochiButton(
-                onClick = { exportJsonLauncher.launch("$exportName.json") },
+                onClick = { showShare = true },
                 enabled = !isLoading,
                 shapes = ButtonDefaults.shapes(),
             ) {
-                Text(stringResource(R.string.assistant_importer_export_tavern_json))
+                Text(stringResource(R.string.share))
             }
-            MochiButton(
-                onClick = { exportPngLauncher.launch("$exportName.png") },
-                enabled = !isLoading,
-                shapes = ButtonDefaults.shapes(),
-            ) {
-                Text(stringResource(R.string.assistant_importer_export_tavern_png))
-            }
+            AssistantShareSheet(
+                assistant = assistant,
+                visible = showShare,
+                onDismissRequest = { showShare = false },
+            )
         }
     }
 }

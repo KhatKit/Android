@@ -1,19 +1,14 @@
 package heizige.kk.khatkit.uikit.mochi
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.res.stringResource
@@ -27,18 +22,11 @@ import kotlinx.collections.immutable.persistentListOf
 import ui.feice.mochi.basic.MochiTabBar
 import ui.feice.mochi.basic.MochiTabBarDefaults
 import ui.feice.mochi.basic.MochiTabItem
-import ui.feice.mochi.basic.Text
+import ui.feice.mochi.basic.MochiSearchBar
 import ui.feice.mochi.theme.MochiTheme
 import androidx.compose.material3.Icon
 
-/**
- * P4a 第二批：Kedge 搜索/浮层骨架/底部导航的 Mochi 版。
- *
- * 参数名沿用旧 Kedge 组件，调用点只改名字；Miuix/LayerBackdrop 专有参数只收不用
- * （毛玻璃由 P6 的 MochiGlassSurface 接手）。
- */
-
-/** 搜索框：Mochi 圆角胶囊底 + material3 TextField（U3：输入类回 MD3）。 */
+/** 兼容旧调用形态；输入、清空、取消、材质和动效统一由 MochiSearchBar 提供。 */
 @Composable
 fun Md3SearchBar(
     value: String,
@@ -53,49 +41,20 @@ fun Md3SearchBar(
     cancelLabel: String? = null,
     showResultsWhenEmpty: Boolean = false,
 ) {
-    val scheme = MochiTheme.colorScheme
-    androidx.compose.foundation.layout.Column(modifier = modifier.fillMaxWidth()) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                // UI-1：高度/圆角对齐 Mochi 度量（40dp 胶囊 = 40/2 的 20dp 圆角）。
-                // 之前是 MD3 TextField 的 56dp 最小高 + 上下各 10dp，实际 76dp，比参考高近一倍。
-                .height(40.dp)
-                .background(scheme.surfaceContainer, RoundedCornerShape(20.dp))
-                .padding(horizontal = 16.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            // 输入用 BasicTextField：MD3 TextField 有 56dp 最小高，塞不进 40dp 的胶囊
-            //（会上下裁字）。外观/占位符仍取 Mochi token，交互（聚焦、清空、取消）不变。
-            Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
-                if (value.isEmpty()) {
-                    Text(
-                        text = placeholder,
-                        color = scheme.onSurfaceVariant,
-                        style = MochiTheme.textStyles.body,
-                        maxLines = 1,
-                    )
-                }
-                BasicTextField(
-                    value = value,
-                    onValueChange = onValueChange,
-                    modifier = Modifier.fillMaxWidth(),
-                    enabled = enabled,
-                    singleLine = true,
-                    textStyle = MochiTheme.textStyles.body.copy(color = scheme.onSurface),
-                    cursorBrush = SolidColor(scheme.primary),
-                )
-            }
+    Column(modifier = modifier.fillMaxWidth()) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            MochiSearchBar(
+                query = value,
+                onQueryChange = onValueChange,
+                placeholder = placeholder,
+                cancelText = cancelLabel ?: stringResource(R.string.khatkit_action_cancel),
+                enabled = enabled,
+                onFocusChange = { onActiveChange?.invoke(it.isFocused) },
+                onCancel = { onActiveChange?.invoke(false) },
+                modifier = Modifier.weight(1f),
+                height = 44.dp,
+            )
             trailingIcon?.invoke()
-            if (cancelLabel != null && (active || value.isNotEmpty())) {
-                Text(
-                    text = cancelLabel,
-                    color = scheme.primary,
-                    style = MochiTheme.textStyles.body,
-                    modifier = Modifier.clickable { onValueChange(""); onActiveChange?.invoke(false) },
-                )
-            }
         }
         if (active || value.isNotEmpty() || showResultsWhenEmpty) {
             expandedContent()

@@ -1,6 +1,5 @@
 package heizige.kk.khatkit.app.core.ui.components.ui
 
-import heizige.kk.khatkit.uikit.mochi.Md3SearchBar
 import heizige.kk.khatkit.uikit.mochi.KkCard
 import heizige.kk.khatkit.uikit.mochi.KkSurface
 import heizige.kk.khatkit.uikit.mochi.fadingEdge
@@ -28,7 +27,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import heizige.kk.khatkit.app.core.ui.context.NoHeroTransition
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -63,7 +61,6 @@ fun EmojiPicker(
 ) {
     val emojiData = rememberAppEntryPoint().emojiData()
     var searchQuery by remember { mutableStateOf("") }
-    var searchExpanded by remember { mutableStateOf(false) }
     var selectedCategoryIndex by remember { mutableIntStateOf(0) }
     var showModifierPicker by remember { mutableStateOf(false) }
     var selectedEmojiForModifier by remember { mutableStateOf<Emoji?>(null) }
@@ -84,10 +81,6 @@ fun EmojiPicker(
                     )
                     .padding(8.dp)
             ) {
-                // KSU 式药丸搜索框（KernelSU SuperSearchBar 同一套逻辑）：点一下折叠药丸，
-                // 展开成铺满全屏的搜索页；取消键/返回键收起，关键词同时清空。
-                // 展开期间分类栏与表情网格整个抽掉（KSU 的 SearchBox 同款），
-                // 只在搜索框的全屏槽里出现一次。
                 val emojiVariants = remember(selectedCategoryIndex, data) {
                     data.categories[selectedCategoryIndex].getEmojiVariants()
                 }
@@ -126,39 +119,15 @@ fun EmojiPicker(
                 }
 
                 if (showSearch) {
-                    Md3SearchBar(
-                        value = searchQuery,
-                        onValueChange = { searchQuery = it },
+                    KkSearchBar(
+                        query = searchQuery,
+                        onQueryChange = { searchQuery = it },
                         placeholder = stringResource(R.string.emoji_picker_search_placeholder),
-                        active = searchExpanded,
-                        onActiveChange = { searchExpanded = it },
-                        cancelLabel = stringResource(R.string.cancel),
-                        // 表情表本身就是主 UI，空关键词时也要摊开，不走「先输入再展示」。
-                        showResultsWhenEmpty = true,
-                        modifier = Modifier
-                            .weight(1f)
-                            .fillMaxWidth(),
-                        expandedContent = {
-                            // 独立窗口里不能有 sharedElement，否则 lookahead 配对跨 ViewRoot 会崩
-                            NoHeroTransition {
-                                Column(modifier = Modifier.fillMaxSize()) {
-                                    categoryRow()
-                                    emojiGrid(
-                                        Modifier
-                                            .weight(1f)
-                                            .fillMaxWidth(),
-                                    )
-                                }
-                            }
-                        },
+                        modifier = Modifier.fillMaxWidth(),
                     )
-                } else {
-                    // Category tabs
-                    categoryRow()
-
-                    // Emoji grid
-                    emojiGrid(Modifier.fillMaxSize())
                 }
+                categoryRow()
+                emojiGrid(Modifier.weight(1f).fillMaxWidth())
             }
 
             // Modifier picker popup

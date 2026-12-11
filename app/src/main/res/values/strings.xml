@@ -474,6 +474,8 @@
   <string name="chat_input_placeholder">What do you want to do?</string>
   <string name="chat_input_unsupported_file_type">Unsupported file type: %s</string>
   <string name="chat_input_file_read_failed">Failed to read file: %s</string>
+  <string name="chat_message_more_actions_description">More options. Long press to preview message.</string>
+  <string name="chat_message_context_preview">Message preview</string>
   <string name="chat_message_tool_approve">Approve</string>
   <string name="chat_message_tool_ask_questions">Ask %d questions</string>
   <string name="chat_message_tool_call_generic">Called tool %1$s</string>
@@ -3086,6 +3088,12 @@
   <string name="filespicker_copy_conversation">Copy entire conversation</string>
   <string name="filespicker_terminal_plugin">Terminal plugin</string>
   <string name="share_sheet_title">Share your LLM models</string>
+  <string name="share_sheet_provider_configuration">Provider configuration</string>
+  <string name="share_sheet_qr_code">Show QR code</string>
+  <string name="share_sheet_share_text">Share text</string>
+  <string name="share_sheet_character_card">Tavern character card</string>
+  <string name="share_sheet_share_json">Share JSON</string>
+  <string name="share_sheet_share_png">Share PNG</string>
   <string name="search_picker_search">Search</string>
   <string name="reasoning_picker_title">Reasoning effort</string>
   <string name="permission_clipboard_title">Clipboard access</string>

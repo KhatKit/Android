@@ -8,11 +8,12 @@ import androidx.compose.runtime.LaunchedEffect
 import ui.feice.mochi.basic.MochiSheetState
 import ui.feice.mochi.basic.rememberMochiSheetState
 import ui.feice.mochi.basic.MochiItem
-import heizige.kk.khatkit.uikit.mochi.Md3SearchBar
 import heizige.kk.khatkit.uikit.mochi.MochiIconButton
 import heizige.kk.khatkit.uikit.mochi.KkCard
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.focusGroup
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -21,6 +22,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
@@ -39,7 +41,7 @@ import heizige.kk.khatkit.uikit.mochi.MochiMenuPopup
 import heizige.kk.khatkit.uikit.mochi.MochiOptionItem
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalConfiguration
-import ui.feice.mochi.basic.MochiTextField
+import heizige.kk.khatkit.app.core.ui.components.ui.KkSearchBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -48,12 +50,14 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -88,6 +92,12 @@ import heizige.kk.khatkit.app.core.ui.theme.PageMetrics
 import heizige.kk.khatkit.app.feature.settings.helper.addSearchService
 import heizige.kk.khatkit.app.feature.settings.helper.moveSearchService
 import heizige.kk.khatkit.app.feature.settings.helper.removeSearchService
+import heizige.kk.khatkit.app.core.ui.hooks.SearchBackInterceptor
+import ui.feice.mochi.basic.MochiSearchBar
+import ui.feice.mochi.basic.MochiSearchOverlay
+import ui.feice.mochi.effect.glass.mochiBackdropSource
+import ui.feice.mochi.effect.glass.rememberMochiBackdrop
+import ui.feice.mochi.effect.overscroll.MochiScrollDefaults
 
 @Composable
 fun SettingSearchPage(vm: SettingViewModel = hiltViewModel()) {
@@ -104,13 +114,19 @@ fun SettingSearchPage(vm: SettingViewModel = hiltViewModel()) {
     var showAddSheet by remember { mutableStateOf(false) }
     var searchQuery by remember { mutableStateOf("") }
     var searchExpanded by remember { mutableStateOf(false) }
+    val searchBackdrop = rememberMochiBackdrop()
+    val searchListState = rememberLazyListState()
+    val dismissSearch = {
+        searchExpanded = false
+        searchQuery = ""
+    }
+    SearchBackInterceptor(enabled = searchExpanded, onDismiss = dismissSearch)
 
-    // 重排按**条目 key**（服务 id）换算下标，不做 `from.index` 这类下标算术：
-    // 页面列表与搜索框的全屏结果槽里下标空间不同（Miuix 页里第 0 项还是搜索框本身），
-    // key 换算对两种情况都成立。
+    // 重排按服务 id 定位；搜索结果只允许筛选，不改变原列表顺序。
     val reorderableState = rememberReorderableLazyListState(lazyListState) { from, to ->
         moveSearchService(vm = vm, settings = settings, fromServiceId = from.key, toServiceId = to.key)
     }
+    val searchReorderableState = rememberReorderableLazyListState(searchListState) { _, _ -> }
 
     val filteredServices = remember(settings.searchServices, searchQuery, configuration) {
         if (searchQuery.isBlank()) {
@@ -129,66 +145,47 @@ fun SettingSearchPage(vm: SettingViewModel = hiltViewModel()) {
         removeSearchService(vm = vm, settings = settings, service = service)
     }
 
-    MochiSettingsPageScaffold(
-        scrollUnderTopBar = false,
-        // 正文里有固定的搜索栏 / 工具条 / 全屏视图，骨架级的交界渐隐会糊到它们
-        edgeFade = false,
-        title = stringResource(R.string.setting_page_search_title),
-        scrollBehavior = scrollBehavior,
-        actions = {
-            MochiIconButton(
-                onClick = { showAddSheet = true },
-                shapes = IconButtonDefaults.shapes(),
-            ) {
-                Icon(
-                    imageVector = add,
-                    contentDescription = stringResource(R.string.setting_page_search_add_provider)
-                )
-            }
-        },
-    ) { innerPadding ->
-        Column(
+    Box(Modifier.fillMaxSize()) {
+        MochiSettingsPageScaffold(
             modifier = Modifier
-                .fillMaxSize()
-                .padding(top = innerPadding.calculateTopPadding())
-        ) {
-            // 与「提供商」设置页顶部同款：KSU 式药丸搜索框，点一下展开成铺满整屏的结果层。
-            // 展开期间页面正文整个抽掉（KSU 的 SearchBox 同款），列表只在展开槽里出现一次。
-            Md3SearchBar(
-                value = searchQuery,
-                onValueChange = { searchQuery = it },
-                placeholder = stringResource(R.string.setting_page_search_search_engine),
-                active = searchExpanded,
-                onActiveChange = { searchExpanded = it },
-                cancelLabel = stringResource(R.string.cancel),
-                modifier = Modifier.fillMaxWidth(),
-                // 不传 showResultsWhenEmpty（默认 false）：与提供商页一致，点开搜索先空白，
-                // 输入才出列表 —— 服务列表本身就在页面正文里，不需要展开就摊开一份。
-                expandedContent = {
-                    // 独立窗口里不能有 sharedElement，否则 lookahead 配对跨 ViewRoot 会崩
-                    NoHeroTransition {
-                        SearchServiceList(
-                            services = filteredServices,
-                            settings = settings,
-                            onEdit = openDetail,
-                            onDelete = removeService,
-                            canDelete = settings.searchServices.size > 1,
-                            showCommonOptions = false,
-                            onUpdateCommonOptions = { options ->
-                                vm.updateSettings(settings.copy(searchCommonOptions = options))
-                            },
-                            listState = lazyListState,
-                            reorderableState = reorderableState,
-                            dragEnabled = false,
-                            bottomPadding = innerPadding.calculateBottomPadding() +
-                                PageMetrics.BottomContentPadding,
-                            modifier = Modifier.fillMaxSize(),
-                        )
-                    }
-                },
-            )
+                .mochiBackdropSource(searchBackdrop)
+                .focusProperties {
+                    onEnter = { if (searchExpanded) cancelFocusChange() }
+                }
+                .focusGroup()
+                .then(if (searchExpanded) Modifier.clearAndSetSemantics {} else Modifier),
+            scrollUnderTopBar = false,
+            // 正文里有固定的搜索栏 / 工具条 / 全屏视图，骨架级的交界渐隐会糊到它们
+            edgeFade = false,
+            title = stringResource(R.string.setting_page_search_title),
+            scrollBehavior = scrollBehavior,
+            actions = {
+                MochiIconButton(
+                    onClick = { showAddSheet = true },
+                    shapes = IconButtonDefaults.shapes(),
+                ) {
+                    Icon(
+                        imageVector = add,
+                        contentDescription = stringResource(R.string.setting_page_search_add_provider)
+                    )
+                }
+            },
+        ) { innerPadding ->
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(top = innerPadding.calculateTopPadding())
+            ) {
+                MochiSearchBar(
+                    query = searchQuery,
+                    onQueryChange = { searchQuery = it },
+                    placeholder = stringResource(R.string.setting_page_search_search_engine),
+                    onFocusChange = { if (it.isFocused) searchExpanded = true },
+                    enabled = !searchExpanded,
+                    height = 44.dp,
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                )
 
-            if (!searchExpanded) {
                 SearchServiceList(
                     services = filteredServices,
                     settings = settings,
@@ -201,9 +198,7 @@ fun SettingSearchPage(vm: SettingViewModel = hiltViewModel()) {
                     },
                     listState = lazyListState,
                     reorderableState = reorderableState,
-                    // 过滤态（搜索中）不开拖拽 —— 那时列表是子集，虽然重排按 key 换算是安全的，
-                    // 但拖到看不见的条目上还是会让顺序变得难以预期。
-                    dragEnabled = searchQuery.isBlank(),
+                    dragEnabled = !searchExpanded && searchQuery.isBlank(),
                     bottomPadding = innerPadding.calculateBottomPadding() +
                         PageMetrics.BottomContentPadding,
                     modifier = Modifier
@@ -211,6 +206,37 @@ fun SettingSearchPage(vm: SettingViewModel = hiltViewModel()) {
                         .weight(1f)
                         .imePadding(),
                 )
+            }
+        }
+        MochiSearchOverlay(
+            expanded = searchExpanded,
+            enabled = searchExpanded,
+            onExpandedChange = { if (!it) dismissSearch() },
+            query = searchQuery,
+            onQueryChange = { searchQuery = it },
+            placeholder = stringResource(R.string.setting_page_search_search_engine),
+            backdrop = searchBackdrop,
+        ) {
+            if (searchQuery.isNotBlank()) {
+                NoHeroTransition {
+                    SearchServiceList(
+                        services = filteredServices,
+                        settings = settings,
+                        onEdit = openDetail,
+                        onDelete = removeService,
+                        canDelete = settings.searchServices.size > 1,
+                        showCommonOptions = false,
+                        onUpdateCommonOptions = { options ->
+                            vm.updateSettings(settings.copy(searchCommonOptions = options))
+                        },
+                        listState = searchListState,
+                        reorderableState = searchReorderableState,
+                        dragEnabled = false,
+                        bottomPadding = PageMetrics.BottomContentPadding,
+                        contentPadding = PaddingValues(vertical = 16.dp),
+                        modifier = Modifier.weight(1f).fillMaxWidth().navigationBarsPadding().imePadding(),
+                    )
+                }
             }
         }
     }
@@ -229,14 +255,7 @@ fun SettingSearchPage(vm: SettingViewModel = hiltViewModel()) {
         )
 }
 
-/**
- * 搜索服务列表（MD3 侧）。折叠态挂在页面正文里、展开态搬进搜索框的结果槽，两处共用一份实现，
- * 只有 [modifier]、[dragEnabled] 与 [showCommonOptions] 不同。
- *
- * 服务列表自成一个分组：圆角按 index/count 逐项算（首项只圆上边、末项只圆下边、中间项直角），
- * 项间距取全局列表卡片样式（MD3 2dp、Miuix 0dp）。不能换成 CardGroup —— 那会把所有项收进
- * 一个 Column，ReorderableItem 需要的「每项一个 lazy item」就没了，长按拖拽排序会失效。
- */
+/** 页面与浮层共用条目实现；搜索结果关闭重排与公共参数表单。 */
 @Composable
 private fun SearchServiceList(
     services: List<SearchOptions>,
@@ -251,6 +270,7 @@ private fun SearchServiceList(
     dragEnabled: Boolean,
     bottomPadding: Dp,
     modifier: Modifier = Modifier,
+    contentPadding: PaddingValues = PaddingValues(horizontal = 16.dp, vertical = 16.dp),
 ) {
     val cards = listCardStyle()
     val haptic = LocalHapticFeedback.current
@@ -258,10 +278,10 @@ private fun SearchServiceList(
     LazyColumn(
         // 搜索栏 / 筛选条是固定的，交界渐隐加在它下面的列表上（这一页骨架级的关了）
         modifier = modifier,
-        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 16.dp) +
-            PaddingValues(bottom = bottomPadding),
+        contentPadding = contentPadding + PaddingValues(bottom = bottomPadding),
         verticalArrangement = Arrangement.spacedBy(cards.gap),
         state = listState,
+        flingBehavior = MochiScrollDefaults.flingBehavior(),
     ) {
         itemsIndexed(services, key = { _, service -> service.id }) { index, service ->
             ReorderableItem(
@@ -329,10 +349,7 @@ private fun SearchServiceList(
  * （见 `BottomSheetScrollSourceGuardTest`）。高度取 maxHeight 的 68%，20 个引擎在小屏上
  * 也不会把「添加」按钮顶出屏幕外。
  *
- * 顶部是**同款** `Md3SearchBar`（KSU 药丸搜索框，与提供商页/模型选择器/表情选择器同源）：
- * 20 个引擎要点着找，按名称过滤一下快得多。弹层里展开走 `MochiSearchSheetHost`
- * （`PrimaryBottomSheet` 已经包好）→ 展开层画在弹层边界内，而不是窗口级全屏层。
- * 与 `EmojiPicker` / 模型选择器一致：展开期间正文整个抽掉，列表只在搜索框的展开槽里出现一次。
+ * 固定 Mochi 搜索栏与一个 LazyColumn 共用有限的面板正文高度。
  */
 @Composable
 internal fun AddProviderSheet(
@@ -380,6 +397,7 @@ internal fun AddProviderSheet(
             LazyColumn(
                 modifier = listModifier.fillMaxWidth(),
                 verticalArrangement = Arrangement.spacedBy(cards.gap),
+                flingBehavior = MochiScrollDefaults.flingBehavior(),
             ) {
                 if (types.isEmpty()) {
                     item {
@@ -438,9 +456,9 @@ internal fun AddProviderSheet(
                 .fillMaxWidth()
                 .fillMaxHeight(),
         ) {
-            MochiTextField(
-                value = searchQuery,
-                onValueChange = { searchQuery = it },
+            KkSearchBar(
+                query = searchQuery,
+                onQueryChange = { searchQuery = it },
                 placeholder = stringResource(R.string.setting_page_search_search_engine),
                 modifier = Modifier.fillMaxWidth(),
             )

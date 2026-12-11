@@ -8,6 +8,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -21,7 +24,9 @@ import heizige.kk.khatkit.app.core.data.model.Assistant
 import heizige.kk.khatkit.app.core.ui.components.ui.UIAvatar
 import heizige.kk.khatkit.app.core.ui.context.LocalNavController
 import ui.feice.mochi.basic.Text
+import ui.feice.mochi.basic.MochiBarIconButton
 import ui.feice.mochi.icons.MochiIonicon
+import ui.feice.mochi.icons.MochiLucideIcon
 import ui.feice.mochi.list.MochiListCard
 import ui.feice.mochi.list.MochiListRow
 import ui.feice.mochi.navigation.MochiBackButton
@@ -41,6 +46,7 @@ fun AssistantDetailPage(id: String) {
     val assistant by vm.assistant.collectAsStateWithLifecycle()
     val providers by vm.providers.collectAsStateWithLifecycle()
     val navController = LocalNavController.current
+    var showShare by remember(assistant.id) { mutableStateOf(false) }
     val title = assistant.name.ifBlank {
         stringResource(R.string.assistant_page_default_assistant)
     }
@@ -52,6 +58,20 @@ fun AssistantDetailPage(id: String) {
         title = title,
         navigationIcon = {
             MochiBackButton(onClick = { navController.popBackStack() })
+        },
+        actions = {
+            if (!assistant.tavernCardJson.isNullOrBlank()) {
+                MochiBarIconButton(
+                    onClick = { showShare = true },
+                    navId = "share",
+                    contentKey = "share-2",
+                ) {
+                    MochiLucideIcon(
+                        name = "share-2",
+                        contentDescription = stringResource(R.string.share),
+                    )
+                }
+            }
         },
     ) {
         item(key = "assistant_profile") {
@@ -109,6 +129,11 @@ fun AssistantDetailPage(id: String) {
             }
         }
     }
+    AssistantShareSheet(
+        assistant = assistant,
+        visible = showShare,
+        onDismissRequest = { showShare = false },
+    )
 }
 
 @Composable

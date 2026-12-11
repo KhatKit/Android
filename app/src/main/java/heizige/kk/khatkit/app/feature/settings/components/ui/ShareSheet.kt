@@ -1,76 +1,108 @@
 package heizige.kk.khatkit.app.feature.settings.components.ui
 
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Intent
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
-import heizige.kk.khatkit.app.core.ui.components.ui.PrimaryBottomSheet // 项目内转发，按风格分流：Miuix 走 MochiPrimaryBottomSheet
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
 import heizige.kk.khatkit.ai.provider.ProviderSetting
 import heizige.kk.khatkit.app.R
-import heizige.kk.khatkit.app.core.util.JsonInstant
-import kotlin.io.encoding.Base64
-import heizige.kk.khatkit.app.core.ui.icons.social.iosShare
+import heizige.kk.khatkit.app.core.ui.components.ui.AutoAIIcon
+import heizige.kk.khatkit.app.core.ui.components.ui.KhatKitShareSheet
 import heizige.kk.khatkit.app.core.ui.components.ui.PrimaryBottomSheet
-
-
+import heizige.kk.khatkit.app.core.ui.icons.social.iosShare
+import heizige.kk.khatkit.app.core.util.JsonInstant
+import heizige.kk.khatkit.uikit.mochi.Toast
+import kotlinx.collections.immutable.persistentListOf
+import ui.feice.mochi.basic.MochiShareAction
+import ui.feice.mochi.basic.MochiSharePreview
+import ui.feice.mochi.basic.rememberMochiSheetState
+import ui.feice.mochi.icons.MochiLucideIcon
+import ui.feice.mochi.theme.MochiTheme
+import kotlin.io.encoding.Base64
 
 @Composable
 fun ShareSheet(
     state: ShareSheetState,
 ) {
     val context = LocalContext.current
-    // U7b-2c：去掉 if 门控，显隐交给 MochiSheet 内部状态（有了收起动画）；内容只做 null 安全读。
-    PrimaryBottomSheet(
+    val provider = state.currentProvider
+    val payload = remember(provider) { provider?.encodeForShare().orEmpty() }
+    val qrState = rememberMochiSheetState()
+    val noShareApp = stringResource(R.string.setting_page_no_share_app)
+    val copied = stringResource(R.string.copied)
+
+    KhatKitShareSheet(
         visible = state.isShow,
-            title = stringResource(R.string.share_sheet_title),
-            imageVector = iosShare,
-            confirmText = stringResource(R.string.share),
-            onConfirm = {
-                val intent = Intent(Intent.ACTION_SEND)
-                intent.type = "text/plain"
-                intent.putExtra(
-                    Intent.EXTRA_TEXT,
-                    state.currentProvider?.encodeForShare() ?: ""
-                )
-                try {
-                    context.startActivity(Intent.createChooser(intent, null))
-                } catch (e: Exception) {
-                    e.printStackTrace()
-                }
-                state.dismiss()
-            },
-            onDismiss = {
-                state.dismiss()
-            },
-        ) { _ ->
-            Column(
+        onDismissRequest = state::dismiss,
+        preview = MochiSharePreview(
+            title = provider?.name.orEmpty(),
+            subtitle = stringResource(R.string.share_sheet_provider_configuration),
+            thumbnail = { AutoAIIcon(name = provider?.name.orEmpty()) },
+        ),
+        actions = persistentListOf(
+            MochiShareAction(
+                id = "provider.system-share",
+                label = stringResource(R.string.export_share),
+                subtitle = stringResource(R.string.export_share_desc),
+                icon = { tint -> MochiLucideIcon("share-2", tint = tint) },
+                onClick = {
+                    val intent = Intent(Intent.ACTION_SEND).apply {
+                        type = "text/plain"
+                        putExtra(Intent.EXTRA_TEXT, payload)
+                    }
+                    runCatching {
+                        context.startActivity(Intent.createChooser(intent, null))
+                    }.onFailure {
+                        Toast.show(noShareApp, isError = true)
+                    }
+                },
+            ),
+            MochiShareAction(
+                id = "provider.copy",
+                label = stringResource(R.string.copy),
+                icon = { tint -> MochiLucideIcon("copy", tint = tint) },
+                onClick = {
+                    context.getSystemService(ClipboardManager::class.java)
+                        .setPrimaryClip(ClipData.newPlainText(provider?.name, payload))
+                    Toast.show(copied)
+                },
+            ),
+            MochiShareAction(
+                id = "provider.qr-code",
+                label = stringResource(R.string.share_sheet_qr_code),
+                icon = { tint -> MochiLucideIcon("qr-code", tint = tint) },
+                onClick = qrState::show,
+            ),
+        ),
+    )
+
+    // A full-size code remains scannable; the compact content preview never exposes credentials.
+    PrimaryBottomSheet(
+        state = qrState,
+        title = stringResource(R.string.share_sheet_qr_code),
+        imageVector = iosShare,
+        onDismiss = qrState::hide,
+    ) {
+        if (payload.isNotEmpty()) {
+            QRCode(
+                value = payload,
                 modifier = Modifier
-                    .fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                QRCode(
-                    value = state.currentProvider?.encodeForShare() ?: "",
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(8.dp))
-                        .fillMaxWidth()
-                        .aspectRatio(1f)
-                )
-            }
+                    .clip(MochiTheme.shapes.large)
+                    .fillMaxWidth()
+                    .aspectRatio(1f),
+            )
         }
+    }
 }
 
 fun ProviderSetting.encodeForShare(): String {
@@ -115,5 +147,5 @@ class ShareSheetState {
 
 @Composable
 fun rememberShareSheetState(): ShareSheetState {
-    return ShareSheetState()
+    return remember { ShareSheetState() }
 }

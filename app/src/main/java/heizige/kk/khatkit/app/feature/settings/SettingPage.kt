@@ -69,7 +69,8 @@ import heizige.kk.khatkit.app.core.util.plus
 import heizige.kk.khatkit.uikit.mochi.KkAnimatedRadioItem
 import heizige.kk.khatkit.app.core.ui.components.ui.PrimaryBottomSheet // 项目内转发，按风格分流：Miuix 走 MochiPrimaryBottomSheet
 import heizige.kk.khatkit.app.core.util.writeClipboardText
-import ui.feice.mochi.basic.MochiSearchBar
+import heizige.kk.khatkit.app.core.ui.components.ui.KkSearchBar
+import heizige.kk.khatkit.app.core.ui.components.ui.rememberKkSearchBarState
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import heizige.kk.khatkit.app.core.di.rememberAppEntryPoint
 import heizige.kk.khatkit.app.core.ui.icons.media.addPhotoAlternate
@@ -112,6 +113,7 @@ fun SettingPage(vm: SettingViewModel = hiltViewModel()) {
     val settings by vm.settings.collectAsStateWithLifecycle()
     val filesManager: FilesManager = rememberAppEntryPoint().filesManager()
     var searchQuery by rememberSaveable { mutableStateOf("") }
+    val searchBarState = rememberKkSearchBarState(searchQuery, onQueryChange = { searchQuery = it })
     val searchEntries = rememberSettingSearchEntries()
     // 设置页里搜的是**最小选项**，不只是二级页入口：搜索框下面同时给页面级与选项级结果
     // （「显示时间」这种开关也能直接搜到并跳过去定位）。页面级在前，口径见 filteredSettingResults。
@@ -128,9 +130,10 @@ fun SettingPage(vm: SettingViewModel = hiltViewModel()) {
     ) { innerPadding ->
         SettingsGroupGrid(innerPadding, gridState) {
             item("settingsSearch", span = { GridItemSpan(maxLineSpan) }) {
-                MochiSearchBar(
+                KkSearchBar(
                     query = searchQuery,
                     onQueryChange = { searchQuery = it },
+                    state = searchBarState,
                     placeholder = stringResource(R.string.search_picker_title),
                     modifier = Modifier.padding(horizontal = 8.dp),
                 )

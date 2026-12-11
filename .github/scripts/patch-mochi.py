@@ -810,5 +810,138 @@ patch(
                     }""",
 )
 
+# Search integrations keep focus, disabled state and localization in the real
+# Mochi controls instead of duplicating their layout inside application wrappers.
+patch(
+    "MochiSearchBar.kt",
+    "import androidx.compose.ui.focus.FocusRequester\n",
+    "import androidx.compose.ui.focus.FocusRequester\n"
+    "import androidx.compose.ui.focus.FocusState\n",
+)
+patch(
+    "MochiSearchBar.kt",
+    """    height: Dp = MochiSearchBarDefaults.Height,
+) {""",
+    """    height: Dp = MochiSearchBarDefaults.Height,
+    enabled: Boolean = true,
+    onFocusChange: ((FocusState) -> Unit)? = null,
+    focusRequester: FocusRequester? = null,
+) {""",
+)
+patch(
+    "MochiSearchBar.kt",
+    "    val requester = remember { FocusRequester() }",
+    """    val internalRequester = remember { FocusRequester() }
+    val requester = focusRequester ?: internalRequester""",
+)
+patch(
+    "MochiSearchBar.kt",
+    "                    .mochiPointerInput(fieldInteraction) {\n",
+    """                    .mochiPointerInput(fieldInteraction, enabled) {
+                        if (!enabled) return@mochiPointerInput
+""",
+)
+patch(
+    "MochiSearchBar.kt",
+    """                        onValueChange = onQueryChange,
+                        singleLine = true,""",
+    """                        onValueChange = onQueryChange,
+                        enabled = enabled,
+                        singleLine = true,""",
+)
+patch(
+    "MochiSearchBar.kt",
+    "                            .onFocusChanged { focused = it.isFocused },",
+    """                            .onFocusChanged {
+                                focused = it.isFocused
+                                onFocusChange?.invoke(it)
+                            },""",
+)
+patch(
+    "MochiSearchBar.kt",
+    """                            if (query.isNotEmpty()) {
+                                Modifier
+                                    .clickable(""",
+    """                            if (enabled && query.isNotEmpty()) {
+                                Modifier
+                                    .clickable(""",
+)
+patch(
+    "MochiSearchBar.kt",
+    "                        enabled = focused,",
+    "                        enabled = enabled && focused,",
+)
+patch(
+    "MochiSearchOverlay.kt",
+    "import androidx.compose.ui.geometry.Offset\n",
+    "import androidx.compose.ui.geometry.Offset\n"
+    "import androidx.compose.ui.focus.FocusRequester\n",
+)
+patch(
+    "MochiSearchOverlay.kt",
+    "import androidx.compose.ui.platform.LocalFocusManager\n",
+    "import androidx.compose.ui.platform.LocalFocusManager\n"
+    "import androidx.compose.ui.res.stringResource\n"
+    "import ui.feice.mochi.R\n",
+)
+patch(
+    "MochiSearchOverlay.kt",
+    '    placeholder: String = "搜索",',
+    "    placeholder: String = stringResource(R.string.mochi_search),",
+)
+patch(
+    "MochiSearchOverlay.kt",
+    """    progressOverride: (() -> Float)? = null,
+    content: @Composable ColumnScope.(pullDismissFraction: Float) -> Unit,""",
+    """    progressOverride: (() -> Float)? = null,
+    collapseText: String = stringResource(R.string.mochi_collapse),
+    cancelText: String = stringResource(R.string.mochi_cancel),
+    requestFocusOnExpand: Boolean = true,
+    content: @Composable ColumnScope.(pullDismissFraction: Float) -> Unit,""",
+)
+patch(
+    "MochiSearchOverlay.kt",
+    "    val focusManager = LocalFocusManager.current\n",
+    "    val focusManager = LocalFocusManager.current\n"
+    "    val requester = remember { FocusRequester() }\n",
+)
+patch(
+    "MochiSearchOverlay.kt",
+    """        if (bodyVis > 0.005f) {
+            Column(""",
+    """        if (bodyVis > 0.005f) {
+            LaunchedEffect(expanded, enabled, requestFocusOnExpand) {
+                if (expanded && enabled && requestFocusOnExpand) requester.requestFocus()
+            }
+            Column(""",
+)
+patch(
+    "MochiSearchOverlay.kt",
+    """                            placeholder = placeholder,
+                            onSearch = onSearch,""",
+    """                            placeholder = placeholder,
+                            cancelText = cancelText,
+                            enabled = enabled,
+                            focusRequester = requester,
+                            onSearch = onSearch,""",
+)
+patch(
+    "MochiSearchOverlay.kt",
+    '                        Text("收起")',
+    "                        Text(collapseText)",
+)
+patch(
+    "../../../../../res/values/mochi_strings.xml",
+    '    <string name="mochi_cancel">Cancel</string>',
+    '    <string name="mochi_cancel">Cancel</string>\n'
+    '    <string name="mochi_collapse">Collapse</string>',
+)
+patch(
+    "../../../../../res/values-zh/mochi_strings.xml",
+    '    <string name="mochi_cancel">取消</string>',
+    '    <string name="mochi_cancel">取消</string>\n'
+    '    <string name="mochi_collapse">收起</string>',
+)
+
 for file, source in pending.items():
     file.write_text(source, encoding="utf-8")

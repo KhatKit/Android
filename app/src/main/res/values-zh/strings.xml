@@ -468,6 +468,8 @@
   <string name="chat_input_placeholder">想干点什么？</string>
   <string name="chat_input_unsupported_file_type">不支持的文件类型：%s</string>
   <string name="chat_input_file_read_failed">文件读取失败：%s</string>
+  <string name="chat_message_more_actions_description">更多选项。长按预览消息。</string>
+  <string name="chat_message_context_preview">消息预览</string>
   <string name="chat_message_tool_approve">批准</string>
   <string name="chat_message_tool_ask_questions">询问 %d 个问题</string>
   <string name="chat_message_tool_call_generic">调用工具 %1$s</string>
@@ -3060,6 +3062,12 @@
   <string name="filespicker_copy_conversation">复制整段对话</string>
   <string name="filespicker_terminal_plugin">终端插件</string>
   <string name="share_sheet_title">共享你的LLM模型</string>
+  <string name="share_sheet_provider_configuration">服务商配置</string>
+  <string name="share_sheet_qr_code">显示二维码</string>
+  <string name="share_sheet_share_text">分享文本</string>
+  <string name="share_sheet_character_card">Tavern 角色卡</string>
+  <string name="share_sheet_share_json">分享 JSON</string>
+  <string name="share_sheet_share_png">分享 PNG</string>
   <string name="search_picker_search">搜索</string>
   <string name="reasoning_picker_title">思考程度</string>
   <string name="permission_clipboard_title">剪贴板读取</string>

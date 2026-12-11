@@ -3,13 +3,13 @@ package heizige.kk.khatkit.app.feature.chat
 import androidx.compose.ui.platform.LocalResources
 import heizige.kk.khatkit.app.feature.chat.helper.ExportTimeFormatter
 
-import heizige.kk.khatkit.uikit.mochi.MochiButton
-import heizige.kk.khatkit.uikit.mochi.KkSwitch
 import heizige.kk.khatkit.uikit.mochi.KkCard
 import heizige.kk.khatkit.uikit.mochi.KkSurface
 import android.content.Context
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Intent
 import android.graphics.Bitmap
-import android.net.Uri
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -20,19 +20,14 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import heizige.kk.khatkit.app.core.ui.components.ui.PrimaryBottomSheet // 项目内转发，按风格分流：Miuix 走 MochiPrimaryBottomSheet
-import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.ProvideTextStyle
 import androidx.compose.material3.Text
-import heizige.kk.khatkit.uikit.mochi.MochiListItem
-import heizige.kk.khatkit.uikit.mochi.MochiOptionItem
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -40,23 +35,18 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.core.content.FileProvider
 import androidx.compose.runtime.mutableStateListOf
 import androidx.navigation3.runtime.NavKey
 import heizige.kk.khatkit.uikit.mochi.Toast as KhromiaToast
-import heizige.kk.khatkit.app.Screen
 import heizige.kk.khatkit.app.core.ui.context.Navigator
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
@@ -65,28 +55,21 @@ import kotlinx.serialization.json.jsonObject
 import heizige.kk.khatkit.app.core.ui.components.charts.ChartCard
 import heizige.kk.khatkit.app.core.ui.components.charts.ChartSpec
 import heizige.kk.khatkit.app.core.data.ai.tools.ConversationCardFactory
-import heizige.kk.khatkit.app.core.data.ai.tools.KhatKitToolProvider
 import heizige.kk.khatkit.app.core.ui.theme.KhatKitTheme
-import heizige.kk.khatkit.app.core.ui.theme.listCardStyle
 import heizige.kk.khatkit.app.core.di.rememberAppEntryPoint
 import heizige.kk.khatkit.app.core.util.exportImage
 import heizige.kk.khatkit.app.core.util.getActivity
-import heizige.kk.khatkit.app.core.util.JsonInstantPretty
 import heizige.kk.khatkit.app.core.util.jsonPrimitiveOrNull
 import heizige.kk.khatkit.app.core.util.toLocalString
-import java.io.FileOutputStream
 import java.time.LocalDateTime
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.DurationUnit
 import heizige.kk.khatkit.app.core.ui.icons.utility.book3
 import heizige.kk.khatkit.app.core.ui.icons.utility.book5
 import heizige.kk.khatkit.app.core.ui.icons.utility.construction
-import heizige.kk.khatkit.app.core.ui.icons.media.image
-import heizige.kk.khatkit.app.core.ui.icons.files.insertDriveFile
 import heizige.kk.khatkit.app.core.ui.icons.social.iosShare
 import heizige.kk.khatkit.app.core.ui.icons.social.public
 import heizige.kk.khatkit.app.core.ui.icons.utility.search
-import androidx.compose.material3.ListItem
 import heizige.kk.khatkit.app.core.ui.icons.ai.psychology
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import heizige.kk.khatkit.ai.core.MessageRole
@@ -107,11 +90,8 @@ import heizige.kk.khatkit.app.core.ui.components.ui.ChainOfThought
 import heizige.kk.khatkit.app.core.ui.components.ui.ChainOfThoughtScope
 import heizige.kk.khatkit.app.core.ui.context.LocalNavController
 import heizige.kk.khatkit.app.core.ui.context.LocalSettings
-import heizige.kk.khatkit.common.android.appTempFolder
-import heizige.kk.khatkit.ai.util.encodeBase64
 import heizige.kk.khatkit.ai.ui.isEmptyUIMessage
 import heizige.kk.khatkit.app.core.ui.components.message.groupMessageParts
-import heizige.kk.khatkit.uikit.mochi.MochiHorizontalDivider
 import heizige.kk.khatkit.app.feature.chat.data.GroupSpeakerIdentity
 import heizige.kk.khatkit.app.feature.chat.helper.GroupSpeakerResolver
 import heizige.kk.khatkit.app.feature.chat.data.ExportOptions
@@ -120,6 +100,16 @@ import heizige.kk.khatkit.app.feature.chat.helper.isGroupConversation
 import heizige.kk.khatkit.app.feature.chat.helper.shareFile
 import heizige.kk.khatkit.app.feature.chat.helper.writeExportTempFile
 import heizige.kk.khatkit.app.core.ui.components.ui.PrimaryBottomSheet
+import heizige.kk.khatkit.app.core.ui.components.ui.KhatKitShareSheet
+import kotlinx.collections.immutable.toImmutableList
+import kotlinx.collections.immutable.persistentListOf
+import ui.feice.mochi.basic.MochiShareAction
+import ui.feice.mochi.basic.MochiSharePreview
+import ui.feice.mochi.basic.MochiShareTarget
+import ui.feice.mochi.basic.MochiSwitch
+import ui.feice.mochi.icons.MochiLucideIcon
+import ui.feice.mochi.list.MochiListRow
+import ui.feice.mochi.list.MochiListSection
 
 
 
@@ -140,175 +130,190 @@ fun ChatExportSheet(
     val settings = LocalSettings.current
     val khatKitToolProvider = rememberAppEntryPoint().khatKitToolProvider()
     var exportOptions by remember { mutableStateOf(ExportOptions()) }
+    var showOptions by remember { mutableStateOf(false) }
+    LaunchedEffect(visible) {
+        if (!visible) showOptions = false
+    }
+    val shareText = remember(selectedMessages) {
+        selectedMessages.map(UIMessage::toText).filter(String::isNotBlank).joinToString("\n\n")
+    }
+    val title = conversation.title.ifBlank {
+        stringResource(R.string.conversation_export_fallback_title)
+    }
+    val markdownSuccessMessage = stringResource(R.string.chat_page_export_success, "Markdown")
+    val imageSuccessMessage = stringResource(R.string.chat_page_export_success, "Image")
+    val copied = stringResource(R.string.copied)
+    val noText = stringResource(R.string.no_text_content_to_copy)
+    val noShareApp = stringResource(R.string.setting_page_no_share_app)
+    val groupExportAction = if (isGroupConversation(conversation)) {
+        groupTavernExportAction(
+            conversation = conversation,
+            selectedMessages = selectedMessages,
+            settings = settings,
+            onFinished = onDismissRequest,
+        )
+    } else {
+        null
+    }
 
-        PrimaryBottomSheet(
-            visible = visible,
-            title = stringResource(id = R.string.chat_page_export_format),
-            imageVector = iosShare,
-            onDismiss = onDismissRequest,
-        ) { dismiss ->
-            // 开关行统一走 option item：圆角取全局列表卡片样式（单行分组 = 整张全圆角）。
-            val cards = listCardStyle()
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(vertical = 32.dp),
-                // 面板里各张卡之间的间距仍按原样 8dp：这里换的是行容器，不是卡片节奏。
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                Text(text = stringResource(id = R.string.chat_page_export_format))
-
-                MochiOptionItem(
-                    onClick = null,
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = cards.indexedShape(0, 1),
-                    titleContent = { Text(stringResource(R.string.chat_page_export_include_reasoning)) },
-                    trailingContent = {
-                        KkSwitch(
-                            checked = exportOptions.includeReasoning,
-                            onCheckedChange = {
-                                exportOptions = exportOptions.copy(includeReasoning = it)
-                            }
-                        )
-                    },
-                )
-
-                val markdownSuccessMessage =
-                    stringResource(id = R.string.chat_page_export_success, "Markdown")
-                KkCard(
-                    onClick = {
-                        exportToMarkdown(context, conversation, selectedMessages, exportOptions)
-                        KhromiaToast.show(markdownSuccessMessage)
-                        dismiss()
-                    },
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    MochiListItem(
-                        headlineContent = {
-                            Text(stringResource(id = R.string.chat_page_export_markdown))
-                        },
-                        supportingContent = {
-                            Text(stringResource(id = R.string.chat_page_export_markdown_desc))
-                        },
-                        leadingContent = {
-                            Icon(insertDriveFile, contentDescription = null)
-                        }
-                    )
-                }
-
-                val imageSuccessMessage =
-                    stringResource(id = R.string.chat_page_export_success, "Image")
-                KkCard(
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Column {
-                        MochiListItem(
-                            headlineContent = {
-                                Text(stringResource(id = R.string.chat_page_export_image))
-                            },
-                            supportingContent = {
-                                Text(stringResource(id = R.string.chat_page_export_image_desc))
-                            },
-                            leadingContent = {
-                                Icon(image, contentDescription = null)
-                            }
-                        )
-
-                        MochiHorizontalDivider()
-
-                        // 这一行在「导出为图片」这张内容卡内部：外层卡片保留（它同时装着
-                        // 图标行、分隔线与底部按钮，不是纯选项组），只把开关行换成 option
-                        // item，并给 backgroundColor = Transparent，避免卡片里再叠一层卡面。
-                        MochiOptionItem(
-                            onClick = null,
-                            shape = cards.groupItemShape(isFirst = false, isLast = true),
-                            backgroundColor = Color.Transparent,
-                            titleContent = { Text(stringResource(R.string.chat_page_export_image_expand_reasoning)) },
-                            trailingContent = {
-                                KkSwitch(
-                                    checked = exportOptions.expandReasoning,
-                                    enabled = exportOptions.includeReasoning,
-                                    onCheckedChange = {
-                                        exportOptions = exportOptions.copy(expandReasoning = it)
-                                    }
-                                )
-                            },
-                        )
-
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 16.dp, vertical = 8.dp),
-                            horizontalArrangement = Arrangement.End
-                        ) {
-                            MochiButton(
-                                onClick = {
-                                    scope.launch {
-                                        runCatching {
-                                            exportToImage(
-                                                context = context,
-                                                scope = scope,
-                                                density = density,
-                                                conversation = conversation,
-                                                messages = selectedMessages,
-                                                settings = settings,
-                                                options = exportOptions
-                                            )
-                                        }.onSuccess {
-                                            KhromiaToast.show(imageSuccessMessage)
-                                        }.onFailure {
-                                            it.printStackTrace()
-                                            KhromiaToast.show(
-                                                message = resources.getString(R.string.conversation_export_image_failed, it.message),
-                                                isError = true
-                                            )
-                                        }
-                                    }
-                                    onDismissRequest()
-                                }
-                            ) {
-                                Text(stringResource(R.string.mermaid_export))
-                            }
-                        }
+    // The parent keeps this composable mounted when visible changes, so exports continue
+    // after Mochi hides its presentation and the selection is cleared by the caller.
+    val actions = buildList {
+        add(
+            MochiShareAction(
+                id = "conversation.copy",
+                label = stringResource(R.string.copy),
+                icon = { tint -> MochiLucideIcon("copy", tint = tint) },
+                onClick = {
+                    if (shareText.isBlank()) {
+                        KhromiaToast.show(noText, isError = true)
+                    } else {
+                        context.getSystemService(ClipboardManager::class.java)
+                            .setPrimaryClip(ClipData.newPlainText(title, shareText))
+                        KhromiaToast.show(copied)
                     }
-                }
-
-                KkCard(
-                    onClick = {
-                        scope.launch {
-                            val title = conversation.title.ifBlank { resources.getString(R.string.conversation_export_fallback_title) }
-                            val generated = ConversationCardFactory.create(title, selectedMessages)
-                            val ok = khatKitToolProvider.saveGeneratedCard(generated)
+                },
+            )
+        )
+        add(
+            MochiShareAction(
+                id = "conversation.markdown",
+                label = stringResource(R.string.chat_page_export_markdown),
+                subtitle = stringResource(R.string.chat_page_export_markdown_desc),
+                icon = { tint -> MochiLucideIcon("file-text", tint = tint) },
+                onClick = {
+                    exportToMarkdown(context, conversation, selectedMessages, exportOptions)
+                    KhromiaToast.show(markdownSuccessMessage)
+                },
+            )
+        )
+        add(
+            MochiShareAction(
+                id = "conversation.image",
+                label = stringResource(R.string.chat_page_export_image),
+                subtitle = stringResource(R.string.chat_page_export_image_desc),
+                icon = { tint -> MochiLucideIcon("image", tint = tint) },
+                onClick = {
+                    val messages = selectedMessages.toList()
+                    val options = exportOptions
+                    scope.launch {
+                        runCatching {
+                            exportToImage(
+                                context = context,
+                                scope = scope,
+                                density = density,
+                                conversation = conversation,
+                                messages = messages,
+                                settings = settings,
+                                options = options,
+                            )
+                        }.onSuccess {
+                            KhromiaToast.show(imageSuccessMessage)
+                        }.onFailure {
+                            it.printStackTrace()
                             KhromiaToast.show(
-                                if (ok) resources.getString(R.string.conversation_export_saved_as_card, generated.name) else resources.getString(R.string.conversation_export_save_card_failed),
-                                isError = !ok,
+                                message = resources.getString(R.string.conversation_export_image_failed, it.message),
+                                isError = true,
                             )
                         }
-                        dismiss()
-                    },
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    MochiListItem(
-                        headlineContent = { Text(stringResource(R.string.conversation_export_save_as_card)) },
-                        supportingContent = { Text(stringResource(R.string.conversation_export_save_as_card_desc)) },
-                        leadingContent = { Icon(insertDriveFile, contentDescription = null) },
-                    )
-                }
+                    }
+                },
+            )
+        )
+        add(
+            MochiShareAction(
+                id = "conversation.save-card",
+                label = stringResource(R.string.conversation_export_save_as_card),
+                subtitle = stringResource(R.string.conversation_export_save_as_card_desc),
+                group = 1,
+                icon = { tint -> MochiLucideIcon("file-plus", tint = tint) },
+                onClick = {
+                    val messages = selectedMessages.toList()
+                    scope.launch {
+                        val generated = ConversationCardFactory.create(title, messages)
+                        val ok = khatKitToolProvider.saveGeneratedCard(generated)
+                        KhromiaToast.show(
+                            if (ok) resources.getString(R.string.conversation_export_saved_as_card, generated.name)
+                            else resources.getString(R.string.conversation_export_save_card_failed),
+                            isError = !ok,
+                        )
+                    }
+                },
+            )
+        )
+        groupExportAction?.let(::add)
+    }.toImmutableList()
 
-                // 第 5 个选项：群聊专用的 Tavern 群聊导出（.jsonl）。单聊会话恒为 false，
-                // 面板与 C1 之前逐字相同。卡片本体在 GroupExportCard.kt，避免这里继续膨胀。
-                if (isGroupConversation(conversation)) {
-                    GroupTavernExportCard(
-                        conversation = conversation,
-                        selectedMessages = selectedMessages,
-                        settings = settings,
-                        onFinished = dismiss,
-                        modifier = Modifier.fillMaxWidth(),
+    KhatKitShareSheet(
+        visible = visible && !showOptions,
+        onDismissRequest = onDismissRequest,
+        preview = MochiSharePreview(
+            title = title,
+            subtitle = stringResource(R.string.chat_page_message_count, selectedMessages.size),
+            optionsLabel = stringResource(R.string.setting_provider_page_options),
+            onOptionsClick = { showOptions = true },
+            thumbnail = { MochiLucideIcon("messages-square") },
+        ),
+        targets = persistentListOf(
+            MochiShareTarget(
+                id = "conversation.system-share",
+                label = stringResource(R.string.share_sheet_share_text),
+                icon = { MochiLucideIcon("share-2") },
+                onClick = {
+                    if (shareText.isBlank()) {
+                        KhromiaToast.show(noText, isError = true)
+                    } else {
+                        val intent = Intent(Intent.ACTION_SEND).apply {
+                            type = "text/plain"
+                            putExtra(Intent.EXTRA_TEXT, shareText)
+                        }
+                        runCatching {
+                            context.startActivity(Intent.createChooser(intent, null))
+                        }.onFailure {
+                            KhromiaToast.show(noShareApp, isError = true)
+                        }
+                    }
+                },
+            )
+        ),
+        actions = actions,
+    )
+
+    // The two requests are mutually exclusive. The leaving surface stops accepting
+    // new touches while Mochi presents the options, then closing returns to the preview.
+    PrimaryBottomSheet(
+        visible = visible && showOptions,
+        title = stringResource(R.string.chat_page_export_format),
+        imageVector = iosShare,
+        onDismiss = { showOptions = false },
+    ) {
+        MochiListSection {
+            MochiListRow(
+                title = stringResource(R.string.chat_page_export_include_reasoning),
+                trailing = {
+                    MochiSwitch(
+                        checked = exportOptions.includeReasoning,
+                        onCheckedChange = {
+                            exportOptions = exportOptions.copy(includeReasoning = it)
+                        },
                     )
-                }
-            }
+                },
+            )
+            MochiListRow(
+                title = stringResource(R.string.chat_page_export_image_expand_reasoning),
+                enabled = exportOptions.includeReasoning,
+                trailing = {
+                    MochiSwitch(
+                        checked = exportOptions.expandReasoning,
+                        onCheckedChange = {
+                            exportOptions = exportOptions.copy(expandReasoning = it)
+                        },
+                        enabled = exportOptions.includeReasoning,
+                    )
+                },
+            )
         }
+    }
 }
 
 private suspend fun exportToImage(

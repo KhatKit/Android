@@ -1,12 +1,9 @@
 package heizige.kk.khatkit.app.core.ui.components.ai
 
-import ui.feice.mochi.basic.MochiTextField
+import heizige.kk.khatkit.app.core.ui.components.ui.KkSearchBar
 import ui.feice.mochi.effect.overscroll.MochiScrollDefaults
 import ui.feice.mochi.effect.mask.mochiScrollFadeMask
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.ui.text.input.ImeAction
 import heizige.kk.khatkit.uikit.mochi.MochiTextButton
 import heizige.kk.khatkit.uikit.mochi.MochiIconButton
 import heizige.kk.khatkit.uikit.mochi.KkSurface
@@ -39,7 +36,6 @@ import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import heizige.kk.khatkit.app.core.ui.components.ui.PrimaryBottomSheet // 项目内转发，按风格分流：Miuix 走 MochiPrimaryBottomSheet
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextFieldDefaults
 import heizige.kk.khatkit.uikit.mochi.MochiOptionItem
 import heizige.kk.khatkit.uikit.mochi.KkGroupedColumn
 import ui.feice.mochi.list.MochiListDefaults
@@ -103,7 +99,6 @@ import heizige.kk.khatkit.app.core.ui.icons.settings.favorite as favoriteIcon
 import heizige.kk.khatkit.app.core.ui.icons.settings.memory
 import heizige.kk.khatkit.app.core.ui.icons.media.photo
 import heizige.kk.khatkit.app.core.ui.icons.ai.psychology
-import heizige.kk.khatkit.app.core.ui.icons.utility.search
 import heizige.kk.khatkit.app.core.ui.icons.settings.title
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import heizige.kk.khatkit.uikit.mochi.KkAssistChip
@@ -700,13 +695,12 @@ private fun ColumnScope.ModelList(
     }
 
     val focusManager = LocalFocusManager.current
-    MochiTextField(
-        value = searchKeywords,
-        onValueChange = { searchKeywords = it },
+    KkSearchBar(
+        query = searchKeywords,
+        onQueryChange = { searchKeywords = it },
         placeholder = stringResource(R.string.model_list_search_placeholder),
         modifier = Modifier.fillMaxWidth(),
-        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-        keyboardActions = KeyboardActions(onSearch = { focusManager.clearFocus() }),
+        onSearch = { focusManager.clearFocus() },
     )
     modelList(Modifier.weight(1f).fillMaxWidth())
     if (providers.isNotEmpty()) {

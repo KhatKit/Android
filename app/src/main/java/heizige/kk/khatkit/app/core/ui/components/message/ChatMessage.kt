@@ -247,10 +247,21 @@ fun ChatMessage(
             Column {
                 ChatMessageActionButtons(
                     message = message,
+                    previewText = message.toText().replaceRegexes(
+                        assistant = assistant,
+                        scope = if (message.role == MessageRole.USER) {
+                            AssistantAffectScope.USER
+                        } else {
+                            AssistantAffectScope.ASSISTANT
+                        },
+                        visual = true,
+                    ),
                     onRegenerate = onRegenerate,
                     onGroupResume = onGroupResume,
                     node = node,
                     onUpdate = onUpdate,
+                    onEdit = onEdit,
+                    onSelectAndCopy = { showSelectCopySheet = true },
                     onOpenActionSheet = {
                         showActionsSheet = true
                     },

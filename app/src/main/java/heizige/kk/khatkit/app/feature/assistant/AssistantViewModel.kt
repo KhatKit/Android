@@ -21,6 +21,7 @@ import heizige.kk.khatkit.app.core.data.model.Avatar
 import heizige.kk.khatkit.app.core.data.repository.ConversationRepository
 import heizige.kk.khatkit.app.core.data.repository.MemoryRepository
 import heizige.kk.khatkit.app.core.data.repository.RoleMemoryRepository
+import kotlin.uuid.Uuid
 
 @HiltViewModel
 class AssistantViewModel @Inject constructor(
@@ -32,6 +33,8 @@ class AssistantViewModel @Inject constructor(
 ) : ViewModel() {
     val settings: StateFlow<Settings> = settingsStore.settingsFlow
         .stateIn(viewModelScope, SharingStarted.Eagerly, Settings.dummy())
+
+    private val memoryCounts = mutableMapOf<Uuid, StateFlow<Int>>()
 
     fun updateSettings(settings: Settings) {
         viewModelScope.launch {
@@ -113,9 +116,22 @@ class AssistantViewModel @Inject constructor(
         }
     }
 
-    fun getMemoryCount(assistant: Assistant) = flow {
-        roleMemoryRepository.importLegacy(assistant.id, assistant.id.toString(),
-            memoryRepository.getMemoriesOfAssistant(assistant.id.toString()).map { it.content })
-        emitAll(roleMemoryRepository.memoryCount(assistant.id))
+    // 页面与搜索浮层共享同一条上游，避免两份可见条目重复读取旧库及执行迁移。
+    // 最后一位生命周期订阅者离开后立即停止上游，保留最近计数供下次订阅使用。
+    fun getMemoryCount(assistantId: Uuid): StateFlow<Int> = synchronized(memoryCounts) {
+        memoryCounts.getOrPut(assistantId) {
+            flow {
+                roleMemoryRepository.importLegacy(
+                    assistantId,
+                    assistantId.toString(),
+                    memoryRepository.getMemoriesOfAssistant(assistantId.toString()).map { it.content },
+                )
+                emitAll(roleMemoryRepository.memoryCount(assistantId))
+            }.stateIn(
+                viewModelScope,
+                SharingStarted.WhileSubscribed(),
+                0,
+            )
+        }
     }
 }

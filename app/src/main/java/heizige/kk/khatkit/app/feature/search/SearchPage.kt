@@ -45,7 +45,7 @@ import ui.feice.mochi.basic.MochiDropdown
 import ui.feice.mochi.basic.MochiDropdownDefaults
 import ui.feice.mochi.basic.MochiEmptyState
 import ui.feice.mochi.basic.MochiItem
-import ui.feice.mochi.basic.MochiSearchBar
+import heizige.kk.khatkit.app.core.ui.components.ui.KkSearchBar
 import ui.feice.mochi.basic.MochiSegmentedControl
 import ui.feice.mochi.icons.MochiIonicon
 import ui.feice.mochi.list.LocalMochiListItemSpacing
@@ -122,7 +122,7 @@ fun SearchPage(vm: SearchViewModel = hiltViewModel()) {
                 .fillMaxSize()
                 .padding(contentPadding),
         ) {
-            MochiSearchBar(
+            KkSearchBar(
                 query = vm.searchQuery,
                 onQueryChange = { vm.onQueryChange(it) },
                 placeholder = when (vm.mode) {

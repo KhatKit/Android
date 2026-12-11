@@ -1,18 +1,12 @@
 package heizige.kk.khatkit.app.core.ui.components.message
 
 import heizige.kk.khatkit.uikit.mochi.KkCard
-import androidx.compose.foundation.LocalIndication
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -32,11 +26,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import kotlinx.coroutines.delay
+import kotlinx.collections.immutable.toImmutableList
 import kotlinx.datetime.toJavaLocalDateTime
 import heizige.kk.khatkit.ai.core.MessageRole
 import heizige.kk.khatkit.ai.provider.Model
@@ -53,18 +46,20 @@ import heizige.kk.khatkit.app.core.util.removeBracketedContent
 import heizige.kk.khatkit.app.core.util.toLocalString
 import heizige.kk.khatkit.app.core.util.toMessageTimeString
 import java.util.Locale
-import heizige.kk.khatkit.app.core.ui.icons.utility.contentCopy
 import heizige.kk.khatkit.app.core.ui.icons.automation.conversionPath
 import heizige.kk.khatkit.app.core.ui.icons.utility.delete
 import heizige.kk.khatkit.app.core.ui.icons.utility.edit
 import heizige.kk.khatkit.app.core.ui.icons.utility.highlightAlt
-import heizige.kk.khatkit.app.core.ui.icons.navigation.moreVert
 import heizige.kk.khatkit.app.core.ui.icons.social.share
-import heizige.kk.khatkit.app.core.ui.icons.media.stopCircle
-import heizige.kk.khatkit.app.core.ui.icons.utility.sync
-import heizige.kk.khatkit.app.core.ui.icons.utility.translate
-import heizige.kk.khatkit.app.core.ui.icons.media.volumeUp
 import heizige.kk.khatkit.app.core.ui.icons.utility.web
+import ui.feice.mochi.basic.MochiButtonDefaults
+import ui.feice.mochi.basic.MochiButtonStyle
+import ui.feice.mochi.basic.MochiIconButton
+import ui.feice.mochi.basic.MochiItem
+import ui.feice.mochi.effect.content.MochiBlurCrossfade
+import ui.feice.mochi.icons.MochiLucideIcon
+import ui.feice.mochi.theme.MochiDefaults
+import ui.feice.mochi.theme.MochiTheme
 
 @Composable
 fun ColumnScope.ChatMessageActionButtons(
@@ -74,8 +69,8 @@ fun ColumnScope.ChatMessageActionButtons(
      * 分支切换的唯一入口是 [ChatMessageBranchSelector]，本函数里只有它在写 `selectIndex`
      * （全仓检索确认：`ChatMessage.kt` 的 `onUpdate` 也只透传到这里，没有第二条路径）。
      *
-     * 群聊下它被 [groupChat] 关掉，于是 [onUpdate] 在群聊路径上没人调——**参数仍然保留**：
-     * `ChatMessage.kt` 不在本包可改范围内，删参数就得连它一起改；按默认参数传不传都该继续编译。
+     * 群聊下它被 [groupChat] 关掉，于是 [onUpdate] 在群聊路径上不会调用；
+     * 单聊仍由 [ChatMessage] 透传节点更新回调。
      */
     onUpdate: (MessageNode) -> Unit,
     onRegenerate: () -> Unit,
@@ -89,7 +84,10 @@ fun ColumnScope.ChatMessageActionButtons(
      * 与 `GroupRetryEntry` 的 KDoc）。
      */
     onGroupResume: (() -> Unit)? = null,
+    onEdit: () -> Unit,
+    onSelectAndCopy: () -> Unit,
     onOpenActionSheet: () -> Unit,
+    previewText: String = message.toText(),
     onTranslate: ((UIMessage, Locale) -> Unit)? = null,
     onClearTranslation: (UIMessage) -> Unit = {},
     /**
@@ -107,51 +105,144 @@ fun ColumnScope.ChatMessageActionButtons(
 ) {
     val context = LocalContext.current
     val settings = LocalSettings.current
-    var isPendingDelete by remember { mutableStateOf(false) }
     var showTranslateDialog by remember { mutableStateOf(false) }
     var showRegenerateConfirm by remember { mutableStateOf(false) }
-
-    LaunchedEffect(isPendingDelete) {
-        if (isPendingDelete) {
-            delay(3000) // 3秒后自动取消
-            isPendingDelete = false
+    val tts = if (message.role == MessageRole.ASSISTANT) LocalTTSState.current else null
+    val isSpeaking = tts?.isSpeaking?.collectAsState()?.value == true
+    val isTtsAvailable = tts?.isAvailable?.collectAsState()?.value == true
+    val copyMessage: () -> Unit = { context.copyMessageToClipboard(message) }
+    val regenerateMessage: () -> Unit = {
+        if (message.role == MessageRole.USER) {
+            showRegenerateConfirm = true
+        } else {
+            onRegenerate()
         }
     }
+    val toggleSpeech: () -> Unit = {
+        if (isSpeaking) {
+            tts?.stop()
+        } else {
+            var textToSpeak = message.toText()
+            if (settings.displaySetting.ttsOnlyReadQuoted) {
+                textToSpeak = textToSpeak.extractQuotedContentAsText() ?: textToSpeak
+            }
+            if (settings.displaySetting.ttsOnlyReadOutsideBrackets) {
+                textToSpeak = textToSpeak.removeBracketedContent() ?: textToSpeak
+            }
+            tts?.speak(textToSpeak)
+        }
+    }
+    val openTranslation: () -> Unit = { showTranslateDialog = true }
+
+    // Both entry points share their callbacks and state. In particular, the user's regenerate
+    // confirmation and the group retry callback must not be bypassed by the context menu.
+    val contextItems = buildList {
+        add(
+            MochiItem(
+                label = stringResource(R.string.copy),
+                icon = { MochiLucideIcon("copy", tint = it) },
+                onClick = copyMessage,
+            )
+        )
+        add(
+            MochiItem(
+                label = stringResource(R.string.select_and_copy),
+                icon = { MochiLucideIcon("text-cursor-input", tint = it) },
+                onClick = onSelectAndCopy,
+            )
+        )
+        if (!groupChat) {
+            add(
+                MochiItem(
+                    label = stringResource(R.string.edit),
+                    icon = { MochiLucideIcon("pencil", tint = it) },
+                    onClick = onEdit,
+                )
+            )
+            add(
+                MochiItem(
+                    label = stringResource(R.string.regenerate),
+                    icon = { MochiLucideIcon("refresh-cw", tint = it) },
+                    onClick = regenerateMessage,
+                )
+            )
+        }
+        onGroupResume?.let { resume ->
+            add(
+                MochiItem(
+                    label = stringResource(R.string.chat_page_voice_retry),
+                    icon = { MochiLucideIcon("refresh-cw", tint = it) },
+                    onClick = resume,
+                )
+            )
+        }
+        if (message.role == MessageRole.ASSISTANT) {
+            add(
+                MochiItem(
+                    label = stringResource(if (isSpeaking) R.string.stop else R.string.tts),
+                    icon = { MochiLucideIcon(if (isSpeaking) "circle-stop" else "volume-2", tint = it) },
+                    enabled = isTtsAvailable,
+                    onClick = toggleSpeech,
+                )
+            )
+            if (onTranslate != null) {
+                add(
+                    MochiItem(
+                        label = stringResource(R.string.translate),
+                        icon = { MochiLucideIcon("languages", tint = it) },
+                        onClick = openTranslation,
+                    )
+                )
+            }
+        }
+        // The full sheet retains share, branch creation, WebView preview and the existing
+        // deletion workflow. Do not duplicate those destructive or multi-step flows here.
+        add(
+            MochiItem(
+                label = stringResource(R.string.more_options),
+                icon = { MochiLucideIcon("ellipsis", tint = it) },
+                divider = true,
+                onClick = onOpenActionSheet,
+            )
+        )
+    }.toImmutableList()
 
     FlowRow(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         itemVerticalAlignment = Alignment.CenterVertically,
     ) {
-        val actionIconColor = MaterialTheme.colorScheme.onSurfaceVariant
-
-        Icon(
-            imageVector = contentCopy,
-            contentDescription = stringResource(R.string.copy),
-            modifier = Modifier
-                .clip(CircleShape)
-                .clickable { context.copyMessageToClipboard(message) }
-                .padding(8.dp)
-                .size(16.dp),
-            tint = actionIconColor
+        val actionIconColor = MochiTheme.colorScheme.onSurfaceVariant
+        val actionButtonColors = MochiButtonDefaults.colors(MochiButtonStyle.Text).copy(
+            content = actionIconColor,
+            disabledContent = actionIconColor.copy(alpha = MochiDefaults.DisabledAlpha),
         )
 
-        if (!groupChat) {
-            Icon(
-                imageVector = sync,
-                contentDescription = stringResource(R.string.regenerate),
-                modifier = Modifier
-                    .clip(CircleShape)
-                    .clickable {
-                        if (message.role == MessageRole.USER) {
-                            showRegenerateConfirm = true
-                        } else {
-                            onRegenerate()
-                        }
-                    }
-                    .padding(8.dp)
-                    .size(16.dp),
-                tint = actionIconColor
+        MochiIconButton(
+            onClick = copyMessage,
+            style = MochiButtonStyle.Text,
+            colors = actionButtonColors,
+            size = 44.dp,
+        ) {
+            MochiLucideIcon(
+                name = "copy",
+                contentDescription = stringResource(R.string.copy),
+                size = 18.dp,
             )
+        }
+
+        if (!groupChat) {
+            MochiIconButton(
+                onClick = regenerateMessage,
+                style = MochiButtonStyle.Text,
+                colors = actionButtonColors,
+                size = 44.dp,
+            ) {
+                MochiLucideIcon(
+                    name = "refresh-cw",
+                    contentDescription = stringResource(R.string.regenerate),
+                    size = 18.dp,
+                )
+            }
         }
 
         // 群聊「失败续跑」：与单聊「重新生成」是**不同意图**。单聊那个对任意可重建的
@@ -159,88 +250,60 @@ fun ColumnScope.ChatMessageActionButtons(
         // 已把条件收窄），点击后仍走 `regenerateAtMessage`，靠同一 `round_id` + 已提交角色
         // 过滤实现「跳过已提交 turn 的续跑」。单聊路径 `onGroupResume` 恒为 null，不渲染。
         if (onGroupResume != null) {
-            Icon(
-                imageVector = sync,
-                contentDescription = stringResource(R.string.chat_page_voice_retry),
-                modifier = Modifier
-                    .clip(CircleShape)
-                    .clickable { onGroupResume() }
-                    .padding(8.dp)
-                    .size(16.dp),
-                tint = actionIconColor
-            )
-        }
-
-        if (message.role == MessageRole.ASSISTANT) {
-            val tts = LocalTTSState.current
-            val isSpeaking by tts.isSpeaking.collectAsState()
-            val isAvailable by tts.isAvailable.collectAsState()
-            Icon(
-                imageVector = if (isSpeaking) stopCircle else volumeUp,
-                contentDescription = stringResource(R.string.tts),
-                modifier = Modifier
-                    .clip(CircleShape)
-                    .clickable(
-                        enabled = isAvailable,
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = LocalIndication.current,
-                        onClick = {
-                            if (!isSpeaking) {
-                                val text = message.toText()
-                                var textToSpeak = text
-                                if (settings.displaySetting.ttsOnlyReadQuoted) {
-                                    textToSpeak = textToSpeak.extractQuotedContentAsText() ?: textToSpeak
-                                }
-                                if (settings.displaySetting.ttsOnlyReadOutsideBrackets) {
-                                    textToSpeak = textToSpeak.removeBracketedContent() ?: textToSpeak
-                                }
-                                tts.speak(textToSpeak)
-                            } else {
-                                tts.stop()
-                            }
-                        }
-                    )
-                    .padding(8.dp)
-                    .size(16.dp),
-                tint = if (isAvailable) actionIconColor else actionIconColor.copy(alpha = 0.38f)
-            )
-
-            // Translation button
-            if (onTranslate != null) {
-                Icon(
-                    imageVector = translate,
-                    contentDescription = stringResource(R.string.translate),
-                    modifier = Modifier
-                        .clip(CircleShape)
-                        .clickable(
-                            interactionSource = remember { MutableInteractionSource() },
-                            indication = LocalIndication.current,
-                            onClick = {
-                                showTranslateDialog = true
-                            }
-                        )
-                        .padding(8.dp)
-                        .size(16.dp),
-                    tint = actionIconColor
+            MochiIconButton(
+                onClick = onGroupResume,
+                style = MochiButtonStyle.Text,
+                colors = actionButtonColors,
+                size = 44.dp,
+            ) {
+                MochiLucideIcon(
+                    name = "refresh-cw",
+                    contentDescription = stringResource(R.string.chat_page_voice_retry),
+                    size = 18.dp,
                 )
             }
         }
 
-        Icon(
-            imageVector = moreVert,
-            contentDescription = stringResource(R.string.more_options),
-            modifier = Modifier
-                .clip(CircleShape)
-                .clickable(
-                    interactionSource = remember { MutableInteractionSource() },
-                    indication = LocalIndication.current,
-                    onClick = {
-                        onOpenActionSheet()
-                    }
-                )
-                .padding(8.dp)
-                .size(16.dp),
-            tint = actionIconColor
+        if (message.role == MessageRole.ASSISTANT) {
+            MochiIconButton(
+                onClick = toggleSpeech,
+                enabled = isTtsAvailable,
+                style = MochiButtonStyle.Text,
+                colors = actionButtonColors,
+                size = 44.dp,
+            ) {
+                MochiBlurCrossfade(isSpeaking) { speaking ->
+                    MochiLucideIcon(
+                        name = if (speaking) "circle-stop" else "volume-2",
+                        contentDescription = stringResource(if (speaking) R.string.stop else R.string.tts),
+                        size = 18.dp,
+                    )
+                }
+            }
+
+            // Translation button
+            if (onTranslate != null) {
+                MochiIconButton(
+                    onClick = openTranslation,
+                    style = MochiButtonStyle.Text,
+                    colors = actionButtonColors,
+                    size = 44.dp,
+                ) {
+                    MochiLucideIcon(
+                        name = "languages",
+                        contentDescription = stringResource(R.string.translate),
+                        size = 18.dp,
+                    )
+                }
+            }
+        }
+
+        ChatMessageContextMenu(
+            message = message,
+            previewText = previewText,
+            items = contextItems,
+            colors = actionButtonColors,
+            onMore = onOpenActionSheet,
         )
 
         if (!groupChat) {
@@ -314,9 +377,8 @@ fun ChatMessageActionsSheet(
      * `deleteMessage`，都不是群聊感知的：删掉一条角色发言后，运行日志里那一轮仍声称该角色
      * 已提交，续跑就会跳过没人再发言的角色。
      *
-     * 「编辑」**不是**整条关掉，而是按消息关：群聊下改用户自己那条提问合法且常用（轮次由新的
-     * user 消息重新派生，不错位），只有「改角色发言」会被 `ChatPage` 的 `canEditMessage` 拦下。
-     * 详见下面 Edit 那段门禁的注释。
+     * 群聊消息在此组件中全部只读，包括用户提问；「编辑」与上面的变更动作一同关闭。
+     * 与消息菜单、归档群聊调用方的 `!groupChat` 门禁保持一致。
      */
     groupChat: Boolean = false,
 ) {

@@ -47,7 +47,8 @@ import heizige.kk.khatkit.app.feature.settings.provider.LocalProviderDragHandle
 import heizige.kk.khatkit.app.feature.settings.provider.ProviderReorderListScope
 import heizige.kk.khatkit.app.feature.settings.provider.ProviderSectionKey
 import heizige.kk.khatkit.app.feature.settings.provider.providerLazyKey
-import heizige.kk.khatkit.uikit.mochi.Md3SearchBar
+import heizige.kk.khatkit.app.core.ui.components.ui.KkSearchBar
+import heizige.kk.khatkit.app.core.ui.components.ui.rememberKkSearchBarState
 import heizige.kk.khatkit.uikit.mochi.KkLoadingSkeleton
 import sh.calvin.reorderable.rememberReorderableLazyListState
 import ui.feice.mochi.basic.MochiBarIconButton
@@ -68,7 +69,7 @@ fun SettingProviderPage(vm: SettingViewModel = hiltViewModel()) {
     val navController = LocalNavController.current
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     var searchQuery by rememberSaveable { mutableStateOf("") }
-    var searchExpanded by rememberSaveable { mutableStateOf(false) }
+    val searchBarState = rememberKkSearchBarState(searchQuery, onQueryChange = { searchQuery = it })
     val listState = rememberLazyListState()
     val filteredProviders = remember(settings.providers, searchQuery) {
         settings.providers.filter { searchQuery.isBlank() || it.name.contains(searchQuery, ignoreCase = true) }
@@ -115,13 +116,11 @@ fun SettingProviderPage(vm: SettingViewModel = hiltViewModel()) {
             ),
         ) {
             item(key = "provider-search") {
-                Md3SearchBar(
-                    value = searchQuery,
-                    onValueChange = { searchQuery = it },
+                KkSearchBar(
+                    query = searchQuery,
+                    onQueryChange = { searchQuery = it },
+                    state = searchBarState,
                     placeholder = stringResource(R.string.setting_provider_page_search_providers),
-                    active = searchExpanded,
-                    onActiveChange = { searchExpanded = it },
-                    cancelLabel = stringResource(R.string.cancel),
                     modifier = Modifier.fillMaxWidth().padding(bottom = MochiListDefaults.SectionSpacing),
                 )
             }
