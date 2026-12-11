@@ -55,6 +55,10 @@ import heizige.kk.khatkit.app.core.data.ai.UsageRecorder
 import heizige.kk.khatkit.app.core.data.db.dao.CardArtifactDAO
 import heizige.kk.khatkit.app.core.data.db.dao.CardRunDAO
 import heizige.kk.khatkit.app.feature.chat.helper.SubagentTeamManager
+import heizige.kk.khatkit.app.feature.chat.helper.CodingRunManager
+import heizige.kk.khatkit.app.feature.chat.helper.CodingSubagentManager
+import heizige.kk.khatkit.app.feature.chat.data.CodingRunRepository
+import heizige.kk.khatkit.app.feature.chat.data.CodingChangeRepository
 
 
 
@@ -77,6 +81,9 @@ object ChatAssemblyModule {
         settingsRepository: SettingsRepository,
         roleMemoryRepository: RoleMemoryRepository,
         subagentTeamManager: heizige.kk.khatkit.app.feature.chat.helper.SubagentTeamManager,
+        codingRunRepository: CodingRunRepository,
+        codingChangeRepository: CodingChangeRepository,
+        codingSubagentManager: CodingSubagentManager,
     ): ChatToolFactory = ChatToolFactory(
         context = context,
         json = json,
@@ -91,6 +98,9 @@ object ChatAssemblyModule {
         settingsRepository = settingsRepository,
         roleMemoryRepository = roleMemoryRepository,
         subagentTeamManager = subagentTeamManager,
+        codingRunRepository = codingRunRepository,
+        codingChangeRepository = codingChangeRepository,
+        codingSubagentManager = codingSubagentManager,
     )
 
     /**
@@ -273,6 +283,7 @@ object ChatAssemblyModule {
         placeholderTransformer: PlaceholderTransformer,
         ocrTransformer: OcrTransformer,
         base64ImageToLocalFileTransformer: Base64ImageToLocalFileTransformer,
+        codingRunManager: CodingRunManager,
     ): ChatManager = ChatManager(
         context = context,
         appScope = appScope,
@@ -294,5 +305,6 @@ object ChatAssemblyModule {
         placeholderTransformer = placeholderTransformer,
         ocrTransformer = ocrTransformer,
         base64ImageToLocalFileTransformer = base64ImageToLocalFileTransformer,
+        codingRunManager = codingRunManager,
     )
 }

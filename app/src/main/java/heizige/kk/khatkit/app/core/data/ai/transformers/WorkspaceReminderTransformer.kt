@@ -1,7 +1,5 @@
 package heizige.kk.khatkit.app.core.data.ai.transformers
 
-import android.util.Log
-import kotlinx.coroutines.CancellationException
 import heizige.kk.khatkit.ai.core.MessageRole
 import heizige.kk.khatkit.ai.ui.UIMessage
 import heizige.kk.khatkit.ai.ui.UIMessagePart
@@ -9,14 +7,15 @@ import heizige.kk.khatkit.app.core.data.db.entity.WorkspaceEntity
 import heizige.kk.khatkit.app.core.data.repository.WorkspaceRepository
 import heizige.kk.khatkit.workspace.WorkspaceShellStatus
 import java.io.ByteArrayOutputStream
-import java.nio.file.Paths
+import java.nio.ByteBuffer
+import java.nio.charset.CodingErrorAction
 
 /**
  * Workspace 系统提示注入转换器
  *
  * 当助手绑定了一个 shell 已就绪的 workspace 时, 在系统提示词中追加一段引导,
  * 让模型了解 workspace 环境与 workspace_* 工具的使用方式。
- * 同时读取 ~/.agents、/workspace 和会话当前目录中的 AGENTS.md 作为工作区指令。
+ * 同时读取全局、/workspace 和会话当前目录各级祖先的 AGENTS.md。
  */
 class WorkspaceReminderTransformer(
     private val workspaceRepository: WorkspaceRepository,
@@ -30,8 +29,9 @@ class WorkspaceReminderTransformer(
         // 与 ChatToolFactory.createWorkspaceToolsIfReady 保持一致: 仅在 shell 就绪时注入
         if (workspace.shellStatus != WorkspaceShellStatus.READY.name) return messages
 
-        val prompt = buildWorkspacePrompt(workspace, ctx.workspaceCwd) +
-            buildAgentsPrompt(workspaceId, ctx.workspaceCwd)
+        val instructions = workspaceRepository.loadWorkspaceInstructions(workspaceId, ctx.workspaceCwd)
+        val prompt = buildWorkspacePrompt(workspace, instructions.workingDirectory) +
+            "\n\n" + instructions.toPrompt()
 
         // 追加到第一条 system 消息; 若不存在则插入一条
         val systemIndex = messages.indexOfFirst { it.role == MessageRole.SYSTEM }
@@ -45,56 +45,40 @@ class WorkspaceReminderTransformer(
             listOf(UIMessage.system(prompt).copy(isSynthetic = true)) + messages
         }
     }
-
-    private suspend fun buildAgentsPrompt(workspaceId: String, cwd: String?): String {
-        // ProotShellRunner 将 HOME 固定为 /root；相对 PWD 按 /workspace 解析。
-        val workingDirectory = Paths.get("/workspace")
-            .resolve(cwd?.takeIf { it.isNotBlank() } ?: ".")
-            .normalize()
-        val paths = linkedSetOf(
-            "/root/.agents/AGENTS.md",
-            "/workspace/AGENTS.md",
-            workingDirectory.resolve("AGENTS.md").toString(),
-        )
-        val instructions = paths.mapNotNull { path ->
-            try {
-                val size = workspaceRepository.rootfsFileSize(workspaceId, path)
-                require(size <= MAX_AGENTS_BYTES) { "AGENTS.md exceeds $MAX_AGENTS_BYTES bytes" }
-                val content = ByteArrayOutputStream().use { output ->
-                    workspaceRepository.exportRootfsFile(workspaceId, path, output)
-                    output.toString(Charsets.UTF_8.name())
-                }
-                content.takeIf { it.isNotBlank() }?.let { path to it }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                Log.d("WorkspaceReminder", "Skipping workspace instructions: $path", e)
-                null
-            }
-        }
-        if (instructions.isEmpty()) return ""
-        return buildString {
-            appendLine()
-            appendLine()
-            appendLine("<workspace_instructions>")
-            appendLine("Follow the AGENTS.md instructions below.")
-            instructions.forEach { (path, content) ->
-                appendLine()
-                appendLine("AGENTS.md source: $path")
-                appendLine(content)
-            }
-            append("</workspace_instructions>")
-        }
-    }
-
-    private companion object {
-        const val MAX_AGENTS_BYTES = 64L * 1024
-    }
 }
+
+/** The same bounded Rootfs reader is used for the generation prompt and targeted file edits. */
+suspend fun WorkspaceRepository.loadWorkspaceInstructions(
+    workspaceId: String,
+    cwd: String? = null,
+    targetPath: String? = null,
+): WorkspaceInstructions = readWorkspaceInstructions(
+    cwd = cwd,
+    targetPath = targetPath,
+    fileSize = { path ->
+        try {
+            rootfsFileSize(workspaceId, path)
+        } catch (error: IllegalArgumentException) {
+            // Missing sources are optional. Other IO errors must remain visible.
+            if (error.message == "File does not exist: $path") null else throw error
+        }
+    },
+    readFile = { path, limit ->
+        val bytes = InstructionBuffer(limit).use { output ->
+            exportRootfsFile(workspaceId, path, output)
+            output.toByteArray()
+        }
+        Charsets.UTF_8.newDecoder()
+            .onMalformedInput(CodingErrorAction.REPORT)
+            .onUnmappableCharacter(CodingErrorAction.REPORT)
+            .decode(ByteBuffer.wrap(bytes))
+            .toString()
+    },
+)
 
 private fun buildWorkspacePrompt(workspace: WorkspaceEntity, cwd: String? = null): String = buildString {
     appendLine("<workspace>")
-    appendLine("You have access to a persistent Linux workspace named \"${workspace.name}\", running in a sandboxed proot rootfs environment.")
+    appendLine("You have access to a persistent Linux workspace named \"${workspace.name}\", running in a proot rootfs environment.")
     appendLine("- The workspace files area is mounted at `/workspace`. Use it as your working directory; files written there persist across turns of this conversation.")
     appendLine("- All paths passed to workspace tools must be absolute and inside the Rootfs (for example `/workspace/notes.md`).")
     appendLine("- Available tools:")
@@ -109,6 +93,19 @@ private fun buildWorkspacePrompt(workspace: WorkspaceEntity, cwd: String? = null
         appendLine("- Current working directory: `$cwd`. Use this as the default context for file operations and shell commands.")
     }
     append("</workspace>")
+}
+
+/** Stops exporting as soon as a changing file exceeds its declared read budget. */
+private class InstructionBuffer(private val limit: Long) : ByteArrayOutputStream() {
+    override fun write(value: Int) {
+        if (count.toLong() + 1 > limit) throw WorkspaceInstructionLimitException()
+        super.write(value)
+    }
+
+    override fun write(bytes: ByteArray, offset: Int, length: Int) {
+        if (count.toLong() + length > limit) throw WorkspaceInstructionLimitException()
+        super.write(bytes, offset, length)
+    }
 }
 
 private fun UIMessage.appendText(extra: String): UIMessage {

@@ -16,37 +16,45 @@ class ProotShellRunner(
     private val patcher: RootfsPatcher = RootfsPatcher(),
 ) : WorkspaceShellRunner {
     override fun execute(context: WorkspaceShellContext): WorkspaceCommandResult {
-        if (!context.linuxDir.hasUsableRootfs()) {
+        val process = try {
+            startProcess(context)
+        } catch (error: WorkspaceProcessStartException) {
             return WorkspaceCommandResult(
                 exitCode = 127,
                 stdout = "",
-                stderr = "Rootfs is not installed",
-                failure = WorkspaceCommandFailure.ROOTFS_MISSING,
+                stderr = error.message.orEmpty(),
+                failure = error.failure,
+            )
+        }
+        return process.readResult(context.timeoutMillis, context.stdin)
+    }
+
+    override fun startProcess(context: WorkspaceShellContext): Process {
+        if (!context.linuxDir.hasUsableRootfs()) {
+            throw WorkspaceProcessStartException(
+                WorkspaceCommandFailure.ROOTFS_MISSING,
+                "Rootfs is not installed",
             )
         }
 
         val proot = File(nativeLibraryDir, PROOT_EXEC)
         val loader = File(nativeLibraryDir, PROOT_LOADER)
         if (!proot.isFile) {
-            return WorkspaceCommandResult(
-                exitCode = 127,
-                stdout = "",
-                stderr = "proot executable not found: ${proot.absolutePath}",
-                failure = WorkspaceCommandFailure.PROOT_MISSING,
+            throw WorkspaceProcessStartException(
+                WorkspaceCommandFailure.PROOT_MISSING,
+                "proot executable not found: ${proot.absolutePath}",
             )
         }
         if (!loader.isFile) {
-            return WorkspaceCommandResult(
-                exitCode = 127,
-                stdout = "",
-                stderr = "proot loader not found: ${loader.absolutePath}",
-                failure = WorkspaceCommandFailure.LOADER_MISSING,
+            throw WorkspaceProcessStartException(
+                WorkspaceCommandFailure.LOADER_MISSING,
+                "proot loader not found: ${loader.absolutePath}",
             )
         }
 
         context.tempDir.mkdirs()
         patcher.patch(context.linuxDir)
-        val process = ProcessBuilder(buildCommand(context, proot))
+        return ProcessBuilder(isolatedWorkspaceCommand(buildCommand(context, proot)))
             .directory(context.filesDir)
             .redirectErrorStream(false)
             .apply {
@@ -61,7 +69,6 @@ class ProotShellRunner(
             }
             .start()
 
-        return process.readResult(context.timeoutMillis, context.stdin)
     }
 
     private fun buildCommand(

@@ -8,6 +8,9 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.runInterruptible
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import heizige.kk.khatkit.app.core.data.ai.transformers.normalizeWorkspacePath
 import heizige.kk.khatkit.app.core.data.datastore.SettingsRepository
 import heizige.kk.khatkit.app.core.data.db.dao.WorkspaceDAO
 import heizige.kk.khatkit.app.core.data.db.entity.WorkspaceEntity
@@ -15,6 +18,8 @@ import heizige.kk.khatkit.app.core.util.JsonInstant
 import heizige.kk.khatkit.workspace.RootfsInstallProgress
 import heizige.kk.khatkit.workspace.RootfsInstaller
 import heizige.kk.khatkit.workspace.WorkspaceCommandResult
+import heizige.kk.khatkit.workspace.WorkspaceCommandRead
+import heizige.kk.khatkit.workspace.WorkspaceCommandSession
 import heizige.kk.khatkit.workspace.WorkspaceFileEntry
 import heizige.kk.khatkit.workspace.WorkspaceManager
 import heizige.kk.khatkit.workspace.WorkspaceShellStatus
@@ -23,6 +28,7 @@ import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.InputStream
 import java.io.OutputStream
+import java.util.concurrent.ConcurrentHashMap
 import kotlin.uuid.Uuid
 
 class WorkspaceRepository(
@@ -31,6 +37,47 @@ class WorkspaceRepository(
     private val rootfsInstaller: RootfsInstaller,
     private val settingsStore: SettingsRepository,
 ) {
+    private val mutationLocks = ConcurrentHashMap<String, Mutex>()
+
+    /**
+     * Commands can change any project file. Serialize them with controlled edits across chats,
+     * and refuse edits while a detached command is still running.
+     */
+    suspend fun <T> withProjectMutation(id: String, block: suspend () -> T): T =
+        mutationLocks.getOrPut(id) { Mutex() }.withLock {
+            val workspace = getById(id) ?: error("Workspace not found: $id")
+            check(!manager.hasRunningCommands(workspace.root)) {
+                "workspace_busy: read or stop running commands before modifying this project"
+            }
+            block()
+        }
+
+    /** A project path must remain in the mounted files directory, including through symlinks. */
+    suspend fun resolveProjectPath(id: String, path: String = "/workspace"): File =
+        withContext(Dispatchers.IO) {
+            val workspace = getById(id) ?: error("Workspace not found: $id")
+            val normalized = normalizeWorkspacePath(path, "/workspace")
+            val root = manager.filesDir(workspace.root).canonicalFile
+            check(root.isDirectory) { "Workspace directory is missing" }
+            val requested = File(root, normalized.removePrefix("/workspace").trimStart('/')).absoluteFile
+            val target = requested.canonicalFile
+            require(requested == target) {
+                "Symbolic project paths are unsupported; use the canonical project path and its instructions"
+            }
+            require(target == root || target.toPath().startsWith(root.toPath())) {
+                "Path escapes workspace through a symbolic link"
+            }
+            target
+        }
+
+    suspend fun requireCodingEnvironment(id: String, cwd: String) {
+        val workspace = getById(id) ?: error("Bound workspace is missing")
+        check(workspace.shellStatus == WorkspaceShellStatus.READY.name && manager.hasRootfs(workspace.root)) {
+            "Workspace Rootfs is not ready; install or repair it before starting a coding task"
+        }
+        check(resolveProjectPath(id, cwd).isDirectory) { "Project working directory is missing" }
+    }
+
     fun listFlow(): Flow<List<WorkspaceEntity>> = dao.listFlow().onEach { workspaces ->
         workspaces.forEach(::bindWorkspaceDirectory)
     }
@@ -320,15 +367,82 @@ class WorkspaceRepository(
         cwd: String = "",
         timeoutMillis: Long = WorkspaceManager.DEFAULT_COMMAND_TIMEOUT_MS,
         stdin: ByteArray? = null,
-    ): WorkspaceCommandResult {
-        val workspace = dao.getById(id) ?: error("Workspace not found: $id")
+    ): WorkspaceCommandResult = withProjectMutation(id) {
+        val workspace = getById(id) ?: error("Workspace not found: $id")
         // runInterruptible 让协程取消转化为线程中断，从而打断阻塞的 Process.waitFor 并杀掉进程
-        return runInterruptible(Dispatchers.IO) {
+        runInterruptible(Dispatchers.IO) {
             manager.ensureWorkspace(workspace.root)
             manager.executeCommand(
                 workspace.root, command, cwd, timeoutMillis, stdin,
                 shellCompatibilityMode = workspace.shellCompatibilityMode,
             )
+        }
+    }
+
+    suspend fun startCommand(
+        id: String,
+        ownerId: String,
+        command: String,
+        cwd: String = "",
+        timeoutMillis: Long = 600_000,
+    ): WorkspaceCommandSession = withProjectMutation(id) {
+        val workspace = getById(id) ?: error("Workspace not found: $id")
+        runInterruptible(Dispatchers.IO) {
+            manager.startCommand(
+                workspace.root, ownerId, command, cwd, timeoutMillis,
+                shellCompatibilityMode = workspace.shellCompatibilityMode,
+            )
+        }
+    }
+
+    suspend fun readCommand(
+        id: String,
+        ownerId: String,
+        sessionId: String,
+        stdoutOffset: Long = 0,
+        stderrOffset: Long = 0,
+        maxBytes: Int = 16 * 1024,
+    ): WorkspaceCommandRead = withContext(Dispatchers.IO) {
+        val workspace = getById(id) ?: error("Workspace not found: $id")
+        manager.readCommand(workspace.root, ownerId, sessionId, stdoutOffset, stderrOffset, maxBytes)
+    }
+
+    suspend fun stopCommand(id: String, ownerId: String, sessionId: String): WorkspaceCommandSession =
+        withContext(Dispatchers.IO) {
+            val workspace = getById(id) ?: error("Workspace not found: $id")
+            manager.stopCommand(workspace.root, ownerId, sessionId)
+        }
+
+    suspend fun listCommands(id: String, ownerId: String): List<WorkspaceCommandSession> =
+        withContext(Dispatchers.IO) {
+            val workspace = getById(id) ?: error("Workspace not found: $id")
+            manager.listCommands(workspace.root, ownerId)
+        }
+
+    suspend fun stopCommands(id: String, ownerId: String) = withContext(Dispatchers.IO) {
+        val workspace = getById(id) ?: return@withContext
+        manager.stopCommands(workspace.root, ownerId)
+    }
+
+    /** User-only retention action; model tools remain bound to their original task owner. */
+    suspend fun clearFinishedCommands(id: String): Int =
+        mutationLocks.getOrPut(id) { Mutex() }.withLock {
+            withContext(Dispatchers.IO) {
+                val workspace = getById(id) ?: error("Workspace not found: $id")
+                manager.listWorkspaceCommands(workspace.root).count { session ->
+                    session.state != heizige.kk.khatkit.workspace.WorkspaceCommandState.RUNNING &&
+                        runCatching { manager.removeCommand(workspace.root, session.ownerId, session.id) }
+                            .getOrDefault(false)
+                }
+            }
+        }
+
+    suspend fun deleteTaskCommands(id: String, ownerId: String) = withContext(Dispatchers.IO) {
+        val workspace = getById(id) ?: return@withContext
+        manager.stopCommands(workspace.root, ownerId)
+        manager.listCommands(workspace.root, ownerId).forEach { session ->
+            // A just-cancelled collector may still be draining. Keep its record rather than race it.
+            runCatching { manager.removeCommand(workspace.root, ownerId, session.id) }
         }
     }
 

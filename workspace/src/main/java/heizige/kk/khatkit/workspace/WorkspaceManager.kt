@@ -15,6 +15,7 @@ class WorkspaceManager(
 ) {
     private val fileSystem = WorkspaceFileSystem(config)
     private val externalFilesDirs = ConcurrentHashMap<String, File>()
+    private val commandManagers = ConcurrentHashMap<String, WorkspaceCommandManager>()
 
     // 按 target 长度降序, 保证 /a/b 优先于 /a 匹配
     private val sortedBindMounts = bindMounts.sortedByDescending { it.target.trimEnd('/').length }
@@ -65,6 +66,7 @@ class WorkspaceManager(
     fun hasRootfs(root: String): Boolean = File(linuxDir(root), "bin/sh").isFile
 
     fun deleteWorkspace(root: String): Boolean {
+        commandManagers.remove(root)?.close()
         val deleted = workspaceDir(root).deleteRecursively()
         externalFilesDirs.remove(root)
         return deleted
@@ -243,6 +245,76 @@ class WorkspaceManager(
             )
         )
     }
+
+    fun startCommand(
+        root: String,
+        ownerId: String,
+        command: String,
+        cwd: String = "",
+        timeoutMillis: Long = 600_000L,
+        shellCompatibilityMode: Boolean = false,
+    ): WorkspaceCommandSession {
+        ensureWorkspace(root)
+        val supplied = cwd.replace('\\', '/').trim()
+        val relative = when {
+            supplied == ROOTFS_WORKSPACE_DIR -> ""
+            supplied.startsWith("$ROOTFS_WORKSPACE_DIR/") -> supplied.removePrefix("$ROOTFS_WORKSPACE_DIR/")
+            else -> {
+                require(!supplied.startsWith("/")) { "Command directory must be inside /workspace" }
+                supplied
+            }
+        }
+        val workingDir = fileSystem.resolve(filesDir(root), relative)
+        require(workingDir.isDirectory) { "Working directory does not exist: $cwd" }
+        val normalized = filesDir(root).canonicalFile.toPath()
+            .relativize(workingDir.canonicalFile.toPath()).toString().replace('\\', '/')
+        return commandManager(root).start(
+            ownerId,
+            WorkspaceShellContext(
+                root = root,
+                command = command,
+                cwd = normalized,
+                filesDir = filesDir(root),
+                linuxDir = linuxDir(root),
+                tempDir = tempDir(root),
+                workingDir = workingDir,
+                timeoutMillis = timeoutMillis,
+                bindMounts = bindMounts,
+                shellCompatibilityMode = shellCompatibilityMode,
+            ),
+        )
+    }
+
+    fun readCommand(
+        root: String,
+        ownerId: String,
+        sessionId: String,
+        stdoutOffset: Long = 0,
+        stderrOffset: Long = 0,
+        maxBytes: Int = WorkspaceCommandManager.DEFAULT_READ_BYTES,
+    ): WorkspaceCommandRead =
+        commandManager(root).read(ownerId, sessionId, stdoutOffset, stderrOffset, maxBytes)
+
+    fun stopCommand(root: String, ownerId: String, sessionId: String): WorkspaceCommandSession =
+        commandManager(root).stop(ownerId, sessionId)
+
+    fun stopCommands(root: String, ownerId: String) = commandManager(root).stopAll(ownerId)
+
+    fun listCommands(root: String, ownerId: String): List<WorkspaceCommandSession> =
+        commandManager(root).list(ownerId)
+
+    fun listWorkspaceCommands(root: String): List<WorkspaceCommandSession> =
+        commandManager(root).listAll()
+
+    fun hasRunningCommands(root: String): Boolean = commandManager(root).hasRunningCommands()
+
+    fun removeCommand(root: String, ownerId: String, sessionId: String): Boolean =
+        commandManager(root).remove(ownerId, sessionId)
+
+    private fun commandManager(root: String): WorkspaceCommandManager =
+        commandManagers.computeIfAbsent(root) {
+            WorkspaceCommandManager(root, File(workspaceDir(root), "command_sessions"), shellRunner)
+        }
 
     private fun requireValidRoot(root: String) {
         require(root.matches(ROOT_NAME_REGEX)) {
