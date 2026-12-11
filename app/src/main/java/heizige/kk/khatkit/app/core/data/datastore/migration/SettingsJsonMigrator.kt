@@ -61,6 +61,10 @@ object SettingsJsonMigrator {
                 }
             }
 
+            // V8 also applies to old backups before Assistant's new defaults are decoded.
+            root["assistants"]?.let {
+                root["assistants"] = JsonInstant.parseToJsonElement(migrateAssistantExtensions(it.toString()))
+            }
             JsonInstant.encodeToString(JsonObject(root))
         }.onFailure {
             Log.e(TAG, "migrate: Failed to migrate settings JSON, using original", it)

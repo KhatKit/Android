@@ -239,7 +239,12 @@ class ChatToolFactory(
             codingSubagentManager?.let { add(it.tool(codingRunId, settings, assistant, model)) }
         }
         khatKitToolProvider?.let { provider ->
-            addAll(provider.tools(model, conversationId))
+            addAll(provider.tools(
+                model,
+                conversationId,
+                cloudDiscovery = assistant.enableCloudCardDiscovery,
+                enabledCards = assistant.enabledCardNames,
+            ))
         }
         if (assistant.enabledSkills.isNotEmpty()) {
             addAll(
@@ -250,7 +255,7 @@ class ChatToolFactory(
             )
         }
 
-        val mcpTools = mcpManager.getAllAvailableTools()
+        val mcpTools = mcpManager.getAllAvailableTools(assistant.mcpServers)
         val invalidNames = mcpTools
             .map { it.second }
             .distinct()

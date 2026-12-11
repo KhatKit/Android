@@ -1,5 +1,16 @@
 <?xml version='1.0' encoding='UTF-8'?>
 <resources>
+    <string name="chat_welcome_connect_model">连接模型</string>
+    <string name="chat_welcome_model_required">可以先写草稿、添加文件，发送前需要连接对话模型。</string>
+    <string name="chat_welcome_draft_ideas">从一个需求开始</string>
+    <string name="chat_welcome_document">总结一份文档</string>
+    <string name="chat_welcome_image">解释一张图片</string>
+    <string name="chat_welcome_writing">整理一段文字</string>
+    <string name="chat_welcome_document_draft">请总结这份文档，并列出要点。</string>
+    <string name="chat_welcome_image_draft">请解释这张图片中的内容。</string>
+    <string name="chat_welcome_writing_draft">请帮我整理下面这段文字：\n</string>
+    <string name="chat_welcome_image_configure">选择支持图片的模型</string>
+    <string name="chat_welcome_image_requirement">图片提问需要选择支持图片输入的模型。</string>
   <string name="dialog_announcement_title">公告</string>
   <string name="dialog_announcement_hold_to_confirm">长按确认已读</string>
   <string name="about_page_github">Github</string>
