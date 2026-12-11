@@ -9,7 +9,6 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -17,11 +16,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
-import heizige.kk.khatkit.app.core.ui.components.ui.PrimaryBottomSheet // 项目内转发，按风格分流：Miuix 走 MochiPrimaryBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -43,17 +40,19 @@ import heizige.kk.khatkit.app.core.ui.icons.navigation.keyboardArrowUp
 import heizige.kk.khatkit.app.core.ui.icons.utility.translate
 import heizige.kk.khatkit.uikit.mochi.MochiHorizontalDivider
 import ui.feice.mochi.basic.MochiSheet
-import ui.feice.mochi.basic.MochiSheetContent
-import ui.feice.mochi.basic.MochiSheetHeader
 import ui.feice.mochi.basic.MochiSheetState
 import heizige.kk.khatkit.uikit.mochi.kkAnimateContentSize
+import heizige.kk.khatkit.uikit.mochi.KkSheetHeader
+import heizige.kk.khatkit.uikit.mochi.KkSheetScaffold
+import ui.feice.mochi.list.MochiListRow
+import ui.feice.mochi.list.MochiListSection
 
 @Composable
 fun LanguageSelectionDialog(
     sheetState: MochiSheetState,
     onLanguageSelected: (Locale) -> Unit,
     onClearTranslation: () -> Unit = {},
-    onDismissRequest: () -> Unit
+    onDismissRequest: () -> Unit,
 ) {
     // 支持的语言列表
     val languages = remember {
@@ -90,68 +89,33 @@ fun LanguageSelectionDialog(
 
     // U7b-6：直连 MochiSheet（state 由调用方持有）。
     MochiSheet(state = sheetState, onDismiss = onDismissRequest) {
-        MochiSheetHeader(title = stringResource(R.string.translation_language_selection_title))
-        MochiSheetContent(
+        KkSheetScaffold(
+            header = { KkSheetHeader(title = stringResource(R.string.translation_language_selection_title)) },
+            onDismiss = { sheetState.hide() },
             modifier = Modifier.weight(1f, fill = false),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            // 语言列表
-            Column(
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-                modifier = Modifier.fillMaxWidth()
-            ) {
+            MochiListSection {
                 languages.forEach { language ->
-                    KkCard(
+                    MochiListRow(
+                        title = getLanguageDisplayName(language),
+                        leading = { Icon(translate, contentDescription = null) },
                         onClick = {
                             onLanguageSelected(language)
-                            onDismissRequest()
+                            sheetState.hide()
                         },
-                        shape = MaterialTheme.shapes.medium
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(16.dp),
-                            modifier = Modifier
-                                .padding(16.dp)
-                                .fillMaxWidth()
-                        ) {
-                            Icon(
-                                imageVector = translate,
-                                contentDescription = null,
-                                modifier = Modifier.size(24.dp)
-                            )
-                            Text(
-                                text = getLanguageDisplayName(language),
-                                style = MaterialTheme.typography.titleMedium,
-                            )
-                        }
-                    }
+                    )
                 }
-
-                KkCard(
+            }
+            MochiListSection {
+                MochiListRow(
+                    title = stringResource(R.string.translation_clear),
+                    leading = { Icon(close, contentDescription = null) },
                     onClick = {
                         onClearTranslation()
-                        onDismissRequest()
+                        sheetState.hide()
                     },
-                    shape = MaterialTheme.shapes.medium
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(16.dp),
-                        modifier = Modifier
-                            .padding(16.dp)
-                            .fillMaxWidth()
-                    ) {
-                        Icon(
-                            imageVector = close,
-                            contentDescription = null,
-                        )
-                        Text(
-                            text = stringResource(R.string.translation_clear),
-                            style = MaterialTheme.typography.titleMedium,
-                        )
-                    }
-                }
+                )
             }
         }
     }

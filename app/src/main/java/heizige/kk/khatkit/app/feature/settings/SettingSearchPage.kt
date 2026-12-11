@@ -1,6 +1,5 @@
 package heizige.kk.khatkit.app.feature.settings
 
-import heizige.kk.khatkit.app.core.ui.components.ui.kkScrollEdgeFade
 import heizige.kk.khatkit.uikit.mochi.KkGroupedColumn
 import ui.feice.mochi.list.MochiListDefaults
 import ui.feice.mochi.basic.MochiDropdown
@@ -9,15 +8,12 @@ import ui.feice.mochi.basic.MochiSheetState
 import ui.feice.mochi.basic.rememberMochiSheetState
 import ui.feice.mochi.basic.MochiItem
 import heizige.kk.khatkit.uikit.mochi.MochiIconButton
-import heizige.kk.khatkit.uikit.mochi.KkCard
-import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -36,8 +32,6 @@ import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
-import heizige.kk.khatkit.uikit.mochi.MochiMenuRow
-import heizige.kk.khatkit.uikit.mochi.MochiMenuPopup
 import heizige.kk.khatkit.uikit.mochi.MochiOptionItem
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalConfiguration
@@ -52,7 +46,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.draw.scale
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import heizige.kk.khatkit.uikit.mochi.rememberKkHaptics
 import androidx.compose.ui.res.stringResource
@@ -97,6 +90,9 @@ import ui.feice.mochi.basic.MochiSearchOverlay
 import ui.feice.mochi.effect.glass.mochiBackdropSource
 import ui.feice.mochi.effect.glass.rememberMochiBackdrop
 import ui.feice.mochi.effect.overscroll.MochiScrollDefaults
+import ui.feice.mochi.list.MochiListRow
+import ui.feice.mochi.list.mochiListSection
+import ui.feice.mochi.list.rows
 
 @Composable
 fun SettingSearchPage(vm: SettingViewModel = hiltViewModel()) {
@@ -340,27 +336,18 @@ private fun SearchServiceList(
 /**
  * 「新增搜索服务」面板：与「新增提供商」用同一套底部弹层（图标 + 标题 + 底部「添加 / 取消」行）。
  *
- * 改造前是 `AppDialog`：标题 + 20 个引擎的列表挤在对话框里，而 MD3 / Miuix 两个风格页
- * 共用同一份对话框，弹层外观与设置页其余弹层不同源。
+ * 改造前是 `AppDialog`：标题 + 20 个引擎的列表挤在对话框里，而 MD3 / Miuix 两个风格页 共用同一份对话框，弹层外观与设置页其余弹层不同源。
  *
- * `scrollable = false` + 内容自带 `LazyColumn`：Kedge 版**忽略** `scrollable`、内容必须自己滚
- * （Miuix 分支没有滚动容器），MD3 分支据该参数不再叠第二层滚动
- * （见 `BottomSheetScrollSourceGuardTest`）。高度取 maxHeight 的 68%，20 个引擎在小屏上
- * 也不会把「添加」按钮顶出屏幕外。
+ * `scrollable = false` + 内容自带 `LazyColumn`：Kedge 版**忽略** `scrollable`、内容必须自己滚 （Miuix 分支没有滚动容器），MD3 分支据该参数不再叠第二层滚动 （见
+ * `BottomSheetScrollSourceGuardTest`）。高度取 maxHeight 的 68%，20 个引擎在小屏上 也不会把「添加」按钮顶出屏幕外。
  *
  * 固定 Mochi 搜索栏与一个 LazyColumn 共用有限的面板正文高度。
  */
 @Composable
-internal fun AddProviderSheet(
-    sheetState: MochiSheetState,
-    onDismiss: () -> Unit,
-    onConfirm: (SearchOptions) -> Unit
-) {
+internal fun AddProviderSheet(sheetState: MochiSheetState, onDismiss: () -> Unit, onConfirm: (SearchOptions) -> Unit) {
     val context = LocalContext.current
     val typeLabels = SearchOptions.localizedTypes(context)
-    var selectedType by remember {
-        mutableStateOf(SearchOptions.TYPES.keys.first())
-    }
+    var selectedType by remember { mutableStateOf(SearchOptions.TYPES.keys.first()) }
     var searchQuery by remember { mutableStateOf("") }
 
     PrimaryBottomSheet(
@@ -376,28 +363,20 @@ internal fun AddProviderSheet(
         onDismiss = onDismiss,
         scrollable = false,
     ) { _ ->
-        // 引擎选择项也是选项行：MochiOptionItem 插槽版，圆角/间距与列表页同一份口径
-        // （选中态只换底色，行结构与未选中完全一致）。
-        val cards = listCardStyle()
         // 空关键词保留原顺序（TYPES 的插入顺序即展示顺序），有词就按显示名过滤。
-        val types = remember(searchQuery, typeLabels) {
-            val all = SearchOptions.TYPES.keys.toList()
-            if (searchQuery.isBlank()) {
-                all
-            } else {
-                all.filter {
-                    (typeLabels[it] ?: "").contains(searchQuery.trim(), ignoreCase = true)
+        val types =
+            remember(searchQuery, typeLabels) {
+                val all = SearchOptions.TYPES.keys.toList()
+                if (searchQuery.isBlank()) {
+                    all
+                } else {
+                    all.filter { (typeLabels[it] ?: "").contains(searchQuery.trim(), ignoreCase = true) }
                 }
             }
-        }
 
         // 搜索框按字号自然增高，唯一的结果列表使用正文剩余高度。
         val engineList: @Composable (Modifier) -> Unit = { listModifier ->
-            LazyColumn(
-                modifier = listModifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(cards.gap),
-                flingBehavior = MochiScrollDefaults.flingBehavior(),
-            ) {
+            LazyColumn(modifier = listModifier.fillMaxWidth(), flingBehavior = MochiScrollDefaults.flingBehavior()) {
                 if (types.isEmpty()) {
                     item {
                         Text(
@@ -405,56 +384,25 @@ internal fun AddProviderSheet(
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             textAlign = TextAlign.Center,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(vertical = 24.dp),
+                            modifier = Modifier.fillMaxWidth().padding(vertical = 24.dp),
                         )
                     }
                 }
-                itemsIndexed(types) { index, type ->
-                    val name = typeLabels[type] ?: stringResource(heizige.kk.khatkit.search.R.string.search_provider_unknown)
-                    val isSelected = selectedType == type
-                    KkGroupedColumn(
-                        shape = cards.indexedShape(index, types.size),
-                        containerColor = MochiListDefaults.colors().container,
-                        topDivider = index > 0 && cards.gap == 0.dp,
-                    ) {
-                        MochiOptionItem(
+                mochiListSection("search-engines") {
+                    rows(types, key = { it }) { type ->
+                        val name = typeLabels[type] ?: stringResource(heizige.kk.khatkit.search.R.string.search_provider_unknown)
+                        MochiListRow(
+                            title = name,
+                            checked = selectedType == type,
                             onClick = { selectedType = type },
-                            shape = cards.indexedShape(index, types.size),
-                            backgroundColor = if (isSelected) {
-                                MaterialTheme.colorScheme.primaryContainer
-                            } else {
-                                Color.Unspecified
-                            },
-                            leadingContent = {
-                                AutoAIIcon(
-                                    name = name,
-                                    modifier = Modifier.size(28.dp)
-                                )
-                            },
-                            titleContent = {
-                                Text(
-                                    text = name,
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = if (isSelected) {
-                                        MaterialTheme.colorScheme.onPrimaryContainer
-                                    } else {
-                                        MaterialTheme.colorScheme.onSurface
-                                    }
-                                )
-                            },
+                            leading = { AutoAIIcon(name = name, modifier = Modifier.size(28.dp)) },
                         )
                     }
                 }
             }
         }
 
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .fillMaxHeight(),
-        ) {
+        Column(modifier = Modifier.fillMaxWidth().fillMaxHeight()) {
             KkSearchBar(
                 query = searchQuery,
                 onQueryChange = { searchQuery = it },

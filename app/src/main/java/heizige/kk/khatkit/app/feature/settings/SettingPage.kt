@@ -31,8 +31,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import heizige.kk.khatkit.app.R
 import heizige.kk.khatkit.app.Screen
 import heizige.kk.khatkit.app.core.data.datastore.getCurrentChatModel
-import heizige.kk.khatkit.app.core.ui.components.ui.InlineCardGroup
 import heizige.kk.khatkit.app.core.ui.components.ui.KkSearchBar
+import heizige.kk.khatkit.app.core.ui.components.ui.KkSearchHost
 import heizige.kk.khatkit.app.core.ui.components.ui.PrimaryBottomSheet
 import heizige.kk.khatkit.app.core.ui.components.ui.SettingFocusController
 import heizige.kk.khatkit.app.core.ui.components.ui.rememberKkSearchBarState
@@ -48,7 +48,6 @@ import heizige.kk.khatkit.app.feature.settings.data.SettingLeafEntries
 import heizige.kk.khatkit.app.feature.settings.data.settingNavigationGroups
 import heizige.kk.khatkit.app.navigation.ScreenRoutes
 import heizige.kk.khatkit.uikit.mochi.MochiIconButton
-import heizige.kk.khatkit.uikit.mochi.MochiOptionItem
 import heizige.kk.khatkit.uikit.mochi.Toast
 import ui.feice.mochi.basic.MochiSheetState
 import ui.feice.mochi.basic.rememberMochiSheetState
@@ -70,6 +69,12 @@ fun SettingPage(vm: SettingViewModel = hiltViewModel()) {
     val results = remember(query, pages, leaves) { filteredSettingResults(query, pages, leaves) }
     val community = rememberMochiSheetState()
 
+    KkSearchHost(
+        query = query,
+        onQueryChange = { query = it },
+        placeholder = stringResource(R.string.search_picker_title),
+        searchResults = { SettingSearchResults(results) },
+    ) { openSearch ->
     MochiSettingsPageScaffold(
         title = stringResource(R.string.settings),
         titleProgress = { 1f },
@@ -82,29 +87,11 @@ fun SettingPage(vm: SettingViewModel = hiltViewModel()) {
                     query = query,
                     onQueryChange = { query = it },
                     state = searchState,
+                    onFocusChange = { if (it.isFocused) openSearch() },
                     placeholder = stringResource(R.string.search_picker_title),
                     modifier = Modifier.padding(horizontal = 8.dp),
                 )
             }
-            if (query.isNotBlank()) {
-                item("searchResults", span = { GridItemSpan(maxLineSpan) }) {
-                    MochiListSection(Modifier.padding(horizontal = 8.dp)) {
-                        results.forEach { entry ->
-                            MochiListRow(
-                                title = entry.title,
-                                subtitle = entry.supportingLine(),
-                                chevron = true,
-                                onClick = {
-                                    entry.anchor?.let {
-                                        SettingFocusController.request(ScreenRoutes.routeOf(entry.destination), it)
-                                    }
-                                    nav.navigate(entry.destination)
-                                },
-                            )
-                        }
-                    }
-                }
-            } else {
                 if (settings.getCurrentChatModel() == null) {
                     item("connectModel", span = { GridItemSpan(maxLineSpan) }) {
                         MochiListSection(
@@ -142,8 +129,8 @@ fun SettingPage(vm: SettingViewModel = hiltViewModel()) {
                         }
                     }
                 }
-            }
         }
+    }
     }
     QQGroupBottomSheet(community) { community.hide() }
 }
@@ -178,10 +165,7 @@ private val QQ_GROUPS = listOf(
 )
 
 @Composable
-internal fun QQGroupBottomSheet(
-    sheetState: MochiSheetState,
-    onDismiss: () -> Unit,
-) {
+internal fun QQGroupBottomSheet(sheetState: MochiSheetState, onDismiss: () -> Unit) {
     val context = LocalContext.current
     val resources = LocalResources.current
     PrimaryBottomSheet(
@@ -190,14 +174,11 @@ internal fun QQGroupBottomSheet(
         imageVector = groups,
         onDismiss = onDismiss,
     ) { dismiss ->
-        InlineCardGroup(
-            modifier = Modifier
-                .fillMaxWidth(),
-        ) {
-            val cards = heizige.kk.khatkit.app.core.ui.theme.listCardStyle()
-            QQ_GROUPS.forEachIndexed { index, group ->
-                MochiOptionItem(
-                    shape = cards.indexedShape(index, QQ_GROUPS.size),
+        MochiListSection {
+            QQ_GROUPS.forEach { group ->
+                MochiListRow(
+                    title = stringResource(group.name),
+                    subtitle = group.number,
                     onClick = {
                         if (group.number != null) {
                             if (context.writeClipboardText(group.number)) Toast.show(resources.getString(R.string.setting_group_copied))
@@ -206,17 +187,7 @@ internal fun QQGroupBottomSheet(
                         }
                         dismiss()
                     },
-                    leadingContent = {
-                        Icon(
-                            imageVector = group.icon(),
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.secondary
-                        )
-                    },
-                    titleContent = { Text(stringResource(group.name)) },
-                    supportingContent = group.number?.let { number ->
-                        { Text(number) }
-                    },
+                    leading = { Icon(imageVector = group.icon(), contentDescription = null, tint = MaterialTheme.colorScheme.secondary) },
                 )
             }
         }

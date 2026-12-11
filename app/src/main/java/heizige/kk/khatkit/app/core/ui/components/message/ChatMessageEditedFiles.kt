@@ -1,28 +1,22 @@
 package heizige.kk.khatkit.app.core.ui.components.message
 
 import ui.feice.mochi.shape.MochiCapsule
-import heizige.kk.khatkit.uikit.mochi.KkCard
 import androidx.compose.runtime.LaunchedEffect
 import ui.feice.mochi.basic.MochiSheet
-import ui.feice.mochi.basic.MochiSheetContent
-import ui.feice.mochi.basic.MochiSheetHeader
 import ui.feice.mochi.basic.rememberMochiSheetState
 import heizige.kk.khatkit.uikit.mochi.KkSurface
 import android.content.Intent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import heizige.kk.khatkit.app.core.ui.components.ui.PrimaryBottomSheet // 项目内转发，按风格分流：Miuix 走 MochiPrimaryBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -51,25 +45,26 @@ import java.io.File
 import heizige.kk.khatkit.app.core.ui.icons.files.insertDriveFile
 import heizige.kk.khatkit.app.core.ui.icons.social.share
 import heizige.kk.khatkit.app.core.ui.icons.files.uploadFile
+import heizige.kk.khatkit.uikit.mochi.KkSheetHeader
+import heizige.kk.khatkit.uikit.mochi.KkSheetScaffold
+import ui.feice.mochi.list.MochiListRow
+import ui.feice.mochi.list.MochiListSection
 
 private const val DEFAULT_VISIBLE_COUNT = 3
 private val WORKSPACE_FILE_TOOL_NAMES = setOf("workspace_write_file", "workspace_edit_file")
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun EditedFilesList(
-    parts: List<UIMessagePart>,
-    assistant: Assistant?,
-) {
+internal fun EditedFilesList(parts: List<UIMessagePart>, assistant: Assistant?) {
     val workspaceId = assistant?.workspaceId?.toString() ?: return
-    val editedFiles = remember(parts) {
-        parts.filterIsInstance<UIMessagePart.Tool>()
-            .filter { it.toolName in WORKSPACE_FILE_TOOL_NAMES && it.isExecuted }
-            .mapNotNull { tool ->
-(tool.inputAsJson() as? JsonObject)?.get("path")?.jsonPrimitive?.contentOrNull
-            }
-            .distinct()
-    }
+    val editedFiles =
+        remember(parts) {
+            parts
+                .filterIsInstance<UIMessagePart.Tool>()
+                .filter { it.toolName in WORKSPACE_FILE_TOOL_NAMES && it.isExecuted }
+                .mapNotNull { tool -> (tool.inputAsJson() as? JsonObject)?.get("path")?.jsonPrimitive?.contentOrNull }
+                .distinct()
+        }
     if (editedFiles.isEmpty()) return
 
     val context = LocalContext.current
@@ -81,43 +76,29 @@ internal fun EditedFilesList(
     val visibleFiles = if (expanded) editedFiles else editedFiles.take(DEFAULT_VISIBLE_COUNT)
     val hasMore = editedFiles.size > DEFAULT_VISIBLE_COUNT
 
-    val exportLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.CreateDocument("*/*"),
-    ) { uri ->
-        val path = selectedPath.also { selectedPath = null } ?: return@rememberLauncherForActivityResult
-        if (uri == null) return@rememberLauncherForActivityResult
-        val outputStream = context.contentResolver.openOutputStream(uri) ?: return@rememberLauncherForActivityResult
-        scope.launch {
-            runCatching {
-                val (area, relativePath) = resolveWorkspacePath(path)
-                outputStream.use { output ->
-                    workspaceRepository.exportFile(workspaceId, area, relativePath, output)
+    val exportLauncher =
+        rememberLauncherForActivityResult(contract = ActivityResultContracts.CreateDocument("*/*")) { uri ->
+            val path = selectedPath.also { selectedPath = null } ?: return@rememberLauncherForActivityResult
+            if (uri == null) return@rememberLauncherForActivityResult
+            val outputStream = context.contentResolver.openOutputStream(uri) ?: return@rememberLauncherForActivityResult
+            scope.launch {
+                runCatching {
+                    val (area, relativePath) = resolveWorkspacePath(path)
+                    outputStream.use { output -> workspaceRepository.exportFile(workspaceId, area, relativePath, output) }
                 }
             }
         }
-    }
 
-    FlowRow(
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
-        verticalArrangement = Arrangement.spacedBy(2.dp),
-    ) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
         visibleFiles.forEach { path ->
             val fileName = remember(path) { path.substringAfterLast('/') }
-            KkSurface(
-                onClick = { selectedPath = path },
-                shape = MochiCapsule,
-                color = MaterialTheme.colorScheme.tertiaryContainer,
-            ) {
+            KkSurface(onClick = { selectedPath = path }, shape = MochiCapsule, color = MaterialTheme.colorScheme.tertiaryContainer) {
                 Row(
                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
-                    Icon(
-                        imageVector = insertDriveFile,
-                        contentDescription = null,
-                        modifier = Modifier.size(16.dp),
-                    )
+                    Icon(imageVector = insertDriveFile, contentDescription = null, modifier = Modifier.size(16.dp))
                     Text(
                         text = fileName,
                         style = MaterialTheme.typography.labelSmall,
@@ -129,11 +110,7 @@ internal fun EditedFilesList(
             }
         }
         if (hasMore && !expanded) {
-            KkSurface(
-                onClick = { expanded = true },
-                shape = MochiCapsule,
-                color = MaterialTheme.colorScheme.surfaceContainerHigh,
-            ) {
+            KkSurface(onClick = { expanded = true }, shape = MochiCapsule, color = MaterialTheme.colorScheme.surfaceContainerHigh) {
                 Text(
                     text = "+${editedFiles.size - DEFAULT_VISIBLE_COUNT}",
                     style = MaterialTheme.typography.labelSmall,
@@ -157,81 +134,47 @@ internal fun EditedFilesList(
     lastPath?.let { path ->
         val fileName = remember(path) { path.substringAfterLast('/') }
         MochiSheet(state = detailSheet, onDismiss = { selectedPath = null }) {
-            MochiSheetHeader(title = fileName)
-            MochiSheetContent(
+            KkSheetScaffold(
+                header = { KkSheetHeader(title = fileName) },
+                onDismiss = { detailSheet.hide() },
                 modifier = Modifier.weight(1f, fill = false),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                KkCard(
-                    onClick = {
-                        val p = selectedPath ?: return@KkCard
-                        exportLauncher.launch(p.substringAfterLast('/'))
-                    },
-                    shape = MaterialTheme.shapes.medium,
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(16.dp),
-                        modifier = Modifier
-                            .padding(16.dp)
-                            .fillMaxWidth(),
-                    ) {
-                        Icon(
-                            imageVector = uploadFile,
-                            contentDescription = null,
-                            modifier = Modifier.padding(4.dp),
-                        )
-                        Text(
-                            text = stringResource(R.string.common_export),
-                            style = MaterialTheme.typography.titleMedium,
-                        )
-                    }
-                }
-                KkCard(
-                    onClick = {
-                        val p = selectedPath ?: return@KkCard
-                        selectedPath = null
-                        scope.launch {
-                            runCatching {
-                                val (area, relativePath) = resolveWorkspacePath(p)
-                                val dir = File(context.cacheDir, "workspace_share").apply { mkdirs() }
-                                val file = File(dir, p.substringAfterLast('/'))
-                                file.outputStream().use { output ->
-                                    workspaceRepository.exportFile(workspaceId, area, relativePath, output)
+                MochiListSection(footer = path) {
+                    MochiListRow(
+                        title = stringResource(R.string.common_export),
+                        leading = { Icon(uploadFile, contentDescription = null) },
+                        onClick = {
+                            val p = selectedPath ?: return@MochiListRow
+                            exportLauncher.launch(p.substringAfterLast('/'))
+                        },
+                    )
+                    MochiListRow(
+                        title = stringResource(R.string.common_share),
+                        leading = { Icon(share, contentDescription = null) },
+                        onClick = {
+                            val p = selectedPath ?: return@MochiListRow
+                            selectedPath = null
+                            scope.launch {
+                                runCatching {
+                                    val (area, relativePath) = resolveWorkspacePath(p)
+                                    val dir = File(context.cacheDir, "workspace_share").apply { mkdirs() }
+                                    val file = File(dir, p.substringAfterLast('/'))
+                                    file.outputStream().use { output ->
+                                        workspaceRepository.exportFile(workspaceId, area, relativePath, output)
+                                    }
+                                    val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
+                                    val intent =
+                                        Intent(Intent.ACTION_SEND).apply {
+                                            type = "application/octet-stream"
+                                            putExtra(Intent.EXTRA_STREAM, uri)
+                                            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                        }
+                                    context.startActivity(Intent.createChooser(intent, null))
                                 }
-                                val uri = FileProvider.getUriForFile(
-                                    context,
-                                    "${context.packageName}.fileprovider",
-                                    file,
-                                )
-                                val intent = Intent(Intent.ACTION_SEND).apply {
-                                    type = "application/octet-stream"
-                                    putExtra(Intent.EXTRA_STREAM, uri)
-                                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                                }
-                                context.startActivity(Intent.createChooser(intent, null))
                             }
-                        }
-                    },
-                    shape = MaterialTheme.shapes.medium,
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(16.dp),
-                        modifier = Modifier
-                            .padding(16.dp)
-                            .fillMaxWidth(),
-                    ) {
-                        Icon(
-                            imageVector = share,
-                            contentDescription = null,
-                            modifier = Modifier.padding(4.dp),
-                        )
-                        Text(
-                            text = stringResource(R.string.common_share),
-                            style = MaterialTheme.typography.titleMedium,
-                        )
-                    }
+                        },
+                    )
                 }
             }
         }

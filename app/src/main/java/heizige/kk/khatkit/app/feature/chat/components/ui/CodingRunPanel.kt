@@ -4,7 +4,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.text.selection.SelectionContainer
@@ -37,14 +36,11 @@ import heizige.kk.khatkit.workspace.WorkspaceCommandSession
 import heizige.kk.khatkit.workspace.WorkspaceCommandState
 import kotlinx.collections.immutable.persistentListOf
 import ui.feice.mochi.basic.MochiButton
-import ui.feice.mochi.basic.MochiBarButton
 import ui.feice.mochi.basic.MochiButtonStyle
 import ui.feice.mochi.basic.MochiConfirmationDialogBox
 import ui.feice.mochi.basic.MochiDialogAction
 import ui.feice.mochi.basic.MochiDialogActionRole
 import ui.feice.mochi.basic.MochiSheet
-import ui.feice.mochi.basic.MochiSheetHeader
-import ui.feice.mochi.basic.MochiSheetContent
 import ui.feice.mochi.basic.rememberMochiSheetState
 import ui.feice.mochi.effect.content.MochiBlurText
 import ui.feice.mochi.effect.overscroll.MochiScrollDefaults
@@ -58,6 +54,9 @@ import ui.feice.mochi.list.MochiListStatusChip
 import ui.feice.mochi.list.mochiListSection
 import ui.feice.mochi.list.rows
 import ui.feice.mochi.theme.MochiTheme
+import androidx.compose.foundation.layout.fillMaxSize
+import heizige.kk.khatkit.uikit.mochi.KkSheetHeader
+import heizige.kk.khatkit.uikit.mochi.KkSheetScaffold
 
 data class CodingRunDetails(
     val runId: String? = null,
@@ -88,23 +87,18 @@ fun CodingRunPanel(vm: ChatViewModel, generating: Boolean, modifier: Modifier = 
         val busy by vm.codingBusy.collectAsStateWithLifecycle()
         val error by vm.codingError.collectAsStateWithLifecycle()
         val conversation by vm.conversation.collectAsStateWithLifecycle()
-        val hasPendingTools = conversation.currentMessages.any { message ->
-            message.parts.any { it is UIMessagePart.Tool && it.isPending }
-        }
-        LaunchedEffect(sheet.isVisible, selected.updatedAt) {
-            if (sheet.isVisible) vm.refreshCodingDetails(selected)
-        }
-        val completed = selected.plan.count {
-            it.status == CodingStepStatus.COMPLETED || it.status == CodingStepStatus.SKIPPED
-        }
+        val hasPendingTools = conversation.currentMessages.any { message -> message.parts.any { it is UIMessagePart.Tool && it.isPending } }
+        LaunchedEffect(sheet.isVisible, selected.updatedAt) { if (sheet.isVisible) vm.refreshCodingDetails(selected) }
+        val completed = selected.plan.count { it.status == CodingStepStatus.COMPLETED || it.status == CodingStepStatus.SKIPPED }
         val currentStep = selected.plan.firstOrNull { it.status == CodingStepStatus.RUNNING }
         MochiListCard(modifier = modifier.fillMaxWidth().padding(horizontal = 8.dp)) {
             MochiListRow(
                 title = stringResource(R.string.chat_coding_task),
                 subtitle = currentStep?.title ?: selected.binding.cwd,
-                value = if (selected.plan.isNotEmpty()) {
-                    stringResource(R.string.chat_coding_plan_progress, completed, selected.plan.size)
-                } else null,
+                value =
+                    if (selected.plan.isNotEmpty()) {
+                        stringResource(R.string.chat_coding_plan_progress, completed, selected.plan.size)
+                    } else null,
                 status = { MochiListStatusChip(text = codingStatusText(selected.status)) },
                 leading = { MochiIonicon("code-slash-outline") },
                 leadingStyle = MochiListLeadingStyle.Symbol,
@@ -112,26 +106,17 @@ fun CodingRunPanel(vm: ChatViewModel, generating: Boolean, modifier: Modifier = 
                 chevron = true,
             )
         }
-        MochiSheet(
-            state = sheet,
-            onDismiss = { sheet.hide() },
-        ) {
-            MochiSheetHeader(
-                title = stringResource(R.string.chat_coding_task),
-                navigationIcon = {
-                    MochiBarButton(
-                        text = stringResource(R.string.chat_coding_close),
-                        onClick = { sheet.hide() },
-                    )
-                },
-            )
-            MochiSheetContent(modifier = Modifier.weight(1f, fill = false), scrollable = false) {
+        MochiSheet(state = sheet, onDismiss = { sheet.hide() }) {
+            KkSheetScaffold(
+                header = { KkSheetHeader(title = stringResource(R.string.chat_coding_task)) },
+                onDismiss = { sheet.hide() },
+                modifier = Modifier.weight(1f, fill = false),
+                scrollable = false,
+            ) {
                 CodingRunDetailsContent(
                     run = selected,
                     details = details.takeIf { it.runId == selected.id } ?: CodingRunDetails(),
-                    log = log?.takeIf { read ->
-                        details.runId == selected.id && details.commands.any { it.id == read.session.id }
-                    },
+                    log = log?.takeIf { read -> details.runId == selected.id && details.commands.any { it.id == read.session.id } },
                     changePreview = changePreview?.takeIf { it.runId == selected.id },
                     busy = busy,
                     error = error,
@@ -173,15 +158,15 @@ private fun CodingRunDetailsContent(
     val commandsTitle = stringResource(R.string.chat_coding_commands)
     val changesTitle = stringResource(R.string.chat_coding_changes)
     val changesFooter = stringResource(R.string.chat_coding_changes_footer)
-    val evidence = run.tools.filter {
-        it.exitCode != null || it.failed || it.sessionId != null ||
-            it.state == CodingToolState.STARTED || it.state == CodingToolState.UNKNOWN
-    }
-    LazyColumn(
-        modifier = Modifier.fillMaxWidth().heightIn(max = 600.dp),
-        contentPadding = PaddingValues(bottom = 12.dp),
-        flingBehavior = MochiScrollDefaults.flingBehavior(),
-    ) {
+    val evidence =
+        run.tools.filter {
+            it.exitCode != null ||
+                it.failed ||
+                it.sessionId != null ||
+                it.state == CodingToolState.STARTED ||
+                it.state == CodingToolState.UNKNOWN
+        }
+    LazyColumn(modifier = Modifier.fillMaxSize(), flingBehavior = MochiScrollDefaults.flingBehavior()) {
         mochiListSection(key = "scope") {
             row("goal") {
                 MochiListRow(
@@ -192,10 +177,7 @@ private fun CodingRunDetailsContent(
             }
             if (run.reason != null) {
                 row("reason") {
-                    MochiListRow(
-                        title = stringResource(R.string.chat_coding_stop_reason),
-                        subtitle = codingReasonText(run.reason),
-                    )
+                    MochiListRow(title = stringResource(R.string.chat_coding_stop_reason), subtitle = codingReasonText(run.reason))
                 }
             }
             row("actions") {
@@ -204,12 +186,14 @@ private fun CodingRunDetailsContent(
                     value = pluralStringResource(R.plurals.chat_coding_tool_count, run.tools.size, run.tools.size),
                     trailing = {
                         when {
-                            run.status.isInFlight -> MochiButton(
-                                onClick = onStop, enabled = !busy, style = MochiButtonStyle.Tonal,
-                            ) { Text(stringResource(R.string.stop)) }
-                            canResume -> MochiButton(
-                                onClick = onResume, enabled = !busy, style = MochiButtonStyle.Tonal,
-                            ) { Text(stringResource(R.string.chat_coding_resume)) }
+                            run.status.isInFlight ->
+                                MochiButton(onClick = onStop, enabled = !busy, style = MochiButtonStyle.Tonal) {
+                                    Text(stringResource(R.string.stop))
+                                }
+                            canResume ->
+                                MochiButton(onClick = onResume, enabled = !busy, style = MochiButtonStyle.Tonal) {
+                                    Text(stringResource(R.string.chat_coding_resume))
+                                }
                         }
                     },
                 )
@@ -229,50 +213,49 @@ private fun CodingRunDetailsContent(
         mochiListSection(key = "evidence", header = evidenceTitle) {
             if (evidence.isEmpty()) {
                 row("empty") { MochiListRow(title = stringResource(R.string.chat_coding_no_checks)) }
-            } else rows(evidence, key = { it.toolCallId }) { tool ->
-                MochiListRow(
-                    title = tool.name,
-                    subtitle = codingEvidenceText(tool),
-                    status = {
-                        if (tool.state == CodingToolState.UNKNOWN || tool.state == CodingToolState.STARTED) {
-                            MochiListStatusChip(text = stringResource(R.string.chat_coding_outcome_unknown))
-                        } else if (tool.failed) {
-                            MochiListStatusChip(text = stringResource(R.string.chat_coding_check_failed))
-                        }
-                    },
-                )
-            }
+            } else
+                rows(evidence, key = { it.toolCallId }) { tool ->
+                    MochiListRow(
+                        title = tool.name,
+                        subtitle = codingEvidenceText(tool),
+                        status = {
+                            if (tool.state == CodingToolState.UNKNOWN || tool.state == CodingToolState.STARTED) {
+                                MochiListStatusChip(text = stringResource(R.string.chat_coding_outcome_unknown))
+                            } else if (tool.failed) {
+                                MochiListStatusChip(text = stringResource(R.string.chat_coding_check_failed))
+                            }
+                        },
+                    )
+                }
         }
         mochiListSection(key = "commands", header = commandsTitle) {
             row("refresh") {
                 MochiListRow(
                     title = stringResource(R.string.chat_coding_refresh_records),
-                    onClick = onRefresh, enabled = !busy, loading = busy,
+                    onClick = onRefresh,
+                    enabled = !busy,
+                    loading = busy,
                 )
             }
-            row("clear-finished") {
-                ClearFinishedCommandLogsRow(enabled = !busy, onClear = onClearFinishedLogs)
-            }
+            row("clear-finished") { ClearFinishedCommandLogsRow(enabled = !busy, onClear = onClearFinishedLogs) }
             details.clearedCommandCount?.let { count ->
-                row("cleared-count") {
-                    MochiListRow(
-                        title = pluralStringResource(R.plurals.chat_coding_cleared_logs, count, count),
-                    )
-                }
+                row("cleared-count") { MochiListRow(title = pluralStringResource(R.plurals.chat_coding_cleared_logs, count, count)) }
             }
             if (details.commands.isEmpty()) {
                 row("empty") { MochiListRow(title = stringResource(R.string.chat_coding_no_commands)) }
-            } else rows(details.commands, key = { it.id }) { command ->
-                MochiListRow(
-                    title = command.command.take(512),
-                    subtitle = command.exitCode?.let { stringResource(R.string.chat_coding_exit_code, it) }
-                        ?: stringResource(R.string.chat_coding_no_exit_code),
-                    status = { MochiListStatusChip(text = codingCommandText(command.state)) },
-                    onClick = { onReadLog(command.id, false) },
-                    chevron = true,
-                    enabled = !busy,
-                )
-            }
+            } else
+                rows(details.commands, key = { it.id }) { command ->
+                    MochiListRow(
+                        title = command.command.take(512),
+                        subtitle =
+                            command.exitCode?.let { stringResource(R.string.chat_coding_exit_code, it) }
+                                ?: stringResource(R.string.chat_coding_no_exit_code),
+                        status = { MochiListStatusChip(text = codingCommandText(command.state)) },
+                        onClick = { onReadLog(command.id, false) },
+                        chevron = true,
+                        enabled = !busy,
+                    )
+                }
         }
         if (log != null) {
             item(key = "command-log:${log.session.id}") {
@@ -282,14 +265,8 @@ private fun CodingRunDetailsContent(
                     if (log.session.truncated) {
                         MochiListSectionFooter(stringResource(R.string.chat_coding_log_truncated))
                     }
-                    MochiButton(
-                        onClick = { onReadLog(log.session.id, true) },
-                        enabled = !busy,
-                        style = MochiButtonStyle.Tonal,
-                    ) {
-                        Text(stringResource(
-                            if (log.hasMore) R.string.chat_coding_read_more else R.string.chat_coding_refresh_log,
-                        ))
+                    MochiButton(onClick = { onReadLog(log.session.id, true) }, enabled = !busy, style = MochiButtonStyle.Tonal) {
+                        Text(stringResource(if (log.hasMore) R.string.chat_coding_read_more else R.string.chat_coding_refresh_log))
                     }
                 }
             }
@@ -297,19 +274,22 @@ private fun CodingRunDetailsContent(
         mochiListSection(key = "changes", header = changesTitle, footer = changesFooter) {
             if (details.changes.isEmpty()) {
                 row("empty") {
-                    MochiListRow(title = stringResource(
-                        if (details.changesMissing) R.string.chat_coding_changes_missing else R.string.chat_coding_no_changes,
-                    ))
+                    MochiListRow(
+                        title = stringResource(
+                            if (details.changesMissing) R.string.chat_coding_changes_missing else R.string.chat_coding_no_changes,
+                        )
+                    )
                 }
-            } else rows(details.changes, key = { it.id }) { change ->
-                CodingChangeRow(
-                    change = change,
-                    enabled = canRevert,
-                    onRevert = { onRevert(change) },
-                    onReview = { onReview(change) },
-                    reviewEnabled = !busy,
-                )
-            }
+            } else
+                rows(details.changes, key = { it.id }) { change ->
+                    CodingChangeRow(
+                        change = change,
+                        enabled = canRevert,
+                        onRevert = { onRevert(change) },
+                        onReview = { onReview(change) },
+                        reviewEnabled = !busy,
+                    )
+                }
             if (details.changesMissing && details.changes.isNotEmpty()) {
                 row("missing") {
                     MochiListRow(title = stringResource(R.string.chat_coding_changes_missing))
@@ -329,9 +309,7 @@ private fun CodingRunDetailsContent(
             }
         }
         if (error != null) {
-            item(key = "error") {
-                MochiListSectionFooter(error, color = MochiTheme.colorScheme.error)
-            }
+            item(key = "error") { MochiListSectionFooter(error, color = MochiTheme.colorScheme.error) }
         }
     }
 }

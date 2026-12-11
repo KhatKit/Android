@@ -7,29 +7,21 @@ import heizige.kk.khatkit.app.feature.settings.eventSummary
 import heizige.kk.khatkit.app.R
 import heizige.kk.khatkit.uikit.mochi.Md3OutlinedTextFieldWithSlots
 import heizige.kk.khatkit.uikit.mochi.MochiTextButton
-import heizige.kk.khatkit.uikit.mochi.MochiIconButton
 import heizige.kk.khatkit.uikit.mochi.KkSwitch
-import heizige.kk.khatkit.uikit.mochi.KkCard
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.Text
 import heizige.kk.khatkit.app.core.ui.components.ui.KkFilterChip
-import heizige.kk.khatkit.uikit.mochi.MochiExpandableOptionItem
 import androidx.compose.ui.res.stringResource
 import androidx.compose.runtime.Composable
 import ui.feice.mochi.basic.MochiSheetState
@@ -40,7 +32,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.toMutableStateList
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.KeyboardType
@@ -49,24 +40,21 @@ import heizige.kk.khatkit.app.core.ui.components.ui.PrimaryBottomSheet // 项目
 import heizige.kk.khatkit.app.feature.automation.data.CardTriggerOverride
 import heizige.kk.khatkit.app.feature.automation.helper.TriggerManager
 import heizige.kk.khatkit.app.feature.automation.helper.TriggerTileHelper
-import heizige.kk.khatkit.app.core.ui.theme.listCardStyle
 import heizige.kk.khatkit.app.core.ui.icons.utility.add
 import heizige.kk.khatkit.app.core.ui.icons.utility.delete
 import heizige.kk.khatkit.app.core.ui.icons.utility.editNote
-import heizige.kk.khatkit.app.core.ui.icons.navigation.keyboardArrowDown
-import heizige.kk.khatkit.app.core.ui.icons.navigation.keyboardArrowUp
 import heizige.kk.khatkit.card.CardManifest
 import heizige.kk.khatkit.trigger.TriggerCard
 import ui.feice.mochi.theme.MochiTheme
-import heizige.kk.khatkit.app.core.ui.components.ui.PrimaryBottomSheet
+import ui.feice.mochi.basic.MochiChipGroup
+import ui.feice.mochi.basic.MochiListTextFieldRow
+import ui.feice.mochi.effect.content.MochiBlurVisibility
+import ui.feice.mochi.list.MochiListDefaults
+import ui.feice.mochi.list.MochiListDisclosure
+import ui.feice.mochi.list.MochiListRow
+import ui.feice.mochi.list.MochiListSection
 
-
-
-
-/**
- * 单卡片事件编辑面板（Khromia PrimaryBottomSheet）：
- * 增删事件、按类型填参数、配置失败重试；保存后由 [TriggerManager] 合并进引擎。
- */
+/** 单卡片事件编辑面板： 增删事件、按类型填参数、配置失败重试；保存后由 [TriggerManager] 合并进引擎。 */
 @Composable
 internal fun TriggerCardEditorSheet(
     /** U7b-2d：宿主接收 sheetState；card 用调用方保留的最后一份快照，退出动画期间内容不空。 */
@@ -78,16 +66,10 @@ internal fun TriggerCardEditorSheet(
 ) {
     val context = LocalContext.current
     val resources = LocalResources.current
-    val events = remember(card.name) {
-        (override.events ?: card.events).toMutableStateList()
-    }
-    val disabledIndexes = remember(card.name) {
-        override.disabledEvents.filter { it >= 0 }.toMutableStateList()
-    }
+    val events = remember(card.name) { (override.events ?: card.events).toMutableStateList() }
+    val disabledIndexes = remember(card.name) { override.disabledEvents.filter { it >= 0 }.toMutableStateList() }
     var maxRetries by remember(card.name) { mutableStateOf(override.maxRetries.coerceIn(0, 3)) }
-    var retryDelay by remember(card.name) {
-        mutableStateOf(override.retryDelaySeconds.coerceAtLeast(0).toString())
-    }
+    var retryDelay by remember(card.name) { mutableStateOf(override.retryDelaySeconds.coerceAtLeast(0).toString()) }
     var expandedIndex by remember(card.name) { mutableStateOf<Int?>(null) }
     var showTypePicker by remember(card.name) { mutableStateOf(false) }
     var errorText by remember(card.name) { mutableStateOf<String?>(null) }
@@ -103,9 +85,7 @@ internal fun TriggerCardEditorSheet(
 
     fun removeEvent(index: Int) {
         events.removeAt(index)
-        val shifted = disabledIndexes
-            .filter { it != index }
-            .map { if (it > index) it - 1 else it }
+        val shifted = disabledIndexes.filter { it != index }.map { if (it > index) it - 1 else it }
         disabledIndexes.clear()
         disabledIndexes.addAll(shifted)
         expandedIndex = null
@@ -115,19 +95,19 @@ internal fun TriggerCardEditorSheet(
         val invalid = events.indexOfFirst { validateEvent(it) != null }
         if (invalid >= 0) {
             expandedIndex = invalid
-            errorText = resources.getString(R.string.setting_trigger_event_invalid, invalid + 1, resources.getString(validateEvent(events[invalid])!!))
+            errorText =
+                resources.getString(
+                    R.string.setting_trigger_event_invalid,
+                    invalid + 1,
+                    resources.getString(validateEvent(events[invalid])!!),
+                )
             return
         }
         val delay = retryDelay.toIntOrNull()?.coerceIn(0, 3600) ?: 0
         val disabled = disabledIndexes.distinct().sorted()
-        val merged = CardTriggerOverride(
-            events = events.toList(),
-            maxRetries = maxRetries,
-            retryDelaySeconds = delay,
-            disabledEvents = disabled,
-        )
-        val unchanged = events.toList() == card.baseEvents && maxRetries == 0 && delay == 0 &&
-            disabled.isEmpty()
+        val merged =
+            CardTriggerOverride(events = events.toList(), maxRetries = maxRetries, retryDelaySeconds = delay, disabledEvents = disabled)
+        val unchanged = events.toList() == card.baseEvents && maxRetries == 0 && delay == 0 && disabled.isEmpty()
         onSave(if (unchanged) CardTriggerOverride.NONE else merged)
         dismissHolder.value?.invoke()
     }
@@ -142,58 +122,56 @@ internal fun TriggerCardEditorSheet(
     ) { dismiss ->
         SideEffect { dismissHolder.value = dismiss }
 
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(bottom = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            // ------------------------------------------------------------------ 重试配置
-            KkCard(
-                colors = CardDefaults.cardColors(
-                    containerColor = MochiTheme.colorScheme.surfaceContainerHigh,
-                ),
+        Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(MochiListDefaults.SectionSpacing)) {
+            MochiListSection(
+                header = stringResource(R.string.setting_trigger_retry_group),
+                footer = if (maxRetries > 0) stringResource(R.string.setting_trigger_retry_delay_desc) else null,
             ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(12.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    Text(stringResource(R.string.setting_trigger_retry_group), style = MochiTheme.textStyles.titleMedium)
+                Column(Modifier.padding(MochiListDefaults.RowPadding)) {
                     ChipSelector(
                         label = stringResource(R.string.setting_trigger_retry_max),
                         options = listOf("0" to "0", "1" to "1", "2" to "2", "3" to "3"),
                         selected = maxRetries.toString(),
                         onSelect = { maxRetries = it.toIntOrNull() ?: 0 },
                     )
-                    if (maxRetries > 0) {
-                        Md3OutlinedTextFieldWithSlots(
-                            value = retryDelay,
-                            onValueChange = { retryDelay = it.filter { c -> c.isDigit() }.take(4) },
-                            label = { Text(stringResource(R.string.setting_trigger_retry_delay)) },
-                            supportingText = { Text(stringResource(R.string.setting_trigger_retry_delay_desc)) },
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                            singleLine = true,
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = MochiTheme.shapes.large
-                        )
-                    }
+                }
+                MochiBlurVisibility(visible = maxRetries > 0) {
+                    MochiListTextFieldRow(
+                        value = retryDelay,
+                        onValueChange = { retryDelay = it.filter { c -> c.isDigit() }.take(4) },
+                        label = stringResource(R.string.setting_trigger_retry_delay),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        singleLine = true,
+                    )
                 }
             }
 
-            // ------------------------------------------------------------------ 事件列表
-            Text(
-                text = androidx.compose.ui.res.pluralStringResource(R.plurals.setting_trigger_events, events.size, events.size),
-                style = MochiTheme.textStyles.titleMedium,
-                color = MochiTheme.colorScheme.primary,
-            )
-            if (events.isEmpty()) {
-                Text(
-                    text = stringResource(R.string.setting_trigger_events_empty),
-                    style = MochiTheme.textStyles.body,
-                    color = MochiTheme.colorScheme.onSurfaceVariant,
+            MochiListSection(
+                header = androidx.compose.ui.res.pluralStringResource(R.plurals.setting_trigger_events, events.size, events.size),
+                footer = if (events.isEmpty()) stringResource(R.string.setting_trigger_events_empty) else null,
+            ) {
+                MochiListRow(
+                    title =
+                        if (showTypePicker) stringResource(R.string.setting_trigger_types_hide)
+                        else stringResource(R.string.setting_trigger_event_add),
+                    leading = { Icon(add, contentDescription = null) },
+                    onClick = { showTypePicker = !showTypePicker },
                 )
+                MochiBlurVisibility(visible = showTypePicker) {
+                    MochiChipGroup(contentPadding = PaddingValues(MochiListDefaults.RowPadding)) {
+                        ALL_EVENT_TYPES.forEach { type ->
+                            KkFilterChip(
+                                selected = false,
+                                onClick = {
+                                    events.add(defaultEventFor(type))
+                                    expandedIndex = events.lastIndex
+                                    showTypePicker = false
+                                },
+                                label = eventTypeLabel(context, type),
+                            )
+                        }
+                    }
+                }
             }
             events.forEachIndexed { index, event ->
                 key(index, event.type) {
@@ -210,51 +188,20 @@ internal fun TriggerCardEditorSheet(
                 }
             }
 
-            MochiTextButton(onClick = { showTypePicker = !showTypePicker }, shapes = ButtonDefaults.shapes()) {
-                Icon(add, contentDescription = null, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.width(6.dp))
-                Text(if (showTypePicker) stringResource(R.string.setting_trigger_types_hide) else stringResource(R.string.setting_trigger_event_add))
-            }
-            AnimatedVisibility(visible = showTypePicker) {
-                val horizontalState = rememberScrollState()
-                Row(
-                    modifier = Modifier.mochiScrollFadeMask(horizontalState, vertical = false).horizontalScroll(horizontalState, flingBehavior = MochiScrollDefaults.flingBehavior()),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    ALL_EVENT_TYPES.forEach { type ->
-                        KkFilterChip(
-                            selected = false,
-                            onClick = {
-                                events.add(defaultEventFor(type))
-                                expandedIndex = events.lastIndex
-                                showTypePicker = false
-                            },
-                            label = eventTypeLabel(context, type),
-                        )
-                    }
-                }
-            }
+            errorText?.let { Text(text = it, style = MochiTheme.textStyles.body, color = MochiTheme.colorScheme.error) }
 
-            errorText?.let {
-                Text(
-                    text = it,
-                    style = MochiTheme.textStyles.body,
-                    color = MochiTheme.colorScheme.error,
+            MochiListSection {
+                MochiListRow(
+                    title = stringResource(R.string.setting_trigger_defaults),
+                    onClick = {
+                        events.clear()
+                        events.addAll(card.baseEvents)
+                        disabledIndexes.clear()
+                        maxRetries = 0
+                        retryDelay = "0"
+                        errorText = null
+                    },
                 )
-            }
-
-            MochiTextButton(
-                onClick = {
-                    events.clear()
-                    events.addAll(card.baseEvents)
-                    disabledIndexes.clear()
-                    maxRetries = 0
-                    retryDelay = "0"
-                    errorText = null
-                },
-                shapes = ButtonDefaults.shapes(),
-            ) {
-                Text(stringResource(R.string.setting_trigger_defaults))
             }
         }
     }
@@ -271,58 +218,27 @@ private fun EventCard(
     onChange: (CardManifest.Event) -> Unit,
     onRemove: () -> Unit,
 ) {
-    // 事件卡的表头本来就是一个选项行：整行可点 = 展开/收起，右侧挂开关 + 删除 + 箭头。
-    // 之前是 KkCard 里手写的 Row（裸 KkSwitch），行皮/圆角/内边距只有这里跟
-    // 其它选项行不一样。改走 MochiExpandableOptionItem（= MochiOptionItem + 同卡展开区）
-    // 后：折叠区仍在同一张卡内（wrapContent），点击语义 / 开关 / 删除 / 文案全部原样。
-    val cards = listCardStyle()
-    MochiExpandableOptionItem(
-        expanded = expanded,
-        onExpandedChange = { onToggle() },
-        modifier = Modifier.fillMaxWidth(),
-        shape = cards.indexedShape(0, 1),
-        wrapContent = true,
-        // 箭头自己画在尾槽里（与原静态上下箭头逐字相同），不让组件再补一个。
-        showChevron = false,
-        contentPadding = PaddingValues(bottom = 12.dp),
-        titleContent = {
-            Text(
-                text = if (enabled) eventTypeLabel(LocalContext.current, event.type) else
-                    stringResource(R.string.setting_trigger_disabled_label, eventTypeLabel(LocalContext.current, event.type)),
-                style = MochiTheme.textStyles.titleMedium,
-                color = if (enabled) {
-                    MochiTheme.colorScheme.onSurface
-                } else {
-                    MochiTheme.colorScheme.onSurfaceVariant
-                },
-            )
-        },
-        supportingContent = {
-            Text(
-                text = eventSummary(LocalContext.current, event),
-                style = MochiTheme.textStyles.body,
-                color = MochiTheme.colorScheme.onSurfaceVariant,
-            )
-        },
-        trailingContent = {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                KkSwitch(
-                    checked = enabled,
-                    onCheckedChange = onToggleEnabled,
-                )
-                MochiIconButton(onClick = onRemove, shapes = IconButtonDefaults.shapes()) {
-                    Icon(delete, contentDescription = stringResource(R.string.setting_trigger_event_delete), modifier = Modifier.size(18.dp))
-                }
-                Icon(
-                    imageVector = if (expanded) keyboardArrowUp else keyboardArrowDown,
-                    contentDescription = null,
-                    modifier = Modifier.size(18.dp),
-                    tint = MochiTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-        },
-    ) {
-        EventFields(cardName = cardName, event = event, onChange = onChange)
+    MochiListSection {
+        MochiListDisclosure(
+            title =
+                if (enabled) eventTypeLabel(LocalContext.current, event.type)
+                else stringResource(R.string.setting_trigger_disabled_label, eventTypeLabel(LocalContext.current, event.type)),
+            subtitle = eventSummary(LocalContext.current, event),
+            expanded = expanded,
+            onExpandedChange = { onToggle() },
+        ) {
+            Column(Modifier.padding(MochiListDefaults.RowPadding)) { EventFields(cardName = cardName, event = event, onChange = onChange) }
+        }
+        MochiListRow(
+            title = eventTypeLabel(LocalContext.current, event.type),
+            trailing = { KkSwitch(checked = enabled, onCheckedChange = onToggleEnabled) },
+        )
+        MochiListRow(
+            title = stringResource(R.string.setting_trigger_event_delete),
+            leading = { Icon(delete, contentDescription = null) },
+            destructive = true,
+            onClick = onRemove,
+        )
     }
 }
 

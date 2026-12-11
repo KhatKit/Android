@@ -1,21 +1,13 @@
 package heizige.kk.khatkit.app.core.ui.components.message
 
-import heizige.kk.khatkit.uikit.mochi.KkCard
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import ui.feice.mochi.basic.MochiSheet
-import ui.feice.mochi.basic.MochiSheetContent
-import ui.feice.mochi.basic.MochiSheetHeader
 import ui.feice.mochi.basic.MochiSheetState
 import ui.feice.mochi.basic.rememberMochiSheetState
-import androidx.compose.material3.ProvideTextStyle
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -60,6 +52,10 @@ import ui.feice.mochi.effect.content.MochiBlurCrossfade
 import ui.feice.mochi.icons.MochiLucideIcon
 import ui.feice.mochi.theme.MochiDefaults
 import ui.feice.mochi.theme.MochiTheme
+import heizige.kk.khatkit.uikit.mochi.KkSheetHeader
+import heizige.kk.khatkit.uikit.mochi.KkSheetScaffold
+import ui.feice.mochi.list.MochiListRow
+import ui.feice.mochi.list.MochiListSection
 
 @Composable
 fun ColumnScope.ChatMessageActionButtons(
@@ -373,203 +369,82 @@ fun ChatMessageActionsSheet(
     onWebViewPreview: () -> Unit,
     onDismissRequest: () -> Unit,
     /**
-     * 群聊会话：关掉「创建分支」与「删除」。前者打到 `forkConversationAtMessage`、后者打到
-     * `deleteMessage`，都不是群聊感知的：删掉一条角色发言后，运行日志里那一轮仍声称该角色
-     * 已提交，续跑就会跳过没人再发言的角色。
+     * 群聊会话：关掉「创建分支」与「删除」。前者打到 `forkConversationAtMessage`、后者打到 `deleteMessage`，都不是群聊感知的：删掉一条角色发言后，运行日志里那一轮仍声称该角色 已提交，续跑就会跳过没人再发言的角色。
      *
-     * 群聊消息在此组件中全部只读，包括用户提问；「编辑」与上面的变更动作一同关闭。
-     * 与消息菜单、归档群聊调用方的 `!groupChat` 门禁保持一致。
+     * 群聊消息在此组件中全部只读，包括用户提问；「编辑」与上面的变更动作一同关闭。 与消息菜单、归档群聊调用方的 `!groupChat` 门禁保持一致。
      */
     groupChat: Boolean = false,
 ) {
     // U7b-6：直连 MochiSheet（state 由调用方持有）；原来内容里的 dismiss() 统一走 onDismissRequest()。
     MochiSheet(state = sheetState, onDismiss = onDismissRequest) {
-        MochiSheetHeader(title = stringResource(R.string.more_options))
-        MochiSheetContent(
+        KkSheetScaffold(
+            header = { KkSheetHeader(title = stringResource(R.string.more_options)) },
+            onDismiss = { sheetState.hide() },
             modifier = Modifier.weight(1f, fill = false),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            // Select and Copy
-            KkCard(
-                onClick = {
-                    onDismissRequest()
-                    onSelectAndCopy()
-                },
-                shape = MaterialTheme.shapes.medium
+            val hasTextContent = message.parts.filterIsInstance<UIMessagePart.Text>().any { it.text.isNotBlank() }
+            MochiListSection(
+                footer = listOfNotNull(message.createdAt.toJavaLocalDateTime().toLocalString(), model?.displayName).joinToString("\n")
             ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(16.dp),
-                    modifier = Modifier
-                        .padding(16.dp)
-                        .fillMaxWidth()
-                ) {
-                    Icon(
-                        imageVector = highlightAlt,
-                        contentDescription = null,
-                        modifier = Modifier.padding(4.dp)
-                    )
-                    Text(
-                        text = stringResource(R.string.select_and_copy),
-                        style = MaterialTheme.typography.titleMedium,
-                    )
-                }
-            }
-
-            // WebView Preview (only show if message has text content)
-            val hasTextContent = message.parts.filterIsInstance<UIMessagePart.Text>()
-                .any { it.text.isNotBlank() }
-
-            if (hasTextContent) {
-                KkCard(
+                MochiListRow(
+                    title = stringResource(R.string.select_and_copy),
+                    leading = { Icon(highlightAlt, contentDescription = null) },
                     onClick = {
                         onDismissRequest()
-                        onWebViewPreview()
+                        onSelectAndCopy()
                     },
-                    shape = MaterialTheme.shapes.medium
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(16.dp),
-                        modifier = Modifier
-                            .padding(16.dp)
-                            .fillMaxWidth()
-                    ) {
-                        Icon(
-                            imageVector = web,
-                            contentDescription = null,
-                            modifier = Modifier.padding(4.dp)
-                        )
-                        Text(
-                            text = stringResource(R.string.render_with_webview),
-                            style = MaterialTheme.typography.titleMedium,
-                        )
-                    }
+                )
+                if (hasTextContent) {
+                    MochiListRow(
+                        title = stringResource(R.string.render_with_webview),
+                        leading = { Icon(web, contentDescription = null) },
+                        onClick = {
+                            onDismissRequest()
+                            onWebViewPreview()
+                        },
+                    )
+                }
+                if (!groupChat) {
+                    MochiListRow(
+                        title = stringResource(R.string.edit),
+                        leading = { Icon(edit, contentDescription = null) },
+                        onClick = {
+                            onDismissRequest()
+                            onEdit()
+                        },
+                    )
+                }
+                MochiListRow(
+                    title = stringResource(R.string.share),
+                    leading = { Icon(share, contentDescription = null) },
+                    onClick = {
+                        onDismissRequest()
+                        onShare()
+                    },
+                )
+                if (!groupChat) {
+                    MochiListRow(
+                        title = stringResource(R.string.create_fork),
+                        leading = { Icon(conversionPath, contentDescription = null) },
+                        onClick = {
+                            onDismissRequest()
+                            onFork()
+                        },
+                    )
                 }
             }
-
-            // Archived group messages remain read-only.
             if (!groupChat) {
-                KkCard(
-                    onClick = {
-                        onDismissRequest()
-                        onEdit()
-                    },
-                    shape = MaterialTheme.shapes.medium
-                ) {
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(16.dp),
-                        modifier = Modifier
-                            .padding(16.dp)
-                            .fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(
-                            imageVector = edit,
-                            contentDescription = null,
-                            modifier = Modifier.padding(4.dp)
-                        )
-                        Text(
-                            text = stringResource(R.string.edit),
-                            style = MaterialTheme.typography.titleMedium,
-                        )
-                    }
-                }
-            }
-
-            // Share
-            KkCard(
-                onClick = {
-                    onDismissRequest()
-                    onShare()
-                },
-                shape = MaterialTheme.shapes.medium,
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(16.dp),
-                    modifier = Modifier
-                        .padding(16.dp)
-                        .fillMaxWidth()
-                ) {
-                    Icon(
-                        imageVector = share,
-                        contentDescription = null,
-                        modifier = Modifier.padding(4.dp)
+                MochiListSection {
+                    MochiListRow(
+                        title = stringResource(R.string.delete),
+                        leading = { Icon(delete, contentDescription = null) },
+                        destructive = true,
+                        onClick = {
+                            onDismissRequest()
+                            onDelete()
+                        },
                     )
-                    Text(
-                        text = stringResource(R.string.share),
-                        style = MaterialTheme.typography.titleMedium,
-                    )
-                }
-            }
-
-            // Create a Fork（群聊下不显示，见 groupChat）
-            if (!groupChat) {
-                KkCard(
-                    onClick = {
-                        onDismissRequest()
-                        onFork()
-                    },
-                    shape = MaterialTheme.shapes.medium
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(16.dp),
-                        modifier = Modifier
-                            .padding(16.dp)
-                            .fillMaxWidth()
-                    ) {
-                        Icon(
-                            imageVector = conversionPath,
-                            contentDescription = null,
-                            modifier = Modifier.padding(4.dp)
-                        )
-                        Text(
-                            text = stringResource(R.string.create_fork),
-                            style = MaterialTheme.typography.titleMedium,
-                        )
-                    }
-                }
-            }
-
-            // Delete（群聊下不显示，见 groupChat）
-            if (!groupChat) {
-                KkCard(
-                    onClick = {
-                        onDismissRequest()
-                        onDelete()
-                    },
-                    shape = MaterialTheme.shapes.medium,
-                    colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.errorContainer
-                    )
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(16.dp),
-                        modifier = Modifier
-                            .padding(16.dp)
-                            .fillMaxWidth()
-                    ) {
-                        Icon(
-                            imageVector = delete,
-                            contentDescription = null,
-                            modifier = Modifier.padding(4.dp)
-                        )
-                        Text(
-                            text = stringResource(R.string.delete),
-                            style = MaterialTheme.typography.titleMedium,
-                        )
-                    }
-                }
-            }
-
-            // Message Info
-            ProvideTextStyle(MaterialTheme.typography.labelSmall) {
-                Text(message.createdAt.toJavaLocalDateTime().toLocalString())
-                if (model != null) {
-                    Text(model.displayName)
                 }
             }
         }

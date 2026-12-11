@@ -1,14 +1,11 @@
 package heizige.kk.khatkit.app.feature.extensions
 
 import ui.feice.mochi.effect.overscroll.MochiScrollDefaults
-import heizige.kk.khatkit.app.core.ui.components.ui.kkScrollEdgeFade
 import heizige.kk.khatkit.uikit.mochi.KkGroupedColumn
 import ui.feice.mochi.list.MochiListDefaults
 import heizige.kk.khatkit.app.core.ui.components.ui.KkRichInputChip
 import heizige.kk.khatkit.uikit.mochi.Md3OutlinedTextFieldWithSlots
-import heizige.kk.khatkit.uikit.mochi.MochiButton
 import heizige.kk.khatkit.uikit.mochi.MochiIconButton
-import heizige.kk.khatkit.uikit.mochi.KkCard
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -17,13 +14,10 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
@@ -39,33 +33,24 @@ import ui.feice.mochi.basic.MochiDialog
 import ui.feice.mochi.basic.MochiDialogAction
 import ui.feice.mochi.basic.MochiDialogActionRole
 import kotlinx.collections.immutable.persistentListOf
-import androidx.compose.material3.FilledIconButton
-import androidx.compose.material3.FloatingToolbarDefaults.ScreenOffset
-import androidx.compose.material3.FloatingToolbarDefaults.floatingToolbarVerticalNestedScroll
-import androidx.compose.material3.HorizontalFloatingToolbar
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButtonDefaults
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import heizige.kk.khatkit.uikit.mochi.KkSwipeToDismissBox
 import heizige.kk.khatkit.uikit.mochi.rememberKkSwipeToDismissState
 import heizige.kk.khatkit.uikit.mochi.MochiOptionItem
-import heizige.kk.khatkit.app.core.ui.components.ui.KkInputChip
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
@@ -83,9 +68,7 @@ import heizige.kk.khatkit.app.core.data.export.rememberImporter
 import heizige.kk.khatkit.app.core.data.model.InjectionPosition
 import heizige.kk.khatkit.app.core.data.model.Lorebook
 import heizige.kk.khatkit.app.core.data.model.PromptInjection
-import heizige.kk.khatkit.app.core.ui.components.nav.BackButton
 import heizige.kk.khatkit.app.feature.extensions.components.ui.ExportDialog
-import heizige.kk.khatkit.app.core.ui.components.ui.Select
 import heizige.kk.khatkit.app.core.ui.components.ui.Tag
 import heizige.kk.khatkit.app.core.ui.components.ui.TagType
 import heizige.kk.khatkit.app.core.ui.hooks.useEditState
@@ -111,7 +94,6 @@ import heizige.kk.khatkit.app.core.ui.shell.LocalKkPageContentPadding
 import heizige.kk.khatkit.app.feature.extensions.components.ui.MochiSwitchFormRow
 import heizige.kk.khatkit.app.core.ui.shell.MochiNavBottomBar
 import heizige.kk.khatkit.app.core.ui.shell.MochiNavTab
-import heizige.kk.khatkit.uikit.mochi.KkFloatingToolbar
 import heizige.kk.khatkit.app.core.ui.components.ui.MochiFab
 import heizige.kk.khatkit.app.core.ui.components.ui.MochiFabColumn
 import heizige.kk.khatkit.app.core.ui.components.ui.MochiFabDefaults
@@ -121,6 +103,17 @@ import ui.feice.mochi.navigation.MochiScrollEdgeDefaults
 import heizige.kk.khatkit.uikit.mochi.MochiIconButtonVariant
 import ui.feice.mochi.theme.MochiTheme
 import ui.feice.mochi.theme.MochiDefaults
+import androidx.compose.runtime.CompositionLocalProvider
+import kotlinx.collections.immutable.toImmutableList
+import ui.feice.mochi.basic.MochiListTextFieldRow
+import ui.feice.mochi.basic.MochiSwitch
+import ui.feice.mochi.effect.content.MochiBlurVisibility
+import ui.feice.mochi.list.LocalMochiListItemSpacing
+import ui.feice.mochi.list.MochiListPickerRow
+import ui.feice.mochi.list.MochiListRow
+import ui.feice.mochi.list.MochiListSection
+import ui.feice.mochi.list.mochiListSection
+import ui.feice.mochi.list.rows
 
 @Composable
 fun PromptPage(vm: PromptViewModel = hiltViewModel()) {
@@ -406,110 +399,68 @@ private fun ModeInjectionEditSheet(state: EditState<PromptInjection.ModeInjectio
         confirmText = stringResource(R.string.prompt_page_confirm),
         onConfirm = state::confirm,
         onDismiss = state::dismiss,
-        scrollable = false,
-    ) { state.EditStateContent { injection, edit -> ModeInjectionFields(injection, edit) } }
-}
-
-@Composable
-private fun ModeInjectionFields(injection: PromptInjection.ModeInjection, onEdit: (PromptInjection.ModeInjection) -> Unit) {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .fillMaxHeight(),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        Column(
-            modifier = Modifier
-                .weight(1f)
-                .verticalScroll(rememberScrollState(), flingBehavior = MochiScrollDefaults.flingBehavior()),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
-        ) {
-            Md3OutlinedTextFieldWithSlots(
-                value = injection.name,
-                onValueChange = { onEdit(injection.copy(name = it)) },
-                label = { Text(stringResource(R.string.prompt_page_name)) },
-                modifier = Modifier.fillMaxWidth(),
-                shape = MochiTheme.shapes.large
-            )
-
-            MochiSwitchFormRow(
-                checked = injection.enabled,
-                onCheckedChange = { onEdit(injection.copy(enabled = it)) },
-                label = { Text(stringResource(R.string.prompt_page_enabled)) },
-            )
-
-            Md3OutlinedTextFieldWithSlots(
-                value = injection.priority.toString(),
-                onValueChange = {
-                    it.toIntOrNull()?.let { p -> onEdit(injection.copy(priority = p)) }
-                },
-                label = { Text(stringResource(R.string.prompt_page_priority_label)) },
-                modifier = Modifier.fillMaxWidth(),
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                shape = MochiTheme.shapes.large
-            )
-
-            Text(
-                stringResource(R.string.prompt_page_injection_position),
-                style = MochiTheme.textStyles.titleMedium
-            )
-            InjectionPositionSelector(
-                position = injection.position,
-                onSelect = { onEdit(injection.copy(position = it)) }
-            )
-
-            AnimatedVisibility(visible = injection.position == InjectionPosition.AT_DEPTH) {
-                Md3OutlinedTextFieldWithSlots(
-                    value = injection.injectDepth.toString(),
-                    onValueChange = {
-                        it.toIntOrNull()?.let { d -> onEdit(injection.copy(injectDepth = d)) }
-                    },
-                    label = { Text(stringResource(R.string.prompt_page_inject_depth)) },
-                    modifier = Modifier.fillMaxWidth(),
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    shape = MochiTheme.shapes.large
-                )
-            }
-
-            AnimatedVisibility(visible = injection.position.usesStandaloneMessage()) {
-                Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                    Text(
-                        stringResource(R.string.prompt_page_injection_role),
-                        style = MochiTheme.textStyles.titleMedium
-                    )
-                    InjectionRoleSelector(
-                        role = injection.role,
-                        onSelect = { onEdit(injection.copy(role = it)) }
-                    )
-                }
-            }
-
-            Md3OutlinedTextFieldWithSlots(
-                value = injection.content,
-                onValueChange = { onEdit(injection.copy(content = it)) },
-                label = { Text(stringResource(R.string.prompt_page_injection_content)) },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(200.dp),
-                minLines = 5,
-                shape = MochiTheme.shapes.large
-            )
-        }
+        state.EditStateContent { injection, edit -> ModeInjectionFields(injection, edit) }
     }
 }
 
 @Composable
-private fun InjectionPositionSelector(
-    position: InjectionPosition,
-    onSelect: (InjectionPosition) -> Unit
-) {
-    Select(
-        options = InjectionPosition.entries,
-        selectedOption = position,
-        onOptionSelected = onSelect,
-        optionToString = { getPositionLabel(it) },
-        modifier = Modifier.fillMaxWidth()
-    )
+private fun ModeInjectionFields(injection: PromptInjection.ModeInjection, onEdit: (PromptInjection.ModeInjection) -> Unit) {
+    Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        MochiListSection {
+            MochiListTextFieldRow(
+                value = injection.name,
+                onValueChange = { onEdit(injection.copy(name = it)) },
+                label = stringResource(R.string.prompt_page_name),
+            )
+            MochiListRow(
+                title = stringResource(R.string.prompt_page_enabled),
+                trailing = { MochiSwitch(checked = injection.enabled, onCheckedChange = { onEdit(injection.copy(enabled = it)) }) },
+            )
+            MochiListTextFieldRow(
+                value = injection.priority.toString(),
+                onValueChange = { it.toIntOrNull()?.let { p -> onEdit(injection.copy(priority = p)) } },
+                label = stringResource(R.string.prompt_page_priority_label),
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+            )
+        }
+        MochiListSection {
+            MochiListPickerRow(
+                title = stringResource(R.string.prompt_page_injection_position),
+                options = InjectionPosition.entries.map { getPositionLabel(it) }.toImmutableList(),
+                selectedIndex = InjectionPosition.entries.indexOf(injection.position),
+                onSelect = { onEdit(injection.copy(position = InjectionPosition.entries[it])) },
+            )
+            MochiBlurVisibility(visible = injection.position == InjectionPosition.AT_DEPTH) {
+                MochiListTextFieldRow(
+                    value = injection.injectDepth.toString(),
+                    onValueChange = { it.toIntOrNull()?.let { d -> onEdit(injection.copy(injectDepth = d)) } },
+                    label = stringResource(R.string.prompt_page_inject_depth),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                )
+            }
+            MochiBlurVisibility(visible = injection.position.usesStandaloneMessage()) {
+                val roles = listOf(MessageRole.USER, MessageRole.ASSISTANT)
+                MochiListPickerRow(
+                    title = stringResource(R.string.prompt_page_injection_role),
+                    options = roles.map { getRoleLabel(it) }.toImmutableList(),
+                    selectedIndex = roles.indexOf(injection.role).coerceAtLeast(0),
+                    onSelect = { onEdit(injection.copy(role = roles[it])) },
+                )
+            }
+        }
+        MochiListSection(header = stringResource(R.string.prompt_page_injection_content)) {
+            Column(Modifier.padding(MochiListDefaults.RowPadding)) {
+                Md3OutlinedTextFieldWithSlots(
+                    value = injection.content,
+                    onValueChange = { onEdit(injection.copy(content = it)) },
+                    modifier = Modifier.fillMaxWidth(),
+                    minLines = 5,
+                    shape = MochiTheme.shapes.large,
+                )
+            }
+        }
+    }
 }
 
 private fun InjectionPosition.usesStandaloneMessage(): Boolean = when (this) {
@@ -522,6 +473,18 @@ private fun InjectionPosition.usesStandaloneMessage(): Boolean = when (this) {
 }
 
 @Composable
+private fun InjectionPositionSelector(position: InjectionPosition, onSelect: (InjectionPosition) -> Unit) {
+    MochiListSection {
+        MochiListPickerRow(
+            title = stringResource(R.string.prompt_page_injection_position),
+            options = InjectionPosition.entries.map { getPositionLabel(it) }.toImmutableList(),
+            selectedIndex = InjectionPosition.entries.indexOf(position),
+            onSelect = { onSelect(InjectionPosition.entries[it]) },
+        )
+    }
+}
+
+@Composable
 private fun getPositionLabel(position: InjectionPosition): String = when (position) {
     InjectionPosition.BEFORE_SYSTEM_PROMPT -> stringResource(R.string.prompt_page_position_before_system)
     InjectionPosition.AFTER_SYSTEM_PROMPT -> stringResource(R.string.prompt_page_position_after_system)
@@ -531,24 +494,23 @@ private fun getPositionLabel(position: InjectionPosition): String = when (positi
 }
 
 @Composable
-private fun InjectionRoleSelector(
-    role: MessageRole,
-    onSelect: (MessageRole) -> Unit
-) {
-    Select(
-        options = listOf(MessageRole.USER, MessageRole.ASSISTANT),
-        selectedOption = role,
-        onOptionSelected = onSelect,
-        optionToString = { getRoleLabel(it) },
-        modifier = Modifier.fillMaxWidth()
-    )
-}
-
-@Composable
 private fun getRoleLabel(role: MessageRole): String = when (role) {
     MessageRole.USER -> stringResource(R.string.prompt_page_role_user)
     MessageRole.ASSISTANT -> stringResource(R.string.prompt_page_role_assistant)
     else -> role.name
+}
+
+@Composable
+private fun InjectionRoleSelector(role: MessageRole, onSelect: (MessageRole) -> Unit) {
+    val roles = listOf(MessageRole.USER, MessageRole.ASSISTANT)
+    MochiListSection {
+        MochiListPickerRow(
+            title = stringResource(R.string.prompt_page_injection_role),
+            options = roles.map { getRoleLabel(it) }.toImmutableList(),
+            selectedIndex = roles.indexOf(role).coerceAtLeast(0),
+            onSelect = { onSelect(roles[it]) },
+        )
+    }
 }
 
 // ==================== Lorebook Tab ====================
@@ -804,131 +766,84 @@ private fun LorebookEditSheet(state: EditState<Lorebook>) {
 
 @Composable
 private fun LorebookFields(book: Lorebook, onEdit: (Lorebook) -> Unit) {
-    val entryEditState = useEditState<PromptInjection.RegexInjection> { edited ->
-        val index = book.entries.indexOfFirst { it.id == edited.id }
-        if (index >= 0) {
-            onEdit(book.copy(entries = book.entries.toMutableList().apply { set(index, edited) }))
-        } else {
-            onEdit(book.copy(entries = book.entries + edited))
+    val entryEditState =
+        useEditState<PromptInjection.RegexInjection> { edited ->
+            val index = book.entries.indexOfFirst { it.id == edited.id }
+            if (index >= 0) {
+                onEdit(book.copy(entries = book.entries.toMutableList().apply { set(index, edited) }))
+            } else {
+                onEdit(book.copy(entries = book.entries + edited))
+            }
         }
-    }
 
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .fillMaxHeight(),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
-    ) {
-        Column(
-            modifier = Modifier
-                .weight(1f)
-                .verticalScroll(rememberScrollState(), flingBehavior = MochiScrollDefaults.flingBehavior()),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+    CompositionLocalProvider(LocalMochiListItemSpacing provides MochiListDefaults.SectionSpacing) {
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            flingBehavior = MochiScrollDefaults.flingBehavior(),
+            verticalArrangement = Arrangement.spacedBy(MochiListDefaults.SectionSpacing),
         ) {
-            Md3OutlinedTextFieldWithSlots(
-                value = book.name,
-                onValueChange = { onEdit(book.copy(name = it)) },
-                label = { Text(stringResource(R.string.prompt_page_name)) },
-                modifier = Modifier.fillMaxWidth(),
-                shape = MochiTheme.shapes.large
-            )
-
-            Md3OutlinedTextFieldWithSlots(
-                value = book.description,
-                onValueChange = { onEdit(book.copy(description = it)) },
-                label = { Text(stringResource(R.string.prompt_page_description)) },
-                modifier = Modifier.fillMaxWidth(),
-                shape = MochiTheme.shapes.large
-            )
-
-            MochiSwitchFormRow(
-                checked = book.enabled,
-                onCheckedChange = { onEdit(book.copy(enabled = it)) },
-                label = { Text(stringResource(R.string.prompt_page_enabled)) },
-            )
-
-            // 条目列表
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    stringResource(R.string.prompt_page_entries_format, book.entries.size),
-                    style = MochiTheme.textStyles.titleMedium
-                )
-                MochiIconButton(onClick = {
-                    entryEditState.open(PromptInjection.RegexInjection())
-                },
-                     shapes = IconButtonDefaults.shapes(),) {
-                    Icon(add, stringResource(R.string.prompt_page_add_entry))
+            item {
+                MochiListSection {
+                    MochiListTextFieldRow(
+                        value = book.name,
+                        onValueChange = { onEdit(book.copy(name = it)) },
+                        label = stringResource(R.string.prompt_page_name),
+                    )
+                    MochiListTextFieldRow(
+                        value = book.description,
+                        onValueChange = { onEdit(book.copy(description = it)) },
+                        label = stringResource(R.string.prompt_page_description),
+                        singleLine = false,
+                        maxLines = 5,
+                    )
+                    MochiListRow(
+                        title = stringResource(R.string.prompt_page_enabled),
+                        trailing = { MochiSwitch(checked = book.enabled, onCheckedChange = { onEdit(book.copy(enabled = it)) }) },
+                    )
                 }
             }
-
-            book.entries.forEach { entry ->
-                RegexInjectionEntryCard(
-                    entry = entry,
-                    onEdit = { entryEditState.open(entry) },
-                    onDelete = {
-                        onEdit(book.copy(entries = book.entries - entry))
-                    }
-                )
+            item {
+                MochiListSection(header = stringResource(R.string.prompt_page_entries_format, book.entries.size)) {
+                    MochiListRow(
+                        title = stringResource(R.string.prompt_page_add_entry),
+                        leading = { Icon(add, contentDescription = null) },
+                        onClick = { entryEditState.open(PromptInjection.RegexInjection()) },
+                    )
+                }
+            }
+            mochiListSection("lorebook-entries") {
+                rows(book.entries, key = { entry -> entry.id }) { entry ->
+                    RegexInjectionEntryCard(
+                        entry = entry,
+                        onEdit = { entryEditState.open(entry) },
+                        onDelete = { onEdit(book.copy(entries = book.entries - entry)) },
+                    )
+                }
             }
         }
     }
-
     RegexInjectionEditDialog(entryEditState)
 }
 
 @Composable
-private fun RegexInjectionEntryCard(
-    entry: PromptInjection.RegexInjection,
-    onEdit: () -> Unit,
-    onDelete: () -> Unit
-) {
-    KkCard(modifier = Modifier.fillMaxWidth()) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(12.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(4.dp)
-            ) {
-                Text(
-                    text = entry.name.ifEmpty { stringResource(R.string.prompt_page_unnamed_entry) },
-                    style = MochiTheme.textStyles.body
+private fun RegexInjectionEntryCard(entry: PromptInjection.RegexInjection, onEdit: () -> Unit, onDelete: () -> Unit) {
+    MochiListRow(
+        title = entry.name.ifEmpty { stringResource(R.string.prompt_page_unnamed_entry) },
+        subtitle =
+            listOfNotNull(
+                    if (entry.keywords.isNotEmpty()) stringResource(R.string.prompt_page_keywords_format, entry.keywords.joinToString(", "))
+                    else null,
+                    if (!entry.enabled) stringResource(R.string.prompt_page_disabled) else null,
                 )
-                if (entry.keywords.isNotEmpty()) {
-                    Text(
-                        text = stringResource(R.string.prompt_page_keywords_format, entry.keywords.joinToString(", ")),
-                        style = MochiTheme.textStyles.body,
-                        color = MochiTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    if (!entry.enabled) {
-                        Tag(type = TagType.WARNING) {
-                            Text(stringResource(R.string.prompt_page_disabled))
-                        }
-                    }
-                }
-            }
-            MochiIconButton(onClick = onEdit, shapes = IconButtonDefaults.shapes()) {
-                Icon(build, stringResource(R.string.prompt_page_edit))
-            }
+                .joinToString("\n")
+                .takeIf { it.isNotBlank() },
+        onClick = onEdit,
+        trailing = {
             MochiIconButton(onClick = onDelete, shapes = IconButtonDefaults.shapes()) {
                 Icon(delete, stringResource(R.string.prompt_page_delete))
             }
-        }
-    }
+        },
+    )
 }
 
 @Composable

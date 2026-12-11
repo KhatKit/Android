@@ -5,13 +5,11 @@ import ui.feice.mochi.effect.overscroll.MochiScrollDefaults
 import heizige.kk.khatkit.uikit.mochi.Md3OutlinedTextField
 import heizige.kk.khatkit.uikit.mochi.Md3OutlinedTextFieldWithSlots
 import heizige.kk.khatkit.uikit.mochi.MochiButton
-import heizige.kk.khatkit.uikit.mochi.MochiTextButton
 import heizige.kk.khatkit.uikit.mochi.MochiIconButton
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -25,14 +23,10 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import heizige.kk.khatkit.app.core.ui.components.ui.PrimaryBottomSheet // 项目内转发，按风格分流：Miuix 走 MochiPrimaryBottomSheet
-import androidx.compose.material3.MultiChoiceSegmentedButtonRow
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -67,21 +61,17 @@ import heizige.kk.khatkit.app.core.ui.icons.files.upload
 import heizige.kk.khatkit.app.core.ui.icons.utility.visibility
 import heizige.kk.khatkit.app.core.ui.icons.utility.visibilityOff
 import heizige.kk.khatkit.uikit.mochi.MochiHorizontalDivider
-import heizige.kk.khatkit.uikit.mochi.KkSingleChoiceSegmentedRow
 import heizige.kk.khatkit.uikit.mochi.KkMultiChoiceSegmentedRow
 import heizige.kk.khatkit.uikit.mochi.SegmentedItem
 import heizige.kk.khatkit.uikit.mochi.KkProgressIndicator
 import heizige.kk.khatkit.uikit.mochi.KkProgressIndicatorType
 import heizige.kk.khatkit.uikit.mochi.KkLoadingSkeleton
-import heizige.kk.khatkit.app.core.ui.components.ui.PrimaryBottomSheet
-
-
+import ui.feice.mochi.list.MochiListDefaults
+import ui.feice.mochi.list.MochiListRow
+import ui.feice.mochi.list.MochiListSection
 
 @Composable
-fun WebDavTab(
-    vm: BackupViewModel,
-    onShowRestartDialog: () -> Unit
-) {
+fun WebDavTab(vm: BackupViewModel, onShowRestartDialog: () -> Unit) {
     val settings by vm.settings.collectAsStateWithLifecycle()
     val webDavConfig = settings.webDavConfig
     val backupItemsState by vm.webDavBackupItems.collectAsStateWithLifecycle()
@@ -105,37 +95,35 @@ fun WebDavTab(
         vm.updateSettings(settings.copy(webDavConfig = newConfig))
     }
 
-    val lastBackupText = if (settings.backupReminderConfig.lastBackupTime == 0L) {
-        stringResource(R.string.backup_page_reminder_no_record)
-    } else {
-        stringResource(
-            R.string.backup_page_reminder_last_time,
-            Instant.ofEpochMilli(settings.backupReminderConfig.lastBackupTime).toLocalDateTime()
-        )
-    }
-    val backupFileSummary = when (val state = backupItemsState) {
-        is UiState.Success -> "${stringResource(R.string.backup_page_files)}: ${state.data.size}"
-        UiState.Loading -> "${stringResource(R.string.backup_page_files)}: ..."
-        UiState.Idle -> "${stringResource(R.string.backup_page_files)}: -"
-        is UiState.Error -> "${stringResource(R.string.backup_page_files)}: -"
-    }
+    val lastBackupText =
+        if (settings.backupReminderConfig.lastBackupTime == 0L) {
+            stringResource(R.string.backup_page_reminder_no_record)
+        } else {
+            stringResource(
+                R.string.backup_page_reminder_last_time,
+                Instant.ofEpochMilli(settings.backupReminderConfig.lastBackupTime).toLocalDateTime(),
+            )
+        }
+    val backupFileSummary =
+        when (val state = backupItemsState) {
+            is UiState.Success -> "${stringResource(R.string.backup_page_files)}: ${state.data.size}"
+            UiState.Loading -> "${stringResource(R.string.backup_page_files)}: ..."
+            UiState.Idle -> "${stringResource(R.string.backup_page_files)}: -"
+            is UiState.Error -> "${stringResource(R.string.backup_page_files)}: -"
+        }
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .imePadding()
-    ) {
+    Column(modifier = Modifier.fillMaxSize().imePadding()) {
         Column(
-            modifier = Modifier
-                .weight(1f)
-                .verticalScroll(rememberScrollState(), flingBehavior = MochiScrollDefaults.flingBehavior())
-                .padding(16.dp),
+            modifier =
+                Modifier.weight(1f)
+                    .verticalScroll(rememberScrollState(), flingBehavior = MochiScrollDefaults.flingBehavior())
+                    .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             BackupStatusCard(
                 title = stringResource(R.string.backup_page_webdav_backup),
                 lastBackupText = lastBackupText,
-                fileSummaryText = backupFileSummary
+                fileSummaryText = backupFileSummary,
             )
 
             CardGroup {
@@ -148,7 +136,7 @@ fun WebDavTab(
                             onValueChange = { updateWebDavConfig(webDavConfig.copy(url = it.trim())) },
                             placeholder = { Text("https://example.com/dav") },
                             singleLine = true,
-                            shape = MochiTheme.shapes.large
+                            shape = MochiTheme.shapes.large,
                         )
                     },
                 )
@@ -158,15 +146,9 @@ fun WebDavTab(
                         Md3OutlinedTextField(
                             modifier = Modifier.fillMaxWidth(),
                             value = webDavConfig.username,
-                            onValueChange = {
-                                updateWebDavConfig(
-                                    webDavConfig.copy(
-                                        username = it.trim()
-                                    )
-                                )
-                            },
+                            onValueChange = { updateWebDavConfig(webDavConfig.copy(username = it.trim())) },
                             singleLine = true,
-                            shape = MochiTheme.shapes.large
+                            shape = MochiTheme.shapes.large,
                         )
                     },
                 )
@@ -180,17 +162,18 @@ fun WebDavTab(
                             onValueChange = { updateWebDavConfig(webDavConfig.copy(password = it.trim())) },
                             visualTransformation = if (passwordVisible) VisualTransformation.None else PasswordVisualTransformation(),
                             trailingIcon = {
-                                val image = if (passwordVisible) {
-                                    visibilityOff
-                                } else {
-                                    visibility
-                                }
+                                val image =
+                                    if (passwordVisible) {
+                                        visibilityOff
+                                    } else {
+                                        visibility
+                                    }
                                 MochiIconButton(onClick = { passwordVisible = !passwordVisible }, shapes = IconButtonDefaults.shapes()) {
                                     Icon(imageVector = image, contentDescription = null)
                                 }
                             },
                             singleLine = true,
-                            shape = MochiTheme.shapes.large
+                            shape = MochiTheme.shapes.large,
                         )
                     },
                 )
@@ -202,7 +185,7 @@ fun WebDavTab(
                             value = webDavConfig.path,
                             onValueChange = { updateWebDavConfig(webDavConfig.copy(path = it.trim())) },
                             singleLine = true,
-                            shape = MochiTheme.shapes.large
+                            shape = MochiTheme.shapes.large,
                         )
                     },
                 )
@@ -212,27 +195,30 @@ fun WebDavTab(
                 item(
                     headlineContent = { Text(stringResource(R.string.backup_page_backup_items)) },
                     supportingContent = {
-                    KkMultiChoiceSegmentedRow(
-                        modifier = Modifier.fillMaxWidth(),
-                        items = WebDavConfig.BackupItem.entries.map { item ->
-                            SegmentedItem(
-                                label = when (item) {
-                                    WebDavConfig.BackupItem.DATABASE -> stringResource(R.string.backup_page_chat_records)
-                                    WebDavConfig.BackupItem.FILES -> stringResource(R.string.backup_page_files)
+                        KkMultiChoiceSegmentedRow(
+                            modifier = Modifier.fillMaxWidth(),
+                            items =
+                                WebDavConfig.BackupItem.entries.map { item ->
+                                    SegmentedItem(
+                                        label =
+                                            when (item) {
+                                                WebDavConfig.BackupItem.DATABASE -> stringResource(R.string.backup_page_chat_records)
+                                                WebDavConfig.BackupItem.FILES -> stringResource(R.string.backup_page_files)
+                                            },
+                                        selected = item in webDavConfig.items,
+                                        onClick = {
+                                            val checked = item !in webDavConfig.items
+                                            val newItems =
+                                                if (checked) {
+                                                    webDavConfig.items + item
+                                                } else {
+                                                    webDavConfig.items - item
+                                                }
+                                            updateWebDavConfig(webDavConfig.copy(items = newItems))
+                                        },
+                                    )
                                 },
-                                selected = item in webDavConfig.items,
-                                onClick = {
-                                    val checked = item !in webDavConfig.items
-                                    val newItems = if (checked) {
-                                        webDavConfig.items + item
-                                    } else {
-                                        webDavConfig.items - item
-                                    }
-                                    updateWebDavConfig(webDavConfig.copy(items = newItems))
-                                },
-                            )
-                        },
-                    )
+                        )
                     },
                 )
             }
@@ -240,26 +226,18 @@ fun WebDavTab(
 
         MochiHorizontalDivider()
         FlowRow(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 12.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
         ) {
             MochiButton(
                 onClick = {
                     scope.launch {
                         try {
                             vm.testWebDav()
-                            Toast.show(
-                                backupPageConnectionSuccess,
-                                isError = false
-                            )
+                            Toast.show(backupPageConnectionSuccess, isError = false)
                         } catch (e: Exception) {
                             e.printStackTrace()
-                            Toast.show(
-                                String.format(backupPageConnectionFailed, e.message ?: ""),
-                                isError = true
-                            )
+                            Toast.show(String.format(backupPageConnectionFailed, e.message ?: ""), isError = true)
                         }
                     }
                 },
@@ -281,19 +259,14 @@ fun WebDavTab(
                     scope.launch {
                         isBackingUp = true
                         runCatching {
-                            vm.backup()
-                            vm.loadBackupFileItems()
-                            Toast.show(
-                                backupPageBackupSuccess,
-                                isError = false
-                            )
-                        }.onFailure {
-                            it.printStackTrace()
-                            Toast.show(
-                                it.message ?: backupPageUnknownError,
-                                isError = true
-                            )
-                        }
+                                vm.backup()
+                                vm.loadBackupFileItems()
+                                Toast.show(backupPageBackupSuccess, isError = false)
+                            }
+                            .onFailure {
+                                it.printStackTrace()
+                                Toast.show(it.message ?: backupPageUnknownError, isError = true)
+                            }
                         isBackingUp = false
                     }
                 },
@@ -301,10 +274,7 @@ fun WebDavTab(
                 shapes = ButtonDefaults.shapes(),
             ) {
                 if (isBackingUp) {
-                    KkProgressIndicator(
-                        type = KkProgressIndicatorType.Circular,
-                        modifier = Modifier.size(18.dp)
-                    )
+                    KkProgressIndicator(type = KkProgressIndicatorType.Circular, modifier = Modifier.size(18.dp))
                 } else {
                     Icon(upload, contentDescription = null, modifier = Modifier.size(18.dp))
                 }
@@ -320,92 +290,73 @@ fun WebDavTab(
         }
     }
 
-        PrimaryBottomSheet(
-            visible = showBackupFiles,
-            title = stringResource(R.string.backup_page_webdav_backup_files),
-            imageVector = settingsBackupRestore,
-            onDismiss = {
-                showBackupFiles = false
-            },
-            scrollable = false,
-        ) { _ ->
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .fillMaxHeight(),
-                verticalArrangement = Arrangement.spacedBy(16.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                backupItemsState.onSuccess {
+    PrimaryBottomSheet(
+        visible = showBackupFiles,
+        title = stringResource(R.string.backup_page_webdav_backup_files),
+        imageVector = settingsBackupRestore,
+        onDismiss = { showBackupFiles = false },
+        scrollable = false,
+    ) { _ ->
+        Column(
+            modifier = Modifier.fillMaxWidth().fillMaxHeight(),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            backupItemsState
+                .onSuccess {
                     LazyColumn(
                         modifier = Modifier.fillMaxSize(),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(MochiListDefaults.SectionSpacing),
                         flingBehavior = MochiScrollDefaults.flingBehavior(),
                     ) {
-                        items(it) { item ->
+                        items(it, key = { item -> item.displayName }) { item ->
                             WebDavBackupItemCard(
                                 item = item,
                                 isRestoring = restoringItemId == item.displayName,
                                 onDelete = {
                                     scope.launch {
                                         runCatching {
-                                            vm.deleteWebDavBackupFile(item)
-                                            Toast.show(
-                                                backupPageDeleteSuccess,
-                                                isError = false
-                                            )
-                                            vm.loadBackupFileItems()
-                                        }.onFailure { err ->
-                                            err.printStackTrace()
-                                            Toast.show(
-                                                String.format(backupPageDeleteFailed, err.message ?: ""),
-                                                isError = true
-                                            )
-                                        }
+                                                vm.deleteWebDavBackupFile(item)
+                                                Toast.show(backupPageDeleteSuccess, isError = false)
+                                                vm.loadBackupFileItems()
+                                            }
+                                            .onFailure { err ->
+                                                err.printStackTrace()
+                                                Toast.show(String.format(backupPageDeleteFailed, err.message ?: ""), isError = true)
+                                            }
                                     }
                                 },
                                 onRestore = { restoreItem ->
                                     scope.launch {
                                         restoringItemId = restoreItem.displayName
                                         runCatching {
-                                            vm.restore(item = restoreItem)
-                                            Toast.show(
-                                                backupPageRestoreSuccess,
-                                                isError = false
-                                            )
-                                            showBackupFiles = false
-                                            onShowRestartDialog()
-                                        }.onFailure { err ->
-                                            err.printStackTrace()
-                                            Toast.show(
-                                                String.format(backupPageRestoreFailed, err.message ?: ""),
-                                                isError = true
-                                            )
-                                        }
+                                                vm.restore(item = restoreItem)
+                                                Toast.show(backupPageRestoreSuccess, isError = false)
+                                                showBackupFiles = false
+                                                onShowRestartDialog()
+                                            }
+                                            .onFailure { err ->
+                                                err.printStackTrace()
+                                                Toast.show(String.format(backupPageRestoreFailed, err.message ?: ""), isError = true)
+                                            }
                                         restoringItemId = null
                                     }
                                 },
                             )
                         }
                     }
-                }.onError {
-                    Box(
-                        modifier = Modifier.fillMaxSize(),
-                        contentAlignment = Alignment.Center
-                    ) {
+                }
+                .onError {
+                    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                         Text(
                             text = stringResource(R.string.backup_page_loading_failed, it.message ?: ""),
-                            color = MaterialTheme.colorScheme.error
+                            color = MaterialTheme.colorScheme.error,
                         )
                     }
-                }.onLoading {
-                    KkLoadingSkeleton(
-                        modifier = Modifier.fillMaxWidth(),
-                        rows = 4,
-                    )
                 }
-            }
+                .onLoading { KkLoadingSkeleton(modifier = Modifier.fillMaxWidth(), rows = 4) }
         }
+    }
 }
 
 @Composable
@@ -415,72 +366,19 @@ private fun WebDavBackupItemCard(
     onDelete: (WebDavBackupItem) -> Unit = {},
     onRestore: (WebDavBackupItem) -> Unit = {},
 ) {
-    CardGroup {
-        item(
-            headlineContent = {
-                Text(
-                    text = item.displayName,
-                    style = MaterialTheme.typography.titleMedium
-                )
-            },
-            supportingContent = {
-                Column(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = item.lastModified.toLocalDateTime(),
-                            style = MaterialTheme.typography.bodyMedium,
-                        )
-                        Text(
-                            text = item.size.fileSizeToString(),
-                            style = MaterialTheme.typography.bodyMedium,
-                        )
-                    }
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(16.dp, Alignment.End),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        MochiTextButton(
-                            onClick = {
-                                onDelete(item)
-                            },
-                            enabled = !isRestoring,
-                            shapes = ButtonDefaults.shapes(),
-                        ) {
-                            Text(stringResource(R.string.backup_page_delete))
-                        }
-                        MochiButton(
-                            onClick = {
-                                onRestore(item)
-                            },
-                            enabled = !isRestoring,
-                            shapes = ButtonDefaults.shapes(),
-                        ) {
-                            if (isRestoring) {
-                                KkProgressIndicator(
-                        type = KkProgressIndicatorType.Circular,
-                                    modifier = Modifier.size(16.dp)
-                                )
-                                Spacer(Modifier.width(8.dp))
-                            }
-                            Text(
-                                if (isRestoring) {
-                                    stringResource(R.string.backup_page_restoring)
-                                } else {
-                                    stringResource(R.string.backup_page_restore_now)
-                                }
-                            )
-                        }
-                    }
-                }
-            },
+    MochiListSection {
+        MochiListRow(title = item.displayName, subtitle = "${item.lastModified.toLocalDateTime()}\n${item.size.fileSizeToString()}")
+        MochiListRow(
+            title = stringResource(if (isRestoring) R.string.backup_page_restoring else R.string.backup_page_restore_now),
+            onClick = { onRestore(item) },
+            enabled = !isRestoring,
+            loading = isRestoring,
+        )
+        MochiListRow(
+            title = stringResource(R.string.backup_page_delete),
+            onClick = { onDelete(item) },
+            enabled = !isRestoring,
+            destructive = true,
         )
     }
 }

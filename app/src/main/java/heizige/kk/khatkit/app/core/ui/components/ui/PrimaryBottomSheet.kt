@@ -1,7 +1,5 @@
 package heizige.kk.khatkit.app.core.ui.components.ui
 
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -9,13 +7,12 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.vector.ImageVector
-import ui.feice.mochi.basic.MochiBarButton
 import ui.feice.mochi.basic.MochiSheet
-import ui.feice.mochi.basic.MochiSheetContent
-import ui.feice.mochi.basic.MochiSheetHeader
 import ui.feice.mochi.basic.MochiSheetState
 import ui.feice.mochi.basic.rememberMochiSheetState
 import ui.feice.mochi.navigation.MochiNavigator
+import heizige.kk.khatkit.uikit.mochi.KkSheetHeader
+import heizige.kk.khatkit.uikit.mochi.KkSheetScaffold
 
 /**
  * 项目统一的底部弹层（U7b 起：Mochi 示例的 sheet 形态）。
@@ -29,9 +26,8 @@ import ui.feice.mochi.navigation.MochiNavigator
  * 显示用 state.show()、关闭用 state.hide()：本文件不再用 `if (visible)` 把内容包起来，
  * 收起动画由 MochiSheet 跑完再卸载浮层（浮层挂在窗口层，见 InWindowOverlay）。
  *
- * 兼容：签名与全部调用点一字未改；[painter]/[imageVector] 只为兼容旧调用方保留（Mochi 顶栏用
- * [MochiBarButton] 文字按钮，图标槽留给后续按页族接入）。[scrollable] 现在真的生效：
- * true 由弹层自己竖着滚，false 表示内容自带滚动容器（两个护栏测试的口径不变）。
+ * [painter]/[imageVector] 仅兼容旧调用方；顶部统一为阅读式标题栏，不重复显示装饰图标。
+ * [scrollable] 为 true 时使用库的阅读骨架，正文滚入固定顶栏；false 保留内容自己的有限滚动视口。
  */
 @Composable
 fun PrimaryBottomSheet(
@@ -117,11 +113,7 @@ fun PrimaryBottomSheet(
     )
 }
 
-/**
- * 两种入口共用的壳：顶栏（[MochiSheetHeader]：左关闭 / 右确认）+ 正文。
- * 顶部标题行取代了旧版「标题 Text + 底部通栏主按钮 + 底部文字按钮」的排布，
- * 按钮仍走同一套 Mochi 按压态与触觉。
- */
+/** 两种入口共用阅读骨架：左关闭、居中标题、右操作，关闭完成后才通知调用方。 */
 @Composable
 private fun PrimarySheetShell(
     state: MochiSheetState,
@@ -145,57 +137,23 @@ private fun PrimarySheetShell(
         state = state,
         modifier = modifier,
         navigator = navigator,
-        onDismiss = {
-            if (dismissible && currentVisible != false) currentOnDismiss()
-        },
+        onDismiss = { if (dismissible && currentVisible != false) currentOnDismiss() },
     ) {
-        val hasHeader = title.isNotEmpty() || dismissText != null || (confirmText != null && onConfirm != null)
-        if (hasHeader) {
-            MochiSheetHeader(
-                title = title,
-                navigationIcon = if (dismissText != null) {
-                    {
-                        MochiBarButton(
-                            text = dismissText,
-                            onClick = {
-                                if (dismissible) currentOnDismiss() else state.hide()
-                            },
-                        )
-                    }
-                } else {
-                    null
-                },
-                actions = if (confirmText != null && onConfirm != null) {
-                    {
-                        MochiBarButton(
-                            text = confirmText,
-                            onClick = { onConfirm() },
-                        )
-                    }
-                } else {
-                    null
-                },
-            )
-        }
-        // MochiSheet owns the visible viewport, IME and navigation-bar safe area.
-        // Measure the header first so every body gets the remaining finite height on its first frame.
-        if (scrollable) {
-            MochiSheetContent(modifier = Modifier.weight(1f, fill = false)) {
-                content(onDismiss)
-            }
-        } else if (floatingHeader) {
-            // Edge-to-edge forms own their content spacing and scrolling.
-            Column(Modifier.fillMaxWidth().weight(1f)) {
-                content(onDismiss)
-            }
-        } else {
-            // Library geometry without an outer scroller keeps lazy bodies finite and aligned to the header.
-            MochiSheetContent(
-                modifier = Modifier.weight(1f, fill = false),
-                scrollable = false,
-            ) {
-                content(onDismiss)
-            }
+        KkSheetScaffold(
+            modifier = Modifier.weight(1f, fill = false),
+            header = {
+                KkSheetHeader(
+                    title = title,
+                    onDismiss = if (dismissible) ({ state.hide() }) else null,
+                    dismissText = dismissText,
+                    confirmText = confirmText,
+                    onConfirm = onConfirm,
+                )
+            },
+            scrollable = scrollable,
+            edgeToEdgeBody = floatingHeader,
+        ) {
+            content { if (dismissible) state.hide() }
         }
     }
 }

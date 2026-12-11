@@ -1,6 +1,5 @@
 package heizige.kk.khatkit.app.feature.webview
 
-import heizige.kk.khatkit.app.core.ui.components.ui.kkScrollEdgeFade
 import heizige.kk.khatkit.app.LocalPageRoute
 import heizige.kk.khatkit.app.R
 import ui.feice.mochi.basic.MochiDropdown
@@ -8,7 +7,6 @@ import ui.feice.mochi.basic.MochiItem
 import heizige.kk.khatkit.uikit.mochi.MochiIconButton
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -16,11 +14,7 @@ import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButtonDefaults
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import heizige.kk.khatkit.uikit.mochi.MochiMenuRow
-import heizige.kk.khatkit.uikit.mochi.MochiMenuPopup
 import heizige.kk.khatkit.app.core.ui.components.ui.MochiPageTopBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -31,8 +25,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.unit.dp
 import heizige.kk.khatkit.app.core.ui.components.nav.BackButton
 import heizige.kk.khatkit.app.core.ui.components.webview.WEB_VIEW_BASE_URL
 import heizige.kk.khatkit.app.core.ui.components.webview.WebView
@@ -48,13 +40,16 @@ import heizige.kk.khatkit.app.core.ui.icons.navigation.refresh
 import heizige.kk.khatkit.app.core.ui.shell.MochiPageScaffold
 import androidx.compose.runtime.DisposableEffect
 import heizige.kk.khatkit.app.PageBackInterceptor
-import heizige.kk.khatkit.app.core.ui.components.ui.PrimaryBottomSheet
 import heizige.kk.khatkit.app.core.ui.context.LocalNavController
 import heizige.kk.khatkit.app.core.ui.context.LocalSettings
 import ui.feice.mochi.basic.MochiBrowserView
 import ui.feice.mochi.basic.rememberMochiBrowserState
-
-
+import ui.feice.mochi.effect.overscroll.MochiScrollDefaults
+import ui.feice.mochi.list.MochiListDefaults
+import ui.feice.mochi.list.MochiListRow
+import ui.feice.mochi.list.MochiListSection
+import ui.feice.mochi.list.mochiListSection
+import ui.feice.mochi.theme.MochiTheme
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -65,7 +60,11 @@ fun WebViewPage(url: String, contentId: String) {
         val route = LocalPageRoute.current
         val backToken = remember { Any() }
         DisposableEffect(browser.canGoBack) {
-            if (browser.canGoBack) PageBackInterceptor.push(backToken, route) { browser.goBack(); true }
+            if (browser.canGoBack)
+                PageBackInterceptor.push(backToken, route) {
+                    browser.goBack()
+                    true
+                }
             onDispose { PageBackInterceptor.pop(backToken) }
         }
         MochiBrowserView(
@@ -77,31 +76,31 @@ fun WebViewPage(url: String, contentId: String) {
         return
     }
     val context = LocalContext.current
-    val state = if (url.isNotEmpty()) {
-        rememberWebViewState(
-            url = url,
-            settings = {
-                builtInZoomControls = true
-                displayZoomControls = false
-                useWideViewPort = true
-                loadWithOverviewMode = true
-            })
-    } else {
-        val content = remember(contentId) {
-            WebViewContentCache.load(context.cacheDir, contentId).orEmpty()
+    val state =
+        if (url.isNotEmpty()) {
+            rememberWebViewState(
+                url = url,
+                settings = {
+                    builtInZoomControls = true
+                    displayZoomControls = false
+                    useWideViewPort = true
+                    loadWithOverviewMode = true
+                },
+            )
+        } else {
+            val content = remember(contentId) { WebViewContentCache.load(context.cacheDir, contentId).orEmpty() }
+            rememberWebViewState(
+                data = content,
+                baseUrl = WEB_VIEW_BASE_URL,
+                mimeType = "text/html",
+                settings = {
+                    builtInZoomControls = true
+                    displayZoomControls = false
+                    useWideViewPort = true
+                    loadWithOverviewMode = true
+                },
+            )
         }
-        rememberWebViewState(
-            data = content,
-            baseUrl = WEB_VIEW_BASE_URL,
-            mimeType = "text/html",
-            settings = {
-                builtInZoomControls = true
-                displayZoomControls = false
-                useWideViewPort = true
-                loadWithOverviewMode = true
-            }
-        )
-    }
 
     var showDropdown by remember { mutableStateOf(false) }
     var showConsoleSheet by remember { mutableStateOf(false) }
@@ -127,23 +126,16 @@ fun WebViewPage(url: String, contentId: String) {
         scrollUnderTopBar = false,
         // 正文里有固定的搜索栏 / 工具条 / 全屏视图，骨架级的交界渐隐会糊到它们
         edgeFade = false,
-       topBar = {
+        topBar = {
             MochiPageTopBar(
-                title = state.pageTitle?.takeIf { it.isNotEmpty() } ?: state.currentUrl
-                        ?: "",
-                navigationIcon = {
-                    BackButton()
-                },
+                title = state.pageTitle?.takeIf { it.isNotEmpty() } ?: state.currentUrl ?: "",
+                navigationIcon = { BackButton() },
                 actions = {
                     MochiIconButton(onClick = { state.reload() }, shapes = IconButtonDefaults.shapes()) {
                         Icon(refresh, contentDescription = stringResource(R.string.webview_refresh))
                     }
 
-                    MochiIconButton(
-                        onClick = { state.goForward() },
-                        enabled = state.canGoForward,
-                        shapes = IconButtonDefaults.shapes(),
-                    ) {
+                    MochiIconButton(onClick = { state.goForward() }, enabled = state.canGoForward, shapes = IconButtonDefaults.shapes()) {
                         Icon(arrowForward, contentDescription = stringResource(R.string.webview_forward))
                     }
 
@@ -151,82 +143,75 @@ fun WebViewPage(url: String, contentId: String) {
                     MochiDropdown(
                         expanded = showDropdown,
                         onExpandedChange = { showDropdown = it },
-                        items = kotlinx.collections.immutable.persistentListOf(
-                            MochiItem(
-                                label = stringResource(R.string.webview_open_in_browser),
-                                icon = { color -> Icon(public, contentDescription = null, tint = color) },
+                        items =
+                            kotlinx.collections.immutable.persistentListOf(
+                                MochiItem(
+                                    label = stringResource(R.string.webview_open_in_browser),
+                                    icon = { color -> Icon(public, contentDescription = null, tint = color) },
+                                ),
+                                MochiItem(
+                                    label = stringResource(R.string.webview_console_logs),
+                                    icon = { color -> Icon(bugReport, contentDescription = null, tint = color) },
+                                ),
                             ),
-                            MochiItem(
-                                label = stringResource(R.string.webview_console_logs),
-                                icon = { color -> Icon(bugReport, contentDescription = null, tint = color) },
-                            ),
-                        ),
                         onItemClick = { index ->
                             showDropdown = false
                             when (index) {
-                                0 -> state.currentUrl?.let { url ->
-                                    if (url.isNotBlank()) urlHandler.openUri(url)
-                                }
+                                0 -> state.currentUrl?.let { url -> if (url.isNotBlank()) urlHandler.openUri(url) }
                                 1 -> showConsoleSheet = true
                             }
                         },
                         onClick = { showDropdown = !showDropdown },
                         buttonContent = { Icon(moreVert, contentDescription = stringResource(R.string.webview_more_options)) },
                     )
-                }
+                },
             )
         },
-    
         md3ScrollBehavior = null,
     ) {
-        WebView(
-            state = state,
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(it),
-        )
+        WebView(state = state, modifier = Modifier.fillMaxSize().padding(it))
     }
 
-        PrimaryBottomSheet(
-            visible = showConsoleSheet,
-            title = stringResource(R.string.webview_console_logs),
-            imageVector = bugReport,
-            onDismiss = { showConsoleSheet = false },
-            scrollable = false,
-        ) { _ ->
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
+    PrimaryBottomSheet(
+        visible = showConsoleSheet,
+        title = stringResource(R.string.webview_console_logs),
+        imageVector = bugReport,
+        onDismiss = { showConsoleSheet = false },
+        scrollable = false,
+    ) { _ ->
+        SelectionContainer {
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                flingBehavior = MochiScrollDefaults.flingBehavior(),
             ) {
-                SelectionContainer {
-                    LazyColumn {
-                        items(state.consoleMessages) { message ->
-                            Text(
-                                text = "${message.messageLevel().name}: ${message.message()}\n" +
-                                    stringResource(R.string.webview_console_source, message.sourceId(), message.lineNumber()),
-                                style = MaterialTheme.typography.bodyMedium,
-                                fontFamily = JetbrainsMono,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(vertical = 4.dp),
-                                color = when (message.messageLevel().name) {
-                                    "ERROR" -> MaterialTheme.colorScheme.error
-                                    "WARNING" -> MaterialTheme.colorScheme.secondary
-                                    else -> MaterialTheme.colorScheme.onSurface
-                                }
-                            )
+                if (state.consoleMessages.isEmpty()) {
+                    item { MochiListSection { MochiListRow(title = stringResource(R.string.webview_no_console_messages)) } }
+                } else {
+                    mochiListSection("console-messages") {
+                        rows(state.consoleMessages.size) { index ->
+                            val message = state.consoleMessages[index]
+                            Column(Modifier.padding(MochiListDefaults.RowPadding)) {
+                                Text(
+                                    text = "${message.messageLevel().name}: ${message.message()}",
+                                    style = MochiTheme.textStyles.body,
+                                    fontFamily = JetbrainsMono,
+                                    color =
+                                        when (message.messageLevel().name) {
+                                            "ERROR" -> MochiTheme.colorScheme.error
+                                            "WARNING" -> MochiTheme.colorScheme.secondary
+                                            else -> MochiTheme.colorScheme.onSurface
+                                        },
+                                )
+                                Text(
+                                    text = stringResource(R.string.webview_console_source, message.sourceId(), message.lineNumber()),
+                                    style = MochiTheme.textStyles.footnote,
+                                    color = MochiTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
                         }
                     }
                 }
-
-                if (state.consoleMessages.isEmpty()) {
-                    Text(
-                        text = stringResource(R.string.webview_no_console_messages),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(16.dp)
-                    )
-                }
             }
         }
+    }
 }

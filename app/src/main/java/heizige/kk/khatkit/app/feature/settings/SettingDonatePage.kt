@@ -54,8 +54,6 @@ import kotlinx.coroutines.withContext
 import ui.feice.mochi.basic.MochiBarIconButton
 import ui.feice.mochi.basic.MochiButton
 import ui.feice.mochi.basic.MochiSheet
-import ui.feice.mochi.basic.MochiSheetContent
-import ui.feice.mochi.basic.MochiSheetHeader
 import ui.feice.mochi.basic.MochiTabItem
 import ui.feice.mochi.basic.MochiTabBarDefaults
 import ui.feice.mochi.basic.Text
@@ -66,6 +64,8 @@ import ui.feice.mochi.list.MochiListSectionFooter
 import ui.feice.mochi.navigation.MochiLazyCompactTitleScaffold
 import ui.feice.mochi.navigation.MochiTabScaffold
 import ui.feice.mochi.navigation.rememberMochiTabScaffoldState
+import heizige.kk.khatkit.uikit.mochi.KkSheetHeader
+import heizige.kk.khatkit.uikit.mochi.KkSheetScaffold
 
 @Composable
 fun SettingDonatePage(vm: DonationViewModel = hiltViewModel()) {
@@ -74,11 +74,12 @@ fun SettingDonatePage(vm: DonationViewModel = hiltViewModel()) {
     val scope = rememberCoroutineScope()
     val tabs = rememberMochiTabScaffoldState()
     val navStyle = LocalKkNavBarStyle.current
-    val tabBehavior = when (navStyle.labelStyle) {
-        NavBarLabelStyle.LABELS -> MochiTabBarDefaults.behavior()
-        NavBarLabelStyle.SELECTED -> MochiTabBarDefaults.iconOnlyBehavior(selectedLabelOnly = true)
-        NavBarLabelStyle.ICONS -> MochiTabBarDefaults.iconOnlyBehavior()
-    }
+    val tabBehavior =
+        when (navStyle.labelStyle) {
+            NavBarLabelStyle.LABELS -> MochiTabBarDefaults.behavior()
+            NavBarLabelStyle.SELECTED -> MochiTabBarDefaults.iconOnlyBehavior(selectedLabelOnly = true)
+            NavBarLabelStyle.ICONS -> MochiTabBarDefaults.iconOnlyBehavior()
+        }
     val qrSheet = rememberMochiSheetState()
     var paymentIndex by rememberSaveable { mutableIntStateOf(0) }
     var enlargedIndex by rememberSaveable { mutableIntStateOf(0) }
@@ -127,10 +128,15 @@ fun SettingDonatePage(vm: DonationViewModel = hiltViewModel()) {
 
     val shareLabel = stringResource(R.string.share)
     val closeLabel = stringResource(R.string.sponsor_close_qr)
-    val items = persistentListOf(
-        MochiTabItem(stringResource(R.string.donate_page_title), selectedIcon = { MochiIonicon("heart", tint = it) }) { MochiIonicon("heart-outline", tint = it) },
-        MochiTabItem(stringResource(R.string.sponsor_wall_tab), selectedIcon = { MochiIonicon("medal", tint = it) }) { MochiIonicon("medal-outline", tint = it) },
-    )
+    val items =
+        persistentListOf(
+            MochiTabItem(stringResource(R.string.donate_page_title), selectedIcon = { MochiIonicon("heart", tint = it) }) {
+                MochiIonicon("heart-outline", tint = it)
+            },
+            MochiTabItem(stringResource(R.string.sponsor_wall_tab), selectedIcon = { MochiIonicon("medal", tint = it) }) {
+                MochiIonicon("medal-outline", tint = it)
+            },
+        )
     val wallTitle = stringResource(R.string.sponsor_wall_title)
     MochiTabScaffold(
         items = items,
@@ -151,10 +157,21 @@ fun SettingDonatePage(vm: DonationViewModel = hiltViewModel()) {
                 MochiBarIconButton(
                     onClick = {
                         try {
-                            context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply {
-                                type = "text/plain"
-                                putExtra(Intent.EXTRA_TEXT, resources.getString(R.string.sponsor_share_text, profile?.projectUrl ?: DonationChannels.projectUrl))
-                            }, shareLabel))
+                            context.startActivity(
+                                Intent.createChooser(
+                                    Intent(Intent.ACTION_SEND).apply {
+                                        type = "text/plain"
+                                        putExtra(
+                                            Intent.EXTRA_TEXT,
+                                            resources.getString(
+                                                R.string.sponsor_share_text,
+                                                profile?.projectUrl ?: DonationChannels.projectUrl,
+                                            ),
+                                        )
+                                    },
+                                    shareLabel,
+                                )
+                            )
                         } catch (_: ActivityNotFoundException) {
                             Toast.show(resources.getString(R.string.setting_page_no_share_app), isError = true)
                         }
@@ -162,7 +179,9 @@ fun SettingDonatePage(vm: DonationViewModel = hiltViewModel()) {
                     modifier = Modifier.semantics { contentDescription = shareLabel },
                     navId = "share",
                     contentKey = "share-outline",
-                ) { MochiIonicon("share-outline") }
+                ) {
+                    MochiIonicon("share-outline")
+                }
             },
         ) {
             if (sponsors.failed || (sponsors.loading && sponsors.snapshot != null)) {
@@ -181,7 +200,10 @@ fun SettingDonatePage(vm: DonationViewModel = hiltViewModel()) {
                             copying = copying,
                             onSave = { saveQr(channel) },
                             onCopy = { copyLink(channel) },
-                            onEnlarge = { enlargedIndex = paymentIndex; qrSheet.show() },
+                            onEnlarge = {
+                                enlargedIndex = paymentIndex
+                                qrSheet.show()
+                            },
                         )
                     }
                     item("portals") { DonationPortals(sponsors) }
@@ -199,18 +221,29 @@ fun SettingDonatePage(vm: DonationViewModel = hiltViewModel()) {
     // Always composed: state owns appearance, dismissal and predictive back.
     MochiSheet(qrSheet) {
         val enlarged = DonationChannel.entries[enlargedIndex]
-        MochiSheetHeader(
-            title = stringResource(enlarged.label),
-            navigationIcon = {
-                MochiBarIconButton(
-                    onClick = { qrSheet.hide() },
-                    modifier = Modifier.semantics { contentDescription = closeLabel },
-                    contentKey = "close",
-                ) { MochiIonicon("close") }
+        KkSheetScaffold(
+            header = {
+                KkSheetHeader(
+                    title = stringResource(enlarged.label),
+                    navigationIcon = {
+                        MochiBarIconButton(
+                            onClick = { qrSheet.hide() },
+                            modifier = Modifier.semantics { contentDescription = closeLabel },
+                            navId = "sheet.leading",
+                            contentKey = "close",
+                        ) {
+                            MochiIonicon("close")
+                        }
+                    },
+                )
             },
-        )
-        MochiSheetContent {
-            Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            onDismiss = { qrSheet.hide() },
+        ) {
+            Column(
+                Modifier.fillMaxWidth(),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(16.dp),
+            ) {
                 DonationQrImage(enlarged, Modifier.widthIn(max = 400.dp).fillMaxWidth())
                 MochiButton(onClick = { saveQr(enlarged) }, enabled = canSave, modifier = Modifier.fillMaxWidth()) {
                     MochiIonicon("download-outline", modifier = Modifier.size(20.dp))

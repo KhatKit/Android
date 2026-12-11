@@ -1,11 +1,8 @@
 package heizige.kk.khatkit.app.core.ui.components.permission
 
-import heizige.kk.khatkit.uikit.mochi.MochiButton
 import androidx.compose.runtime.LaunchedEffect
 import ui.feice.mochi.basic.rememberMochiSheetState
 import ui.feice.mochi.basic.MochiSheet
-import ui.feice.mochi.basic.MochiSheetContent
-import ui.feice.mochi.basic.MochiSheetHeader
 import ui.feice.mochi.basic.MochiSheetState
 import android.Manifest
 import android.app.Activity
@@ -21,13 +18,10 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.ColumnScope
@@ -68,6 +62,8 @@ import ui.feice.mochi.list.MochiListDefaults
 import ui.feice.mochi.list.MochiListRow
 import ui.feice.mochi.list.MochiListSection
 import ui.feice.mochi.theme.MochiTheme
+import heizige.kk.khatkit.uikit.mochi.KkSheetHeader
+import heizige.kk.khatkit.uikit.mochi.KkSheetScaffold
 
 private const val SHIZUKU_REQUEST_CODE = 0x4B4B
 
@@ -528,32 +524,23 @@ fun PermissionChecklist(
     )
 }
 
-/**
- * 自动化审批策略面板：按 [ApprovalCategory] 列出，每项用 Mochi 分段控件三选一
- * （每次询问 / 允许 / 拒绝），选择即持久化并立即生效；放手模式仍覆盖一切为允许。
- */
+/** 自动化审批策略面板：按 [ApprovalCategory] 列出，每项用 Mochi 分段控件三选一 （每次询问 / 允许 / 拒绝），选择即持久化并立即生效；放手模式仍覆盖一切为允许。 */
 @Composable
-private fun ApprovalPolicySheet(
-    sheetState: MochiSheetState,
-    onDismiss: () -> Unit,
-) {
+private fun ApprovalPolicySheet(sheetState: MochiSheetState, onDismiss: () -> Unit) {
     // U7b-6：直连 MochiSheet（state 由调用方持有）。
     MochiSheet(state = sheetState, onDismiss = onDismiss) {
-        MochiSheetHeader(title = stringResource(R.string.approval_sheet_title))
-        MochiSheetContent(
+        KkSheetScaffold(
+            header = { KkSheetHeader(title = stringResource(R.string.approval_sheet_title)) },
+            onDismiss = { sheetState.hide() },
             modifier = Modifier.weight(1f, fill = false),
             verticalArrangement = Arrangement.spacedBy(MochiListDefaults.SectionSpacing),
         ) {
             MochiListSection(footer = stringResource(R.string.approval_sheet_desc)) {
                 ApprovalCategory.entries.forEach { category ->
-                    var policy by remember(category) {
-                        mutableStateOf(AutomationManager.policyOf(category))
-                    }
+                    var policy by remember(category) { mutableStateOf(AutomationManager.policyOf(category)) }
                     val options = ApprovalPolicy.entries
                     Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = MochiListDefaults.RowPadding, vertical = 12.dp),
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = MochiListDefaults.RowPadding, vertical = 12.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         Text(

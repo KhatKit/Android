@@ -57,16 +57,17 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import kotlinx.collections.immutable.persistentListOf
 import ui.feice.mochi.basic.MochiDialog as NativeMochiDialog
+import androidx.compose.runtime.LaunchedEffect
+import ui.feice.mochi.basic.MochiSheet
+import ui.feice.mochi.basic.rememberMochiSheetState
 
 /**
  * P4c：Kedge 列表行 / 弹层 / 菜单 / 反馈族的 Mochi 版。
  *
- * 参数名沿用旧 Kedge 组件，调用点只改名字。弹层用 androidx.compose.ui.window.Popup
- * （不是 material3 Dialog/ModalBottomSheet，也不是 Kedge 的 Miuix sheet）：
- *  - [MochiDialog]：保留旧内容槽，由 Mochi 对话框渲染；
- *  - [MochiMenuPopup] / [MochiMenuRow]：Popup 内的菜单列表；
- *  - [MochiSnackbarHost]：底部 Mochi 胶囊条。
- * 弹层里的滚动容器一律由调用方给（BottomSheetScrollSourceGuardTest 仍按原约束校验）。
+ * 参数名沿用旧组件。面板转发到 MochiSheet 与阅读骨架：
+ * - [MochiDialog]：保留旧内容槽，由 Mochi 对话框渲染；
+ * - [MochiMenuPopup] / [MochiMenuRow]：Popup 内的菜单列表；
+ * - [MochiSnackbarHost]：底部 Mochi 胶囊条。
  */
 
 /** 列表行。 */
@@ -118,22 +119,18 @@ fun MochiModalBottomSheet(
     onDismissRequest: () -> Unit,
     modifier: Modifier = Modifier,
     title: String? = null,
-    miuixInsideMarginWidth: Dp = 16.dp,
+    @Suppress("UNUSED_PARAMETER") miuixInsideMarginWidth: Dp = 16.dp,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    if (!show) return
-    Popup(onDismissRequest = onDismissRequest, properties = PopupProperties(focusable = true)) {
-        Column(
-            modifier = modifier
-                .fillMaxWidth()
-                .background(MochiTheme.colorScheme.surfaceContainer, MochiTheme.shapes.extraLarge)
-                .padding(horizontal = miuixInsideMarginWidth, vertical = 16.dp),
-        ) {
-            title?.let {
-                Text(text = it, color = MochiTheme.colorScheme.onSurface, style = MochiTheme.textStyles.titleLarge)
-            }
-            content()
-        }
+    val state = rememberMochiSheetState()
+    LaunchedEffect(show) { if (show) state.show() else state.hide() }
+    MochiSheet(state = state, modifier = modifier, onDismiss = onDismissRequest) {
+        KkSheetScaffold(
+            header = { KkSheetHeader(title = title.orEmpty()) },
+            onDismiss = { state.hide() },
+            modifier = Modifier.weight(1f, fill = false),
+            content = content,
+        )
     }
 }
 

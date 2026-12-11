@@ -4,17 +4,13 @@ import ui.feice.mochi.shape.MochiRoundedRectangle
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.dp
-import ui.feice.mochi.basic.MochiBarButton
 import ui.feice.mochi.basic.MochiSheet
-import ui.feice.mochi.basic.MochiSheetContent
-import ui.feice.mochi.basic.MochiSheetHeader
 import ui.feice.mochi.basic.rememberMochiSheetState
 
 /** U4f2：替代 Khromia 的开关缩放/展开开关（运行期恒为默认值）。 */
@@ -35,7 +31,7 @@ fun BasicBottomSheet(
     onDismissRequest: () -> Unit = {},
     onDismiss: (() -> Unit)? = null,
     @Suppress("UNUSED_PARAMETER") dismissible: Boolean = true,
-    @Suppress("UNUSED_PARAMETER") scrollable: Boolean = true,
+    scrollable: Boolean = true,
     @Suppress("UNUSED_PARAMETER") enablePredictiveBack: Boolean = false,
     @Suppress("UNUSED_PARAMETER") dragHandle: (@Composable () -> Unit)? = null,
     @Suppress("UNUSED_PARAMETER") bottomBar: (@Composable () -> Unit)? = null,
@@ -45,13 +41,20 @@ fun BasicBottomSheet(
     // 组合根的 ProvideMochiOverscroll 直接继承，不用再在窗口里补一次）。
     val sheetState = rememberMochiSheetState()
     LaunchedEffect(visible) { if (visible) sheetState.show() else sheetState.hide() }
-    MochiSheet(
-        state = sheetState,
-        modifier = modifier,
-        onDismiss = { if (dismissible) (onDismiss ?: onDismissRequest)() },
-    ) {
+    MochiSheet(state = sheetState, modifier = modifier, onDismiss = { if (dismissible) (onDismiss ?: onDismissRequest)() }) {
         dragHandle?.invoke()
-        Box(modifier = Modifier.fillMaxWidth()) { content {} }
+        KkSheetScaffold(
+            header = {
+                KkSheetHeader(
+                    title = "",
+                    onDismiss = if (dismissible) ({ sheetState.hide() }) else null,
+                )
+            },
+            scrollable = scrollable,
+            modifier = Modifier.weight(1f, fill = false),
+        ) {
+            content { sheetState.hide() }
+        }
         bottomBar?.invoke()
     }
 }
@@ -65,9 +68,9 @@ fun KkSheetShell(
     visible: Boolean = true,
     @Suppress("UNUSED_PARAMETER") imageVector: androidx.compose.ui.graphics.vector.ImageVector? = null,
     @Suppress("UNUSED_PARAMETER") painter: androidx.compose.ui.graphics.painter.Painter? = null,
-    @Suppress("UNUSED_PARAMETER") confirmText: String? = null,
-    @Suppress("UNUSED_PARAMETER") dismissText: String? = null,
-    @Suppress("UNUSED_PARAMETER") onConfirm: (() -> Unit)? = null,
+    confirmText: String? = null,
+    dismissText: String? = null,
+    onConfirm: (() -> Unit)? = null,
     scrollable: Boolean = true,
     @Suppress("UNUSED_PARAMETER") dismissible: Boolean = true,
     @Suppress("UNUSED_PARAMETER") enablePredictiveBack: Boolean = false,
@@ -76,31 +79,21 @@ fun KkSheetShell(
     // Header actions stay fixed; the body gets the finite height remaining in the Mochi viewport.
     val sheetState = rememberMochiSheetState()
     LaunchedEffect(visible) { if (visible) sheetState.show() else sheetState.hide() }
-    MochiSheet(
-        state = sheetState,
-        modifier = modifier,
-        onDismiss = { if (dismissible) onDismiss() },
-    ) {
-        MochiSheetHeader(
-            title = title,
-            navigationIcon = dismissText?.let { text ->
-                { MochiBarButton(text = text, onClick = { if (dismissible) onDismiss() }) }
+    MochiSheet(state = sheetState, modifier = modifier, onDismiss = { if (dismissible) onDismiss() }) {
+        KkSheetScaffold(
+            header = {
+                KkSheetHeader(
+                    title = title,
+                    onDismiss = if (dismissible) ({ sheetState.hide() }) else null,
+                    dismissText = dismissText,
+                    confirmText = confirmText,
+                    onConfirm = onConfirm,
+                )
             },
-            actions = if (confirmText != null && onConfirm != null) {
-                { MochiBarButton(text = confirmText, onClick = { onConfirm() }) }
-            } else {
-                null
-            },
-        )
-        if (scrollable) {
-            // The library owns scrolling, concentric spacing and scroll/drag coordination.
-            MochiSheetContent(modifier = Modifier.weight(1f, fill = false)) { content {} }
-        } else {
-            // Reuse header geometry while the caller owns its lazy list or verticalScroll.
-            MochiSheetContent(
-                modifier = Modifier.weight(1f, fill = false),
-                scrollable = false,
-            ) { content {} }
+            modifier = Modifier.weight(1f, fill = false),
+            scrollable = scrollable,
+        ) {
+            content { if (dismissible) sheetState.hide() }
         }
     }
 }

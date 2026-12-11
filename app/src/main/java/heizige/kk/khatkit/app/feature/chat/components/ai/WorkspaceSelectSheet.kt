@@ -4,11 +4,9 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material3.Icon
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
 import heizige.kk.khatkit.app.R
 import heizige.kk.khatkit.app.core.data.db.entity.WorkspaceEntity
 import heizige.kk.khatkit.app.core.data.model.Assistant
@@ -22,6 +20,9 @@ import ui.feice.mochi.list.MochiListLeadingStyle
 import ui.feice.mochi.list.MochiListRow
 import ui.feice.mochi.list.mochiListSection
 import ui.feice.mochi.list.rows
+import androidx.compose.runtime.CompositionLocalProvider
+import ui.feice.mochi.list.LocalMochiListItemSpacing
+import ui.feice.mochi.list.MochiListDefaults
 
 @Composable
 internal fun WorkspaceSelectSheet(
@@ -40,52 +41,54 @@ internal fun WorkspaceSelectSheet(
         onDismiss = onDismiss,
         scrollable = false,
     ) { _ ->
-        LazyColumn(
-            modifier = Modifier.fillMaxWidth(),
-            verticalArrangement = Arrangement.spacedBy(4.dp),
-            flingBehavior = MochiScrollDefaults.flingBehavior(),
-        ) {
-            mochiListSection("workspaces") {
-                row {
-                    WorkspaceSelectRow(
-                        title = stringResource(R.string.workspace_no_binding),
-                        selected = assistant.workspaceId == null,
-                        onClick = {
-                            onSelect(null)
-                            onDismiss()
-                        },
-                    )
+        CompositionLocalProvider(LocalMochiListItemSpacing provides MochiListDefaults.SectionSpacing) {
+            LazyColumn(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(MochiListDefaults.SectionSpacing),
+                flingBehavior = MochiScrollDefaults.flingBehavior(),
+            ) {
+                mochiListSection("workspaces") {
+                    row {
+                        WorkspaceSelectRow(
+                            title = stringResource(R.string.workspace_no_binding),
+                            selected = assistant.workspaceId == null,
+                            onClick = {
+                                onSelect(null)
+                                onDismiss()
+                            },
+                        )
+                    }
+                    rows(workspaces, key = { it.id }) { workspace ->
+                        WorkspaceSelectRow(
+                            title = workspace.name,
+                            status = workspace.shellStatus.toShellStatusLabel(),
+                            selected = workspace.id == assistant.workspaceId?.toString(),
+                            onClick = {
+                                onSelect(workspace.id)
+                                onDismiss()
+                            },
+                        )
+                    }
                 }
-                rows(workspaces, key = { it.id }) { workspace ->
-                    WorkspaceSelectRow(
-                        title = workspace.name,
-                        status = workspace.shellStatus.toShellStatusLabel(),
-                        selected = workspace.id == assistant.workspaceId?.toString(),
-                        onClick = {
-                            onSelect(workspace.id)
-                            onDismiss()
-                        },
-                    )
-                }
-            }
-            mochiListSection("workspace-actions") {
-                row {
-                    MochiListRow(
-                        title = stringResource(R.string.workspace_choose_directory),
-                        onClick = onChooseDirectory,
-                        leading = { Icon(folder, contentDescription = null) },
-                        leadingStyle = MochiListLeadingStyle.Symbol,
-                        chevron = true,
-                    )
-                }
-                row {
-                    MochiListRow(
-                        title = stringResource(R.string.workspace_manage),
-                        onClick = onManage,
-                        leading = { Icon(deployedCode, contentDescription = null) },
-                        leadingStyle = MochiListLeadingStyle.Symbol,
-                        chevron = true,
-                    )
+                mochiListSection("workspace-actions") {
+                    row {
+                        MochiListRow(
+                            title = stringResource(R.string.workspace_choose_directory),
+                            onClick = onChooseDirectory,
+                            leading = { Icon(folder, contentDescription = null) },
+                            leadingStyle = MochiListLeadingStyle.Symbol,
+                            chevron = true,
+                        )
+                    }
+                    row {
+                        MochiListRow(
+                            title = stringResource(R.string.workspace_manage),
+                            onClick = onManage,
+                            leading = { Icon(deployedCode, contentDescription = null) },
+                            leadingStyle = MochiListLeadingStyle.Symbol,
+                            chevron = true,
+                        )
+                    }
                 }
             }
         }
