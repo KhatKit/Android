@@ -59,7 +59,7 @@ class CardExecutorTest {
 
     @Test
     fun luaCardRunsWithoutBridges() = runBlocking {
-        assumeTrue(RustEngineTest.NativeLib.available)
+        assumeTrue(RustEngineTest.NativeLib.luaAvailable)
         val manifest = CardManifest(
             name = "plain",
             engine = "lua",

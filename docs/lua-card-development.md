@@ -3,6 +3,7 @@
 > 新卡片默认使用 **MoonBit → WASM**，开发和分发约定见
 > [卡片运行时](card-runtime.md#默认引擎与可选脚本)。Lua 是显式选择的兼容格式；
 > 本文的 Lua / JS 示例用于这类卡片，新 Lua 卡片应填写 `engine: "lua"`。
+> Lua 引擎不随 APK 内置；首次运行需要从配置的 Hub 下载 `lua-runtime` 扩展。
 
 本文档是 KhatKit 卡片开发的权威说明，覆盖 manifest 规范、脚本运行时、bridge 用法、触发器与自动化审批、安全合规与常见问题。内容以仓库当前代码为准（`card-validator`、`:khatkit`、`:khatkit-core`、`:app`）。
 
@@ -37,7 +38,7 @@
 
 - 卡片通过 `parameters`（标准 JSON Schema）暴露给 AI，AI 以 `khatkit__<name>` 工具名调用并填参。
 - 脚本在宿主进程内执行，只能调用 `card.json` 中声明过的 bridge（纯文案 `i18n` 始终可用）；网络、文件、下载、UI 都由宿主 Kotlin 实现（厚宿主、薄脚本）。
-- 脚本运行时是 Rust native 单引擎（`khatkit_core`）：Lua 5.4（mlua）与 QuickJS（rquickjs）共用同一套 bridge API，**卡片脚本不要依赖任一引擎的独有特性**，保证 Lua/JS 可互换。
+- WASM 和 QuickJS（rquickjs）由内置 `khatkit_core` 提供；Lua 5.4（mlua）由按需下载的 `khatkit_lua` 提供。Lua / JS 共用同一套 bridge API，卡片显式选择对应的入口和语法。
 - 脚本里出现的 bridge 调用与域名必须先在 manifest 里声明，`card-validator` 会做静态校验。
 
 ### 1.2 目录结构
@@ -617,10 +618,10 @@ return { ok = true }
 
 ### 3.1 执行模型
 
-- 引擎：`EngineFactory` 创建 `RustScriptEngine`，native 库 `khatkit_core`（Lua 5.4 + QuickJS）。native 句柄不跨线程，每次执行新建实例并 `close()`；native 不可用时返回 `RUST_ENGINE` 错误。
+- 引擎：`EngineFactory` 创建 `RustScriptEngine`，JS 使用内置 `khatkit_core`，Lua 使用独立 `khatkit_lua`。执行 Lua 前由宿主按需下载并加载运行库；Hub 未提供时返回 `LUA_RUNTIME_REQUIRED`，下载 / 校验 / 加载失败返回 `LUA_RUNTIME_UNAVAILABLE`。native 句柄不跨线程，每次执行新建实例并 `close()`。
 - 每次 `CardExecutor.execute()` 在一个线程上同步执行脚本：先解析共享库（可能挂起），再注入 bridge，再 `eval`。脚本执行期间**没有挂起点**，宿主不会抢占。
 - 并发上限：`CardRunManager` 默认最多同时运行 2 张卡片（AI / 用户 / 事件共用一个闸门）；同一卡片在事件触发下还有按类型的冷却与去重。
-- Lua 使用安全标准库子集（`ALL_SAFE`，不含 `debug`）；`string` / `table` / `math` / `utf8` / `os` / `io` 可用，但文件与系统操作建议统一走 bridge。JS 是 QuickJS：支持 `const/let`、箭头函数、模板字符串等 ES2020 语法，但**没有** `console` / `setTimeout` / `fetch` / `process` 等宿主 API；引擎不驱动 Promise 任务队列，`async/await`、`Promise.then` 不会继续执行，请写同步脚本。
+- Lua 只开放 `string` / `table` / `math` / `utf8` 和受限 `package`；不提供 `os` / `io` / `debug`、文件加载器或动态原生库加载，文件与系统操作统一走 bridge。JS 是 QuickJS：支持 `const/let`、箭头函数、模板字符串等 ES2020 语法，但**没有** `console` / `setTimeout` / `fetch` / `process` 等宿主 API；引擎不驱动 Promise 任务队列，`async/await`、`Promise.then` 不会继续执行，请写同步脚本。
 - 引擎差异：不要用引擎独有特性。需要通用逻辑时优先 `@khatkit/std` 或自己写库。
 
 ### 3.2 args 与返回值约定

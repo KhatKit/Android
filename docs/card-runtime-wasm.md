@@ -1,6 +1,8 @@
 # 卡片运行时：默认 WASM，Lua/JS 改为市场模块
 
 > 状态：设计稿（2026-10-31）。目标读者：卡片作者、运行时维护者、市场运营。
+> 2026-12-11 落地状态：默认 WASM；Lua 已拆成按需下载扩展，JS 仍内置。
+> 现行实现以 [card-runtime.md](card-runtime.md) 和 [khatkit-lua/README.md](../khatkit-lua/README.md) 为准；下文保留原始方案。
 > 相关现状：`khatkit/src/main/java/heizige/kk/khatkit/engine/ScriptEngine.kt`（引擎 SPI）、
 > `RustScriptEngine.kt`（mlua + rquickjs 的同一份 native 核心，`libkhatkit_core.so` ≈2.0MB）、
 > `app/core/data/ocr/`（原生插件安装器/加载器，本方案复用）、

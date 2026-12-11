@@ -13,7 +13,13 @@ Lua 保留为可选脚本格式：新 Lua 卡片明确声明 `engine: "lua"` 和
 `entry.lua` / `entry.js` 时，仍沿用旧的 `auto` 选择规则（JS 优先）。
 没有脚本入口时不再隐式回退到 Lua；未知引擎直接报错。
 
-这里的可选指卡片格式选择，Lua 运行时仍随宿主提供，不是额外下载的引擎插件。
+Lua 引擎不随 APK 内置：`khatkit_core` 只包含 JS / WASM；
+`khatkit-lua` 单独编译 `libkhatkit_lua.so`，通过 Hub 的 `lua-runtime` 依赖扩展分发。
+首次执行 Lua 卡片时下载并校验扩展，安装到应用私有目录；后续离线复用。
+WASM / JS 不触发该下载。未提供扩展、离线且无缓存、架构或校验失败时明确报错，
+不会把 Lua 脚本交给 JS / WASM 执行。
+
+发布和验证步骤见 [可选 Lua 运行库](../khatkit-lua/README.md)。
 此变更不包含 AI 现场生成 MoonBit 的编译服务或手机内编译器。
 
 ## UI 声明
@@ -67,11 +73,13 @@ Android：
 
 ```bash
 KHATKIT_NATIVE_LIB="$PWD/khatkit-core/target/debug/libkhatkit_core.so" \
+KHATKIT_LUA_NATIVE_LIB="$PWD/khatkit-lua/target/release/libkhatkit_lua.so" \
   ./gradlew :khatkit:testDebugUnitTest :card-validator:test :app:compileDebugKotlin
 ```
 
 原生库可通过 `khatkit-core/build-android.sh` 构建 arm64-v8a 和 x86_64，
 需要配置 `ANDROID_HOME` 或 `ANDROID_NDK_HOME`。JNI 测试使用本机编译的库；
+Lua JNI 测试另需 `cargo build --manifest-path khatkit-lua/Cargo.toml --release`。
 实际 MoonBit 集成测试读取相邻的 KhatKitCards 仓库，也可设置 `KHATKIT_CARDS_REPO`。
 
 服务端运行 `./kotlin test --include-classes='*KhatKit*' --include-classes='*BuiltinCardsSeedTest'`。

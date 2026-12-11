@@ -66,6 +66,9 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v6
 
+      - name: Reject bundled Lua runtime
+        run: python3 .github/scripts/verify-no-bundled-lua.py
+
       - name: Prepare local mochi dependency (version from libs.versions.toml)
         run: bash .github/scripts/build-mochi.sh
       - name: Build debug APK
@@ -79,6 +82,9 @@ jobs:
       - name: List APKs
         if: always()
         run: find app/build/outputs/apk -name '*.apk' -printf '%p %s bytes\n' 2>/dev/null || true
+
+      - name: Verify debug APK excludes Lua
+        run: python3 .github/scripts/verify-no-bundled-lua.py app/build/outputs/apk/debug/*.apk
 
       - name: Upload debug APK
         if: always()
@@ -110,6 +116,9 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v6
 
+      - name: Reject bundled Lua runtime
+        run: python3 .github/scripts/verify-no-bundled-lua.py
+
       - name: Prepare local mochi dependency (version from libs.versions.toml)
         run: bash .github/scripts/build-mochi.sh
       # release 签名：优先用仓库 secrets 里的密钥（KEY_BASE64 / SIGNING_CONFIG），
@@ -134,6 +143,9 @@ jobs:
       # 卡片运行时走 JNI 名字回调，R8 裁掉会只在 release 包暴露（debug 正常）。
       - name: Verify card runtime JNI symbols
         run: bash .github/scripts/verify-card-runtime-symbols.sh
+
+      - name: Verify release APK excludes Lua
+        run: python3 .github/scripts/verify-no-bundled-lua.py app/build/outputs/apk/release/*.apk
 
       - name: Upload release APK
         if: always()

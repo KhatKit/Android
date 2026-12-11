@@ -43,10 +43,10 @@ enum class EngineKind { LUA, JS, WASM, COMMAND }
 object EngineFactory {
     /**
      * 创建引擎。WASM 卡片需要卡片目录（读 card.wasm + manifest.json），
-     * Lua/JS 走 khatkit_core 的 mlua/rquickjs。
+     * Lua requires the downloaded runtime; JS uses khatkit_core.
      */
     fun create(kind: EngineKind, cardDir: java.io.File? = null): ScriptEngine {
-        if (!RustScriptEngine.isAvailable) {
+        if (kind != EngineKind.LUA && !RustScriptEngine.isAvailable) {
             throw CardExecutionException("RUST_ENGINE", "khatkit_core native 库不可用")
         }
         return when (kind) {

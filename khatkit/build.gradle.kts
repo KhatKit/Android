@@ -7,6 +7,13 @@ plugins {
     alias(libs.plugins.kotlin.serialization)
 }
 
+val verifyBaseRuntime by tasks.registering(Exec::class) {
+    commandLine("python3", rootProject.file(".github/scripts/verify-no-bundled-lua.py"))
+    inputs.dir(layout.projectDirectory.dir("src/main/jniLibs"))
+    inputs.file(rootProject.file(".github/scripts/verify-no-bundled-lua.py"))
+}
+tasks.named("preBuild").configure { dependsOn(verifyBaseRuntime) }
+
 android {
     namespace = "heizige.kk.khatkit"
 
@@ -37,6 +44,12 @@ tasks.withType<Test>().configureEach {
         // EngineFactory checks loadLibrary too, not only the test's explicit System.load.
         systemProperty("java.library.path",
             file(it).absoluteFile.parent + File.pathSeparator + System.getProperty("java.library.path", ""))
+    }
+    System.getenv("KHATKIT_LUA_NATIVE_LIB")?.let {
+        systemProperty("khatkit.lua.native.path", it)
+    }
+    listOf("KHATKIT_NATIVE_LIB", "KHATKIT_LUA_NATIVE_LIB").forEach { variable ->
+        System.getenv(variable)?.let { inputs.file(it).withPropertyName(variable) }
     }
     // BridgeApiDocTest 校验 docs/script-api-reference.md，把 docs 目录登记为输入：
     // 文档或接口代码变了就重跑，防止接口清单悄悄漂移。

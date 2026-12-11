@@ -121,14 +121,15 @@ curl -X PUT https://heizige.top/admin/khatkit/versions/beta \
 ## 🧱 模块结构
 
 Gradle 模块全部在 `settings.gradle.kts` 的 `include(...)` 里；`app/feature/*` 是**源码包**，不是模块。
-下面标 ☁ 的两项是 Cargo crate（`docscard-runtime-wasm` 是库，被 `khatkit-core` 以 path 依赖引用），不进 Gradle 模块表。
+下面标 ☁ 的三项是 Cargo crate（`docscard-runtime-wasm` 是库，被 `khatkit-core` 以 path 依赖引用），不进 Gradle 模块表。
 
 | 模块 | 说明 |
 | --- | --- |
 | `app` | 主应用：`feature/` 27 个功能包 + `core/{data,network,ui,util,di}`；`applicationId = heizige.kk.khatkit`，minSdk 26 / targetSdk 37，仅 `arm64-v8a` + `x86_64` |
 | `ai` | 服务商抽象层（OpenAI / Google / Claude / 兼容端点），`UIMessage` 等平台无关消息模型 |
 | `khatkit` | 卡片运行时：引擎分发（`EngineKind` = LUA / JS / WASM / COMMAND）、bridge 注册与实现、Hub 客户端、卡片包安装、触发器、录制 |
-| ☁ `khatkit-core` | 卡片脚本的 Rust native 核心（JNI）：`mlua`(Lua 5.4) + `rquickjs`(QuickJS) + `docscard-runtime-wasm`，产出 `libkhatkit_core.so` |
+| ☁ `khatkit-core` | APK 内置的 JS / WASM 核心（JNI）：`rquickjs`(QuickJS) + `docscard-runtime-wasm`，不含 Lua |
+| ☁ `khatkit-lua` | 可选 Lua 5.4（mlua）运行库，独立 ZIP 经 Hub 按需下载，构建及分发见其 [README](khatkit-lua/README.md) |
 | ☁ `docscard-runtime-wasm` | 纯 Rust 的 WASM 运行时（wasmi 0.44，ABI v1），规格与 ABI 契约见其 `docs/` |
 | `khatkit-ui` | 卡片表单 / 弹层宿主 + `uikit/mochi/` 的 Kk 壳（按压、回弹、Toast、栏按钮等） |
 | `card-validator` | 卡片发布前静态校验（纯 JVM，卡片仓库 CI 复用） |

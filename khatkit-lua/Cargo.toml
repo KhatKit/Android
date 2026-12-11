@@ -1,0 +1,20 @@
+[package]
+name = "khatkit_lua"
+version = "1.0.0"
+edition = "2021"
+description = "Optional Lua 5.4 runtime plugin for KhatKit; never bundled in the APK"
+license = "AGPL-3.0-only"
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+jni = "0.21"
+mlua = { version = "0.12", features = ["lua54", "vendored"] }
+serde_json = "1"
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+strip = true

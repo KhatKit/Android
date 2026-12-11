@@ -15,7 +15,7 @@ class NativeRuntimeSafetyTest {
     }
 
     @Test fun luaCannotAccessProcessOrFilesystemOutsideBridges() {
-        assumeTrue(RustEngineTest.NativeLib.available)
+        assumeTrue(RustEngineTest.NativeLib.luaAvailable)
         val engine = RustScriptEngine.create(RustScriptEngine.KIND_LUA)
         try {
             val value = engine.eval("""
@@ -34,7 +34,7 @@ class NativeRuntimeSafetyTest {
     @Test fun cancellingPureJavascriptLoopReleasesItsComputeSlot() = cancelLoop(RustScriptEngine.KIND_JS)
 
     private fun cancelLoop(kind: Int) = runBlocking {
-        assumeTrue(RustEngineTest.NativeLib.available)
+        assumeTrue(if (kind == RustScriptEngine.KIND_LUA) RustEngineTest.NativeLib.luaAvailable else RustEngineTest.NativeLib.available)
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
         val entered = CompletableDeferred<Unit>()
         val card = LoadedCard(CardManifest("native_loop"), File("."), "", EngineKind.LUA)

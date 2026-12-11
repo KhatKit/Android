@@ -22,7 +22,7 @@ fi
 
 echo "checking $APK"
 missing=0
-for sym in RustBridgeDispatcher wasmAllowed interruptReason; do
+for sym in RustBridgeDispatcher wasmAllowed interruptReason LuaNative nativeApiVersion; do
   if ! unzip -p "$APK" 'classes*.dex' | grep -a -q "$sym"; then
     echo "::error::release dex 缺少 JNI 回调符号 $sym（R8 裁掉/改名了 RustBridgeDispatcher？检查 khatkit/consumer-rules.pro）"
     missing=1
@@ -44,7 +44,7 @@ import re
 import sys
 
 mapping = sys.argv[1]
-targets = re.compile(r'heizige\.kk\.khatkit\.(bridge\.Scoped[A-Za-z]*Bridge|engine\.RustBridgeDispatcher)$')
+targets = re.compile(r'heizige\.kk\.khatkit\.(bridge\.Scoped[A-Za-z]*Bridge|engine\.(RustBridgeDispatcher|LuaNative))$')
 class_re = re.compile(r'^(\S+) -> (\S+):$')
 bad, checked, renamed = [], set(), 0
 cur = None

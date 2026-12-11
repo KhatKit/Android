@@ -7,7 +7,7 @@ import org.junit.Test
 import java.io.File
 
 /**
- * 端到端验证 Rust 核心（mlua + rquickjs）。
+ * End-to-end built-in JS and independently installed Lua runtime tests.
  *
  * 只在通过 KHATKIT_NATIVE_LIB 指定了宿主平台 .so 时运行；
  * Android 真机由 jniLibs 自动加载，不走这里。
@@ -21,7 +21,7 @@ class RustEngineTest {
 
     @Test
     fun luaEngineRuns() {
-        assumeTrue(NativeLib.available)
+        assumeTrue(NativeLib.luaAvailable)
         val engine = RustScriptEngine.create(RustScriptEngine.KIND_LUA)
         engine.define("tool", FakeTool())
         val result = engine.eval(
@@ -49,7 +49,7 @@ class RustEngineTest {
 
     @Test
     fun luaReadsArgs() {
-        assumeTrue(NativeLib.available)
+        assumeTrue(NativeLib.luaAvailable)
         val engine = RustScriptEngine.create(RustScriptEngine.KIND_LUA)
         val result = engine.eval(
             "return { first = args.paths[1], quality = args.quality }",
@@ -62,7 +62,7 @@ class RustEngineTest {
 
     @Test
     fun luaRequireModule() {
-        assumeTrue(NativeLib.available)
+        assumeTrue(NativeLib.luaAvailable)
         val engine = RustScriptEngine.create(RustScriptEngine.KIND_LUA)
         engine.defineModule("my.math", "local M = {}; function M.add(a, b) return a + b end; return M")
         val result = engine.eval(
@@ -87,6 +87,15 @@ class RustEngineTest {
     }
 
     object NativeLib {
+        val luaAvailable: Boolean by lazy {
+            val path = System.getProperty("khatkit.lua.native.path")
+                ?: System.getenv("KHATKIT_LUA_NATIVE_LIB")
+                ?: return@lazy false
+            val file = File(path)
+            if (!file.isFile) return@lazy false
+            runCatching { LuaRuntime.load(file, LuaRuntime.sha256(file)) }.isSuccess
+        }
+
         val available: Boolean by lazy {
             val path = System.getProperty("khatkit.native.path")
                 ?: System.getenv("KHATKIT_NATIVE_LIB")

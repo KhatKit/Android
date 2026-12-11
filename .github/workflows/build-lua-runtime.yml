@@ -1,0 +1,27 @@
+name: Build optional Lua runtime
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android,x86_64-linux-android
+      - uses: android-actions/setup-android@v3
+      - name: Install NDK
+        run: sdkmanager 'ndk;28.2.13676358'
+      - name: Build standalone Lua extension
+        run: bash khatkit-lua/build-plugin.sh
+      - uses: actions/upload-artifact@v7
+        with:
+          name: khatkit-optional-lua-runtime
+          path: khatkit-lua/build/lua-runtime-*
+          if-no-files-found: error
+          retention-days: 14

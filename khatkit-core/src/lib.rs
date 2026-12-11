@@ -1,7 +1,5 @@
 mod host;
 mod js_engine;
-mod json_util;
-mod lua_engine;
 mod wasm;
 
 use host::Host;
@@ -12,13 +10,14 @@ use std::collections::BTreeMap;
 use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::sync::Arc;
 
-enum EngineImpl {
-    Lua(lua_engine::LuaEngine),
-    Js(js_engine::JsEngine),
+// Build guard: old checked-in binaries containing Lua must not enter new APKs.
+#[no_mangle]
+pub extern "C" fn khatkit_base_runtime_without_lua_v1() -> u32 {
+    1
 }
 
 struct EngineState {
-    engine: EngineImpl,
+    engine: js_engine::JsEngine,
     #[allow(dead_code)]
     bridges: BTreeMap<String, Vec<String>>,
 }
@@ -31,14 +30,17 @@ fn escape_json(message: &str) -> String {
         .replace('\r', "")
 }
 
-/// kind: 0 = Lua (mlua), 1 = JS (rquickjs)
+/// Only kind = 1 (JS) belongs to the built-in library. Lua is a separate plugin.
 #[no_mangle]
 pub extern "system" fn Java_heizige_kk_khatkit_engine_KhatKitNative_nativeCreate(
-    mut env: JNIEnv,
+    env: JNIEnv,
     _class: JClass,
     kind: jint,
     dispatcher: JObject,
 ) -> jlong {
+    if kind != 1 {
+        return 0;
+    }
     let jvm = match env.get_java_vm() {
         Ok(jvm) => jvm,
         Err(_) => return 0,
@@ -48,15 +50,7 @@ pub extern "system" fn Java_heizige_kk_khatkit_engine_KhatKitNative_nativeCreate
         Err(_) => return 0,
     };
     let host = Arc::new(Host::new(jvm, global));
-    let engine: Result<EngineImpl, String> = if kind == 0 {
-        lua_engine::LuaEngine::new(host)
-            .map(EngineImpl::Lua)
-            .map_err(|e| e.to_string())
-    } else {
-        js_engine::JsEngine::new(host)
-            .map(EngineImpl::Js)
-            .map_err(|e| e.to_string())
-    };
+    let engine = js_engine::JsEngine::new(host);
     match engine {
         Ok(engine) => Box::into_raw(Box::new(EngineState {
             engine,
@@ -91,14 +85,7 @@ pub extern "system" fn Java_heizige_kk_khatkit_engine_KhatKitNative_nativeDefine
         .filter(|s| !s.is_empty())
         .map(str::to_string)
         .collect();
-    match &state.engine {
-        EngineImpl::Lua(engine) => {
-            let _ = engine.define(&bridge, &methods);
-        }
-        EngineImpl::Js(engine) => {
-            let _ = engine.define(&bridge, &methods);
-        }
-    }
+    let _ = state.engine.define(&bridge, &methods);
     state.bridges.insert(bridge, methods);
 }
 
@@ -119,14 +106,7 @@ pub extern "system" fn Java_heizige_kk_khatkit_engine_KhatKitNative_nativeDefine
         .get_string(&source)
         .map(Into::into)
         .unwrap_or_default();
-    match &state.engine {
-        EngineImpl::Lua(engine) => {
-            let _ = engine.define_module(&name, &source);
-        }
-        EngineImpl::Js(engine) => {
-            let _ = engine.define_module(&name, &source);
-        }
-    }
+    let _ = state.engine.define_module(&name, &source);
 }
 
 #[no_mangle]
@@ -145,10 +125,7 @@ pub extern "system" fn Java_heizige_kk_khatkit_engine_KhatKitNative_nativeEval(
     let args: String = env.get_string(&args).map(Into::into).unwrap_or_default();
 
     let outcome = catch_unwind(AssertUnwindSafe(|| -> Result<String, String> {
-        match &state.engine {
-            EngineImpl::Lua(engine) => engine.eval(&script, &args).map_err(|e| e.to_string()),
-            EngineImpl::Js(engine) => engine.eval(&script, &args).map_err(|e| e.to_string()),
-        }
+        state.engine.eval(&script, &args).map_err(|e| e.to_string())
     }));
 
     let json = match outcome {

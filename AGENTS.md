@@ -24,7 +24,7 @@
 
 - **多服务商对话**：OpenAI / Google / Anthropic 及兼容端点；Assistant 隔离、消息分支、transformers、
   TTS / ASR、搜索（Exa / Tavily / Zhipu / …）、翻译。
-- **卡片系统**：Lua / JS / WASM 三引擎；`CardRunManager` 并发运行与交互排队；bridge 能力
+- **卡片系统**：默认 MoonBit → WASM；JS 内置，Lua 运行库从 Hub 按需下载（不随 APK 打包，见 `khatkit-lua/README.md`）；`CardRunManager` 并发运行与交互排队；bridge 能力
   `tool` / `ui` / `download` / `store` / `shizuku` / `root` / `accessibility`；从 Hub 下载、装包哈希与越界校验。
 - **无障碍自动化**：真实 `AccessibilityService` + 触发器 / 工作流，能力暴露给卡片。
 - **内嵌服务**：`:web` 启 Ktor，对外 `/api/**` 与 MCP `/mcp`（vFlow / 外部客户端 / Claude Desktop）。

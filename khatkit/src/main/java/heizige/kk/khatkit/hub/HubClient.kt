@@ -193,6 +193,18 @@ class HubClient(
     suspend fun downloadLib(lib: LibIndexEntry, destDir: File): File =
         download(resolve(lib.url), File(destDir, "${lib.name}-${lib.version}"), lib.hash)
 
+    /** Executable extensions require a nonempty market-provided SHA-256. */
+    suspend fun downloadExtension(item: HubItemSummary, destDir: File): File {
+        require(item.kind == "dependency" && Regex("[0-9a-fA-F]{64}").matches(item.sha256)) {
+            "EXTENSION_HASH_REQUIRED"
+        }
+        return download(
+            resolve("/api/items/${encodeSegment(item.id)}/download"),
+            File.createTempFile("extension-", ".zip", destDir.apply { mkdirs() }),
+            item.sha256,
+        )
+    }
+
     private suspend fun download(url: String, target: File, expectedHash: String): File =
         withContext(Dispatchers.IO) {
             downloadBridgeProvider?.invoke()?.let { bridge ->

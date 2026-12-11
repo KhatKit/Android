@@ -9,6 +9,7 @@ import heizige.kk.khatkit.card.CardManifest
 import heizige.kk.khatkit.engine.EngineFactory
 import heizige.kk.khatkit.engine.EngineKind
 import heizige.kk.khatkit.engine.EngineResult
+import heizige.kk.khatkit.engine.LuaRuntime
 import heizige.kk.khatkit.hub.LibResolver
 import heizige.kk.khatkit.hub.LoadedCard
 import heizige.kk.khatkit.ui.UiMode
@@ -71,6 +72,7 @@ class CardExecutor(
     private val onDependencyStatus: ((String) -> Unit)? = null,
     private val approvalGate: ApprovalGate? = null,
     private val messageResolver: (RuntimeText) -> String = RuntimeText::diagnosticMessage,
+    private val ensureLuaRuntime: (suspend () -> EngineResult.Err?)? = null,
 ) {
     suspend fun execute(
         card: LoadedCard,
@@ -81,6 +83,14 @@ class CardExecutor(
         return withContext(Dispatchers.IO + CardRunContext.current.asContextElement(run)) {
             // 卡片/脚本/宿主任何一环出问题都收敛成 Err，绝不让异常冒泡打断整轮生成
             runCatching {
+                if (card.engineKind == EngineKind.LUA && !LuaRuntime.isAvailable) {
+                    val prepare = ensureLuaRuntime
+                        ?: return@runCatching EngineResult.Err("LUA_RUNTIME_REQUIRED", "LUA_RUNTIME_REQUIRED")
+                    prepare()?.let { return@runCatching it }
+                    if (!LuaRuntime.isAvailable) {
+                        return@runCatching EngineResult.Err("LUA_RUNTIME_REQUIRED", "LUA_RUNTIME_REQUIRED")
+                    }
+                }
                 ensureDependencies(card.manifest)?.let { return@runCatching it }
                 when (card.engineKind) {
                     EngineKind.COMMAND -> executeCommand(card.manifest, args)

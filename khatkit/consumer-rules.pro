@@ -1,6 +1,7 @@
 # KhatKit 原生核心：Rust 导出的 JNI 符号按「类名 + 方法名」解析，
 # R8 改名或移除会导致 UnsatisfiedLinkError。
 -keep class heizige.kk.khatkit.engine.KhatKitNative { *; }
+-keep class heizige.kk.khatkit.engine.LuaNative { *; }
 -keepclasseswithmembernames,includedescriptorclasses class heizige.kk.khatkit.engine.KhatKitNative { native <methods>; }
 
 # Shizuku UserService / AIDL：由系统与 Shizuku 按类名绑定。

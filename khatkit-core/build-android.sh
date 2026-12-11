@@ -17,8 +17,9 @@ for khatkit_abi in arm64-v8a x86_64; do
   export CXX="${CC}++"
   khatkit_linker_key="CARGO_TARGET_$(tr '[:lower:]-' '[:upper:]_' <<< "$khatkit_target")_LINKER"
   env "$khatkit_linker_key=$CC" cargo build --manifest-path "$khatkit_root/khatkit-core/Cargo.toml" \
-    --release --target "$khatkit_target" "$@"
+    --release --locked --target "$khatkit_target" "$@"
   mkdir -p "$khatkit_root/khatkit/src/main/jniLibs/$khatkit_abi"
   cp "$khatkit_root/khatkit-core/target/$khatkit_target/release/libkhatkit_core.so" \
     "$khatkit_root/khatkit/src/main/jniLibs/$khatkit_abi/libkhatkit_core.so"
 done
+python3 "$khatkit_root/.github/scripts/verify-no-bundled-lua.py"

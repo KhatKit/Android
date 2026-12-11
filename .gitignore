@@ -14,6 +14,7 @@ local.properties
 
 # KhatKit native core build output
 /khatkit-core/target/
+/khatkit-lua/target/
 
 # 各模块构建产物
 **/build/

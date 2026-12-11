@@ -3,7 +3,7 @@
 package heizige.kk.khatkit.engine
 
 /**
- * Rust 核心（mlua + rquickjs）的 JNI 入口。
+ * Built-in JS / WASM JNI entry points. Lua uses [LuaNative].
  *
  * 与 `khatkit-core` crate 的导出符号一一对应，见 khatkit-core/src/lib.rs。
  */

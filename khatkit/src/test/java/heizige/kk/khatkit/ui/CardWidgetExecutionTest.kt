@@ -20,7 +20,7 @@ import org.junit.Test
 
 class CardWidgetExecutionTest {
     @Test fun buttonEventsPersistAndReloadInAnotherLanguage() = runBlocking {
-        assumeTrue(RustEngineTest.NativeLib.available)
+        assumeTrue(RustEngineTest.NativeLib.luaAvailable)
         val stored = mutableMapOf<String, String>()
         val store = Proxy.newProxyInstance(StoreBridge::class.java.classLoader, arrayOf(StoreBridge::class.java)) { _, method, arguments ->
             when (method.name) {
@@ -64,6 +64,7 @@ class CardWidgetExecutionTest {
 
     @Test fun luaAndJsLocalizeUiAndNeverPublishToTheGlobalHost() = runBlocking {
         assumeTrue(RustEngineTest.NativeLib.available)
+        assumeTrue(RustEngineTest.NativeLib.luaAvailable)
         val manifest = CardManifest(
             name = "widget_test",
             requires = CardManifest.Requires(bridges = listOf("ui")),

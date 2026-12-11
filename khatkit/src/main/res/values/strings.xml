@@ -104,4 +104,7 @@
     <string name="khatkit_accessibility_template_invalid">Unable to decode the template image: %1$s</string>
     <string name="khatkit_accessibility_color_invalid">Invalid color: %1$s (expected #RRGGBB).</string>
     <string name="khatkit_accessibility_region_invalid">Invalid region: %1$s (expected x,y,w,h).</string>
+    <string name="khatkit_lua_runtime_required">This card needs the optional Lua runtime. Connect to a Hub that provides the lua-runtime extension and try again.</string>
+    <string name="khatkit_lua_runtime_downloading">Downloading the optional Lua runtime…</string>
+    <string name="khatkit_lua_runtime_failed">Unable to prepare the Lua runtime: %1$s</string>
 </resources>

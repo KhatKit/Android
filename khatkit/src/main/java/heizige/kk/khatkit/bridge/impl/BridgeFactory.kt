@@ -13,6 +13,7 @@ import heizige.kk.khatkit.bridge.ScheduleBridge
 import heizige.kk.khatkit.bridge.UiBridge
 import heizige.kk.khatkit.exec.CardExecutor
 import heizige.kk.khatkit.exec.CommandRunner
+import heizige.kk.khatkit.engine.LuaRuntimeManager
 import heizige.kk.khatkit.hub.LibResolver
 import heizige.kk.khatkit.localization.RuntimeText
 import heizige.kk.khatkit.dependency.DependencyHttpException
@@ -159,7 +160,11 @@ object BridgeFactory {
             else -> null
         }
 
-        CardExecutor(registry, commandRunner, libResolver, dependencyManager, onDependencyStatus, approvalGate, messageResolver)
+        val luaRuntime = LuaRuntimeManager(appContext, hubBaseUrl) { onDependencyStatus?.invoke(it) }
+        CardExecutor(
+            registry, commandRunner, libResolver, dependencyManager, onDependencyStatus, approvalGate, messageResolver,
+            ensureLuaRuntime = luaRuntime::ensure,
+        )
     }
 
     private val PUBKEY_FINGERPRINT_REGEX = Regex("\"fingerprintSha256\"\\s*:\\s*\"([0-9a-fA-F]{64})\"")
