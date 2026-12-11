@@ -247,9 +247,8 @@ fun ChatMessage(
 
         MochiBlurVisibility(visible = showActions) {
             Column {
-                ChatMessageActionButtons(
-                    message = message,
-                    previewText = message.toText().replaceRegexes(
+                val previewText = remember(message.parts, message.role, assistant?.regexes) {
+                    message.toText().replaceRegexes(
                         assistant = assistant,
                         scope = if (message.role == MessageRole.USER) {
                             AssistantAffectScope.USER
@@ -257,7 +256,11 @@ fun ChatMessage(
                             AssistantAffectScope.ASSISTANT
                         },
                         visual = true,
-                    ),
+                    )
+                }
+                ChatMessageActionButtons(
+                    message = message,
+                    previewText = previewText,
                     onRegenerate = onRegenerate,
                     onGroupResume = onGroupResume,
                     node = node,
@@ -568,24 +571,26 @@ private fun MessagePartsBlock(
                         }
                     }
                     is UIMessagePart.Text -> {
+                        val content = remember(part.text, role, assistant?.regexes) {
+                            part.text.replaceRegexes(
+                                assistant = assistant,
+                                scope = if (role == MessageRole.USER) {
+                                    AssistantAffectScope.USER
+                                } else {
+                                    AssistantAffectScope.ASSISTANT
+                                },
+                                visual = true,
+                            )
+                        }
                         val textContent = @Composable {
                             if (role == MessageRole.USER) {
                                 Column(Modifier.padding(horizontal = 10.dp, vertical = 5.dp)) {
                                     MarkdownBlock(
-                                        content = part.text.replaceRegexes(
-                                            assistant = assistant,
-                                            scope = AssistantAffectScope.USER,
-                                            visual = true,
-                                        ),
+                                        content = content,
                                         onClickCitation = handleClickCitation,
                                     )
                                 }
                             } else if (settings.displaySetting.showAssistantBubble && !insideAssistantCard) {
-                                val content = part.text.replaceRegexes(
-                                    assistant = assistant,
-                                    scope = AssistantAffectScope.ASSISTANT,
-                                    visual = true,
-                                )
                                 val splitByParagraph = settings.displaySetting.splitAssistantBubbleByParagraph
                                 val paragraphs = remember(content, splitByParagraph) {
                                     if (splitByParagraph) splitMarkdownParagraphs(content) else listOf(content)
@@ -611,11 +616,7 @@ private fun MessagePartsBlock(
                                 }
                             } else {
                                 MarkdownBlock(
-                                    content = part.text.replaceRegexes(
-                                        assistant = assistant,
-                                        scope = AssistantAffectScope.ASSISTANT,
-                                        visual = true,
-                                    ),
+                                    content = content,
                                     onClickCitation = handleClickCitation,
                                     modifier = Modifier.kkAnimateContentSize(),
                                     animateStreamingTail = loading || settlingStream,

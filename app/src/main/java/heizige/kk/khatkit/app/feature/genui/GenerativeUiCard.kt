@@ -30,6 +30,14 @@ fun GenerativeUiCard(tool: UIMessagePart.Tool) {
         }.getOrNull()
     }
     val onAction = LocalGenerativeUiAction.current
+    val toolCallId = tool.toolCallId
+    val handleAction = remember(toolCallId, onAction) {
+        { action: String, values: Map<String, Any?> ->
+            onAction?.invoke(toolCallId, action, values)
+            Unit
+        }
+    }
+    val options = remember { UiSheetOptions(hideTopBar = true, hideBottomBar = true) }
     if (spec == null) {
         MochiListSection {
             MochiListRow(
@@ -48,9 +56,9 @@ fun GenerativeUiCard(tool: UIMessagePart.Tool) {
                 NodeTreePage(
                     title = spec.title,
                     root = spec.root,
-                    options = UiSheetOptions(hideTopBar = true, hideBottomBar = true),
+                    options = options,
                     readOnly = onAction == null,
-                    onAction = { action, values -> onAction?.invoke(tool.toolCallId, action, values) },
+                    onAction = handleAction,
                     onDismiss = {},
                     markdown = { text, modifier -> MarkdownBlock(content = text, modifier = modifier) },
                     image = { src, description, modifier ->
