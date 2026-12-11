@@ -2,6 +2,7 @@ package heizige.kk.khatkit.app.core.ui.components.ui
 
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.imePadding
@@ -76,7 +77,7 @@ fun KkSearchHost(
             backdrop = backdrop,
         ) {
             NoHeroTransition {
-                Box(Modifier.fillMaxSize().navigationBarsPadding().imePadding()) {
+                Column(Modifier.fillMaxSize().navigationBarsPadding().imePadding()) {
                     searchResults()
                 }
             }
