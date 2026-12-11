@@ -64,6 +64,7 @@ data class CodingRunDetails(
     val changes: List<CodingFileChange> = emptyList(),
     val commands: List<WorkspaceCommandSession> = emptyList(),
     val clearedCommandCount: Int? = null,
+    val changesMissing: Boolean = false,
 )
 
 data class CodingChangePreview(
@@ -295,7 +296,11 @@ private fun CodingRunDetailsContent(
         }
         mochiListSection(key = "changes", header = changesTitle, footer = changesFooter) {
             if (details.changes.isEmpty()) {
-                row("empty") { MochiListRow(title = stringResource(R.string.chat_coding_no_changes)) }
+                row("empty") {
+                    MochiListRow(title = stringResource(
+                        if (details.changesMissing) R.string.chat_coding_changes_missing else R.string.chat_coding_no_changes,
+                    ))
+                }
             } else rows(details.changes, key = { it.id }) { change ->
                 CodingChangeRow(
                     change = change,
@@ -304,6 +309,11 @@ private fun CodingRunDetailsContent(
                     onReview = { onReview(change) },
                     reviewEnabled = !busy,
                 )
+            }
+            if (details.changesMissing && details.changes.isNotEmpty()) {
+                row("missing") {
+                    MochiListRow(title = stringResource(R.string.chat_coding_changes_missing))
+                }
             }
         }
         if (changePreview != null) {

@@ -124,6 +124,7 @@ class ChatViewModel @AssistedInject constructor(
             _codingDetails.value = CodingRunDetails(
                 run.id, changes, commands,
                 _codingDetails.value.takeIf { it.runId == run.id }?.clearedCommandCount,
+                changesMissing = run.hasMissingChanges(changes),
             )
         }
     }

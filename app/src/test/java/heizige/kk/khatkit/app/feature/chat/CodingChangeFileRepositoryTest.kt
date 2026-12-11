@@ -2,7 +2,7 @@ package heizige.kk.khatkit.app.feature.chat
 
 import heizige.kk.khatkit.app.feature.chat.data.CODING_FILE_ABSENT_SHA256
 import heizige.kk.khatkit.app.feature.chat.data.CodingChangeConflictException
-import heizige.kk.khatkit.app.feature.chat.data.CodingChangeFileStore
+import heizige.kk.khatkit.app.feature.chat.data.CodingChangeFileRepository
 import heizige.kk.khatkit.app.feature.chat.data.CodingChangeState
 import heizige.kk.khatkit.app.feature.chat.data.CodingFileChange
 import kotlinx.serialization.encodeToString
@@ -18,7 +18,7 @@ import java.io.File
 import java.nio.file.Files
 import java.nio.file.attribute.PosixFilePermission
 
-class CodingChangeFileStoreTest {
+class CodingChangeFileRepositoryTest {
     @get:Rule
     val temporary = TemporaryFolder()
 
@@ -216,7 +216,7 @@ class CodingChangeFileStoreTest {
         val parent = File(project, "源码").apply { mkdir() }
         return Fixture(
             project, journal, File(parent, "main.kt"),
-            CodingChangeFileStore(journal, maxRunBytes = maxRunBytes, maxEntries = maxEntries),
+            CodingChangeFileRepository(journal, maxRunBytes = maxRunBytes, maxEntries = maxEntries),
         )
     }
 
@@ -224,7 +224,7 @@ class CodingChangeFileStoreTest {
         val project: File,
         val journal: File,
         val target: File,
-        val store: CodingChangeFileStore,
+        val store: CodingChangeFileRepository,
     ) {
         fun write(text: String, expected: String): CodingFileChange =
             store.write(workspaceId, runId, logicalPath, target, text, expected)

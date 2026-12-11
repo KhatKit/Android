@@ -15,6 +15,7 @@ private const val MAX_WORKSPACE_DIRECTORY_DEPTH = 128
  */
 fun normalizeWorkspacePath(path: String, cwd: String? = null): String {
     require(path.none { it.code < 32 || it.code == 127 }) { "Workspace path contains control characters" }
+    require('\\' !in path) { "Workspace paths must use forward slashes" }
     val absolute = when {
         path.startsWith("/") -> path
         else -> "${normalizeWorkspaceDirectory(cwd)}/$path"

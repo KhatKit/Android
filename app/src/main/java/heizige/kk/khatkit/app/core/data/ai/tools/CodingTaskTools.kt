@@ -119,6 +119,11 @@ fun createCodingTaskTools(
                     put("next_offset", end)
                     put("has_more", end < entries.size)
                     put("total_changes", entries.size)
+                    put("history_incomplete", run.hasMissingChanges(entries))
+                    if (run.hasMissingChanges(entries)) {
+                        put("history_warning", "Recorded writes are missing their private snapshots, possibly after restoring a backup. " +
+                            "Inspect actual files; missing changes cannot be reviewed or reverted from this journal.")
+                    }
                 })
             } else {
                 val entry = requireNotNull(entries.firstOrNull { it.id == changeId }) { "Change does not belong to this task" }

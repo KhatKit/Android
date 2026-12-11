@@ -122,6 +122,22 @@ class CodingRunRepositoryTest {
     }
 
     @Test
+    fun `restored task reports missing edit history without treating failed writes as changes`() = runBlocking {
+        val repository = repository()
+        val run = repository.start(binding, "Edit a file")
+        repository.recordToolResult(
+            run.id,
+            CodingToolEvidence("failed", "workspace_write_file", failed = true, contentHash = "a".repeat(64)),
+        )
+        assertFalse(repository.get(run.id)!!.hasMissingChanges(emptyList()))
+        repository.recordToolResult(
+            run.id,
+            CodingToolEvidence("edit", "workspace_edit_file", path = "/workspace/main.py", contentHash = "b".repeat(64)),
+        )
+        assertTrue(repository.get(run.id)!!.hasMissingChanges(emptyList()))
+    }
+
+    @Test
     fun `large continuation stays valid JSON and marks omitted records`() = runBlocking {
         val repository = repository()
         val run = repository.start(binding, "a".repeat(30_000))

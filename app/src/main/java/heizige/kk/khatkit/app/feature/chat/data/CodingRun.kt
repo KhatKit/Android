@@ -118,6 +118,12 @@ data class CodingRun(
     val hasUncertainExecution: Boolean
         get() = tools.any { it.state == CodingToolState.STARTED || it.state == CodingToolState.UNKNOWN }
 
+    fun hasMissingChanges(changes: List<CodingFileChange>): Boolean =
+        tools.count {
+            it.name in setOf("workspace_write_file", "workspace_edit_file") &&
+                it.state == CodingToolState.COMPLETED && !it.failed && it.contentHash != null
+        } > changes.size
+
     /** A completed tool must never be put back into the model's executable queue. */
     fun toolState(toolCallId: String): CodingToolState? =
         tools.firstOrNull { it.toolCallId == toolCallId }?.state

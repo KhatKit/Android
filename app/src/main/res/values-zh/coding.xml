@@ -42,6 +42,7 @@
     <string name="chat_coding_clear_logs_failed">无法清理已结束的命令日志，请刷新记录后重试。</string>
     <string name="chat_coding_log_truncated">保留的日志已达到大小上限，可能缺少部分输出。</string>
     <string name="chat_coding_no_changes">尚无受控的文件编辑记录</string>
+    <string name="chat_coding_changes_missing">部分编辑快照缺失，请检查实际文件；这些编辑无法在此撤回。</string>
     <string name="chat_coding_change_hashes">修改前 %1$s\n修改后 %2$s</string>
     <string name="chat_coding_change_prepared">已准备</string>
     <string name="chat_coding_change_applied">已应用</string>

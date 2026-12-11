@@ -242,10 +242,12 @@ class WorkspaceRepository(
         path: String,
         text: String,
         overwrite: Boolean,
-    ): WorkspaceFileEntry = withContext(Dispatchers.IO) {
-        val workspace = dao.getById(id) ?: error("Workspace not found: $id")
-        manager.ensureWorkspace(workspace.root)
-        manager.writeText(workspace.root, path, text, overwrite)
+    ): WorkspaceFileEntry = withProjectMutation(id) {
+        withContext(Dispatchers.IO) {
+            val workspace = getById(id) ?: error("Workspace not found: $id")
+            manager.ensureWorkspace(workspace.root)
+            manager.writeText(workspace.root, path, text, overwrite)
+        }
     }
 
     /**
@@ -281,10 +283,12 @@ class WorkspaceRepository(
         destinationPath: String,
         fileName: String,
         inputStream: InputStream,
-    ): WorkspaceFileEntry = withContext(Dispatchers.IO) {
-        val workspace = dao.getById(id) ?: error("Workspace not found: $id")
-        manager.ensureWorkspace(workspace.root)
-        manager.importFile(workspace.root, destinationPath, area, fileName, inputStream)
+    ): WorkspaceFileEntry = withProjectMutation(id) {
+        withContext(Dispatchers.IO) {
+            val workspace = getById(id) ?: error("Workspace not found: $id")
+            manager.ensureWorkspace(workspace.root)
+            manager.importFile(workspace.root, destinationPath, area, fileName, inputStream)
+        }
     }
 
     suspend fun fileSize(
@@ -342,12 +346,11 @@ class WorkspaceRepository(
         area: WorkspaceStorageArea,
         path: String,
         recursive: Boolean,
-    ): Boolean {
-        val deleted = withContext(Dispatchers.IO) {
-            val workspace = dao.getById(id) ?: return@withContext false
+    ): Boolean = withProjectMutation(id) {
+        withContext(Dispatchers.IO) {
+            val workspace = getById(id) ?: return@withContext false
             manager.deleteFile(workspace.root, path, recursive, area)
         }
-        return deleted
     }
 
     suspend fun moveFile(
@@ -355,10 +358,12 @@ class WorkspaceRepository(
         source: String,
         target: String,
         overwrite: Boolean,
-    ): WorkspaceFileEntry = withContext(Dispatchers.IO) {
-        val workspace = dao.getById(id) ?: error("Workspace not found: $id")
-        manager.ensureWorkspace(workspace.root)
-        manager.moveFile(workspace.root, source, target, overwrite)
+    ): WorkspaceFileEntry = withProjectMutation(id) {
+        withContext(Dispatchers.IO) {
+            val workspace = getById(id) ?: error("Workspace not found: $id")
+            manager.ensureWorkspace(workspace.root)
+            manager.moveFile(workspace.root, source, target, overwrite)
+        }
     }
 
     suspend fun executeCommand(

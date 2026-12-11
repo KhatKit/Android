@@ -24,7 +24,7 @@ import java.util.UUID
  * mutation lock. External editors do not share that lock; their content is checked again just
  * before replacement. Filesystems without atomic replacement are refused.
  */
-internal class CodingChangeFileStore(
+internal class CodingChangeFileRepository(
     storageDirectory: File,
     private val maxFileBytes: Int = 2 * 1024 * 1024,
     private val maxRunBytes: Long = 32L * 1024 * 1024,

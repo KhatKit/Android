@@ -42,6 +42,7 @@
     <string name="chat_coding_clear_logs_failed">Could not clear finished command logs. Refresh the records and try again.</string>
     <string name="chat_coding_log_truncated">The retained log reached its size limit. Earlier output may be missing.</string>
     <string name="chat_coding_no_changes">No controlled file edits recorded</string>
+    <string name="chat_coding_changes_missing">Some edit snapshots are missing. Inspect the actual files; those edits cannot be reverted here.</string>
     <string name="chat_coding_change_hashes">Before %1$s\nAfter %2$s</string>
     <string name="chat_coding_change_prepared">Prepared</string>
     <string name="chat_coding_change_applied">Applied</string>

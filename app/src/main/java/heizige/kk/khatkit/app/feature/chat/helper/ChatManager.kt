@@ -320,7 +320,6 @@ class ChatManager(
      * 之外不再引入任何共享可变状态），也不共享任何 prompt buffer。
      */
     private val groupRunsInFlight = ConcurrentHashMap<Uuid, InFlightGroupRun>()
-    private val activeCodingRuns = ConcurrentHashMap<Uuid, String>()
 
     private val inputTransformers = listOf(
         TavernMacroTransformer,
@@ -830,6 +829,8 @@ class ChatManager(
         // 新轮的令牌，恰好把残留 job 放行。
         var groupRunToken: String? = null
         var codingRun: CodingRun? = null
+        val undeliveredCheckpoint = java.util.concurrent.atomic.AtomicReference<List<UIMessage>?>(null)
+        val deliveredMessages = java.util.concurrent.atomic.AtomicReference<List<UIMessage>?>(null)
         var model = TaskRoutes.resolve(settings, ModelTaskType.CHAT, assistant.chatModelId)
 
         // 群聊分支会在下面把 `assistant` / `model` 换成**本轮发言角色**的那一套，所以这里
@@ -946,9 +947,8 @@ class ChatManager(
                             workspaceId = assistant.workspaceId.toString(),
                             cwd = CodingRunManager.cwd(conversation.workspaceCwd),
                         ),
-                        goal = userMessage.toText(),
+                        goal = userMessage.toText().ifBlank { "Continue the user's attached coding request" },
                     )
-                    codingRun?.let { activeCodingRuns[conversationId] = it.id }
                 }
             }
             val run = codingRun
@@ -1009,6 +1009,9 @@ class ChatManager(
             val createdTools = toolsAndMemories.first.getOrElse { error ->
                 if (error is InvalidMcpServerNamesException) {
                     sessionManager.get(conversationId)?.messageQueue?.pause()
+                    if (run != null && codingRunManager != null) {
+                        codingRunManager.interrupt(run.id, CodingRunStatus.FAILED, "tool_configuration_invalid")
+                    }
                     addError(
                         error = IllegalStateException(
                             context.getString(
@@ -1080,6 +1083,7 @@ class ChatManager(
                 },
                 onCheckpoint = { snapshot ->
                     if (run != null) {
+                        undeliveredCheckpoint.set(snapshot)
                         // Persist directly: flowOn may still be delivering older streaming frames.
                         // Updating live UI state here would let those frames roll it back.
                         val checkpoint = getConversationFlow(conversationId).value
@@ -1089,6 +1093,9 @@ class ChatManager(
                         } else {
                             conversationRepo.insertConversation(checkpoint)
                         }
+                        if (deliveredMessages.get() == snapshot) {
+                            undeliveredCheckpoint.compareAndSet(snapshot, null)
+                        }
                     }
                 },
                 onToolFinished = { tool ->
@@ -1096,7 +1103,8 @@ class ChatManager(
                 },
                 onStopped = { reason ->
                     if (run != null && codingRunManager != null) {
-                        val waitingForUser = getConversationFlow(conversationId).value.currentMessages
+                        val waitingForUser = (undeliveredCheckpoint.get()
+                            ?: getConversationFlow(conversationId).value.currentMessages)
                             .lastOrNull()?.getTools()?.any {
                                 it.isPending && (it.toolName.contains("ask_user") || it.toolName.contains("question"))
                             } == true
@@ -1122,6 +1130,13 @@ class ChatManager(
                     }
                 } else null,
             ).onCompletion { completionCause ->
+                // Cancellation can discard buffered frames after their effects were persisted.
+                // Bring the session up to its last undelivered checkpoint before the final save.
+                undeliveredCheckpoint.get()?.let { snapshot ->
+                    session.updateConversation(
+                        getConversationFlow(conversationId).value.updateCurrentMessages(snapshot),
+                    )
+                }
                 // 可能被取消了，或者意外结束，兜底更新
                 val updatedConversation = session.finishGeneration { conversation ->
                     saveConversation(conversationId, conversation)
@@ -1148,6 +1163,10 @@ class ChatManager(
                             val updatedConversation = getConversationFlow(conversationId).value
                                 .updateCurrentMessages(chunk.messages)
                             updateConversation(conversationId, updatedConversation)
+                            deliveredMessages.set(chunk.messages)
+                            undeliveredCheckpoint.get()?.takeIf { it == chunk.messages }?.let {
+                                undeliveredCheckpoint.compareAndSet(it, null)
+                            }
 
                             // 通知等边缘副作用由 ChatNotificationManager 消费；
                             // tryEmit 不挂起，事件丢失只影响单次通知更新，不能反压生成链
@@ -1639,10 +1658,9 @@ class ChatManager(
 
         val codingBranchId = if (conversation.groupConfig == null && codingRunManager != null) {
             val originalUser = allMessages.lastOrNull { it.role == MessageRole.USER }?.id?.toString()
-            val run = activeCodingRuns[conversationId]?.let { codingRunManager.repository.get(it) }
-                ?: originalUser?.let {
-                    codingRunManager.repository.latestForBranch(conversationId.toString(), it)
-                }
+            val run = originalUser?.let {
+                codingRunManager.repository.latestForBranch(conversationId.toString(), it)
+            }
             run?.binding?.branchId?.let { Uuid.parse(it) }
                 ?.takeIf { id -> messagesToKeep.none { it.id == id } }
         } else null

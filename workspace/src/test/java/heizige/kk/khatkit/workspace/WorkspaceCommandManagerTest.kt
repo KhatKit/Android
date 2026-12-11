@@ -111,6 +111,45 @@ class WorkspaceCommandManagerTest {
     }
 
     @Test
+    fun normalShellExitStopsOrdinaryBackgroundChildrenBeforePublishingExit() {
+        assumeTrue(File("/proc/self/stat").exists())
+        WorkspaceCommandManager("project", temporary.newFolder(), HostShellRunner()).use { manager ->
+            // The child outlives the original shell, ignores TERM and retains no output pipe.
+            val session = manager.start("owner", context(
+                "trap '' TERM; sleep 30 >/dev/null 2>&1 & child=\$!; printf '%s\\n' \"\$child\"; " +
+                    "printf 'retained stderr\\n' >&2; exit 7",
+            ))
+            await { manager.list("owner").single().state != WorkspaceCommandState.RUNNING }
+            val result = manager.read("owner", session.id)
+            val pid = result.stdout.trim().toLong()
+            assertEquals(WorkspaceCommandState.EXITED, result.session.state)
+            assertEquals(7, result.session.exitCode)
+            assertEquals("retained stderr\n", result.stderr)
+            await {
+                val childStat = File("/proc/$pid/stat")
+                !childStat.exists() || runCatching {
+                    childStat.readText().substringAfterLast(") ").startsWith("Z")
+                }.getOrDefault(true)
+            }
+            assertFalse(manager.hasRunningCommands())
+            assertEquals(7, manager.stop("owner", session.id).exitCode)
+        }
+    }
+
+    @Test
+    fun commandCompletionPreservesExecAndSyntaxErrorExitCodes() {
+        WorkspaceCommandManager("project", temporary.newFolder(), HostShellRunner()).use { manager ->
+            val exec = manager.start("owner", context("exec /bin/sh -c 'printf exec-result; exit 23'"))
+            await { manager.list("owner").single { it.id == exec.id }.state != WorkspaceCommandState.RUNNING }
+            assertEquals(23, manager.read("owner", exec.id).session.exitCode)
+            assertEquals("exec-result", manager.read("owner", exec.id).stdout)
+            val invalid = manager.start("owner", context("if"))
+            await { manager.list("owner").single { it.id == invalid.id }.state != WorkspaceCommandState.RUNNING }
+            assertEquals(2, manager.read("owner", invalid.id).session.exitCode)
+        }
+    }
+
+    @Test
     fun interruptedMetadataIsRecoveredWithoutRerunningCommand() {
         val storage = temporary.newFolder()
         val id = UUID.randomUUID().toString()
