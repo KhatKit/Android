@@ -3,7 +3,7 @@ set -euo pipefail
 
 cd "$(dirname "$0")/../.."
 version="$(sed -nE 's/^mochi[[:space:]]*=[[:space:]]*"([^"]+)".*/\1/p' gradle/libs.versions.toml)"
-revision=70636705c25b170d9424c9ea6669752ab8f6ece1
+revision=ab16d1a2b8e2c348c0196e7762ce9e39e2694ad3
 source="${1:-https://github.com/feice11/mochi-compose.git}"
 checkout="$(mktemp -d)"
 

@@ -120,6 +120,25 @@ internal object SettingLeafEntries {
         Leaf(R.string.setting_display_page_card_corner_small, null, R.string.setting_display_page_card_corner_small_keywords, Screen.SettingThemeListCards),
         Leaf(R.string.setting_display_page_card_gap, null, R.string.setting_display_page_card_gap_keywords, Screen.SettingThemeListCards),
         Leaf(R.string.setting_theme_sidebar_style, R.string.setting_theme_sidebar_style_desc, R.string.setting_theme_sidebar_floating, Screen.SettingThemeNavBar),
+        // ── Mochi 顶栏、反馈与内置浏览器 ──────────────────────────────
+        Leaf(R.string.setting_mochi_language_select, null, R.string.setting_mochi_language, Screen.SettingPreferencesTheme),
+        Leaf(R.string.setting_mochi_onboarding_reopen, null, R.string.setting_mochi_onboarding, Screen.SettingPreferencesTheme),
+        Leaf(R.string.setting_mochi_onboarding_replay, null, R.string.setting_mochi_onboarding, Screen.SettingPreferencesTheme),
+        Leaf(R.string.setting_mochi_floating_controls, null, R.string.setting_mochi_toolbar, Screen.SettingThemeMaterials),
+        Leaf(R.string.setting_mochi_topbar_style, null, R.string.setting_mochi_toolbar, Screen.SettingThemeMaterials),
+        Leaf(R.string.setting_mochi_blur, R.string.setting_mochi_blur_desc, R.string.setting_mochi_toolbar, Screen.SettingThemeMaterials),
+        Leaf(R.string.setting_mochi_haptic_profile, null, R.string.setting_mochi_haptics, Screen.SettingPreferencesTheme),
+        Leaf(R.string.setting_mochi_haptic_intensity, null, R.string.setting_mochi_haptics, Screen.SettingPreferencesTheme),
+        Leaf(R.string.setting_mochi_haptic_tension, R.string.setting_mochi_haptic_tension_desc, R.string.setting_mochi_haptics, Screen.SettingPreferencesTheme),
+        Leaf(R.string.setting_mochi_haptic_texture, null, R.string.setting_mochi_haptics, Screen.SettingPreferencesTheme),
+        Leaf(R.string.setting_mochi_haptic_backend, null, R.string.setting_mochi_haptics, Screen.SettingPreferencesTheme),
+        Leaf(R.string.setting_mochi_sound, R.string.setting_mochi_sound_desc, R.string.setting_mochi_haptics, Screen.SettingPreferencesTheme),
+        Leaf(R.string.setting_mochi_sound_volume, null, R.string.setting_mochi_haptics, Screen.SettingPreferencesTheme),
+        Leaf(R.string.setting_mochi_browser_enabled, null, R.string.setting_mochi_browser, Screen.SettingPreferencesNetwork),
+        Leaf(R.string.setting_mochi_browser_close, null, R.string.setting_mochi_browser, Screen.SettingPreferencesNetwork),
+        Leaf(R.string.setting_mochi_browser_height, null, R.string.setting_mochi_browser, Screen.SettingPreferencesNetwork),
+        Leaf(R.string.setting_mochi_browser_external, null, R.string.setting_mochi_browser, Screen.SettingPreferencesNetwork),
+        Leaf(R.string.setting_mochi_browser_collapse, null, R.string.setting_mochi_browser, Screen.SettingPreferencesNetwork),
     )
 
     /** 全部选项级条目（中文标题/说明在组合期解析成字符串）。 */

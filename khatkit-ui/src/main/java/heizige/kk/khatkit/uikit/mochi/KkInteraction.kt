@@ -21,7 +21,6 @@ import androidx.compose.ui.composed
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import ui.feice.mochi.anim.MochiMotions
-import ui.feice.mochi.utils.MochiHapticProfile
 import ui.feice.mochi.utils.MochiHaptics
 import ui.feice.mochi.utils.rememberMochiHaptics
 
@@ -68,7 +67,7 @@ class KkHaptics internal constructor(
 /** 子树的统一触觉入口；跟随 [LocalKkEffectsEnabled]（FX1 总开关关掉时静默）。 */
 @Composable
 fun rememberKkHaptics(): KkHaptics {
-    val mochi = rememberMochiHaptics(MochiHapticProfile.IosLike)
+    val mochi = rememberMochiHaptics()
     val effectsEnabled = LocalKkEffectsEnabled.current
     return remember(mochi, effectsEnabled) { KkHaptics(mochi, effectsEnabled) }
 }

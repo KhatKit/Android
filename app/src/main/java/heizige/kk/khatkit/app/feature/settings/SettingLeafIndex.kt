@@ -41,7 +41,7 @@ internal fun Screen.leafIcon(): ImageVector = when (this) {
     Screen.SettingPreferencesNotification -> notifications
     Screen.SettingPreferencesNetwork -> language
     Screen.SettingWeb -> dns
-    Screen.SettingThemeColors, Screen.SettingThemeMaterials, Screen.SettingThemeListCards -> palette
+    Screen.SettingPreferencesTheme, Screen.SettingThemeColors, Screen.SettingThemeMaterials, Screen.SettingThemeListCards -> palette
     Screen.SettingSearch -> travelExplore
     Screen.SettingModels -> autoAwesome
     Screen.SettingMemory -> memory
@@ -68,6 +68,7 @@ internal fun Screen.pageTitle(): String = when (this) {
     Screen.SettingPreferencesUICode -> stringResource(R.string.setting_page_preferences_ui_code)
     Screen.SettingPreferencesNotification -> stringResource(R.string.setting_page_preferences_notification)
     Screen.SettingPreferencesNetwork -> stringResource(R.string.setting_page_preferences_network)
+    Screen.SettingPreferencesTheme -> stringResource(R.string.setting_page_preferences_theme)
     Screen.SettingWeb -> stringResource(R.string.setting_page_web_server)
     Screen.SettingThemeColors, Screen.SettingThemeMaterials, Screen.SettingThemeListCards ->
         stringResource(R.string.setting_page_themes)

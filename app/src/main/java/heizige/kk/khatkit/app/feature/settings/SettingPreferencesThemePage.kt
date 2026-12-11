@@ -87,7 +87,6 @@ import ui.feice.mochi.basic.MochiDialog
 import ui.feice.mochi.basic.MochiDialogAction
 import ui.feice.mochi.basic.MochiDialogActionRole
 import ui.feice.mochi.effect.content.crossfadeOrChange
-import ui.feice.mochi.theme.MochiHdr
 import ui.feice.mochi.theme.MochiTheme
 import heizige.kk.khatkit.app.core.ui.theme.LocalKkThemeReveal
 
@@ -150,6 +149,7 @@ fun SettingPreferencesThemePage(vm: SettingViewModel = hiltViewModel()) {
             ),
             verticalArrangement = Arrangement.spacedBy(MochiListDefaults.SectionSpacing),
         ) {
+        item(key = "mochiLanguage") { MochiLanguageSettings() }
         item(key = "appearance") {
             val themeTitle = stringResource(R.string.setting_theme_theme)
             val appearanceOptions = listOf(
@@ -190,21 +190,9 @@ fun SettingPreferencesThemePage(vm: SettingViewModel = hiltViewModel()) {
             }
         }
 
-        item(key = "experimental") {
-            val hdrTitle = stringResource(R.string.setting_theme_hdr)
-            val hdrDescription = stringResource(R.string.setting_theme_hdr_desc)
-            val hdrUnsupportedDescription = stringResource(R.string.setting_theme_hdr_unsupported)
-            CardGroup(title = { Text(stringResource(R.string.setting_theme_experimental)) }) {
-                val supported = MochiHdr.supported
-                mochiThemeSwitch(
-                    title = hdrTitle,
-                    description = if (supported) hdrDescription else hdrUnsupportedDescription,
-                    checked = supported && display.mochiHdrHighlights,
-                    enabled = supported,
-                ) { enabled ->
-                    vm.updateSettings { it.copy(displaySetting = it.displaySetting.copy(mochiHdrHighlights = enabled)) }
-                }
-            }
+        item(key = "mochiFeedback") { MochiFeedbackSettings(settings, vm::updateSettings) }
+        item(key = "mochiOnboarding") {
+            MochiOnboardingSettings(settings, vm::updateSettings) { navController.navigate(Screen.Greeting) }
         }
 
         // 自定义主题：新建/导入两行动作 + 已有主题各一行；选中即换整套配色（同时关掉系统取色）。

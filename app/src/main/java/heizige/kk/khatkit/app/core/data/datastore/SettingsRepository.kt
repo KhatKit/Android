@@ -61,6 +61,8 @@ import heizige.kk.khatkit.uikit.mochi.NavBarLabelStyle
 import ui.feice.mochi.theme.MochiGlassStyle
 import ui.feice.mochi.theme.MochiTopBarStyle
 import ui.feice.mochi.theme.PaletteStyle
+import ui.feice.mochi.haptic.MochiHapticBackend
+import ui.feice.mochi.utils.MochiHapticProfile
 import heizige.kk.khatkit.app.core.ui.theme.PresetThemes
 import heizige.kk.khatkit.app.core.util.JsonInstant
 import heizige.kk.khatkit.app.core.util.toMutableStateFlow
@@ -130,6 +132,7 @@ class SettingsRepository @Inject constructor(
         val CUSTOM_THEMES = stringPreferencesKey("custom_themes")
         val DISPLAY_SETTING = stringPreferencesKey("display_setting")
         val NETWORK_SETTING = stringPreferencesKey("network_setting")
+        val BROWSER_SETTING = stringPreferencesKey("browser_setting")
         val DEVELOPER_MODE = booleanPreferencesKey("developer_mode")
 
         // 模型选择
@@ -216,6 +219,7 @@ class SettingsRepository @Inject constructor(
                 preferences[DEVELOPER_MODE] = settings.developerMode
                 preferences[DISPLAY_SETTING] = JsonInstant.encodeToString(settings.displaySetting)
                 preferences[NETWORK_SETTING] = JsonInstant.encodeToString(settings.networkSetting)
+                preferences[BROWSER_SETTING] = JsonInstant.encodeToString(settings.browserSetting)
 
                 preferences[FAVORITE_MODELS] = JsonInstant.encodeToString(settings.favoriteModels)
                 preferences[SELECT_MODEL] = settings.chatModelId.toString()
@@ -334,6 +338,7 @@ class SettingsRepository @Inject constructor(
                 developerMode = preferences[DEVELOPER_MODE] == true,
                 displaySetting = JsonInstant.decodeFromString(preferences[DISPLAY_SETTING] ?: "{}"),
                 networkSetting = JsonInstant.decodeFromString(preferences[NETWORK_SETTING] ?: "{}"),
+                browserSetting = JsonInstant.decodeFromString(preferences[BROWSER_SETTING] ?: "{}"),
                 searchServices = preferences[SEARCH_SERVICES]?.let {
                     JsonInstant.decodeFromString(it)
                 } ?: listOf(SearchOptions.DEFAULT),
@@ -632,6 +637,7 @@ data class Settings(
     val developerMode: Boolean = false,
     val displaySetting: DisplaySetting = DisplaySetting(),
     val networkSetting: NetworkSetting = NetworkSetting(),
+    val browserSetting: BrowserSetting = BrowserSetting(),
     val favoriteModels: List<Uuid> = emptyList(),
     val chatModelId: Uuid = Uuid.random(),
     val fastModelId: Uuid = Uuid.random(),
@@ -803,7 +809,7 @@ data class DisplaySetting(
     /** 推开保持原有窄屏抽屉/宽屏常驻侧栏；浮动在所有窗口宽度下使用 Mochi 浮动面板。 */
     val chatSidebarStyle: ChatSidebarStyle = ChatSidebarStyle.PUSH,
     /**
-     * 栏玻璃的染色量，0 最透明，1 色调最重。
+     * 旧版栏玻璃染色量，仅保留读取兼容；材质现在使用 Mochi 默认光学参数。
      */
     val glassTint: Float = 0.5f,
     /** 旧版毛玻璃开关，供尚未选过新版玻璃样式的配置读取。 */
@@ -815,6 +821,16 @@ data class DisplaySetting(
     val mochiPaletteStyle: PaletteStyle = PaletteStyle.TonalSpot,
     val mochiGlassStyle: MochiGlassStyle? = null,
     val mochiTopBarStyle: MochiTopBarStyle = MochiTopBarStyle.Frosted,
+    val mochiBlurEffects: Boolean = true,
+    val mochiFloatingControlsOnly: Boolean = false,
+    val mochiHapticProfile: MochiHapticProfile = MochiHapticProfile.IosLike,
+    val mochiHapticIntensity: Float = 1f,
+    val mochiHapticLiquidTension: Boolean = true,
+    val mochiHapticContinuousTexture: Boolean = false,
+    val mochiHapticBackend: MochiHapticBackend = MochiHapticBackend.Auto,
+    val mochiSoundEnabled: Boolean = true,
+    val mochiSoundVolume: Float = 1f,
+    val mochiReplayOnboarding: Boolean = false,
     val mochiPredictiveBack: Boolean = true,
     val mochiHdrHighlights: Boolean = false,
 ) {
@@ -831,6 +847,18 @@ data class DisplaySetting(
 
 @Serializable
 enum class MochiAppearance { MOCHI, IOS, NOTHING }
+
+@Serializable
+data class BrowserSetting(
+    val enabled: Boolean = true,
+    val dismissWithDone: Boolean = false,
+    val openHalfScreen: Boolean = false,
+    val externalPolicy: BrowserExternalPolicy = BrowserExternalPolicy.ASK,
+    val collapseBarsOnScroll: Boolean = true,
+)
+
+@Serializable
+enum class BrowserExternalPolicy { ASK, ALLOW, BLOCK }
 
 @Serializable
 enum class ChatSidebarStyle {

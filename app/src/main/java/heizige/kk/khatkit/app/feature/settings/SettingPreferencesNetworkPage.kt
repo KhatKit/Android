@@ -287,6 +287,7 @@ fun SettingPreferencesNetworkPage(vm: SettingViewModel = hiltViewModel()) {
             ),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
+            item(key = "mochiBrowser") { MochiBrowserSettings(settings, vm::updateSettings) }
             item {
                 CardGroup(
                     modifier = Modifier.padding(horizontal = 8.dp),

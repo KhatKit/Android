@@ -273,6 +273,8 @@ fun SettingThemeColorsPage(vm: SettingViewModel = hiltViewModel()) {
                 )
             }
         }
+        item(key = "palettePreview") { MochiPalettePreview() }
+        item(key = "surfacePreview") { MochiPalettePreview(surfaces = true) }
         }
     }
 }
@@ -285,6 +287,11 @@ fun SettingThemeMaterialsPage(vm: SettingViewModel = hiltViewModel()) {
     val scroll = rememberLazyListState()
     // 换外观（玻璃开关）照 Mochi demo 原位模糊交叉淡化
     val themeReveal = LocalKkThemeReveal.current
+    fun setGlassEnabled(enabled: Boolean) {
+        themeReveal.crossfadeOrChange {
+            vm.updateSettings { it.copy(displaySetting = it.displaySetting.copy(effectsEnabled = enabled)) }
+        }
+    }
     val buttonStyleLabels = listOf(
         stringResource(R.string.setting_display_page_button_style_glass),
         stringResource(R.string.setting_display_page_button_style_solid),
@@ -306,6 +313,7 @@ fun SettingThemeMaterialsPage(vm: SettingViewModel = hiltViewModel()) {
             ),
             verticalArrangement = Arrangement.spacedBy(MochiListDefaults.SectionSpacing),
         ) {
+        item(key = "mochiToolbar") { MochiToolbarSettings(settings, vm::updateSettings) }
         item(key = "materials") {
             val glassStyleTitle = stringResource(R.string.setting_theme_glass_style)
             val localizedGlassOptions = glassOptions.map { (value, label) -> value to stringResource(label) }
@@ -317,17 +325,13 @@ fun SettingThemeMaterialsPage(vm: SettingViewModel = hiltViewModel()) {
                     headlineContent = { Text(stringResource(R.string.setting_display_page_effects_title)) },
                     supportingContent = { Text(stringResource(R.string.setting_display_page_effects_desc)) },
                     onClick = {
-                        themeReveal.crossfadeOrChange {
-                            vm.updateSettings { it.copy(displaySetting = it.displaySetting.copy(effectsEnabled = !it.displaySetting.effectsEnabled)) }
-                        }
+                        setGlassEnabled(!display.effectsEnabled)
                     },
                     trailingContent = {
                         KkSwitch(
                             checked = settings.displaySetting.effectsEnabled,
                             onCheckedChange = { on ->
-                                themeReveal.crossfadeOrChange {
-                                    vm.updateSettings { it.copy(displaySetting = it.displaySetting.copy(effectsEnabled = on)) }
-                                }
+                                setGlassEnabled(on)
                             },
                         )
                     },
@@ -361,6 +365,13 @@ fun SettingThemeMaterialsPage(vm: SettingViewModel = hiltViewModel()) {
                         )
                     },
                 )
+            }
+        }
+        if (display.effectsEnabled) item(key = "glassPreview") {
+            MochiGlassStylePreview(display.resolvedMochiGlassStyle) { style ->
+                themeReveal.crossfadeOrChange {
+                    vm.updateSettings { it.copy(displaySetting = it.displaySetting.copy(mochiGlassStyle = style)) }
+                }
             }
         }
         }
@@ -562,28 +573,6 @@ fun SettingThemeNavBarPage(vm: SettingViewModel = hiltViewModel()) {
                         current.copy(displaySetting = current.displaySetting.copy(chatSidebarStyle = style))
                     }
                 }
-            }
-        }
-        if (display.effectsEnabled) item(key = "barGlass") {
-            val percentSuffix = stringResource(R.string.setting_unit_percent)
-            CardGroup(
-                title = { Text(stringResource(R.string.setting_theme_bar_glass)) },
-                footer = stringResource(R.string.setting_theme_bar_glass_desc),
-            ) {
-                sliderItem(
-                    title = { stringResource(R.string.setting_theme_transparency) },
-                    value = display.glassTint,
-                    onValueChange = { value ->
-                        vm.updateSettings {
-                            it.copy(displaySetting = it.displaySetting.copy(glassTint = (value * 100f).roundToInt() / 100f))
-                        }
-                    },
-                    valueRange = 0f..1f,
-                    defaultValue = 0.5f,
-                    steps = 19,
-                    displayScale = 100f,
-                    suffix = percentSuffix,
-                )
             }
         }
         }

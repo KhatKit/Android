@@ -4,14 +4,15 @@ import sys
 from pathlib import Path
 
 root = Path(sys.argv[1]) / "mochi-compose/src/main/java/ui/feice/mochi/basic"
+pending = {}
 
 
 def patch(path, old, new):
     file = root / path
-    source = file.read_text(encoding="utf-8")
+    source = pending.get(file, file.read_text(encoding="utf-8"))
     if source.count(old) != 1:
         raise SystemExit(f"anchor mismatch in {path}: {old}")
-    file.write_text(source.replace(old, new), encoding="utf-8")
+    pending[file] = source.replace(old, new)
 
 
 # Role avatars apply their user-selected shape and color to the whole Mochi control.
@@ -79,12 +80,14 @@ patch(
     "ButtonCore.kt",
     """    glassSpec: BodyGlassSpec? = null,
     slide: ButtonSlideHandle? = null,
+    playTapHaptic: Boolean = true,
     content: @Composable () -> Unit,
 ) {
     val density = LocalDensity.current
     val group = LocalMochiButtonGroup.current""",
     """    glassSpec: BodyGlassSpec? = null,
     slide: ButtonSlideHandle? = null,
+    playTapHaptic: Boolean = true,
     containerShape: Shape? = null,
     content: @Composable () -> Unit,
 ) {
@@ -256,7 +259,7 @@ for path in ("menu/DropdownOverlay.kt", "MochiPopover.kt"):
 
 patch(
     "MochiSheet.kt",
-    """        // 正文的固定测量高度：按最高一档算，换档、拖动都不变（半屏时下面一截被面板裁掉）""",
+    """        // 正文的固定测量高度：按最高一档算，铺满至窗口物理底边，换档、拖动都不变（半屏时下面一截被面板裁掉）""",
     """        // KhatKit uses the visible viewport for lists and nested navigation.
         val surfaceHeight: () -> Int = remember(state, inset, highestTop) {
             {
@@ -282,18 +285,18 @@ patch(
                     sheetSurfaceHeight(frame, fixedHeight, state.fillsBottom)
                 },
                 contentHeight = {
-                    // 和面板正文同一截：导航栏安全区 + 键盘超出安全区的部分
-                    (fixedContentHeight() - navigationBottom - keyboardPadding()).coerceAtLeast(0)
+                    // 正文容器铺满至窗口物理底边，仅扣减键盘遮挡高度；导航栏安全区由各滚动容器内边距承接
+                    (fixedContentHeight() - keyboardPadding()).coerceAtLeast(0)
                 },""",
     """                height = surfaceHeight,
                 contentHeight = {
-                    (surfaceHeight() - navigationBottom - keyboardPadding()).coerceAtLeast(0)
+                    (surfaceHeight() - keyboardPadding()).coerceAtLeast(0)
                 },""",
 )
 patch(
     "MochiSheet.kt",
     """                                .layout { m, c ->
-                                    // 内容沿用原来的固定测量高度；底部补齐仅由表面在停稳后处理。
+                                    // 内容沿用固定测量高度并直达窗口物理底边，使滚动内容与 WebView 可通透滑入透明导航栏背后
                                     val p = m.measure(Constraints.fixed(c.maxWidth, fixedContentHeight()))
                                     layout(c.maxWidth, c.maxHeight) { p.place(0, 0) }
                                 }""",
@@ -319,9 +322,10 @@ patch(
             .layout { m, c ->
                 val horizontal = sheetStableHorizontalInset(metrics, corner)
                 val vertical = sheetStableTopInset(metrics, corner)
+                val navBottom = metrics?.navBottomInsetPx?.invoke() ?: 0
                 val w = (c.maxWidth - horizontal * 2).coerceAtLeast(0)
                 val p = m.measure(c.copy(minWidth = w, maxWidth = w))
-                layout(c.maxWidth, p.height + vertical * 2) { p.place(horizontal, vertical) }
+                layout(c.maxWidth, p.height + vertical * 2 + navBottom) { p.place(horizontal, vertical) }
             },
         verticalArrangement = verticalArrangement,
         content = content,
@@ -361,6 +365,7 @@ public fun MochiSheetContent(
             .layout { m, c ->
                 val horizontal = sheetStableHorizontalInset(metrics, corner)
                 val vertical = sheetStableTopInset(metrics, corner)
+                val navBottom = metrics?.navBottomInsetPx?.invoke() ?: 0
                 val w = (c.maxWidth - horizontal * 2).coerceAtLeast(0)
                 val p = if (scrollable) {
                     // Keep the original scroll viewport, measurement and nested-scroll behavior.
@@ -371,13 +376,13 @@ public fun MochiSheetContent(
                         c.copy(
                             minWidth = w,
                             maxWidth = w,
-                            minHeight = (c.minHeight - vertical * 2).coerceAtLeast(0),
-                            maxHeight = (c.maxHeight - vertical * 2).coerceAtLeast(0),
+                            minHeight = (c.minHeight - vertical * 2 - navBottom).coerceAtLeast(0),
+                            maxHeight = (c.maxHeight - vertical * 2 - navBottom).coerceAtLeast(0),
                         ),
                     )
                 }
-                val height = if (scrollable) p.height + vertical * 2 else
-                    (p.height + vertical * 2).coerceIn(c.minHeight, c.maxHeight)
+                val height = if (scrollable) p.height + vertical * 2 + navBottom else
+                    (p.height + vertical * 2 + navBottom).coerceIn(c.minHeight, c.maxHeight)
                 layout(c.maxWidth, height) { p.place(horizontal, vertical) }
             },
         verticalArrangement = verticalArrangement,
@@ -424,19 +429,21 @@ patch(
 )
 patch(
     "../picker/MochiColorPicker.kt",
-    """            }
+    """                onHexFocusChange = { hexFocused = it },
+            )
         }
     }
 }
 
-/** 网格：第一行灰阶，下面 12 种色相从深到浅 */""",
-    """            }
+/** 12×10 色块网格：内层圆角裁切，外层不裁切以完整承载同心选中框、浅色双衬边与浮起放大镜 */""",
+    """                onHexFocusChange = { hexFocused = it },
+            )
             footer?.invoke()
         }
     }
 }
 
-/** 网格：第一行灰阶，下面 12 种色相从深到浅 */""",
+/** 12×10 色块网格：内层圆角裁切，外层不裁切以完整承载同心选中框、浅色双衬边与浮起放大镜 */""",
 )
 
 # Expose the exact Depth implementation already used by MochiTabScaffold.
@@ -448,7 +455,7 @@ patch(
 patch(
     "../navigation/MochiTabPageTransition.kt",
     "import ui.feice.mochi.utils.smoothstep\n",
-    "import ui.feice.mochi.utils.smoothstep\nimport ui.feice.mochi.theme.MochiDefaults\nimport ui.feice.mochi.theme.MochiTheme\n",
+    "import ui.feice.mochi.utils.smoothstep\nimport ui.feice.mochi.theme.MochiDefaults\n",
 )
 patch(
     "../navigation/MochiTabPageTransition.kt",
@@ -535,19 +542,7 @@ public fun <T : Any> MochiPeerTransition(
  * 这一页此刻是否在场（在 [MochiTabPageTransition] 里显示或正在过渡）。""",
 )
 
-# Keep the shared toolbar's glass layer populated while its page is carried.
-# Suppressing LiquidGlassNode during recording can leave its cached layer empty
-# after the navigation host returns the button to normal page drawing.
-patch(
-    "../navigation/MochiNavBarItem.kt",
-    """            GlassDrawSuppression.depth++
-            try {
-                layer.record { this@draw.drawContent() }
-            } finally {
-                GlassDrawSuppression.depth--
-            }""",
-    """            layer.record { this@draw.drawContent() }""",
-)
+# Shared-toolbar glass restoration is now supplied by upstream.
 
 # Both solid and glass tab bars use this frame. Collapsing must dock at the
 # navigation viewport's left edge, even when the expanded capsule is narrower.
@@ -557,6 +552,86 @@ patch(
     val cLeft = if (hasAccessory) 0f else left""",
     """    // 收起：小圆统一停靠到导航区域左边缘；附件条（如有）填满右侧空间
     val cLeft = 0f""",
+)
+
+# Keep the application's TextFieldState (IME composition, cursor, rich paste and
+# completions) inside the upstream composer's platter, layout and glass renderer.
+patch(
+    "MochiComposerBar.kt",
+    """    attachmentTray: (@Composable () -> Unit)? = null,
+) {""",
+    """    attachmentTray: (@Composable () -> Unit)? = null,
+    textField: (@Composable (androidx.compose.ui.text.TextStyle, androidx.compose.ui.graphics.Color) -> Unit)? = null,
+    trailingAction: (@Composable () -> Unit)? = null,
+) {""",
+)
+patch(
+    "MochiComposerBar.kt",
+    """                    ProvideMochiTextToolbar(Modifier.fillMaxWidth()) {""",
+    """                    if (textField != null) {
+                        ProvideMochiTextToolbar(Modifier.fillMaxWidth()) { textField(resolvedTextStyle, resolvedPlaceholderColor) }
+                    } else ProvideMochiTextToolbar(Modifier.fillMaxWidth()) {""",
+)
+patch(
+    "MochiComposerBar.kt",
+    """            MochiBlurCrossfade(
+                targetState = trailingMode,""",
+    """            if (trailingAction != null) {
+                Box(
+                    Modifier.padding(bottom = 2.dp).size(MochiComposerBarDefaults.ButtonSize),
+                    contentAlignment = Alignment.Center,
+                ) { trailingAction() }
+            } else MochiBlurCrossfade(
+                targetState = trailingMode,""",
+)
+
+# Preserve long-press speech input on the demo's glass microphone button.
+patch(
+    "MochiComposerBarDefaults.kt",
+    "import androidx.compose.foundation.clickable\n",
+    "import androidx.compose.foundation.clickable\nimport androidx.compose.foundation.combinedClickable\n",
+)
+patch(
+    "MochiComposerBarDefaults.kt",
+    """    colors: MochiComposerBarColors = MochiComposerBarDefaults.colors(),
+    content: @Composable () -> Unit,
+) {""",
+    """    colors: MochiComposerBarColors = MochiComposerBarDefaults.colors(),
+    onLongClick: (() -> Unit)? = null,
+    content: @Composable () -> Unit,
+) {""",
+)
+patch(
+    "MochiComposerBarDefaults.kt",
+    """                .semantics { role = Role.Button }
+                .clickable(interaction, indication = null, enabled = enabled) {
+                    feedback.tap()
+                    onClick()
+                },
+            material = glass,""",
+    """                .semantics { role = Role.Button }
+                .combinedClickable(
+                    interactionSource = interaction, indication = null, enabled = enabled,
+                    onLongClick = onLongClick,
+                    onClick = { feedback.tap(); onClick() },
+                ),
+            material = glass,""",
+)
+patch(
+    "MochiComposerBarDefaults.kt",
+    """                .semantics { role = Role.Button }
+                .clickable(interaction, indication = null, enabled = enabled) {
+                    feedback.tap()
+                    onClick()
+                },
+            contentAlignment = Alignment.Center,""",
+    """                .semantics { role = Role.Button }
+                .combinedClickable(
+                    interactionSource = interaction, indication = null, enabled = enabled,
+                    onLongClick = onLongClick,
+                    onClick = { feedback.tap(); onClick() },
+                ),
+            contentAlignment = Alignment.Center,""",
 )
 
 # Keep the largest slider's geometry and reuse the intensity slider's actual
@@ -699,9 +774,9 @@ patch(
 )
 patch(
     "MochiStepSlider.kt",
-    """            .drawBehind {
+    """            modifier = Modifier.drawBehind {
                 val alpha = if (enabled) 1f else MochiDefaults.DisabledAlpha""",
-    """            .drawBehind {
+    """            modifier = Modifier.drawBehind {
                 @Suppress("UNUSED_EXPRESSION")
                 frame
                 val alpha = if (enabled) 1f else MochiDefaults.DisabledAlpha""",
@@ -712,7 +787,8 @@ patch(
                 // 拇指""",
     """                val filledPath = fillPath.get(fill, h / 2f, ControlSmoothing)
                 drawPath(filledPath, colors.fill, alpha = alpha)
-                val intensity = if (highValueEffects) high(p / (n - 1f)) else 0f
+                val step = if (dragPos.isNaN()) pos.value else dragPos
+                val intensity = if (highValueEffects) high(step / (n - 1f)) else 0f
                 if (intensity > 0f) {
                     // The original shader fills the same G2 path as the solid track.
                     drawHighField(shader, fallbackGradient, filledPath, effectColors,
@@ -722,7 +798,7 @@ patch(
                     }
                 }
                 if (highValueEffects && enabled && !reduceMotion) {
-                    fx.drawBurst(this, thumbX, size.height / 2f, effectColors)
+                    fx.drawBurst(this, thumbX, size.height / 2f, effectColors, alpha)
                 }
                 // 拇指""",
 )
@@ -733,3 +809,6 @@ patch(
                         drawCircle(colors.tickOnFill, dot, Offset(x, size.height / 2f), alpha = alpha * (1f - intensity))
                     }""",
 )
+
+for file, source in pending.items():
+    file.write_text(source, encoding="utf-8")

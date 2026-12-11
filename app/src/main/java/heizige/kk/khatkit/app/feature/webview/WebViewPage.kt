@@ -49,12 +49,33 @@ import heizige.kk.khatkit.app.core.ui.shell.MochiPageScaffold
 import androidx.compose.runtime.DisposableEffect
 import heizige.kk.khatkit.app.PageBackInterceptor
 import heizige.kk.khatkit.app.core.ui.components.ui.PrimaryBottomSheet
+import heizige.kk.khatkit.app.core.ui.context.LocalNavController
+import heizige.kk.khatkit.app.core.ui.context.LocalSettings
+import ui.feice.mochi.basic.MochiBrowserView
+import ui.feice.mochi.basic.rememberMochiBrowserState
 
 
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun WebViewPage(url: String, contentId: String) {
+    if (url.isNotBlank()) {
+        val browser = rememberMochiBrowserState(initialUrl = url)
+        val nav = LocalNavController.current
+        val route = LocalPageRoute.current
+        val backToken = remember { Any() }
+        DisposableEffect(browser.canGoBack) {
+            if (browser.canGoBack) PageBackInterceptor.push(backToken, route) { browser.goBack(); true }
+            onDispose { PageBackInterceptor.pop(backToken) }
+        }
+        MochiBrowserView(
+            state = browser,
+            modifier = Modifier.fillMaxSize(),
+            onClose = { nav.popBackStack() },
+            behavior = LocalSettings.current.browserSetting.mochiBehavior(),
+        )
+        return
+    }
     val context = LocalContext.current
     val state = if (url.isNotEmpty()) {
         rememberWebViewState(

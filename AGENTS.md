@@ -455,18 +455,18 @@ commit/cancel 由系统阈值判定：业务只在 `onBackCompleted` 里 pop，�
 ### 1. 依赖与版本（本地源码库）
 
 - 坐标：`io.github.feice11:mochi-compose`（基础）/ `mochi-ios`（iOS 外观 + 液态玻璃材质）/
-  `mochi-nothing`（Nothing 外观）/ `mochi-icons`（全套 Ionicons）。
-- 版本唯一来源：`gradle/libs.versions.toml` 的 `mochi = "0.4.0-khatkit.2"`（`:78`）。
+  `mochi-nothing`（Nothing 外观）/ `mochi-icons`（Lucide / Ionicons）。
+- 版本唯一来源：`gradle/libs.versions.toml` 的 `mochi = "0.4.0-khatkit.10"`。
   `:khatkit-ui` 用 `api(libs.mochi.compose)` 向上暴露；`:app` 再引 ios / nothing / icons。
-- 后缀 `-khatkit.N` = 上游 pin commit（`.github/scripts/build-mochi.sh` 里 `revision=70636705c…`）
+- 后缀 `-khatkit.N` = 上游 pin commit（`.github/scripts/build-mochi.sh` 里 `revision=ab16d1a2b…`）
   + 本仓补丁。构建流程：`build-mochi.sh` 按 toml 版本号 fetch 该 commit → 跑
   `.github/scripts/patch-mochi.py` → `publishToMavenLocal`。
 - **改库行为的唯一路径**：改 `patch-mochi.py`（每个补丁锚点断言 `count == 1`，不中就退出）
   → bump toml 版本号 → 跑 `build-mochi.sh`。**不要**手改 `~/.m2` 产物，不要把 Mochi 源码
   vendored 进本仓，也不要绕过脚本手改依赖。
-- 当前补丁 5 组：overscroll lookahead 视口、`MochiChip` label/trailing 内容槽、
-  `MochiDropdown` 条目 `enabled`、菜单/弹窗 IME 避让、`MochiSheet` 改用可视视口高度
-  （KhatKit 的列表与内嵌导航靠它）。
+- 当前补丁包括：头像自定义形状、选择框语义、Chip 内容槽、Dropdown 禁用项、IME 避让、
+  overscroll / Sheet 可视视口、颜色选择器内容槽、共享页过渡入口、导航栏收起停靠、
+  推理等级滑块，以及 Composer 的 TextFieldState / 长按语音兼容槽。补丁先全量核对锚点再写入。
 - 库侧环境要求：compileSdk 36+、Kotlin 2.3+。换机器/CI **必须先跑** `build-mochi.sh`，
   否则依赖解析直接失败。
 
@@ -481,7 +481,7 @@ commit/cancel 由系统阈值判定：业务只在 `onBackCompleted` 里 pop，�
 | 导航 | `rememberMochiNavigator` + `MochiNavHost`；底部 `MochiTabScaffold` / `MochiNavigationBar` |
 | 弹层 | `MochiSheet`（state 驱动）/ `MochiDialog`（短提示、确认）/ `MochiDropdown`、`MochiIconDropdown`、`MochiPopoverButton`（按钮弹出） |
 | 控件 | `MochiButton` / `MochiIconButton` / `MochiChip` / `MochiSwitch` / `MochiSlider` / `MochiSegmented` / `MochiTextField` / `MochiListTextFieldRow` |
-| 图标 | `mochi-icons` 的 `MochiIonicon` |
+| 图标 | `mochi-icons` 的 `MochiLucideIcon`（已有 `MochiIonicon` 仍兼容） |
 | 内容变换 | `MochiBlurText` / `MochiMorphIcon` / `MochiCounterText` / `MochiBlurVisibility` |
 | 反馈 | 全局 Mochi 胶囊提示（`KkToast` 宿主），不要另引 Sonner 或自绘 Snackbar |
 | 滚动 | 根 `ProvideMochiOverscroll`（`RouteActivity.kt:215`）；自研滚动容器用 `MochiScrollDefaults.flingBehavior()`；横滑两头渐隐用 `mochiScrollFadeMask`（`MochiChipGroup` 自带） |
@@ -518,8 +518,9 @@ commit/cancel 由系统阈值判定：业务只在 `onBackCompleted` 里 pop，�
 - **主题只在根部接一次**：`MochiTheme`（颜色/字阶/形状/材质）+ `ProvideMaterial3Theme`；
   系统栏图标对比度由 `MochiTheme(systemBarAppearance=…)` 接管，页面**禁止**写 `isAppearanceLightStatusBars`
   （当前全仓 0 处，保持）。
-- **外观开关必须在主题里**：三档 `MochiAppearance` + 玻璃四开关 `effectsEnabled` / `glassTint` /
-  `glassBlurOnly` / `glassButtons` / `mochiGlassStyle`，都在 `Theme.kt` 的 `mochiAppearanceMaterials()`
+- **外观开关必须在主题里**：三档 `MochiAppearance` + 玻璃 `effectsEnabled` /
+  `mochiGlassStyle` / `glassButtons` + 顶栏 `mochiTopBarStyle` / `mochiBlurEffects` /
+  `mochiFloatingControlsOnly`（`glassTint` / `glassBlurOnly` 仅兼容旧配置），在 `Theme.kt`
   汇成 `MochiMaterials`。页面**不写** `if (glass) / if (ios)` 分支，也不按外观给组件手传颜色。
 - **导航**：单宿主 `MochiNavHost`；侧推页顶栏用库控件 + 稳定语义 `navId`，图标给稳定 `contentKey`；
   来源打开用 `mochiNavSource` + `push(route, from = sourceKey)` 整页 morph；

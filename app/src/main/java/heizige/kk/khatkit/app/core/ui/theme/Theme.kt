@@ -6,7 +6,6 @@ import androidx.compose.foundation.LocalOverscrollFactory
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -22,7 +21,10 @@ import ui.feice.mochi.theme.ColorSchemeMode
 import ui.feice.mochi.theme.DefaultKeyColor
 import ui.feice.mochi.theme.MochiMaterials
 import ui.feice.mochi.theme.MochiScrollEdge
-import ui.feice.mochi.theme.MochiHdr
+import ui.feice.mochi.haptic.MochiHapticSpec
+import ui.feice.mochi.sound.MochiSoundSpec
+import ui.feice.mochi.theme.LocalMochiLiquidThumbs
+import ui.feice.mochi.navigation.LocalMochiFloatingTopBarControls
 import ui.feice.mochi.theme.LocalMochiControlPalette
 import ui.feice.mochi.theme.defaultTextStyles
 import ui.feice.mochi.theme.withSerifDisplay
@@ -68,17 +70,10 @@ internal val DisplaySetting.resolvedMochiGlassStyle: MochiGlassStyle
 internal fun mochiAppearanceMaterials(
     glassEnabled: Boolean,
     glassStyle: MochiGlassStyle,
-    tint: Float,
-    dark: Boolean,
-    scrollEdge: MochiScrollEdge,
+    scrollEdge: MochiScrollEdge?,
 ): MochiMaterials {
     if (!glassEnabled) return MochiMaterials(scrollEdge = scrollEdge)
-    val glass = MochiGlass(
-        style = glassStyle,
-        tint = (if (dark) Color.Black else Color.White)
-            .copy(alpha = tint.coerceIn(0f, 1f) * 0.32f)
-            .takeIf { it.alpha > 0f },
-    )
+    val glass = MochiGlass(style = glassStyle)
     return mochiGlassMaterials(glass, scrollEdge = scrollEdge)
 }
 
@@ -235,15 +230,13 @@ fun KhatKitTheme(
     val reduceMotion = rememberKkReduceMotion()
     val glassButtons = effectsEnabled && display.glassButtons
     val glassStyle = display.resolvedMochiGlassStyle
-    val mochiMaterials = remember(effectsEnabled, glassStyle, display.glassTint, darkTheme, display.mochiTopBarStyle) {
+    val mochiMaterials = remember(effectsEnabled, glassStyle, display.mochiTopBarStyle, display.mochiBlurEffects) {
         mochiAppearanceMaterials(
             glassEnabled = effectsEnabled,
             glassStyle = glassStyle,
-            tint = display.glassTint,
-            dark = darkTheme,
             // 顶栏样式（实心 / 渐变模糊 / 毛玻璃 / 半透明）→ 材质里的滚动边缘参数；
             // 不传 null 才能让栏下渐进模糊生效
-            scrollEdge = MochiScrollEdge.of(display.mochiTopBarStyle),
+            scrollEdge = if (display.mochiBlurEffects) MochiScrollEdge.of(display.mochiTopBarStyle) else null,
         )
     }
     // Mochi falls back from control to bar when control is null. Bottom navigation
@@ -266,16 +259,29 @@ fun KhatKitTheme(
     val outerReveal = LocalKkThemeReveal.current
     val ownReveal = rememberMochiThemeRevealState()
     val reveal = outerReveal ?: ownReveal
-    if (outerReveal == null) {
-        SideEffect { MochiHdr.enabled = display.mochiHdrHighlights }
-    }
     val themed: @Composable () -> Unit = {
-    CompositionLocalProvider(LocalMochiControlPalette provides controlPalette) {
+    CompositionLocalProvider(
+        LocalMochiControlPalette provides controlPalette,
+        LocalMochiLiquidThumbs provides (appearance == MochiAppearance.IOS),
+        LocalMochiFloatingTopBarControls provides display.mochiFloatingControlsOnly,
+    ) {
     MochiTheme(
         colors = animateMochiColorScheme(colors, animate = !reveal.isRevealing),
         textStyles = textStyles,
         systemBarAppearance = !darkTheme,
         materials = componentMaterials,
+        hapticSpec = MochiHapticSpec(
+            profile = display.mochiHapticProfile,
+            intensityScale = display.mochiHapticIntensity,
+            sharpnessBias = if (appearance == MochiAppearance.NOTHING) 0.18f else 0f,
+            liquidTension = display.mochiHapticLiquidTension,
+            continuousTexture = display.mochiHapticContinuousTexture,
+            backendPolicy = display.mochiHapticBackend,
+        ),
+        soundSpec = MochiSoundSpec(
+            enabled = display.mochiSoundEnabled,
+            volumeScale = display.mochiSoundVolume,
+        ),
     ) {
         CompositionLocalProvider(
             LocalDarkMode provides darkTheme,

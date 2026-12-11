@@ -128,6 +128,7 @@ fun Context.openUsageAccessSettings() {
  * Open a url
  */
 fun Context.openUrl(url: String) {
+    if ((getActivity() as? heizige.kk.khatkit.app.RouteActivity)?.openBrowser(url) == true) return
     Log.i(TAG, "openUrl: $url")
     runCatching {
         val intent = CustomTabsIntent.Builder()

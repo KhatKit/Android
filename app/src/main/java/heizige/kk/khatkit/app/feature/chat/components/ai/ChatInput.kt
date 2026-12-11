@@ -1,10 +1,6 @@
 package heizige.kk.khatkit.app.feature.chat.components.ai
 
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.draw.drawWithCache
-import heizige.kk.khatkit.uikit.mochi.KkGrowRiseText
-import heizige.kk.khatkit.uikit.mochi.KkRisingText
-import heizige.kk.khatkit.uikit.mochi.LocalKkEffectsEnabled
 import heizige.kk.khatkit.uikit.mochi.MochiTextButton
 import heizige.kk.khatkit.uikit.mochi.MochiDialog
 import heizige.kk.khatkit.uikit.mochi.rememberKkHaptics
@@ -14,29 +10,18 @@ import heizige.kk.khatkit.uikit.mochi.KkSurface
 import ui.feice.mochi.theme.MochiTheme
 import android.os.Build
 import android.view.RoundedCorner
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.FloatingActionButton
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.height
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withTimeoutOrNull
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.layout.layout
-import androidx.compose.ui.draw.clipToBounds
-import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.compositeOver
 import heizige.kk.khatkit.app.core.ui.theme.CustomColors
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.CubicBezierEasing
-import androidx.compose.animation.core.tween
-import androidx.activity.compose.PredictiveBackHandler
 import androidx.activity.BackEventCompat
-import heizige.kk.khatkit.app.core.ui.icons.navigation.moreVert
 import heizige.kk.khatkit.app.core.ui.icons.files.insertDriveFile
 import heizige.kk.khatkit.app.core.ui.icons.media.image
 import heizige.kk.khatkit.app.core.ui.icons.media.mic
@@ -44,16 +29,6 @@ import heizige.kk.khatkit.app.core.ui.icons.media.photoCamera
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.animation.core.animate
-import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.shrinkVertically
-import androidx.compose.animation.togetherWith
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -69,23 +44,17 @@ import androidx.compose.foundation.content.hasMediaType
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.ime
-import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.navigationBarsIgnoringVisibility
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.lazy.LazyColumn
@@ -94,19 +63,16 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import ui.feice.mochi.effect.overscroll.MochiScrollDefaults
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButtonDefaults
-import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -135,7 +101,6 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.SpanStyle
@@ -144,8 +109,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.DpSize
-import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -158,10 +121,8 @@ import heizige.kk.khatkit.ai.provider.ModelAbility
 import heizige.kk.khatkit.ai.ui.UIMessagePart
 import heizige.kk.khatkit.asr.ASRStatus
 import heizige.kk.khatkit.app.R
-import heizige.kk.khatkit.app.Screen
 import heizige.kk.khatkit.app.LocalPageRoute
 import heizige.kk.khatkit.app.PageBackInterceptor
-import heizige.kk.khatkit.app.core.data.datastore.BackgroundEffectType
 import heizige.kk.khatkit.app.core.data.datastore.Settings
 import heizige.kk.khatkit.app.core.data.datastore.getSelectedASRProvider
 import heizige.kk.khatkit.app.core.data.datastore.getCurrentAssistant
@@ -185,12 +146,10 @@ import heizige.kk.khatkit.app.core.ui.components.ui.permission.PermissionManager
 import heizige.kk.khatkit.app.core.ui.components.ui.permission.PermissionRecordAudio
 import heizige.kk.khatkit.app.core.ui.components.ui.permission.rememberPermissionState
 import heizige.kk.khatkit.app.core.ui.context.LocalASRState
-import heizige.kk.khatkit.app.core.ui.context.LocalNavController
 import heizige.kk.khatkit.app.core.ui.context.LocalSettings
 import heizige.kk.khatkit.app.feature.chat.hooks.ChatInputState
 import heizige.kk.khatkit.app.core.util.SoundEffectPlayer
 import heizige.kk.khatkit.app.core.di.rememberAppEntryPoint
-import kotlin.time.Duration.Companion.seconds
 import heizige.kk.khatkit.app.feature.chat.data.VoicePhase
 import heizige.kk.khatkit.app.feature.chat.data.VoiceSessionState
 import kotlin.uuid.Uuid
@@ -210,11 +169,8 @@ import heizige.kk.khatkit.app.core.ui.icons.utility.preview
 import heizige.kk.khatkit.app.core.ui.icons.utility.edit
 import heizige.kk.khatkit.app.core.ui.components.richtext.MarkdownBlock
 import com.mohamedrejeb.richeditor.model.RichTextState
-import heizige.kk.khatkit.uikit.mochi.MochiHorizontalDivider
 import ui.feice.mochi.effect.glass.LocalMochiBackdrop
-import ui.feice.mochi.effect.glass.LocalMochiGlassShadow
 import ui.feice.mochi.effect.glass.MochiGlassSurface
-import ui.feice.mochi.effect.glass.MochiNoGlassShadow
 import ui.feice.mochi.effect.metaball.MochiBlob
 import ui.feice.mochi.effect.metaball.MochiMetaballColors
 import ui.feice.mochi.effect.metaball.MochiMetaballFrame
@@ -223,15 +179,17 @@ import ui.feice.mochi.effect.metaball.proximityFuse
 import ui.feice.mochi.effect.metaball.rememberMochiMetaballRenderer
 import ui.feice.mochi.effect.content.mochiBlurReveal
 import ui.feice.mochi.theme.MochiGlass
-import ui.feice.mochi.theme.MochiGlassStyle
 import ui.feice.mochi.theme.MochiGraphics
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.toSize
 import androidx.compose.ui.util.lerp
 import ui.feice.mochi.basic.MochiIconButton as MochiRealIconButton
 import ui.feice.mochi.basic.MochiTextFieldDefaults
+import ui.feice.mochi.basic.MochiComposerBar
+import ui.feice.mochi.basic.MochiComposerBarDefaults
+import ui.feice.mochi.basic.MochiComposerReplyBanner
+import ui.feice.mochi.basic.MochiComposerIconButton
+import androidx.compose.foundation.layout.FlowRow
 import ui.feice.mochi.basic.MochiButtonStyle
-import ui.feice.mochi.basic.MochiButtonDefaults
 import ui.feice.mochi.effect.elastic.mochiPressDeform
 import kotlinx.collections.immutable.toPersistentList
 import ui.feice.mochi.basic.MochiAlign
@@ -301,29 +259,12 @@ fun ChatInput(
 
     val assistant = settings.getCurrentAssistant()
     val composerFieldColor = MochiTextFieldDefaults.colors().container.compositeOver(CustomColors.pageContainerColor)
-    val sheetGlass = MochiTheme.materials.sheetGlass?.let { glass ->
-        if (!settings.displaySetting.enableBlurEffect) glass else glass.copy(
-            style = when (settings.displaySetting.backgroundEffectType) {
-                BackgroundEffectType.BLUR -> MochiGlassStyle.Frosted
-                BackgroundEffectType.GLASS -> MochiGlassStyle.Regular
-            },
-        )
-    }
 
     val keyboardController = LocalSoftwareKeyboardController.current
     val focusManager = LocalFocusManager.current
 
-    // 展开进度：0f 收起（胶囊）→ 1f 展开（24dp 圆角），拖动时实时跟手
-    val progress = remember { Animatable(0f) }
     val scope = rememberCoroutineScope()
-    // KodeHead 同款 ease-out 三次曲线（放大前期行程）
-    fun easedProgress(): Float {
-        val raw = progress.value
-        return 1f - (1f - raw) * (1f - raw) * (1f - raw)
-    }
-    // KodeHeap 帖子详情页 FLB 的落定曲线：tween + CubicBezierEasing(0.16, 0.82, 0.18, 1)，
-    // 时长按距离在 760ms..90ms 之间缩放（不再是 spring(NoBouncy, StiffnessMediumLow)）。
-    // 见文件末尾的 flbSettleSpec。
+    var trayExpanded by rememberSaveable { mutableStateOf(false) }
     var permissionSheetVisible by remember { mutableStateOf(false) }
 
     // —— FLB（浮动输入胶囊）实测窗口坐标 ——
@@ -382,9 +323,6 @@ fun ChatInput(
         }
         settleEditor(open = open, waitForOverlay = open)
     }
-
-    fun composerGlassAlpha(): Float =
-        if (editorOverlayReady) 1f - editorSurfaceHandoff(editorReveal) else 1f
 
     // 编辑器把预测手势登记给页面唯一返回 owner，由 RouteActivity.PageBackGuard 分发。
     // 这样页面级 BackHandler 不会先于本地编辑器处理器接到系统手势。
@@ -456,37 +394,6 @@ fun ChatInput(
         onDispose { PageBackInterceptor.pop(editorBackToken) }
     }
 
-    // 预测返回：手风琴展开时返回手势跟手收起面板（KodeHead 同款）
-    // NAV3：抬高启用阈值，避免面板收起尾帧还挂着 handler 多吃一次返回。
-    PredictiveBackHandler(enabled = progress.value > 0.02f && !editorOpen) { backEvents ->
-        try {
-            backEvents.collect { event ->
-                progress.snapTo((1f - event.progress).coerceIn(0f, 1f))
-            }
-            progress.animateTo(
-                targetValue = 0f,
-                animationSpec = flbSettleSpec(progress.value, 0f),
-            )
-        } catch (e: CancellationException) {
-            progress.animateTo(
-                targetValue = 1f,
-                animationSpec = flbSettleSpec(progress.value, 1f),
-            )
-        }
-    }
-
-    val genieLayer = androidx.compose.ui.graphics.rememberGraphicsLayer()
-    var panelSize by remember { mutableStateOf(androidx.compose.ui.unit.IntSize.Zero) }
-    var inputRowSize by remember { mutableStateOf(androidx.compose.ui.unit.IntSize.Zero) }
-    val densityLocal = LocalDensity.current
-    val gapPx = with(densityLocal) { 8.dp.toPx() }
-    // 背景圆角随输入框圆角走：收起时 = 输入框圆角 + 间距（同心），
-    // 展开后段用 late-morph 过渡到 24dp。
-    val collapsedOuterRadiusPx = with(densityLocal) { (MochiTextFieldDefaults.Height / 2).toPx() } + gapPx
-    // 展开后也保持和输入框一圈同心的大圆角，不做收角
-    val outerRadiusPx = collapsedOuterRadiusPx
-    val outerRadiusDp = with(densityLocal) { outerRadiusPx.toDp().value }
-    val containerShape = RoundedCornerShape(outerRadiusDp.dp)
     fun runCommand(command: ChatInputCommand) {
         state.setMessageText("")
         focusManager.clearFocus(force = true)
@@ -573,42 +480,19 @@ fun ChatInput(
         }
     }
 
-    // P1（上游 97060dd51）：底部渐变遮罩 —— 从输入区顶部过渡到屏幕底部（键盘弹出时到键盘上沿），
-    // 避免消息透到系统导航栏。
-    val scrimColor = MaterialTheme.colorScheme.background
-    val imeInsets = WindowInsets.ime
-    KkSurface(
-        color = Color.Transparent,
-        modifier = Modifier.drawWithCache {
-            val brush = Brush.verticalGradient(
-                colors = listOf(scrimColor.copy(alpha = 0f), scrimColor),
-                startY = 0f,
-                endY = (size.height - imeInsets.getBottom(this)).coerceAtLeast(1f),
-            )
-            onDrawBehind { drawRect(brush) }
-        },
-    ) {
-        Column(
-            modifier = modifier
-                .imePadding()
-                .windowInsetsPadding(WindowInsets.navigationBarsIgnoringVisibility)
-                .padding(horizontal = 12.dp)
-                .padding(bottom = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            MessageQueuePanel(
-                state = messageQueue,
-                onRemove = onRemoveQueuedMessage,
-                onBeginEdit = onBeginEditQueuedMessage,
-                onFinishEdit = onFinishEditQueuedMessage,
-                onResume = onResumeMessageQueue,
-                onSendNow = onSendQueuedMessageNow,
-                generating = loading,
-            )
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
+    Column(modifier = modifier.fillMaxWidth()) {
+        MessageQueuePanel(
+            state = messageQueue,
+            onRemove = onRemoveQueuedMessage,
+            onBeginEdit = onBeginEditQueuedMessage,
+            onFinishEdit = onFinishEditQueuedMessage,
+            onResume = onResumeMessageQueue,
+            onSendNow = onSendQueuedMessageNow,
+            generating = loading,
+        )
+        if (voiceState.phase != VoicePhase.Off) {
+            VoiceModeRow(state = voiceState, onStop = onStopVoiceMode, onRetry = { onStartVoiceMode?.invoke() })
+        }
             val composerSwipe = Modifier
                     // 收起态「一次上滑」＝ 拉起编辑器（KodeHeap 帖子详情页 FLB 手势模型）。
                     // Initial pass 抢在按钮/文本框之前处理并 consume，保证在它们之上也能稳定拖动。
@@ -682,291 +566,123 @@ fun ChatInput(
                             }
                         }
                     }
-            KkSurface(
-                modifier = Modifier
-                    .weight(1f)
-                    .clip(containerShape),
-                shape = containerShape,
-                // 收起时保持输入栏原有的轻量感；展开后变成独立的 Mochi surface，
-                // 让 FAB 拉起的能力面板与工具台/设置页的分组容器有明确层次。
-                color = Color.Transparent,
-                contentColor = MochiTheme.colorScheme.onSurface,
-                // 收起时不描边，展开过程中出现 Mochi outline。
-                border = if (easedProgress() > 0.05f) {
-                    BorderStroke(
-                        width = (2f * easedProgress()).dp,
-                        color = MochiTheme.colorScheme.outlineVariant.copy(alpha = 0.7f * easedProgress()),
+        MochiComposerBar(
+            value = state.textContent.text.toString(),
+            onValueChange = state::setMessageText,
+            onSend = ::sendMessage,
+            canSend = !state.isEmpty(),
+            placeholder = stringResource(R.string.chat_input_placeholder),
+            trayExpanded = trayExpanded,
+            onTrayExpandedChange = { trayExpanded = it },
+            modifier = Modifier.graphicsLayer {
+                alpha = if (editorOverlayReady) 1f - editorSurfaceHandoff(editorReveal) else 1f
+            },
+            replyBanner = if (state.isEditing()) ({
+                MochiComposerReplyBanner(
+                    sender = stringResource(R.string.editing),
+                    previewText = state.textContent.text.toString(),
+                    onDismiss = state::clearInput,
+                )
+            }) else null,
+            attachmentsRow = if (state.messageContent.isNotEmpty()) ({ MediaFileInputRow(state = state) }) else null,
+            textField = { textStyle, placeholderColor ->
+                TextInputRow(
+                    state = state,
+                    completionProviders = completionProviders,
+                    commands = commands,
+                    onRunCommand = ::runCommand,
+                    onSendMessage = ::sendMessage,
+                    isFullScreen = editorOpen,
+                    onFocused = { trayExpanded = false },
+                    textStyle = textStyle,
+                    placeholderColor = placeholderColor,
+                    modifier = Modifier.onGloballyPositioned { coords ->
+                        if (!editorOpen || flbBounds == Rect.Zero) {
+                            flbBounds = Rect(coords.localToWindow(Offset.Zero), coords.size.toSize())
+                        }
+                    }.then(composerSwipe),
+                )
+            },
+            trailingAction = {
+                MochiBlurCrossfade(
+                    targetState = when {
+                        asrState.isRecording -> SendButtonState.Recording
+                        loading && state.isEmpty() -> SendButtonState.Stop
+                        state.isEmpty() -> SendButtonState.Idle
+                        else -> SendButtonState.Send
+                    },
+                    contentAlignment = Alignment.Center,
+                ) { buttonState ->
+                    SendButton(
+                        state = buttonState,
+                        onClick = {
+                            if (asrState.isRecording) asr.stop()
+                            else if (state.isEmpty() && !loading) startVoiceInput()
+                            else sendMessage()
+                        },
+                        onLongClick = ::startVoiceInput,
+                        modifier = Modifier.onGloballyPositioned { coords ->
+                            if (!editorOpen || fabBounds == Rect.Zero) {
+                                fabBounds = Rect(coords.localToWindow(Offset.Zero), coords.size.toSize())
+                            }
+                        },
                     )
-                } else null,
-            ) {
-                Box {
-                if (easedProgress() > 0.05f) {
-                    MochiGlassSurface(
-                        modifier = Modifier.matchParentSize().graphicsLayer { alpha = easedProgress() },
-                        material = (sheetGlass ?: MochiGlass()).copy(fallback = MochiTheme.colorScheme.surfaceContainer),
-                        backdrop = LocalMochiBackdrop.current.takeIf { sheetGlass != null },
-                        cornerRadius = outerRadiusDp.dp,
-                    ) {}
                 }
+            },
+            attachmentTray = {
                 Column(
-                    modifier = Modifier.padding(
-                        horizontal = 8.dp,
-                        // 展开后上下边距与左右一致（8dp）
-                        vertical = (4f + 4f * easedProgress()).dp,
-                    ),
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                    Modifier.fillMaxWidth().padding(horizontal = 4.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    if (voiceState.phase != VoicePhase.Off) {
-                        VoiceModeRow(
-                            state = voiceState,
-                            onStop = onStopVoiceMode,
-                            onRetry = { onStartVoiceMode?.invoke() },
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        val model = settings.getCurrentChatModel()
+                        SearchPickerButton(
+                            enableSearch = enableSearch,
+                            settings = settings,
+                            onUpdateSearchMode = onUpdateSearchMode,
+                            onUpdateSearchRepository = onUpdateSearchRepository,
+                            model = model,
+                            chip = true,
                         )
-                        MochiHorizontalDivider(
-                            color = MochiTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
-                        )
+                        if (model?.abilities?.contains(ModelAbility.REASONING) == true) {
+                            ReasoningButton(
+                                chip = true,
+                                reasoningLevel = assistant.reasoningLevel,
+                                onUpdateReasoningLevel = { onUpdateAssistant(assistant.copy(reasoningLevel = it)) },
+                            )
+                        }
                     }
-                    if (state.messageContent.isNotEmpty()) {
-                        MediaFileInputRow(state = state)
+                    val tiles = buildList {
+                        attachmentActions?.let { actions ->
+                            add(PanelTile(photoCamera, stringResource(R.string.chat_input_camera)) { trayExpanded = false; actions.onTakePicture() })
+                            add(PanelTile(image, stringResource(R.string.chat_input_photo)) { trayExpanded = false; actions.onPickImage() })
+                            add(PanelTile(insertDriveFile, stringResource(R.string.chat_input_file)) { trayExpanded = false; actions.onPickFile() })
+                        }
+                        add(PanelTile(mic, stringResource(R.string.chat_input_voice)) { trayExpanded = false; startVoiceInput() })
+                        onStartVoiceMode?.let { start ->
+                            add(PanelTile(videocam, stringResource(R.string.chat_input_voice_mode)) { trayExpanded = false; start() })
+                        }
+                        add(PanelTile(tune, stringResource(R.string.chat_input_context)) { trayExpanded = false; onMoreClick() })
+                        add(PanelTile(verifiedUser, stringResource(R.string.chat_input_permissions)) { permissionSheetVisible = true })
+                        add(PanelTile(fullscreen, stringResource(R.string.text_area_fullscreen_edit)) {
+                            trayExpanded = false
+                            changeEditorOpen(true)
+                        })
+                        if (!state.isEmpty()) {
+                            add(PanelTile(arrowUpward, stringResource(R.string.chat_input_send_without_reply)) { trayExpanded = false; sendMessageWithoutAnswer() })
+                        }
                     }
-
-                    // 展开面板：搜索/推理/权限 + 附件动作（拖动实时跟手展开）
-                    androidx.compose.foundation.layout.Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clipToBounds()
-                            .layout { measurable, constraints ->
-                                val placeable = measurable.measure(
-                                    constraints.copy(
-                                        minHeight = 0,
-                                        maxHeight = androidx.compose.ui.unit.Constraints.Infinity,
-                                    )
-                                )
-                                val height = (placeable.height * easedProgress()).toInt()
-                                layout(constraints.maxWidth, height) {
-                                    placeable.place(0, 0)
-                                }
-                            }
-                            .graphicsLayer { alpha = easedProgress() },
+                    FlowRow(
+                        maxItemsInEachRow = 4,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(16.dp),
                     ) {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .onSizeChanged {
-                                    panelSize = it
-                                }
-                                .aiChatGenieEffect(
-                                    progress = easedProgress(),
-                                    // 从输入框中间的小圆球展开
-                                    collapsedBounds = run {
-                                        val centerX = panelSize.width / 2f
-                                        val centerY = panelSize.height + inputRowSize.height / 2f
-                                        val radius = 36f
-                                        androidx.compose.ui.geometry.Rect(
-                                            left = centerX - radius,
-                                            top = centerY - radius,
-                                            right = centerX + radius,
-                                            bottom = centerY + radius,
-                                        )
-                                    },
-                                    contentLayer = genieLayer,
-                                )
-                                .padding(horizontal = 8.dp, vertical = 8.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            // 能力 chip 行：联网搜索 + 推理（模型支持时）
-                            val chatModel = settings.getCurrentChatModel()
-                            val showReasoning = chatModel?.abilities?.contains(ModelAbility.REASONING) == true
-                            val collapsePanel: () -> Unit = {
-                                val start = progress.value
-                                scope.launch {
-                                    progress.animateTo(targetValue = 0f, animationSpec = flbSettleSpec(start, 0f))
-                                }
-                            }
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .panelEntrance({ easedProgress() }, 0)
-                                    .horizontalScroll(rememberScrollState())
-                                    .padding(horizontal = 4.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            ) {
-                                SearchPickerButton(
-                                    enableSearch = enableSearch,
-                                    settings = settings,
-                                    onUpdateSearchMode = onUpdateSearchMode,
-                                    onUpdateSearchRepository = onUpdateSearchRepository,
-                                    model = chatModel,
-                                    chip = true,
-                                )
-                                if (showReasoning) {
-                                    ReasoningButton(
-                                        chip = true,
-                                        reasoningLevel = assistant.reasoningLevel,
-                                        onUpdateReasoningLevel = {
-                                            onUpdateAssistant(assistant.copy(reasoningLevel = it))
-                                        },
-                                    )
-                                }
-                            }
-
-                            // 动作行：Mochi 的 Tonal 圆按钮 + 一行小字，单色、不加底板；附件 / 语音点完顺手收起面板
-                            val tiles = buildList {
-                                attachmentActions?.let { actions ->
-                                    add(PanelTile(photoCamera, stringResource(R.string.chat_input_camera)) { collapsePanel(); actions.onTakePicture() })
-                                    add(PanelTile(image, stringResource(R.string.chat_input_photo)) { collapsePanel(); actions.onPickImage() })
-                                    add(PanelTile(insertDriveFile, stringResource(R.string.chat_input_file)) { collapsePanel(); actions.onPickFile() })
-                                }
-                                onStartVoiceMode?.let { start ->
-                                    add(PanelTile(mic, stringResource(R.string.chat_input_voice)) { collapsePanel(); start() })
-                                }
-                                add(PanelTile(tune, stringResource(R.string.chat_input_context)) { collapsePanel(); onMoreClick() })
-                                add(PanelTile(verifiedUser, stringResource(R.string.chat_input_permissions)) { permissionSheetVisible = true })
-                            }
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(top = 4.dp, bottom = 2.dp),
-                                horizontalArrangement = Arrangement.SpaceEvenly,
-                            ) {
-                                tiles.forEachIndexed { index, tile ->
-                                    PanelAction(
-                                        tile = tile,
-                                        modifier = Modifier.panelEntrance({ easedProgress() }, 1 + index),
-                                    )
-                                }
-                            }
-                        }
-                    }
-
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .onSizeChanged { inputRowSize = it },
-                        verticalAlignment = Alignment.Bottom,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        ComposerGlass(
-                            modifier = Modifier
-                                .size(MochiTextFieldDefaults.Height)
-                                // 玻璃底板在按钮外层；把 Mochi 的按压形变挂到整块容器上，避免只缩放透明图标按钮。
-                                .mochiPressDeform(scale = 1.08f, follow = 4.dp)
-                                .onGloballyPositioned { coords ->
-                                    if (!editorOpen || fabBounds == Rect.Zero) {
-                                        fabBounds = Rect(coords.localToWindow(Offset.Zero), coords.size.toSize())
-                                    }
-                                },
-                            fallback = composerFieldColor,
-                            glassAlpha = ::composerGlassAlpha,
-                            lift = { 16.dp * editorComposerLift(editorReveal) },
-                        ) {
-                            MochiRealIconButton(
-                                onClick = onMoreClick,
-                                modifier = Modifier.graphicsLayer {
-                                    alpha = if (editorOverlayReady) 1f - editorPhase(editorReveal, 0.04f, 0.20f) else 1f
-                                    translationY = -editorComposerLift(editorReveal) * 16.dp.toPx()
-                                },
-                                size = MochiTextFieldDefaults.Height,
-                                style = MochiButtonStyle.Text,
-                                // 由外层玻璃容器承接缩放，内部按钮保留 Mochi 高光但不再重复形变。
-                                behavior = MochiButtonDefaults.behavior(pressScale = 1f, follow = 0.dp),
-                            ) {
-                                Icon(
-                                    imageVector = add,
-                                    contentDescription = stringResource(R.string.more_options),
-                                    tint = MochiTheme.colorScheme.onSurface,
-                                    modifier = Modifier.size(22.dp),
-                                )
-                            }
-                        }
-                        ComposerGlass(
-                            modifier = Modifier.weight(1f)
-                                .onGloballyPositioned { coords ->
-                                    if (!editorOpen || flbBounds == Rect.Zero) {
-                                        flbBounds = Rect(coords.localToWindow(Offset.Zero), coords.size.toSize())
-                                    }
-                                }
-                                .then(composerSwipe),
-                            fallback = composerFieldColor,
-                            glassAlpha = ::composerGlassAlpha,
-                            lift = { 20.dp * editorComposerLift(editorReveal) },
-                        ) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth()
-                                    .heightIn(min = MochiTextFieldDefaults.Height)
-                                    .clip(MochiTextFieldDefaults.Shape)
-                                    .graphicsLayer {
-                                        alpha = if (editorOverlayReady) 1f - editorPhase(editorReveal, 0.04f, 0.28f) else 1f
-                                        translationY = -editorComposerLift(editorReveal) * 20.dp.toPx()
-                                    },
-                                verticalAlignment = Alignment.Bottom,
-                            ) {
-                                TextInputRow(
-                                    state = state,
-                                    isFullScreen = editorOpen,
-                                    completionProviders = completionProviders,
-                                    commands = commands,
-                                    onRunCommand = ::runCommand,
-                                    onSendMessage = { sendMessage() },
-                                    modifier = Modifier.weight(1f),
-                                )
-                                MochiRealIconButton(
-                                    onClick = { changeEditorOpen(!editorOpen) },
-                                    modifier = Modifier
-                                        .padding(MochiTextFieldDefaults.TrailingInset)
-                                        .onGloballyPositioned { coords ->
-                                            if (!editorOpen) {
-                                                fullscreenButtonCenter = coords.localToWindow(
-                                                    Offset(coords.size.width / 2f, coords.size.height / 2f),
-                                                )
-                                            }
-                                        }
-                                        .testTag("chat_fullscreen_button"),
-                                    size = MochiTextFieldDefaults.TrailingButtonSize,
-                                    style = MochiButtonStyle.Text,
-                                ) {
-                                    Icon(
-                                        fullscreen,
-                                        contentDescription = stringResource(R.string.text_area_fullscreen_edit),
-                                        tint = MochiTheme.colorScheme.onSurfaceVariant,
-                                        modifier = Modifier.size(20.dp).graphicsLayer {
-                                            if (openedByTap && !reduceMotion) {
-                                                val pulse = editorTapPulse(editorReveal)
-                                                scaleX = 1f + 0.24f * pulse
-                                                scaleY = scaleX
-                                                rotationZ = -10f * pulse
-                                            }
-                                        },
-                                    )
-                                }
-                                SendButton(
-                                    state = when {
-                                        asrState.isRecording -> SendButtonState.Recording
-                                        loading && state.isEmpty() -> SendButtonState.Stop
-                                        state.isEmpty() -> SendButtonState.Idle
-                                        else -> SendButtonState.Send
-                                    },
-                                    onClick = {
-                                        if (asrState.isRecording) asr.stop() else sendMessage()
-                                    },
-                                    onLongClick = { startVoiceInput() },
-                                    modifier = Modifier.padding(MochiTextFieldDefaults.TrailingInset),
-                                )
-                            }
-                        }
-
-                        if (loading) {
-                            KeepScreenOn()
-                        }
+                        tiles.forEach { tile -> PanelAction(tile, Modifier.width(64.dp)) }
                     }
                 }
-                }
-            }
-
-            }
-
-        }
+            },
+        )
+        if (loading) KeepScreenOn()
     }
 
     if (editorOpen) {
@@ -1018,39 +734,11 @@ fun ChatInput(
 
 }
 
-/**
- * 「只加长按」的手势：按下超过系统长按时长触发 [onLongPress]，没到时长就抬手则完全不干预。
- *
- * 用在 [KkFloatingActionButton] 上（MD3 的 FAB 与 Miuix 的 FAB 内部都只有 clickable，
- * 没有 onLongClick 入口）：事件在 Initial pass 上只观察不消费 ⇒ 按钮自己的 clickable 照常
- * 收到事件、短按该触发什么就触发什么；一旦判定成长按，再把后续事件消费掉，抑制抬手时
- * 按钮补发的 onClick（否则长按会「开始录音 + 顺手把消息发出去」）。
- */
-private fun Modifier.longPressOnly(onLongPress: () -> Unit): Modifier = this.pointerInput(onLongPress) {
-    awaitEachGesture {
-        awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
-        val releasedEarly = withTimeoutOrNull(viewConfiguration.longPressTimeoutMillis) {
-            while (true) {
-                val event = awaitPointerEvent(PointerEventPass.Initial)
-                if (event.changes.none { it.pressed }) break
-            }
-        }
-        if (releasedEarly == null) {
-            onLongPress()
-            while (true) {
-                val event = awaitPointerEvent(PointerEventPass.Initial)
-                event.changes.forEach { it.consume() }
-                if (event.changes.none { it.pressed }) break
-            }
-        }
-    }
-}
-
 private enum class SendButtonState { Idle, Send, Stop, Recording }
 
 /**
- * 胶囊里的发送键，照 Mochi 输入栏：能发时是主题色实心圆 + 上箭头；空的时候是一个淡色上箭头
- * （KhatKit 长按发送键 = 语音输入，所以空态不换成麦克风）；生成中且没字 = 停止，录音中 = 停止录音。
+ * 照 Mochi demo：空输入显示玻璃语音按钮，有草稿显示实心发送按钮。
+ * 生成中且没字时停止生成，录音时停止录音；保留长按语音输入。
  * 状态之间用 [MochiBlurCrossfade] 模糊替换。
  */
 @Composable
@@ -1061,15 +749,34 @@ private fun SendButton(
     modifier: Modifier = Modifier,
 ) {
     val cs = MochiTheme.colorScheme
+    val feedback = MochiTheme.feedback
+    if (state == SendButtonState.Idle) {
+        MochiComposerIconButton(
+            onClick = onClick,
+            onLongClick = onLongClick,
+            modifier = modifier.testTag("chat_send_button"),
+        ) {
+            ui.feice.mochi.icons.MochiLucideIcon(
+                "mic",
+                contentDescription = stringResource(R.string.chat_input_voice),
+                size = 22.dp,
+            )
+        }
+        return
+    }
     Box(
         modifier = modifier
-            .size(MochiTextFieldDefaults.TrailingButtonSize)
+            .size(MochiComposerBarDefaults.ButtonSize)
             .testTag("chat_send_button")
+            .mochiPressDeform()
             .clip(CircleShape)
             .combinedClickable(
                 interactionSource = null,
                 indication = null,
-                onClick = onClick,
+                onClick = {
+                    feedback.perform(ui.feice.mochi.sound.MochiSoundCue.Settle)
+                    onClick()
+                },
                 onLongClick = onLongClick,
             ),
         contentAlignment = Alignment.Center,
@@ -1087,16 +794,21 @@ private fun SendButton(
             }
             Box(
                 Modifier
-                    .size(MochiTextFieldDefaults.TrailingButtonSize)
+                    .size(MochiComposerBarDefaults.ButtonSize)
                     .background(container, CircleShape),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
-                    imageVector = if (s == SendButtonState.Stop || s == SendButtonState.Recording) close else arrowUpward,
+                    imageVector = when (s) {
+                        SendButtonState.Stop, SendButtonState.Recording -> close
+                        SendButtonState.Idle -> mic
+                        SendButtonState.Send -> arrowUpward
+                    },
                     contentDescription = stringResource(
                         when (s) {
                             SendButtonState.Stop -> R.string.stop
                             SendButtonState.Recording -> R.string.asr_button_stop
+                            SendButtonState.Idle -> R.string.chat_input_voice
                             else -> R.string.send
                         },
                     ),
@@ -1109,34 +821,6 @@ private fun SendButton(
 }
 
 @Composable
-private fun ComposerGlass(
-    modifier: Modifier,
-    fallback: Color,
-    glassAlpha: () -> Float,
-    lift: () -> Dp,
-    content: @Composable BoxScope.() -> Unit,
-) {
-    val material = MochiTheme.materials.controlGlass
-    val backdrop = LocalMochiBackdrop.current
-    Box(modifier) {
-        val plateModifier = Modifier.matchParentSize().graphicsLayer {
-            alpha = glassAlpha()
-            translationY = -lift().toPx()
-        }
-        if (glassAlpha() > 0f) {
-            if (material == null || backdrop == null) {
-                Box(plateModifier.background(fallback, MochiTextFieldDefaults.Shape))
-            } else {
-                CompositionLocalProvider(LocalMochiGlassShadow provides MochiNoGlassShadow) {
-                    MochiGlassSurface(plateModifier, material, backdrop) {}
-                }
-            }
-        }
-        content()
-    }
-}
-
-@Composable
 private fun TextInputRow(
     state: ChatInputState,
     completionProviders: List<ChatCompletionProvider>,
@@ -1144,6 +828,9 @@ private fun TextInputRow(
     onRunCommand: (ChatInputCommand) -> Unit,
     onSendMessage: () -> Unit,
     isFullScreen: Boolean,
+    textStyle: androidx.compose.ui.text.TextStyle,
+    placeholderColor: Color,
+    onFocused: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val settings = LocalSettings.current
@@ -1157,28 +844,6 @@ private fun TextInputRow(
         modifier = modifier,
         verticalArrangement = Arrangement.spacedBy(4.dp)
     ) {
-        if (state.isEditing()) {
-            KkSurface(
-                shape = RoundedCornerShape(16.dp),
-                color = MaterialTheme.colorScheme.surfaceContainerHigh,
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 14.dp, vertical = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(text = stringResource(R.string.editing))
-                    Spacer(Modifier.weight(1f))
-                    Icon(
-                        imageVector = close,
-                        contentDescription = stringResource(R.string.cancel_edit),
-                        modifier = Modifier.clickable { state.clearInput() }
-                    )
-                }
-            }
-        }
-
         var isFocused by remember { mutableStateOf(false) }
         var completionList by remember { mutableStateOf<ChatCompletionList?>(null) }
         val receiveContentListener = remember(
@@ -1292,6 +957,7 @@ private fun TextInputRow(
                 .contentReceiver(receiveContentListener)
                 .onFocusChanged {
                     isFocused = it.isFocused
+                    if (it.isFocused) onFocused()
                 },
             placeholder = stringResource(R.string.chat_input_placeholder),
             keyboardOptions = KeyboardOptions(
@@ -1300,6 +966,8 @@ private fun TextInputRow(
             ),
             onSendMessage = onSendMessage,
             sendOnEnter = settings.displaySetting.sendOnEnter,
+            textStyle = textStyle,
+            placeholderColor = placeholderColor,
             leadingContent = if (quickMessages.isNotEmpty()) {
                 {
                     QuickMessageButton(quickMessages = quickMessages, state = state)
@@ -1317,6 +985,8 @@ private fun ChatInputTextField(
     keyboardOptions: KeyboardOptions,
     onSendMessage: () -> Unit = {},
     sendOnEnter: Boolean = false,
+    textStyle: androidx.compose.ui.text.TextStyle = MochiTheme.textStyles.body,
+    placeholderColor: Color = MochiTheme.colorScheme.onSurfaceVariant,
     leadingContent: @Composable (() -> Unit)? = null,
     trailingContent: @Composable (() -> Unit)? = null,
     multiline: Boolean = false,
@@ -1327,29 +997,22 @@ private fun ChatInputTextField(
         }
     }
     if (!multiline) {
-        // 输入栏里的那一个：照 MochiTextField 的度量（单行 48dp 高、文字离边 16dp、正文字阶、主题色光标），
-        // 胶囊底色由外层画；不发送即换行时随内容长高，最多 5 行。
+        // 使用消息输入栏的 42dp 胶囊、14dp 文字边距及玻璃对比色。
+        // 保留原生选区、组合输入、粘贴与最多五行的草稿滚动。
         val cs = MochiTheme.colorScheme
         val fieldScroll = rememberScrollState()
-        val text = state.textContent.text
-        // A decorative copy cannot follow the editable field's scroll or single-line transformation.
-        val inputMotionEnabled = !rememberKkReduceMotion() && LocalKkEffectsEnabled.current &&
-            text.length in 1..256 && fieldScroll.maxValue == 0 && (!sendOnEnter || '\n' !in text)
         BasicTextField(
             state = state.textContent,
             scrollState = fieldScroll,
             modifier = modifier,
-            // 文字由 KkGrowRiseText 绘制，BasicTextField 只保留光标、选区和输入行为。
-            textStyle = MochiTheme.textStyles.body.copy(
-                color = if (inputMotionEnabled) Color.Transparent else cs.onSurface,
-            ),
+            textStyle = textStyle,
             cursorBrush = SolidColor(cs.primary),
             lineLimits = if (sendOnEnter) TextFieldLineLimits.SingleLine else TextFieldLineLimits.MultiLine(1, 5),
             keyboardOptions = keyboardOptions,
             onKeyboardAction = { keyboardAction() },
             decorator = { innerTextField ->
                 Row(
-                    modifier = Modifier.heightIn(min = MochiTextFieldDefaults.Height),
+                    modifier = Modifier.heightIn(min = MochiComposerBarDefaults.PlatterMinHeight),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     leadingContent?.invoke()
@@ -1357,27 +1020,19 @@ private fun ChatInputTextField(
                         modifier = Modifier
                             .weight(1f)
                             .padding(
-                                start = if (leadingContent == null) MochiTextFieldDefaults.HorizontalPadding else 0.dp,
-                                end = 4.dp,
-                                top = 12.dp,
-                                bottom = 12.dp,
+                                start = if (leadingContent == null) 14.dp else 0.dp,
+                                end = 14.dp,
+                                top = 8.dp,
+                                bottom = 8.dp,
                             ),
                         contentAlignment = Alignment.CenterStart,
                     ) {
                         if (state.textContent.text.isEmpty()) {
-                            // 计数器式进场：每个字符从基线下方升上来（MochiCounterText 同款弹簧）
-                            KkRisingText(
+                            ui.feice.mochi.basic.Text(
                                 text = placeholder,
                                 style = MochiTheme.textStyles.body,
-                                color = cs.onSurfaceVariant.copy(alpha = 0.7f),
+                                color = placeholderColor,
                             )
-                        }
-                        if (inputMotionEnabled) {
-                            // Only the native text field may measure this box (one to five lines).
-                            Box(Modifier.matchParentSize().clipToBounds().clearAndSetSemantics {},
-                                contentAlignment = Alignment.CenterStart) {
-                                KkGrowRiseText(text = text.toString(), style = MochiTheme.textStyles.body, color = cs.onSurface)
-                            }
                         }
                         innerTextField()
                     }
@@ -1390,7 +1045,7 @@ private fun ChatInputTextField(
         TextField(
         state = state.textContent,
         modifier = modifier,
-        shape = RoundedCornerShape(16.dp),
+        shape = ui.feice.mochi.shape.MochiRoundedRectangle(16.dp),
         textStyle = MaterialTheme.typography.bodyLarge,
         placeholder = {
             Text(placeholder)
@@ -1418,7 +1073,7 @@ private fun CompletionPopup(
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(max = 280.dp),
-        shape = RoundedCornerShape(18.dp),
+        shape = ui.feice.mochi.shape.MochiRoundedRectangle(18.dp),
         tonalElevation = 2.dp,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
         color = MaterialTheme.colorScheme.surfaceContainerHigh,
@@ -1684,7 +1339,7 @@ private fun FullScreenEditor(
     val screenCornerRadiusPx = rememberScreenCornerRadiusPx()
     val density = LocalDensity.current
     // 系统栏 / IME 内边距在父组合里取值再传进浮层：父组合的 insets holder 就是输入框自己用的那个
-    // （ChatInput 的 Column 已经 .imePadding()），取值必然有效，键盘升起时跟着 IME 动画逐帧走。
+    // MochiComposerBar 自己处理输入栏的 IME；编辑器在同一窗口读取安全区并跟随键盘动画。
     val safeDrawingInsets = WindowInsets.safeDrawing
     val imeInsets = WindowInsets.ime
     val popupPadTop = with(density) { safeDrawingInsets.getTop(density).toDp() }
@@ -2331,14 +1986,6 @@ private class PanelTile(
     val onClick: () -> Unit,
 )
 
-/** ＋ 面板的错开入场：展开后段每个按钮晚 0.04 的进度淡入、从下方 6dp 浮上来。 */
-private fun Modifier.panelEntrance(progress: () -> Float, index: Int): Modifier = graphicsLayer {
-    val t = ((progress() - 0.3f - index * 0.04f) / 0.4f).coerceIn(0f, 1f)
-    val eased = FastOutSlowInEasing.transform(t)
-    alpha = eased
-    translationY = (1f - eased) * 6.dp.toPx()
-}
-
 /** ＋ 面板的一个动作：Mochi Tonal 圆按钮（按压形变 / 触觉由按钮自己给）+ 下面一行脚注字。 */
 @Composable
 private fun PanelAction(
@@ -2372,16 +2019,6 @@ private fun PanelAction(
         )
     }
 }
-
-/**
- * FLB 手风琴面板的落定曲线：
- * `tween(aiWindowSettleDurationMillis(start, target), CubicBezierEasing(0.16, 0.82, 0.18, 1))`。
- * 满行程 760ms、按距离缩放、下限 90ms（KodeHeap Post.kt:2042-2048）。
- */
-private fun flbSettleSpec(start: Float, target: Float) = tween<Float>(
-    durationMillis = aiWindowSettleDurationMillis(start, target),
-    easing = CubicBezierEasing(0.16f, 0.82f, 0.18f, 1f),
-)
 
 /**
  * 屏幕物理圆角（px）。取不到就返回 0，等价于 KodeHeap `AndroidHelper().getCornerRadius()`

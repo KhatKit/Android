@@ -150,6 +150,8 @@ import heizige.kk.khatkit.app.feature.settings.SettingWebPage
 import heizige.kk.khatkit.app.feature.share.handler.ShareHandlerPage
 import heizige.kk.khatkit.app.feature.translator.TranslatorPage
 import heizige.kk.khatkit.app.feature.webview.WebViewPage
+import heizige.kk.khatkit.app.feature.webview.MochiBrowserHost
+import heizige.kk.khatkit.app.core.util.AppLanguage
 import heizige.kk.khatkit.app.feature.splash.SplashIntroHost
 import heizige.kk.khatkit.app.feature.splash.SplashIntroState
 import heizige.kk.khatkit.app.feature.automation.helper.AutomationManager
@@ -176,6 +178,10 @@ private const val TAG = "RouteActivity"
 
 @AndroidEntryPoint
 class RouteActivity : ComponentActivity() {
+    override fun attachBaseContext(newBase: android.content.Context) {
+        super.attachBaseContext(AppLanguage.wrap(newBase))
+    }
+
     @Inject
     lateinit var settingsStore: SettingsRepository
 
@@ -186,6 +192,15 @@ class RouteActivity : ComponentActivity() {
      * [KkDeepLinkRoutes] 算出来的 route 存进这里，Compose 起来后由 AppRoutes 里的 LaunchedEffect 压栈。
      */
     private val pendingScreenRoute = mutableStateOf<String?>(null)
+    private val pendingBrowserUrl = mutableStateOf<String?>(null)
+
+    internal fun openBrowser(url: String): Boolean {
+        if (!settingsStore.settingsFlow.value.browserSetting.enabled ||
+            (!url.startsWith("https://", true) && !url.startsWith("http://", true))
+        ) return false
+        runOnUiThread { pendingBrowserUrl.value = url }
+        return true
+    }
 
     // Volume key listener registry — last registered handler wins
     internal val volumeKeyListeners = mutableListOf<(isVolumeUp: Boolean) -> Boolean>()
@@ -326,10 +341,14 @@ class RouteActivity : ComponentActivity() {
         // 引导页不做根：MochiNavigator 没有 replaceRoot，根固定是会话页，没走过引导页时
         // 把 Greeting 压在上面，完成时 pop 回会话页（进程重建靠 rememberSaveable 恢复整条栈）。
         val kkNav = remember(mochiNavigator) { KkNavController(mochiNavigator) }
-        LaunchedEffect(mochiNavigator) {
+        LaunchedEffect(mochiNavigator, settings.init) {
+            // Replay is a launch preference; wait for persisted settings, then evaluate once.
+            if (settings.init) return@LaunchedEffect
             // rememberMochiNavigator 自己会从 rememberSaveable 恢复；恢复过就别再压引导页。
             if (mochiNavigator.backStack.size > 1) return@LaunchedEffect
-            if (!readBooleanPreference("greeting_completed", false)) kkNav.navigate(Screen.Greeting)
+            if (!readBooleanPreference("greeting_completed", false) || settings.displaySetting.mochiReplayOnboarding) {
+                kkNav.navigate(Screen.Greeting)
+            }
         }
         // 深链 / ACTION_SEND 等 Intent：KkDeepLinkRoutes 只产出 route（单测覆盖），这里解码成 Screen 压栈。
         val pendingRoute = pendingScreenRoute.value
@@ -343,6 +362,7 @@ class RouteActivity : ComponentActivity() {
             Navigator(MochiBackedNavStack(kkNav), replaceRoot)
         }
 
+        MochiBrowserHost(settings.browserSetting, pendingBrowserUrl.value, { pendingBrowserUrl.value = null }) {
         SharedTransitionLayout {
             CompositionLocalProvider(
                 LocalNavController provides mochiBackedNavigator,
@@ -373,6 +393,7 @@ class RouteActivity : ComponentActivity() {
                     MochiNavHost(
                         navigator = mochiNavigator,
                         modifier = Modifier.fillMaxSize(),
+                        windowGlass = ScreenRoutes.screenOf(topRoute) !is Screen.WebView,
                         predictiveBack = settings.displaySetting.mochiPredictiveBack && !hasOverlay,
                     ) { route ->
                         // 页内浮层登记在 PageBackGuard 中先消费；没有本页浮层时才交给 Mochi route 返回。
@@ -549,6 +570,7 @@ class RouteActivity : ComponentActivity() {
                 )
             }
         }
+    }
     }
 }
 

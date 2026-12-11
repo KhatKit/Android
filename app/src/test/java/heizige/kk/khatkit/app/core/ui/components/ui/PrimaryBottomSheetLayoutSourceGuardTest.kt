@@ -52,9 +52,11 @@ class PrimaryBottomSheetLayoutSourceGuardTest {
         assertTrue(libraryPatch.contains("val horizontal = sheetStableHorizontalInset(metrics, corner)"))
         assertTrue(libraryPatch.contains("val vertical = sheetStableTopInset(metrics, corner)"))
         assertTrue(libraryPatch.contains("check(c.hasBoundedHeight)"))
-        assertTrue(libraryPatch.contains("minHeight = (c.minHeight - vertical * 2).coerceAtLeast(0)"))
-        assertTrue(libraryPatch.contains("maxHeight = (c.maxHeight - vertical * 2).coerceAtLeast(0)"))
-        assertTrue(libraryPatch.contains("(p.height + vertical * 2).coerceIn(c.minHeight, c.maxHeight)"))
+        assertTrue("The upstream viewport now includes the navigation safe area",
+            libraryPatch.contains("val navBottom = metrics?.navBottomInsetPx?.invoke() ?: 0"))
+        assertTrue(libraryPatch.contains("minHeight = (c.minHeight - vertical * 2 - navBottom).coerceAtLeast(0)"))
+        assertTrue(libraryPatch.contains("maxHeight = (c.maxHeight - vertical * 2 - navBottom).coerceAtLeast(0)"))
+        assertTrue(libraryPatch.contains("(p.height + vertical * 2 + navBottom).coerceIn(c.minHeight, c.maxHeight)"))
     }
 
     @Test
