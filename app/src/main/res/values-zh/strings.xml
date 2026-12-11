@@ -360,6 +360,8 @@
   <string name="assistant_page_tab_prompt">提示词</string>
   <string name="assistant_page_tab_request">自定义请求</string>
   <string name="assistant_page_tags">标签</string>
+  <string name="assistant_page_more_tags">+%1$d</string>
+  <string name="a11y_remove_tag">移除标签%1$s</string>
   <string name="assistant_page_temperature">温度</string>
   <string name="assistant_page_temperature_warning">通常为 1。对于推理模型不建议修改。</string>
   <string name="assistant_page_temperature_range">取值范围：0 到 2。</string>

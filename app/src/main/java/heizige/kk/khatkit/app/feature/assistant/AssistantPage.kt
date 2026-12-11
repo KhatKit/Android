@@ -8,7 +8,6 @@ import heizige.kk.khatkit.uikit.mochi.Md3SearchBar
 import heizige.kk.khatkit.uikit.mochi.Md3Checkbox
 import heizige.kk.khatkit.uikit.mochi.MochiTextButton
 import heizige.kk.khatkit.uikit.mochi.MochiIconButton
-import heizige.kk.khatkit.uikit.mochi.KkSurface
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -34,6 +33,9 @@ import heizige.kk.khatkit.app.core.ui.components.ui.PrimaryBottomSheet // 项目
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import ui.feice.mochi.basic.MochiChip
+import ui.feice.mochi.basic.MochiChipDefaults
+import ui.feice.mochi.basic.MochiChipGroup
+import ui.feice.mochi.list.MochiListStatusChip
 import ui.feice.mochi.list.MochiSwipeRow
 import ui.feice.mochi.list.MochiSwipeAction
 import ui.feice.mochi.list.LocalMochiListItemSpacing
@@ -52,7 +54,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -73,8 +74,6 @@ import heizige.kk.khatkit.app.core.ui.components.ai.ReasoningButton
 import heizige.kk.khatkit.app.core.ui.components.ui.Select
 import heizige.kk.khatkit.app.core.data.model.Assistant
 import heizige.kk.khatkit.app.core.ui.components.nav.BackButton
-import heizige.kk.khatkit.app.core.ui.components.ui.Tag
-import heizige.kk.khatkit.app.core.ui.components.ui.TagType
 import heizige.kk.khatkit.app.core.ui.components.ui.RikkaConfirmDialog
 import heizige.kk.khatkit.app.core.ui.icons.utility.edit
 import heizige.kk.khatkit.app.core.ui.components.ui.UIAvatar
@@ -99,6 +98,8 @@ import heizige.kk.khatkit.app.core.ui.shell.LocalKkBarBackdrop
 import heizige.kk.khatkit.app.core.ui.shell.MochiPageScaffold
 import heizige.kk.khatkit.uikit.mochi.KkBarIconScope
 import heizige.kk.khatkit.app.core.ui.theme.listCardStyle
+import ui.feice.mochi.basic.Text as MochiText
+import ui.feice.mochi.theme.MochiTheme
 
 
 
@@ -238,7 +239,7 @@ fun AssistantPage(vm: AssistantViewModel = hiltViewModel()) {
                                             title = assistant.name.ifBlank {
                                                 stringResource(R.string.assistant_page_default_assistant)
                                             },
-                                            subtitle = assistant.description.takeIf { it.isNotBlank() },
+                                            subtitle = assistant.description.takeIf { it.isNotBlank() && !hasSupporting },
                                             leading = {
                                                 UIAvatar(
                                                     value = assistant.avatar,
@@ -257,45 +258,53 @@ fun AssistantPage(vm: AssistantViewModel = hiltViewModel()) {
                                             },
                                             status = if (hasSupporting) {
                                                 {
-                                                    Row(
-                                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                                        verticalAlignment = Alignment.CenterVertically,
+                                                    Column(
+                                                        verticalArrangement = Arrangement.spacedBy(MochiChipDefaults.Spacing),
                                                     ) {
-                                                        if (isCurrent) {
-                                                            Tag(type = TagType.INFO) {
-                                                                Text(stringResource(R.string.assistant_page_current_assistant))
-                                                            }
+                                                        if (assistant.description.isNotBlank()) {
+                                                            MochiText(
+                                                                text = assistant.description,
+                                                                style = MochiTheme.textStyles.subhead,
+                                                                color = MochiTheme.colorScheme.onSurfaceVariant,
+                                                                maxLines = 2,
+                                                            )
                                                         }
-                                                        if (assistant.canManageRoles) {
-                                                            Tag(type = TagType.SUCCESS) {
-                                                                Text(stringResource(R.string.assistant_page_supervisor))
-                                                            }
-                                                        }
-                                                        if (assistant.enableMemory) {
-                                                            Tag(type = TagType.SUCCESS) {
-                                                                Text(stringResource(R.string.assistant_page_memory_count, memoryCount))
-                                                            }
-                                                        }
-                                                        assistant.tags.take(2).fastForEach { tagId ->
-                                                            val tag = settings.assistantTags.find { it.id == tagId }
-                                                                ?: return@fastForEach
-                                                            KkSurface(
-                                                                shape = RoundedCornerShape(50),
-                                                                color = MaterialTheme.colorScheme.tertiaryContainer,
-                                                            ) {
-                                                                Text(
-                                                                    text = tag.name,
-                                                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
-                                                                    style = MaterialTheme.typography.labelSmall,
+                                                        val tagColors = MochiChipDefaults.colors()
+                                                        MochiChipGroup(
+                                                            wrap = true,
+                                                            contentPadding = PaddingValues(0.dp),
+                                                        ) {
+                                                            if (isCurrent) {
+                                                                MochiListStatusChip(
+                                                                    text = stringResource(R.string.assistant_page_current_assistant),
                                                                 )
                                                             }
-                                                        }
-                                                        if (assistant.tags.size > 2) {
-                                                            Text(
-                                                                text = "+${assistant.tags.size - 2}",
-                                                                style = MaterialTheme.typography.labelSmall,
-                                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                            )
+                                                            if (assistant.canManageRoles) {
+                                                                MochiListStatusChip(
+                                                                    text = stringResource(R.string.assistant_page_supervisor),
+                                                                )
+                                                            }
+                                                            if (assistant.enableMemory) {
+                                                                MochiListStatusChip(
+                                                                    text = stringResource(R.string.assistant_page_memory_count, memoryCount),
+                                                                )
+                                                            }
+                                                            assistant.tags.take(2).fastForEach { tagId ->
+                                                                val tag = settings.assistantTags.find { it.id == tagId }
+                                                                    ?: return@fastForEach
+                                                                MochiListStatusChip(
+                                                                    text = tag.name,
+                                                                    containerColor = tagColors.container,
+                                                                    contentColor = tagColors.content,
+                                                                )
+                                                            }
+                                                            if (assistant.tags.size > 2) {
+                                                                MochiListStatusChip(
+                                                                    text = stringResource(R.string.assistant_page_more_tags, assistant.tags.size - 2),
+                                                                    containerColor = tagColors.container,
+                                                                    contentColor = tagColors.content,
+                                                                )
+                                                            }
                                                         }
                                                     }
                                                 }
@@ -410,43 +419,37 @@ private fun AssistantTagsFilterRow(
         }
 
         LazyRow(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            contentPadding = PaddingValues(horizontal = MochiListDefaults.RowPadding),
+            horizontalArrangement = Arrangement.spacedBy(MochiChipDefaults.Spacing),
             modifier = Modifier
-                .mochiScrollFadeMask(tagsListState, vertical = false)
-                .padding(horizontal = 16.dp),
+                .fillMaxWidth()
+                .mochiScrollFadeMask(tagsListState, vertical = false),
             state = tagsListState,
             flingBehavior = MochiScrollDefaults.flingBehavior(),
         ) {
             lazyItems(items = settings.assistantTags, key = { tag -> tag.id }) { tag ->
                 ReorderableItem(
                     state = tagsReorderableState, key = tag.id
-                ) { isDragging ->
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        MochiChip(
-                            label = tag.name,
-                            selected = tag.id in selectedTagIds,
-                            showCheck = true,
-                            onClick = {
-                                onUpdateSelectedTagIds(
-                                    if (tag.id in selectedTagIds) selectedTagIds - tag.id
-                                    else selectedTagIds + tag.id
-                                )
+                ) { _ ->
+                    MochiChip(
+                        label = tag.name,
+                        selected = tag.id in selectedTagIds,
+                        showCheck = true,
+                        onClick = {
+                            onUpdateSelectedTagIds(
+                                if (tag.id in selectedTagIds) selectedTagIds - tag.id
+                                else selectedTagIds + tag.id
+                            )
+                        },
+                        modifier = Modifier.longPressDraggableHandle(
+                            onDragStarted = {
+                                haptic.performHapticFeedback(HapticFeedbackType.GestureThresholdActivate)
                             },
-                            modifier = Modifier
-                                .scale(if (isDragging) 0.95f else 1f)
-                                .longPressDraggableHandle(
-                                    onDragStarted = {
-                                        haptic.performHapticFeedback(HapticFeedbackType.GestureThresholdActivate)
-                                    },
-                                    onDragStopped = {
-                                        haptic.performHapticFeedback(HapticFeedbackType.GestureEnd)
-                                    },
-                                ),
-                        )
-                    }
+                            onDragStopped = {
+                                haptic.performHapticFeedback(HapticFeedbackType.GestureEnd)
+                            },
+                        ),
+                    )
                 }
             }
         }
