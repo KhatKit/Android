@@ -7,9 +7,6 @@ package heizige.kk.khatkit.mediapicker.ui.components
 import ui.feice.mochi.shape.MochiRoundedRectangle
 import ui.feice.mochi.basic.MochiActivityIndicator
 import androidx.compose.foundation.layout.Box
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.EnterTransition
-import androidx.compose.animation.ExitTransition
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -22,28 +19,6 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
-
-/**
- * `AnimatedVisibility` 的 Box 作用域版本：上游用它是因为浮层（FAB 列、加载遮罩）
- * 需要 `Modifier.align(...)` 这类 BoxScope 修饰符。
- */
-@Composable
-fun BoxAnimatedVisibility(
-    visible: Boolean,
-    modifier: Modifier = Modifier,
-    enter: EnterTransition = androidx.compose.animation.fadeIn() +
-        androidx.compose.animation.scaleIn(initialScale = 0.9f),
-    exit: ExitTransition = androidx.compose.animation.fadeOut() +
-        androidx.compose.animation.scaleOut(targetScale = 0.9f),
-    content: @Composable () -> Unit,
-) {
-    AnimatedVisibility(
-        visible = visible,
-        modifier = modifier,
-        enter = enter,
-        exit = exit,
-    ) { content() }
-}
 
 /**
  * 分组按钮的圆角：组内两端用大圆角（16dp）包住，中间用 4dp 咬合。

@@ -4,66 +4,26 @@
  *
  * 行为：
  *  - 横向滚动的相册 chip，第一个是「全部」
- *  - 右侧一颗按钮切换「展开缩略图」：chip 长出封面图 + 数量徽标，高度固定 100dp
- *  - 重查数据时（已有内容但仍在加载）顶部出现波浪进度条
+ *  - 网格滚离顶部时收起相册行，回到顶部再展开
+ *  - 重查数据时（已有内容但仍在加载）出现 Mochi 加载指示
  */
 
 package heizige.kk.khatkit.mediapicker.ui.components
 
-import androidx.compose.material3.Button
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.Surface
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.animation.AnimatedVisibility
-import ui.feice.mochi.effect.content.mochiAnimateHeight
-import ui.feice.mochi.theme.MochiTheme
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.defaultMinSize
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.material3.Icon
-import androidx.compose.material3.Text
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.rotate
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.coerceAtLeast
-import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
-import coil3.compose.AsyncImage
 import heizige.kk.khatkit.mediapicker.R
 import heizige.kk.khatkit.mediapicker.domain.ALL_ALBUM_ID
 import heizige.kk.khatkit.mediapicker.domain.Album
@@ -71,6 +31,7 @@ import heizige.kk.khatkit.mediapicker.domain.AlbumState
 import heizige.kk.khatkit.mediapicker.domain.MediaState
 import ui.feice.mochi.basic.MochiChip
 import ui.feice.mochi.basic.MochiChipGroup
+import ui.feice.mochi.effect.content.MochiBlurVisibility
 
 @Composable
 internal fun MediaAlbumRow(
@@ -86,18 +47,20 @@ internal fun MediaAlbumRow(
     val isRefreshing = mediaState.isLoading && mediaState.media.isNotEmpty()
 
     Column(modifier = modifier) {
-        Column(
-            modifier = Modifier.fillMaxWidth().mochiAnimateHeight(shape = MochiTheme.shapes.medium),
+        // 显隐组件独占高度动画，避免外层高度弹簧追赶芯片行的中间尺寸。
+        MochiBlurVisibility(
+            visible = hasAlbums && !collapsed,
+            modifier = Modifier.fillMaxWidth(),
+            contentAlignment = Alignment.TopStart,
         ) {
-            if (hasAlbums && !collapsed) {
-                MediaAlbumChips(
-                    albums = albumsState.albums,
-                    selectedAlbumId = selectedAlbumId,
-                    onAlbumSelected = onAlbumSelected,
-                )
-            }
+            MediaAlbumChips(
+                albums = albumsState.albums,
+                selectedAlbumId = selectedAlbumId,
+                onAlbumSelected = onAlbumSelected,
+                enabled = !collapsed,
+            )
         }
-        AnimatedVisibility(visible = isRefreshing, modifier = Modifier.fillMaxWidth()) {
+        MochiBlurVisibility(visible = isRefreshing, modifier = Modifier.fillMaxWidth()) {
             WavyPickerProgress(modifier = Modifier.padding(12.dp))
         }
     }
@@ -108,6 +71,7 @@ private fun MediaAlbumChips(
     albums: List<Album>,
     selectedAlbumId: Long,
     onAlbumSelected: (Long) -> Unit,
+    enabled: Boolean,
 ) {
     val layoutDirection = androidx.compose.ui.platform.LocalLayoutDirection.current
     val cutout = WindowInsets.displayCutout.asPaddingValues()
@@ -132,6 +96,7 @@ private fun MediaAlbumChips(
                 label = title,
                 selected = selectedAlbumId == album.id,
                 onClick = { onAlbumSelected(album.id) },
+                enabled = enabled,
             )
         }
     }

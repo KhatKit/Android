@@ -14,10 +14,6 @@ import androidx.compose.material3.Scaffold
 import android.net.Uri
 import androidx.activity.compose.PredictiveBackHandler
 import kotlin.coroutines.cancellation.CancellationException
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
@@ -61,6 +57,7 @@ import heizige.kk.khatkit.mediapicker.ui.components.MediaImagePager
 import heizige.kk.khatkit.mediapicker.ui.components.MediaPickerGridWithOverlays
 import ui.feice.mochi.basic.MochiBarIconButton
 import ui.feice.mochi.basic.MochiButton
+import ui.feice.mochi.effect.content.MochiBlurCrossfade
 import ui.feice.mochi.navigation.MochiTitleBar
 import ui.feice.mochi.navigation.MochiScrollEdgeDefaults
 
@@ -219,13 +216,11 @@ internal fun MediaPickerRootContent(
     ) { contentPadding ->
         // 顶部不再让出：网格要能滚到栏底下面，栏的 fade-in 才看得见；
         // 初始位置由网格自己的 top contentPadding 补回来。
-        AnimatedContent(
+        MochiBlurCrossfade(
             targetState = hasPermission,
             modifier = Modifier
                 .fillMaxSize()
                 .padding(bottom = contentPadding.calculateBottomPadding()),
-            transitionSpec = { fadeIn() togetherWith fadeOut() },
-            label = "mediaPickerPermission",
         ) { permitted ->
             if (permitted) {
                 MediaPickerGridWithOverlays(

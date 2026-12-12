@@ -5,10 +5,6 @@
 
 package heizige.kk.khatkit.mediapicker.ui.components
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -26,6 +22,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
+import ui.feice.mochi.effect.content.MochiBlurVisibility
 
 @Composable
 fun MediaStickyHeader(
@@ -63,10 +60,9 @@ fun MediaStickyHeader(
                 .padding(vertical = 6.dp, horizontal = 12.dp),
         )
 
-        AnimatedVisibility(
+        MochiBlurVisibility(
             visible = onChecked != null,
-            enter = fadeIn(tween(150)),
-            exit = fadeOut(tween(150)),
+            contentAlignment = Alignment.CenterEnd,
         ) {
             MediaCheckBox(
                 isChecked = isChecked,

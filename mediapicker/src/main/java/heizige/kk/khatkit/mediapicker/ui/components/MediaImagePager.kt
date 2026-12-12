@@ -9,11 +9,6 @@
 package heizige.kk.khatkit.mediapicker.ui.components
 
 import ui.feice.mochi.icons.rememberMochiLucideIcon
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -58,9 +53,12 @@ import com.jvziyaoyao.scale.zoomable.pager.rememberZoomablePagerState
 import heizige.kk.khatkit.mediapicker.R
 import heizige.kk.khatkit.mediapicker.domain.Media
 import ui.feice.mochi.basic.MochiBarIconButton
+import ui.feice.mochi.effect.content.MochiBlurTransitions
+import ui.feice.mochi.effect.content.MochiBlurVisibility
 import ui.feice.mochi.effect.content.MochiMorphIcon
 import ui.feice.mochi.effect.glass.MochiGlassSurface
 import ui.feice.mochi.effect.glass.mochiBackdropSource
+import ui.feice.mochi.effect.glass.mochiGlassOverflow
 import ui.feice.mochi.effect.glass.rememberMochiBackdrop
 import ui.feice.mochi.navigation.MochiTitleBar
 import ui.feice.mochi.theme.MochiTheme
@@ -122,6 +120,7 @@ private fun MediaImagePagerContent(
     val canDragDismiss = zoomScale < 1.01f
     val imageBackdrop = rememberMochiBackdrop(background = Color.Black)
     val pickLabel = stringResource(R.string.media_picker_pick)
+    val controlsTransition = MochiBlurTransitions.Appear.copy(overflow = mochiGlassOverflow())
 
     Box(
         modifier = Modifier
@@ -165,14 +164,14 @@ private fun MediaImagePagerContent(
 
         val controlsVisible = dragOffset == 0f && !hideControls
 
-        AnimatedVisibility(
+        MochiBlurVisibility(
             visible = controlsVisible,
             modifier = Modifier
                 .fillMaxWidth()
                 .align(Alignment.TopCenter)
                 .padding(bottom = 24.dp),
-            enter = fadeIn() + scaleIn(),
-            exit = fadeOut() + scaleOut(),
+            transition = controlsTransition,
+            contentAlignment = Alignment.TopCenter,
         ) {
             MochiTitleBar(
                 title = "",
@@ -180,7 +179,7 @@ private fun MediaImagePagerContent(
                 backgroundProgress = { 0f },
                 backdrop = imageBackdrop,
                 navigationIcon = {
-                    MochiBarIconButton(onClick = onDismiss) {
+                    MochiBarIconButton(onClick = onDismiss, enabled = controlsVisible) {
                         Icon(
                             imageVector = checkNotNull(rememberMochiLucideIcon(
                                 if (LocalLayoutDirection.current == LayoutDirection.Rtl) "arrow-right" else "arrow-left"
@@ -192,6 +191,7 @@ private fun MediaImagePagerContent(
                 actions = {
                     MochiBarIconButton(
                         onClick = { currentMedia?.let(onMediaClick) },
+                        enabled = controlsVisible && currentMedia != null,
                         modifier = Modifier.semantics {
                             selected = currentSelected
                             contentDescription = pickLabel
@@ -207,15 +207,15 @@ private fun MediaImagePagerContent(
             )
         }
 
-        AnimatedVisibility(
+        MochiBlurVisibility(
             visible = controlsVisible && currentMedia != null,
             modifier = Modifier
                 .fillMaxWidth()
                 .align(Alignment.BottomCenter)
                 .navigationBarsPadding()
                 .padding(horizontal = 16.dp, vertical = 24.dp),
-            enter = fadeIn(),
-            exit = fadeOut(),
+            transition = controlsTransition,
+            contentAlignment = Alignment.BottomCenter,
         ) {
             MochiGlassSurface(
                 modifier = Modifier.fillMaxWidth(),

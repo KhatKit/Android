@@ -10,14 +10,7 @@ import ui.feice.mochi.icons.rememberMochiLucideIcon
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.activity.compose.PredictiveBackHandler
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -26,6 +19,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -62,10 +56,15 @@ import ui.feice.mochi.basic.MochiBarGroupItem
 import ui.feice.mochi.basic.MochiBarIconButton
 import ui.feice.mochi.basic.MochiBottomToolbar
 import ui.feice.mochi.basic.MochiButton
+import ui.feice.mochi.basic.MochiButtonDefaults
 import ui.feice.mochi.basic.MochiEmptyState
 import ui.feice.mochi.basic.MochiSearchBar
+import ui.feice.mochi.effect.content.MochiBlurCrossfade
+import ui.feice.mochi.effect.content.MochiBlurTransitions
+import ui.feice.mochi.effect.content.MochiBlurVisibility
 import ui.feice.mochi.effect.glass.LocalMochiBackdrop
 import ui.feice.mochi.effect.glass.mochiBackdropSource
+import ui.feice.mochi.effect.glass.mochiGlassOverflow
 import ui.feice.mochi.icons.MochiIonicon
 import ui.feice.mochi.theme.LocalContentColor
 
@@ -113,6 +112,9 @@ internal fun MediaPickerGridWithOverlays(
     val canPick = selectedMedia.isNotEmpty()
     val clearSelectionLabel = stringResource(R.string.media_picker_clear_selection)
     val pickLabel = stringResource(R.string.media_picker_pick)
+    val glassOverflow = mochiGlassOverflow()
+    val controlsAppear = MochiBlurTransitions.Appear.copy(overflow = glassOverflow)
+    val controlsReplace = MochiBlurTransitions.Replace.copy(overflow = glassOverflow)
 
     // 底部浮着的按钮（搜索 / 筛选 / 取消选择 / 选取）在网格录制层外面，
     // 这里把网格那份背景来源下发给它们，玻璃样式才有东西可取样。
@@ -140,6 +142,7 @@ internal fun MediaPickerGridWithOverlays(
 
             // ── 首次加载 / 搜索重算时的遮罩
             val isHaveNoData = mediaState.media.isEmpty() && !mediaState.isLoading
+            val showToolbar = !mediaState.isLoading && !isHaveNoData
             val showLoading = (mediaState.isLoading && mediaState.media.isEmpty() || filteredMediaState.isLoading) &&
                 !isHaveNoData
             val scrimColor by animateColorAsState(
@@ -148,14 +151,12 @@ internal fun MediaPickerGridWithOverlays(
                 ),
                 label = "pickerScrim",
             )
-            BoxAnimatedVisibility(
+            MochiBlurVisibility(
                 visible = showLoading,
                 modifier = Modifier
                     .fillMaxSize()
                     .imePadding()
                     .background(scrimColor),
-                enter = scaleIn() + fadeIn(),
-                exit = scaleOut() + fadeOut(),
             ) {
                 Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     MochiActivityIndicator()
@@ -163,11 +164,9 @@ internal fun MediaPickerGridWithOverlays(
             }
 
             // ── 搜索无结果
-            BoxAnimatedVisibility(
+            MochiBlurVisibility(
                 visible = filteredMediaState.media.isEmpty() &&
                     !filteredMediaState.isLoading && isSearching,
-                enter = scaleIn() + fadeIn(),
-                exit = scaleOut() + fadeOut(),
                 modifier = Modifier
                     .fillMaxSize()
                     .imePadding(),
@@ -197,10 +196,8 @@ internal fun MediaPickerGridWithOverlays(
             }
 
             // ── 没有任何媒体（空相册 / 查询失败）
-            BoxAnimatedVisibility(
+            MochiBlurVisibility(
                 visible = isHaveNoData,
-                enter = scaleIn() + fadeIn(),
-                exit = scaleOut() + fadeOut(),
                 modifier = Modifier
                     .fillMaxSize()
                     .imePadding(),
@@ -218,29 +215,32 @@ internal fun MediaPickerGridWithOverlays(
                         action = {
                             MochiButton(
                                 onClick = onRetry,
-                                ) { Text(stringResource(R.string.media_picker_try_again)) }
+                                enabled = isHaveNoData,
+                            ) { Text(stringResource(R.string.media_picker_try_again)) }
                         },
                     )
                     Spacer(Modifier.weight(1f))
                 }
             }
 
-            // Use Mochi's native toolbar and grouped controls, matching other Mochi pages.
-            BoxAnimatedVisibility(
-                visible = !mediaState.isLoading && !isHaveNoData,
+            // 和 Mochi demo 的选择工具栏一致，显隐与搜索切换都交给内容过渡；
+            // 玻璃外阴影也录进过渡图层，淡出时不会被裁成矩形。
+            MochiBlurVisibility(
+                visible = showToolbar,
                 modifier = Modifier.align(Alignment.BottomCenter),
-                enter = fadeIn(),
-                exit = fadeOut(),
+                transition = controlsAppear,
+                contentAlignment = Alignment.BottomCenter,
             ) {
                 MochiBottomToolbar(
                     modifier = Modifier.imePadding(),
                     // 按钮本身负责玻璃/纯色回退，别再用工具栏的近不透明底色遮住图片。
                     edgeColor = Color.Transparent,
                 ) {
-                    AnimatedContent(
+                    MochiBlurCrossfade(
                         targetState = isSearching,
-                        transitionSpec = { fadeIn() togetherWith fadeOut() },
-                        label = "pickerSearchMode",
+                        modifier = Modifier.fillMaxWidth(),
+                        transition = controlsReplace,
+                        contentAlignment = Alignment.CenterStart,
                     ) { searchMode ->
                         if (searchMode) {
                             MochiSearchBar(
@@ -252,6 +252,8 @@ internal fun MediaPickerGridWithOverlays(
                                 modifier = Modifier.fillMaxWidth(),
                                 placeholder = stringResource(R.string.media_picker_search_here),
                                 cancelText = stringResource(R.string.media_picker_exit),
+                                height = MochiButtonDefaults.BarItemSize,
+                                enabled = showToolbar && isSearching,
                                 onCancel = {
                                     searchKeyword = ""
                                     onKeywordChange("")
@@ -267,29 +269,40 @@ internal fun MediaPickerGridWithOverlays(
                                 MediaSearchAndFilterButtons(
                                     onSearch = { onSearchingChange(true) },
                                     onFilter = onRequestFilter,
+                                    enabled = showToolbar && !isSearching,
                                 )
                                 Spacer(Modifier.weight(1f))
-                                AnimatedVisibility(visible = isButtonVisible) {
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                // 保留栏按钮的高度，只让横向占位变化；右侧按钮从原位显隐。
+                                // 清空按钮单独过渡，最后一项取消后仍能完整播放退场。
+                                MochiBlurVisibility(
+                                    visible = canPick,
+                                    modifier = Modifier.height(MochiButtonDefaults.BarItemSize),
+                                    transition = controlsAppear,
+                                    contentAlignment = Alignment.CenterEnd,
+                                ) {
+                                    MochiBarIconButton(
+                                        onClick = { selectedMedia.clear() },
+                                        enabled = showToolbar && !isSearching && canPick,
                                     ) {
-                                        if (canPick) {
-                                            MochiBarIconButton(onClick = { selectedMedia.clear() }) {
-                                                Icon(
-                                                    imageVector = checkNotNull(rememberMochiLucideIcon("square-dashed")),
-                                                    contentDescription = clearSelectionLabel,
-                                                    tint = LocalContentColor.current,
-                                                )
-                                            }
-                                        }
-                                        MochiBarButton(
-                                            text = if (allowMultiple && canPick) androidx.compose.ui.res.pluralStringResource(R.plurals.media_picker_selected_count, selectedMedia.size, pickLabel, selectedMedia.size) else pickLabel,
-                                            onClick = { if (canPick) onPicked() },
-                                            enabled = canPick,
-                                            modifier = Modifier.semantics { contentDescription = pickLabel },
+                                        Icon(
+                                            imageVector = checkNotNull(rememberMochiLucideIcon("square-dashed")),
+                                            contentDescription = clearSelectionLabel,
+                                            tint = LocalContentColor.current,
                                         )
                                     }
+                                }
+                                MochiBlurVisibility(
+                                    visible = !allowMultiple || canPick,
+                                    modifier = Modifier.height(MochiButtonDefaults.BarItemSize),
+                                    transition = controlsAppear,
+                                    contentAlignment = Alignment.CenterEnd,
+                                ) {
+                                    MochiBarButton(
+                                        text = if (allowMultiple && canPick) androidx.compose.ui.res.pluralStringResource(R.plurals.media_picker_selected_count, selectedMedia.size, pickLabel, selectedMedia.size) else pickLabel,
+                                        onClick = { if (canPick) onPicked() },
+                                        enabled = showToolbar && !isSearching && canPick,
+                                        modifier = Modifier.semantics { contentDescription = pickLabel },
+                                    )
                                 }
                             }
                         }
@@ -318,10 +331,12 @@ internal fun MediaSearchAndFilterButtons(
     onSearch: () -> Unit,
     onFilter: () -> Unit,
     modifier: Modifier = Modifier,
+    enabled: Boolean = true,
 ) {
     MochiBarGroup(modifier = modifier) {
         MochiBarGroupItem(
             onClick = onSearch,
+            enabled = enabled,
         ) {
             Icon(
                 imageVector = checkNotNull(rememberMochiLucideIcon("search")),
@@ -330,6 +345,7 @@ internal fun MediaSearchAndFilterButtons(
         }
         MochiBarGroupItem(
             onClick = onFilter,
+            enabled = enabled,
         ) {
             Icon(
                 imageVector = checkNotNull(rememberMochiLucideIcon("list-filter")),
