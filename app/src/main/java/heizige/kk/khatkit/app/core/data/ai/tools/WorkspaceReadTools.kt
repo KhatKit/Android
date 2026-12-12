@@ -459,6 +459,7 @@ internal fun searchWorkspaceFiles(
     var outputRemaining = 30 * 1024 - kotlinx.serialization.json.JsonPrimitive(displayRoot).toString().length
     val matches = mutableListOf<WorkspaceTextMatch>()
     var entries = 0
+    var enumerated = 0
     var scannedFiles = 0
     var unreadableFiles = 0
     var scannedBytes = 0L
@@ -467,6 +468,11 @@ internal fun searchWorkspaceFiles(
     var hasMore = false
     search@ while (pending.isNotEmpty()) {
         coroutineContext.ensureActive()
+        if (state.full) {
+            state.skip("session_limit")
+            pending.clear()
+            break
+        }
         if (entries >= MAX_SEARCH_SCANNED_ENTRIES) {
             partial = true
             break
@@ -489,10 +495,23 @@ internal fun searchWorkspaceFiles(
         if (directory) {
             if (path != rootPath && path.fileName.toString() in setOf(".git", "node_modules", ".gradle", "build")) continue
             try {
-                if (!state.enqueueChildren(path, MAX_SEARCH_SCANNED_ENTRIES - entries, coroutineContext)) {
+                val beforeRules = state.ruleBytes
+                val loaded = try {
+                    state.loadRules(path, MAX_SEARCH_SCANNED_BYTES - scannedBytes)
+                } finally {
+                    scannedBytes += state.ruleBytes - beforeRules
+                }
+                if (!loaded || enumerated == MAX_SEARCH_SCANNED_ENTRIES) {
+                    pending.addLast(path)
+                    partial = true
+                    break
+                }
+                val count = state.enqueueChildren(path, MAX_SEARCH_SCANNED_ENTRIES - enumerated, coroutineContext)
+                if (count < 0) {
                     return WorkspaceSearchPage(emptyList(), false, null, true, scannedFiles, unreadableFiles,
                         stopReason = "restart_required", scannedBytes = scannedBytes)
                 }
+                enumerated += count
             } catch (_: java.io.IOException) {
                 unreadableFiles++
             }
@@ -587,6 +606,7 @@ internal fun searchWorkspaceFiles(
                     for (index in 0 until count) {
                         val char = chars[index]
                         if (char == '\u0000') {
+                            state.skip("binary")
                             binary = true
                             break
                         }

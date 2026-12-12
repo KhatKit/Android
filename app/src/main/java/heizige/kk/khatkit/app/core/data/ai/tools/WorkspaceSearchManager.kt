@@ -8,8 +8,8 @@ import java.nio.file.LinkOption
 import java.nio.file.Path
 import java.nio.file.attribute.BasicFileAttributes
 import java.nio.file.attribute.FileTime
-import java.util.zip.CRC32
 import java.util.UUID
+import java.util.zip.CRC32
 import kotlin.coroutines.CoroutineContext
 
 internal data class SearchScope(
@@ -30,6 +30,10 @@ private fun Path.stamp(): SearchStamp =
     }
 
 private data class DirectoryPosition(val count: Int, val checksum: Long)
+private const val MAX_RULE_BYTES = 64 * 1024
+private const val MAX_SESSION_ENTRIES = 50_000
+private const val MAX_PENDING = 12_000
+private val ruleNames = listOf(".gitignore", ".ignore")
 
 private fun priority(name: String) = when (name) {
     "AGENTS.md", "CLAUDE.md", ".gitignore", ".ignore" -> 0
@@ -50,38 +54,48 @@ internal class WorkspaceSearchState(val scope: SearchScope) {
     val skipped = mutableMapOf<String, Int>()
     var matchedLines = 0
     var resumeLine = 1
+    var ruleBytes = 0L
+        private set
+    val full get() = visited.size >= MAX_SESSION_ENTRIES || pending.size >= MAX_PENDING
 
     fun skip(reason: String) { skipped[reason] = skipped.getOrDefault(reason, 0) + 1 }
     fun observe(path: Path) { visited.putIfAbsent(path, path.stamp()) }
     fun ignored(path: Path, directory: Boolean): Boolean =
         path != scope.root && rules[path.parent]?.isIgnored(scope.root.relativize(path).toString(), directory) == true
 
-    private fun loadRules(path: Path): WorkspaceIgnoreMatcher {
+    fun loadRules(path: Path, remaining: Long): Boolean {
+        if (path in rules) return true
         var matcher = rules[path.parent] ?: WorkspaceIgnoreMatcher()
-        for (name in listOf(".gitignore", ".ignore")) {
-            val file = path.resolve(name)
-            if (!Files.isRegularFile(file, LinkOption.NOFOLLOW_LINKS)) continue
+        val files = ruleNames.map { path.resolve(it) }.filter { Files.isRegularFile(it, LinkOption.NOFOLLOW_LINKS) }
+        if (remaining < files.size * MAX_RULE_BYTES) return false
+        for (file in files) {
             observe(file)
-            val bytes = ByteArray(64 * 1024 + 1)
+            val length = Files.size(file)
+            if (length > MAX_RULE_BYTES) {
+                skip("oversized_rules")
+                continue
+            }
+            val bytes = ByteArray(length.toInt())
             val count = Files.newInputStream(file, LinkOption.NOFOLLOW_LINKS).use { input ->
                 var size = 0
                 while (size < bytes.size) {
                     val read = input.read(bytes, size, bytes.size - size)
                     if (read < 0) break
                     size += read
+                    ruleBytes += read
                 }
                 size
             }
-            if (count == bytes.size) throw IOException("Ignore file exceeds 64 KiB")
+            if (count != bytes.size) throw IOException("Ignore file changed")
             matcher = matcher.withGitignore(scope.root.relativize(path).toString(), String(bytes, 0, count, Charsets.UTF_8))
         }
-        return matcher
+        rules[path] = matcher
+        return true
     }
 
     // Do not retain open descriptors between calls. Verify the enumerated prefix before
     // resuming: DirectoryStream does not promise the same order across opens.
-    fun enqueueChildren(path: Path, capacity: Int, context: CoroutineContext): Boolean {
-        rules.getOrPut(path) { loadRules(path) }
+    fun enqueueChildren(path: Path, capacity: Int, context: CoroutineContext): Int {
         val position = positions.remove(path)
         val digest = CRC32()
         val children = mutableListOf<Path>()
@@ -96,12 +110,13 @@ internal class WorkspaceSearchState(val scope: SearchScope) {
             }
             if (position != null) {
                 repeat(position.count) {
-                    if (!iterator.hasNext()) return false
+                    if (!iterator.hasNext()) return -1
                     next()
                 }
-                if (digest.value != position.checksum) return false
+                if (digest.value != position.checksum) return -1
             }
-            while (children.size < capacity && iterator.hasNext()) children.add(next())
+            val available = minOf(capacity, MAX_PENDING - pending.size - 1)
+            while (children.size < available && iterator.hasNext()) children.add(next())
             if (iterator.hasNext()) {
                 positions[path] = DirectoryPosition((position?.count ?: 0) + children.size, digest.value)
                 pending.addLast(path)
@@ -109,7 +124,7 @@ internal class WorkspaceSearchState(val scope: SearchScope) {
         }
         children.sortWith(compareByDescending<Path> { priority(it.fileName.toString()) }.thenByDescending { it.fileName.toString() })
         children.forEach(pending::addLast)
-        return true
+        return children.size
     }
 
     fun current(context: CoroutineContext): Boolean = try {

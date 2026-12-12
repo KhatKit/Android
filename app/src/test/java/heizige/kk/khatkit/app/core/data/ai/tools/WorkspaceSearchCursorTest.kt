@@ -13,6 +13,49 @@ import kotlin.coroutines.EmptyCoroutineContext
 class WorkspaceSearchCursorTest {
     @get:Rule val temporary = TemporaryFolder()
 
+    @Test fun nestedDirectoriesShareOneEnumerationBudget() {
+        val root = temporary.root
+        val src = root.resolve("src").apply { mkdir() }
+        repeat(5_001) {
+            root.resolve("$it.txt").createNewFile()
+            src.resolve("$it.kt").createNewFile()
+        }
+        val last = java.nio.file.Files.newDirectoryStream(src.toPath()).use { it.last().toFile() }
+        last.writeText("needle")
+        fun scan(cursor: String? = null) =
+            searchWorkspaceFiles(root, "needle", "**/*.kt", false, 0, 20, EmptyCoroutineContext, cursor)
+        val first = scan()
+        assertTrue(first.matches.isEmpty())
+        val next = scan(requireNotNull(first.scanCursor))
+        assertEquals("src/${last.name}", next.matches.single().path)
+        assertTrue(next.complete)
+    }
+
+    @Test fun binaryAndOversizedRulesDoNotHideIncompleteCoverage() {
+        val root = temporary.root
+        root.resolve("binary.kt").writeText("a\u0000needle")
+        root.resolve("ok.kt").writeText("needle")
+        fun scan() = searchWorkspaceFiles(root, "needle", "**/*.kt", false, 0, 20, EmptyCoroutineContext)
+        assertEquals(1, scan().skipped["binary"])
+        root.resolve(".gitignore").writeText("#".repeat(65537))
+        val page = scan()
+        assertEquals(listOf("ok.kt"), page.matches.map { it.path })
+        assertEquals(1, page.skipped["oversized_rules"])
+        assertTrue(!page.complete)
+    }
+
+    @Test fun ruleReadsShareTheByteBudget() {
+        val root = temporary.root
+        repeat(129) { root.resolve("dir$it").apply { mkdir() }.resolve(".gitignore").writeText("#".repeat(65536)) }
+        fun scan(cursor: String? = null) =
+            searchWorkspaceFiles(root, "needle", "**/*.kt", false, 0, 20, EmptyCoroutineContext, cursor)
+        val first = scan()
+        assertTrue(first.hasMore && first.scannedBytes in 1..8L * 1024 * 1024)
+        val next = scan(first.scanCursor)
+        assertTrue(next.complete)
+        assertEquals(129L * 65536, first.scannedBytes + next.scannedBytes)
+    }
+
     @Test fun escapedOutputFitsToolBudgetAndKeepsEveryLine() {
         val root = temporary.root
         root.resolve("长.kt").writeText(("x" + "\u0001".repeat(4095) + "\n").repeat(8))
@@ -74,9 +117,12 @@ class WorkspaceSearchCursorTest {
 
     @Test fun directoryBudgetKeepsAllRemainingEntries() {
         val root = temporary.root
-        repeat(10_001) { root.resolve("$it.txt").createNewFile() }
-        root.resolve("z.kt").writeText("class WorkspaceCommandManager(val n: Int)")
+        repeat(10_002) { root.resolve("$it.kt").createNewFile() }
         root.resolve("调用.kt").writeText("val x = WorkspaceCommandManager(1)")
+        val target = java.nio.file.Files.newDirectoryStream(root.toPath()).use { stream ->
+            stream.last { it.fileName.toString() != "调用.kt" }.toFile()
+        }
+        target.writeText("class WorkspaceCommandManager(val n: Int)")
         val before = root.snapshot()
         fun pages(query: String): List<WorkspaceSearchPage> {
             val pages = mutableListOf<WorkspaceSearchPage>()
@@ -96,8 +142,10 @@ class WorkspaceSearchCursorTest {
             assertTrue(pages.size > 1)
             return pages
         }
-        assertEquals(listOf("z.kt"), pages("class WorkspaceCommandManager(").flatMap { it.matches }.map { it.path })
-        assertEquals(listOf("z.kt", "调用.kt"), pages("WorkspaceCommandManager(").flatMap { it.matches }.map { it.path }.sorted())
+        val definition = pages("class WorkspaceCommandManager(")
+        assertTrue(definition.first().matches.isEmpty())
+        assertEquals(listOf(target.name), definition.drop(1).flatMap { it.matches }.map { it.path })
+        assertEquals(listOf(target.name, "调用.kt"), pages("WorkspaceCommandManager(").flatMap { it.matches }.map { it.path }.sorted())
         assertEquals(before, root.snapshot())
     }
 
