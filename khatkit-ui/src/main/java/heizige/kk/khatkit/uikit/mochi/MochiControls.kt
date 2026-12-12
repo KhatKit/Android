@@ -36,6 +36,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.sizeIn
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.layout.width
 import ui.feice.mochi.list.MochiListDefaults
 import androidx.compose.material3.Icon
@@ -49,6 +52,7 @@ import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import kotlin.math.roundToInt
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.res.stringResource
 import heizige.kk.khatkit.uikit.R
 import androidx.compose.ui.Modifier
@@ -71,6 +75,9 @@ import ui.feice.mochi.basic.Text
 import ui.feice.mochi.theme.MochiTheme
 import ui.feice.mochi.theme.MochiDefaults
 import ui.feice.mochi.icons.MochiLucideIcon
+import ui.feice.mochi.basic.MochiCheckbox
+import ui.feice.mochi.haptic.rememberMochiFeedback
+import androidx.compose.ui.draw.alpha
 
 /**
  * P4b：Kedge 按钮/标签/表单族的 Mochi 版。
@@ -78,11 +85,10 @@ import ui.feice.mochi.icons.MochiLucideIcon
  * 与 P4a 同策略：参数名沿用旧 Kedge 组件，调用点只改名字；Miuix/MD3 专有参数
  * （colors/shapes/variant 等）只收不用 —— 配色与形状全部来自 MochiTheme。
  *
- * 语义重定（合同 §5，Mochi 无独立 checkbox/radio）：
+ * 兼容旧表单的选择语义：
  *  - [KkSwitch]：开关，保持「即时生效」语义；
- *  - [Md3Checkbox] / [Md3RadioButton]：列表行内的**选中标记**（勾/圆点），
- *    不做成开关 —— 点一下立即生效的设置项应改用开关，单选列表应改用
- *    MochiListPickerRow（P6 提供）；这里保留标记形态是为了不改变现有交互语义。
+ *  - [Md3Checkbox] / [Md3RadioButton]：名称保留以兼容调用点，外观委托 MochiCheckbox；
+ *    外层分别保留复选/单选语义与至少 44dp 的点击范围，不把选择改成开关。
  */
 
 enum class MochiButtonVariant { Primary, Secondary }
@@ -513,7 +519,7 @@ fun KkSwitch(
     )
 }
 
-/** 列表行内的选中标记（不是开关；语义见文件头注释）。 */
+/** 旧复选 API，外观与勾选动画由 Mochi 提供。 */
 @Composable
 fun Md3Checkbox(
     checked: Boolean,
@@ -521,10 +527,30 @@ fun Md3Checkbox(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
 ) {
-    androidx.compose.material3.Checkbox(checked = checked, onCheckedChange = onCheckedChange, modifier = modifier, enabled = enabled)
+    val feedback = rememberMochiFeedback()
+    Box(
+        modifier
+            .then(
+                if (onCheckedChange == null) Modifier else Modifier
+                    .sizeIn(minWidth = 44.dp, minHeight = 44.dp)
+                    .toggleable(
+                        value = checked,
+                        enabled = enabled,
+                        role = Role.Checkbox,
+                        interactionSource = null,
+                        indication = null,
+                    ) {
+                        feedback.toggle(it)
+                        onCheckedChange(it)
+                    },
+            ),
+        contentAlignment = Alignment.Center,
+    ) {
+        MochiCheckbox(checked = checked, onCheckedChange = null, enabled = enabled)
+    }
 }
 
-/** 单选标记（不是开关；语义见文件头注释）。 */
+/** 旧单选 API，保留 RadioButton 语义，使用 Mochi 勾选标记。 */
 @Composable
 fun Md3RadioButton(
     selected: Boolean,
@@ -532,7 +558,26 @@ fun Md3RadioButton(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
 ) {
-    androidx.compose.material3.RadioButton(selected = selected, onClick = onClick, modifier = modifier, enabled = enabled)
+    val feedback = rememberMochiFeedback()
+    Box(
+        modifier.then(
+            if (onClick == null) Modifier else Modifier
+                .sizeIn(minWidth = 44.dp, minHeight = 44.dp)
+                .selectable(
+                    selected = selected,
+                    enabled = enabled,
+                    role = Role.RadioButton,
+                    interactionSource = null,
+                    indication = null,
+                ) {
+                    if (!selected) feedback.toggle(true)
+                    onClick()
+                },
+        ),
+        contentAlignment = Alignment.Center,
+    ) {
+        MochiCheckbox(checked = selected, onCheckedChange = null, enabled = enabled)
+    }
 }
 
 /** 滑杆：Mochi 圆角轨道 + 拖动/点击改值（不引 material3 Slider）。 */

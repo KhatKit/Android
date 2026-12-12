@@ -304,8 +304,8 @@ private fun SearchResultSection(
                     )
                 }
                 else -> {
-                    // 下拉刷新替代顶栏刷新图标：重新跑一次当前查询。
                     val resultsState = rememberLazyListState()
+                    // 下拉刷新替代顶栏刷新图标：重新跑一次当前查询。
                     MochiPullToRefreshBox(
                         onRefresh = { vm.refresh() },
                         listState = resultsState,

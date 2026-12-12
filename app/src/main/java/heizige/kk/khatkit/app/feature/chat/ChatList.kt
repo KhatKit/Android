@@ -10,18 +10,9 @@ import heizige.kk.khatkit.uikit.mochi.KkSurface
 import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.width
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.AnimatedVisibilityScope
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutHorizontally
-import androidx.compose.animation.slideOutVertically
-import androidx.compose.animation.togetherWith
+import ui.feice.mochi.effect.content.MochiBlurCrossfade
+import ui.feice.mochi.effect.content.MochiBlurText
+import ui.feice.mochi.effect.content.MochiBlurVisibility
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -42,7 +33,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListItemInfo
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Icon
 import ui.feice.mochi.basic.MochiButtonStyle
 import androidx.compose.material3.Text
@@ -117,6 +108,8 @@ import heizige.kk.khatkit.app.core.ui.icons.navigation.keyboardArrowUp
 import heizige.kk.khatkit.app.core.ui.icons.navigation.keyboardDoubleArrowDown
 import heizige.kk.khatkit.app.core.ui.icons.navigation.keyboardDoubleArrowUp
 import heizige.kk.khatkit.uikit.mochi.KkFloatingToolbar
+import heizige.kk.khatkit.uikit.mochi.MochiIconButton
+import heizige.kk.khatkit.uikit.mochi.MochiIconButtonVariant
 import heizige.kk.khatkit.app.feature.chat.data.GroupSpeakerIdentity
 import heizige.kk.khatkit.app.feature.chat.helper.GroupSpeakerResolver
 import heizige.kk.khatkit.app.feature.chat.data.isArchivedGroupConversation
@@ -135,8 +128,8 @@ private fun ChatLoadingIndicator(processingStatus: String?, modifier: Modifier =
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         RabbitLoadingIndicator()
-        ui.feice.mochi.effect.content.MochiBlurVisibility(visible = processingStatus != null) {
-            Text(
+        MochiBlurVisibility(visible = processingStatus != null) {
+            MochiBlurText(
                 text = processingStatus.orEmpty(),
                 style = MochiTheme.textStyles.body,
                 color = MochiTheme.colorScheme.onSurfaceVariant,
@@ -176,13 +169,7 @@ fun ChatList(
      */
     groupChat: Boolean = conversation.isArchivedGroupConversation(),
 ) {
-    AnimatedContent(
-        targetState = previewMode,
-        label = "ChatListMode",
-        transitionSpec = {
-            (fadeIn() + scaleIn(initialScale = 0.8f) togetherWith fadeOut() + scaleOut(targetScale = 0.8f))
-        }
-    ) { target ->
+    MochiBlurCrossfade(targetState = previewMode) { target ->
         if (target) {
             ChatListPreview(
                 innerPadding = innerPadding,
@@ -192,7 +179,6 @@ fun ChatList(
                 searchQuery = previewSearchQuery,
                 onSearchQueryChange = onPreviewSearchQueryChange,
                 onJumpToMessage = onJumpToMessage,
-                animatedVisibilityScope = this@AnimatedContent,
                 groupChat = groupChat,
             )
         } else {
@@ -214,7 +200,6 @@ fun ChatList(
                 onUpdateMessage = onUpdateMessage,
                 onTranslate = onTranslate,
                 onClearTranslation = onClearTranslation,
-                animatedVisibilityScope = this@AnimatedContent,
                 onToolApproval = onToolApproval,
                 onToolAnswer = onToolAnswer,
                 groupChat = groupChat,
@@ -375,7 +360,6 @@ private fun ChatListNormal(
     onUpdateMessage: (MessageNode) -> Unit,
     onTranslate: ((UIMessage, java.util.Locale) -> Unit)?,
     onClearTranslation: (UIMessage) -> Unit,
-    animatedVisibilityScope: AnimatedVisibilityScope,
     onToolApproval: ((toolCallId: String, approved: Boolean, reason: String) -> Unit)? = null,
     onToolAnswer: ((toolCallId: String, answer: String) -> Unit)? = null,
     groupChat: Boolean = false,
@@ -651,17 +635,11 @@ private fun ChatListNormal(
             )
 
             // 完成选择
-            AnimatedVisibility(
+            MochiBlurVisibility(
                 visible = selecting,
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .offset(y = -(48).dp),
-                enter = slideInVertically(
-                    initialOffsetY = { it * 2 },
-                ),
-                exit = slideOutVertically(
-                    targetOffsetY = { it * 2 },
-                ),
             ) {
                 KkFloatingToolbar(
                     expanded = true,
@@ -791,7 +769,6 @@ private fun ChatListPreview(
     state: LazyListState,
     conversation: Conversation,
     settings: Settings,
-    animatedVisibilityScope: AnimatedVisibilityScope,
     searchQuery: String,
     onSearchQueryChange: (String) -> Unit,
     onJumpToMessage: (Int) -> Unit,
@@ -920,38 +897,29 @@ private fun BoxScope.MessageJumper(
     scope: CoroutineScope,
     state: LazyListState
 ) {
-    AnimatedVisibility(
+    MochiBlurVisibility(
         visible = show,
         modifier = Modifier.align(if (onLeft) Alignment.CenterStart else Alignment.CenterEnd),
-        enter = slideInHorizontally(
-            initialOffsetX = { if (onLeft) -it * 2 else it * 2 },
-        ),
-        exit = slideOutHorizontally(
-            targetOffsetX = { if (onLeft) -it * 2 else it * 2 },
-        )
     ) {
         Column(
             modifier = Modifier.padding(8.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            KkSurface(
+            MochiIconButton(
                 onClick = {
                     scope.launch {
                         state.scrollToItem(0)
                     }
                 },
-                shape = CircleShape,
-                tonalElevation = 4.dp,
-                color = MochiTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.65f)
+                modifier = Modifier.size(44.dp),
+                variant = MochiIconButtonVariant.Tonal,
             ) {
                 Icon(
                     imageVector = keyboardDoubleArrowUp,
-                    contentDescription = null,
-                    modifier = Modifier
-                        .padding(4.dp)
+                    contentDescription = stringResource(R.string.chat_page_scroll_to_top),
                 )
             }
-            KkSurface(
+            MochiIconButton(
                 onClick = {
                     scope.launch {
                         state.animateScrollToItem(
@@ -961,47 +929,40 @@ private fun BoxScope.MessageJumper(
                         )
                     }
                 },
-                shape = CircleShape,
-                tonalElevation = 4.dp,
-                color = MochiTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.65f)
+                modifier = Modifier.size(44.dp),
+                variant = MochiIconButtonVariant.Tonal,
             ) {
                 Icon(
                     imageVector = keyboardArrowUp,
-                    contentDescription = null,
-                    modifier = Modifier
-                        .padding(4.dp)
+                    contentDescription = stringResource(R.string.chat_page_scroll_previous),
                 )
             }
-            KkSurface(
+            MochiIconButton(
                 onClick = {
                     scope.launch {
                         state.animateScrollToItem(state.firstVisibleItemIndex + 1)
                     }
                 },
-                shape = CircleShape,
-                color = MochiTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.65f)
+                modifier = Modifier.size(44.dp),
+                variant = MochiIconButtonVariant.Tonal,
             ) {
                 Icon(
                     imageVector = keyboardArrowDown,
-                    contentDescription = null,
-                    modifier = Modifier
-                        .padding(4.dp)
+                    contentDescription = stringResource(R.string.chat_page_scroll_next),
                 )
             }
-            KkSurface(
+            MochiIconButton(
                 onClick = {
                     scope.launch {
                         state.scrollToItem(state.layoutInfo.totalItemsCount - 1)
                     }
                 },
-                shape = CircleShape,
-                color = MochiTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.65f),
+                modifier = Modifier.size(44.dp),
+                variant = MochiIconButtonVariant.Tonal,
             ) {
                 Icon(
                     imageVector = keyboardDoubleArrowDown,
                     contentDescription = stringResource(R.string.chat_page_scroll_to_bottom),
-                    modifier = Modifier
-                        .padding(4.dp)
                 )
             }
         }

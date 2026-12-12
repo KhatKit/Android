@@ -119,7 +119,7 @@ class SearchViewModel @Inject constructor(
         requestSearch()
     }
 
-    /** Keep the refresh container mounted until the queued query finishes. */
+    /** 下拉刷新保留当前结果和滚动容器，等待本次查询真正完成。 */
     suspend fun refresh() {
         val completion = CompletableDeferred<Unit>()
         searchRequests.send(PendingSearch(currentRequest(), keepResults = true, completion = completion))
@@ -132,13 +132,13 @@ class SearchViewModel @Inject constructor(
             MessageSearchScope.ALL_ASSISTANTS -> null
         }
         return SearchRequest(
-            query = searchQuery,
-            sort = sortOrder,
-            scope = searchScope,
-            assistantId = assistantId,
-            debounce = debounce,
-            mode = mode,
-        )
+                query = searchQuery,
+                sort = sortOrder,
+                scope = searchScope,
+                assistantId = assistantId,
+                debounce = debounce,
+                mode = mode,
+            )
     }
 
     private fun requestSearch(debounce: Boolean = false) {

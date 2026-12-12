@@ -13,6 +13,7 @@ import heizige.kk.khatkit.uikit.mochi.MochiButton
 import android.content.ClipData
 import ui.feice.mochi.effect.content.MochiBlurVisibility
 import ui.feice.mochi.effect.content.MochiBlurCrossfade
+import ui.feice.mochi.effect.content.MochiBlurText
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -311,24 +312,29 @@ private fun BottomBar(
                     }
                 },
             ) {
-                if (!translating) {
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.padding(horizontal = 8.dp)
-                    ) {
-                        Icon(
-                            translate,
-                            contentDescription = null,
-                            modifier = Modifier.size(20.dp)
+                MochiBlurCrossfade(translating, contentAlignment = Alignment.Center) { isTranslating ->
+                    if (isTranslating) {
+                        MochiBlurText(
+                            text = stringResource(R.string.translator_page_cancel),
+                            modifier = Modifier.padding(horizontal = 8.dp),
                         )
-                        Text(
-                            stringResource(R.string.translator_page_translate),
-                            modifier = Modifier.padding(start = 4.dp)
-                        )
+                    } else {
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.padding(horizontal = 8.dp)
+                        ) {
+                            Icon(
+                                translate,
+                                contentDescription = null,
+                                modifier = Modifier.size(20.dp)
+                            )
+                            MochiBlurText(
+                                text = stringResource(R.string.translator_page_translate),
+                                modifier = Modifier.padding(start = 4.dp),
+                            )
+                        }
                     }
-                } else {
-                    Text(stringResource(R.string.translator_page_cancel))
                 }
             }
         }
