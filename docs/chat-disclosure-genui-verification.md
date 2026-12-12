@@ -1,5 +1,9 @@
 # ChatPage 展开结构与 GenUI 修复（2026-12-12）
 
+> 后续已新增 `bindings` 本地计算与字段联动，见
+> [实时原型验收](genui-live-prototype-verification.md)。下面“字段仅本地改值、提交后模型计算”
+> 是该次修复的能力边界，实时绑定的当前行为以上述文档为准。
+
 ## 改动点
 
 - `ChatMessageDisclosure.kt:29`、`ChatMessage.kt:355`：助手整条消息使用实际的 `MochiListCard`，思考、工具、正文、引用和翻译直接作为卡片内的兄弟项。移除聊天路径中的自定义 `ChainOfThought` / `MochiExpandableOptionItem` 和额外的整卡 padding；分隔线、首末留白、按压高亮和高度变化交给库。

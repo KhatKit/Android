@@ -4,6 +4,8 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.snapshots.SnapshotStateMap
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
@@ -15,6 +17,10 @@ import heizige.kk.khatkit.app.core.ui.components.richtext.MarkdownBlock
 import heizige.kk.khatkit.app.core.ui.components.richtext.ZoomableAsyncImage
 import heizige.kk.khatkit.app.feature.genui.data.GenerativeUiResult
 import heizige.kk.khatkit.app.feature.genui.data.generativeUiResult
+import heizige.kk.khatkit.app.feature.genui.data.generativeJson
+import heizige.kk.khatkit.app.feature.genui.data.toGenerativeValue
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
 import heizige.kk.khatkit.ui.UiSheetOptions
 import heizige.kk.khatkit.uikit.LocalKhatKitPageBackground
 import heizige.kk.khatkit.uikit.resolveUiColor
@@ -31,6 +37,21 @@ import ui.feice.mochi.theme.MochiTheme
 /** Only the owning, writable conversation installs this callback. Export/history are read-only. */
 val LocalGenerativeUiAction = staticCompositionLocalOf<((String, String, Map<String, Any?>) -> Unit)?> { null }
 val LocalGenerativeUiRetry = staticCompositionLocalOf<((String) -> Unit)?> { null }
+
+internal val GenerativeUiValuesSaver = Saver<SnapshotStateMap<String, Any?>, String>(
+    save = { values ->
+        generativeJson(values.mapValues { (_, value) ->
+            if (value is Number && !value.toDouble().isFinite()) value.toString() else value
+        }).toString()
+    },
+    restore = { raw ->
+        runCatching {
+            mutableStateMapOf<String, Any?>().apply {
+                putAll((Json.parseToJsonElement(raw) as JsonObject).mapValues { it.value.toGenerativeValue() })
+            }
+        }.getOrNull()
+    },
+)
 
 @Composable
 fun GenerativeUiCard(tool: UIMessagePart.Tool, loading: Boolean = false) {
@@ -86,6 +107,10 @@ fun GenerativeUiCard(tool: UIMessagePart.Tool, loading: Boolean = false) {
         return
     }
     val spec = result.spec
+    val values = rememberSaveable(toolCallId, spec, saver = GenerativeUiValuesSaver) {
+        mutableStateMapOf<String, Any?>().apply { putAll(spec.root.initialValues()) }
+    }
+    val resolveRoot = remember(spec) { { fields: Map<String, Any?> -> spec.bindings.resolve(spec.root, fields) } }
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (spec.title.isNotBlank()) Text(spec.title, style = MochiTheme.textStyles.titleMedium)
         // Bound the existing page's lazy viewport inside the message's lazy list.
@@ -110,6 +135,8 @@ fun GenerativeUiCard(tool: UIMessagePart.Tool, loading: Boolean = false) {
                     image = { src, description, modifier ->
                         ZoomableAsyncImage(model = src, contentDescription = description, modifier = modifier)
                     },
+                    fieldValues = values,
+                    resolveRoot = resolveRoot,
                 )
             }
         }

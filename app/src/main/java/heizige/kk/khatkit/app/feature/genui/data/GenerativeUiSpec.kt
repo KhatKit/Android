@@ -14,6 +14,7 @@ data class GenerativeUiSpec(
     val root: UiNode,
     val actions: JsonObject,
     val backgroundColor: String? = null,
+    val bindings: GenerativeUiBindings = GenerativeUiBindings.Empty,
 ) {
     fun output(): JsonObject = buildJsonObject {
         put("success", true)
@@ -21,6 +22,7 @@ data class GenerativeUiSpec(
         put("tree", root.toGenerativeJson())
         put("actions", actions)
         backgroundColor?.let { put("backgroundColor", it) }
+        if (bindings.source.isNotEmpty()) put("bindings", bindings.source)
         put("runtime", "moonbit-wasm")
     }
 }
@@ -29,7 +31,7 @@ data class GenerativeUiSpec(
 fun parseGenerativeUiSpec(raw: JsonElement): GenerativeUiSpec {
     require(raw.toString().toByteArray().size <= GENERATIVE_UI_MAX_BYTES) { "spec exceeds 128 KiB" }
     val spec = raw as? JsonObject ?: error("spec must be an object")
-    require(spec.keys.all { it in setOf("title", "tree", "actions", "backgroundColor", "success", "runtime") }) { "unknown spec property" }
+    require(spec.keys.all { it in setOf("title", "tree", "actions", "backgroundColor", "bindings", "success", "runtime") }) { "unknown spec property" }
     spec["success"]?.let {
         require((it as? JsonPrimitive)?.booleanOrNull == true) { "UI generation did not succeed" }
     }
@@ -87,7 +89,8 @@ fun parseGenerativeUiSpec(raw: JsonElement): GenerativeUiSpec {
         }
         (n.props["lines"] as? Number)?.let { require(it.toDouble() <= 12) { "lines exceeds 12" } }
     }
-    return GenerativeUiSpec(title, root, actions, backgroundColor)
+    val bindings = GenerativeUiBindings.parse(spec["bindings"], root)
+    return GenerativeUiSpec(title, root, actions, backgroundColor, bindings)
 }
 
 fun UiNode.toGenerativeJson(): JsonObject = buildJsonObject {
@@ -97,10 +100,24 @@ fun UiNode.toGenerativeJson(): JsonObject = buildJsonObject {
 }
 
 /** Existing WASM ABI accepts the flat DSL; re-encoding avoids accepting two vocabularies. */
-fun UiNode.toGenerativeFlatJson(): JsonObject = buildJsonObject {
+fun UiNode.toGenerativeFlatJson(includeKeys: Boolean = true): JsonObject = buildJsonObject {
     put("kind", type)
-    props.forEach { (key, value) -> put(key, generativeJson(value)) }
-    if (children.isNotEmpty()) put("children", JsonArray(children.map { it.toGenerativeFlatJson() }))
+    props.forEach { (key, value) -> if (includeKeys || key != "key") put(key, generativeJson(value)) }
+    if (children.isNotEmpty()) put("children", JsonArray(children.map { it.toGenerativeFlatJson(includeKeys) }))
+}
+
+/**
+ * Keys identify host-side presentation, not a WASM capability. The shipped native
+ * parser only accepts keys for Canvas. Keep them outside the ABI, restoring only
+ * that validated metadata after checking the bridge returned the same structure.
+ */
+internal fun UiNode.restoreGenerativeKeys(source: UiNode): UiNode {
+    require(type == source.type && children.size == source.children.size) { "WASM returned a different UI structure" }
+    val keyedProps = source.props["key"]?.let { props + ("key" to it) } ?: props
+    return copy(
+        props = keyedProps,
+        children = children.zip(source.children) { actual, original -> actual.restoreGenerativeKeys(original) },
+    )
 }
 
 fun JsonElement.toGenerativeValue(): Any? = when (this) {
@@ -123,9 +140,10 @@ fun generativeJson(value: Any?): JsonElement = when (value) {
 
 fun generativeUiActionMessage(output: String, toolCallId: String, action: String, values: Map<String, Any?>): String {
     val spec = parseGenerativeUiSpec(Json.parseToJsonElement(output))
-    require(spec.root.walk().any { it.props["action"] == action && it.props["disabled"] != true }) { "unknown action" }
     val collected = spec.root.collect(values)
     require(spec.root.validationIssues(collected).isEmpty()) { "invalid field values" }
+    val resolved = spec.bindings.resolve(spec.root, collected)
+    require(resolved.walk().any { it.props["action"] == action && it.props["disabled"] != true }) { "unknown or disabled action" }
     return buildJsonObject {
         put("type", "generative_ui_action")
         put("tool_call_id", toolCallId)

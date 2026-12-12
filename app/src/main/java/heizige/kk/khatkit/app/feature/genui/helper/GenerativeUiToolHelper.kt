@@ -30,9 +30,10 @@ fun buildGenerativeUiTool(context: Context): Tool = Tool(
         Optional top-level backgroundColor sets the rounded UI surface: ${UiColors.roles}, #RRGGBB or #AARRGGBB.
         Omit it for the theme background. Prefer theme roles for light/dark adaptation.
         A click sends a user message with the action id and all current field values, and continues the conversation.
-        Editing fields only changes their values. There are no local expressions, computed fields, event handlers or scripts.
-        For calculators, collect inputs with fields and a Button; calculate from the returned values after the user clicks.
-        Never promise instant recalculation on typing or dragging. Only claim the UI was created after success=true.
+        For calculators and interactive prototypes use bindings for instant local results as fields change.
+        A binding reads declared fields and updates presentation only; it never sends a message, runs a script or accesses a file.
+        Use a Button when the user wants to send current values to the assistant for further work.
+        Only claim the UI was created after success=true.
         On success=false, read diagnostic, fix the arguments and call this tool again.
         actions is optional; each entry only supports {"message":"user message"}. Omitted entries send the action id.
         Supported kinds: ${UiNodeParser.components - setOf("FilePicker", "DirPicker")}.
@@ -55,6 +56,27 @@ fun buildGenerativeUiTool(context: Context): Tool = Tool(
         {"kind":"Select","id":"people","label":"People","options":["1","2","3","4"],"value":"3"},
         {"kind":"Button","label":"Calculate","action":"calculate"}]},
         "actions":{"calculate":{"message":"Calculate the tip, total and amount per person from these values"}}}.
+        Optional top-level bindings maps a unique node key to presentation properties and data expressions.
+        Give output nodes a key and placeholder text/value. Example:
+        {"tree":{"kind":"Column","children":[
+        {"kind":"NumberField","id":"bill","value":268,"min":0,"step":0.01},
+        {"kind":"Slider","id":"tip","value":18,"min":0,"max":30,"step":1},
+        {"kind":"Text","key":"tip_result","text":"Enter a bill amount"}]},
+        "bindings":{"tip_result":{"text":{"op":"concat","args":["Tip: ",{"op":"fixed","args":[
+        {"op":"div","args":[{"op":"mul","args":[{"field":"bill"},{"field":"tip"}]},100]},2]}]}}}}.
+        Expressions: literal string/number/boolean/null; {"field":"id"} reads a declared field;
+        {"op":"name","args":[...]} applies an operation. Numeric add/mul/min/max take 2..32 numbers;
+        sub/div take two. number(value) explicitly converts a numeric choice string, e.g. number({"field":"people"}).
+        fixed(number, literal decimals 0..8) returns decimal text; concat takes 1..32 scalar values.
+        Comparisons eq/gt/gte/lt/lte take two; and/or take 2..32 booleans, not takes one;
+        if(boolean,then,else) evaluates only the selected branch. No string formulas, JavaScript or eval.
+        Bindable properties: Text/Markdown/Badge.text; ListRow.value/caption; ProgressBar.ratio/label;
+        Button.label/disabled; IconButton.disabled. Text properties need string results, ratio must be 0..1,
+        disabled needs a boolean. Do not bind field values, actions, keys, icons or URLs.
+        Division by zero, nonfinite results or unfinished numeric input retain the node's original placeholder.
+        Use if with number and gt to guard an empty/zero people choice. Bindings may reference fields only,
+        not other bindings, and update locally without a model request. Max 128 targets, expression depth 16,
+        2048 total expression nodes, 4000 characters per expression/output string.
         Canvas(commands,viewBoxWidth=100,viewBoxHeight=100,height=200,backgroundColor,contentDescription) draws data only.
         It uniformly fits and centers the logical viewBox; height is 1..420dp, each viewBox dimension is 1..10000.
         commands: at most 256 objects with op and these operands:
@@ -72,7 +94,13 @@ fun buildGenerativeUiTool(context: Context): Tool = Tool(
         The normalized result is persisted; do not repeat its raw JSON in your reply.
     """.trimIndent(),
     systemPrompt = { _, _ ->
-        "Use render_generative_ui when the user needs an interactive form, selection, checklist, structured result, diagram or drawing in chat."
+        """
+            Use render_generative_ui for runnable in-chat forms, calculators, choices, diagrams and prototypes.
+            When the user asks to build or change a small interactive prototype, create or update the actual UI with this tool,
+            use bindings for local results, and repair validation failures before claiming it works.
+            For changes to a workspace project, use the workspace coding tools and actual checks; the inline preview is separate
+            from saved source files or a built application. Keep the user's requested language in generated UI text.
+        """.trimIndent()
     },
     parameters = {
         InputSchema.Obj(
@@ -90,6 +118,10 @@ fun buildGenerativeUiTool(context: Context): Tool = Tool(
                 put("actions", buildJsonObject {
                     put("type", "object")
                     put("description", "Action id -> {message:string}. Optional; otherwise the action id is sent.")
+                })
+                put("bindings", buildJsonObject {
+                    put("type", "object")
+                    put("description", "Unique node key -> supported presentation property -> bounded data expression. Recomputes locally from field values; no scripts or message sending.")
                 })
             },
             required = listOf("tree"),
@@ -134,9 +166,9 @@ internal fun executeGenerativeUi(wasm: ByteArray, manifest: String, spec: Genera
     val engine = WasmScriptEngine.create(wasm, manifest)
     try {
         engine.define("ui", sink)
-        val result = engine.eval("", mapOf("spec" to mapOf("tree" to spec.root.toGenerativeFlatJson().toGenerativeValue())))
+        val result = engine.eval("", mapOf("spec" to mapOf("tree" to spec.root.toGenerativeFlatJson(includeKeys = false).toGenerativeValue())))
         check(result is EngineResult.Ok && result.value["ok"] == true) { "MoonBit validation failed: $result" }
-        val root = checkNotNull(sink.root) { "MoonBit did not call ui.show" }
+        val root = checkNotNull(sink.root) { "MoonBit did not call ui.show" }.restoreGenerativeKeys(spec.root)
         // Persist the bridge output, not the original input. Replay never needs a live WASM instance.
         return parseGenerativeUiSpec(spec.output().let { JsonObject(it + ("tree" to root.toGenerativeJson())) }).output()
     } finally {

@@ -86,6 +86,10 @@ fun NodeTreePage(
     onDismiss: () -> Unit,
     markdown: @Composable (String, Modifier) -> Unit,
     image: @Composable (String, String?, Modifier) -> Unit,
+    /** Optional observable state owned by the caller, e.g. a saved inline chat form. */
+    fieldValues: MutableMap<String, Any?>? = null,
+    /** Presentation-only transformation; the source root still owns fields and scroll identity. */
+    resolveRoot: ((Map<String, Any?>) -> UiNode)? = null,
 ) {
     if (pages.isNotEmpty() && !form && !readOnly) {
         PagedNodeTreePage(title, pages, options, pickerHost, onAction, onDismiss, markdown, image)
@@ -93,7 +97,11 @@ fun NodeTreePage(
     }
     val context = LocalContext.current
     val configuration = LocalConfiguration.current
-    val values = remember(root) { mutableStateMapOf<String, Any?>().apply { putAll(root.initialValues()) } }
+    val localValues = remember(root) { mutableStateMapOf<String, Any?>().apply { putAll(root.initialValues()) } }
+    val values = fieldValues ?: localValues
+    // Field state belongs to the source tree. Recomputed presentation must not
+    // recreate form state or move the viewport on each slider/input change.
+    val visibleRoot = resolveRoot?.invoke(values) ?: root
     val errors = remember(root) { mutableStateMapOf<String, String>() }
     LaunchedEffect(context, configuration) {
         if (errors.isNotEmpty()) {
@@ -112,7 +120,7 @@ fun NodeTreePage(
         pickerHost?.attach { id, value -> values[id] = value }
         onDispose { pickerHost?.detach() }
     }
-    val hasSubmit = root.walk().any { it.type == "Button" && it.props["action"] == "submit" }
+    val hasSubmit = visibleRoot.walk().any { it.type == "Button" && it.props["action"] == "submit" }
     // A screen's top-level blocks are independent lazy items; fields still live in
     // values above, so recycling an off-screen block never loses form input.
     val lazy = root.lazyScreenRoot()
@@ -135,7 +143,7 @@ fun NodeTreePage(
         contentKey = root,
         lazyListState = if (lazy) lazyState else null,
     ) {
-        NodeTreeContent(root, values, errors, pickerHost, readOnly, submit, markdown, image,
+        NodeTreeContent(visibleRoot, values, errors, pickerHost, readOnly, submit, markdown, image,
             if (lazy) lazyState else null, form && !hasSubmit, onDismiss, counterHost)
     }
 }

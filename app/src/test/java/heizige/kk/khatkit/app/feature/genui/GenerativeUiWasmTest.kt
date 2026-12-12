@@ -104,6 +104,21 @@ class GenerativeUiWasmTest {
         }
     }
 
+    @Test fun livePrototypeBindingsSurviveTheBundledWasmAndPersistedReplay() {
+        loadNative()
+        val prototype = tipPrototype()
+        val output = executeGenerativeUi(
+            File(assets, "card.wasm").readBytes(), File(assets, "manifest.json").readText(), prototype,
+        )
+        val replay = parseGenerativeUiSpec(output)
+        assertEquals(prototype.bindings, replay.bindings)
+        val resolved = replay.bindings.resolve(replay.root, mapOf("bill" to 268, "tip" to 18, "people" to "3"))
+        assertEquals(listOf("小费 48.24", "316.24", "105.41"), resolved.children.drop(3).take(3).map { it.props["text"] })
+        assertThrows(IllegalArgumentException::class.java) {
+            generativeUiActionMessage(output.toString(), "live-tip", "check", mapOf("bill" to 0))
+        }
+    }
+
     @Test fun moonbitRejectsUnknownKindsBeforeTheBridgeAndPropagatesPropertyRejection() {
         loadNative()
         val sink = GenerativeUiBridge()

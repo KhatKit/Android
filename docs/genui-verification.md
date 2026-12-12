@@ -1,5 +1,8 @@
 # Generative UI 验收（待设备手动验收）
 
+> 实时计算、字段联动与输入状态保存已新增，见 [Vibe coding 本地联动验收](genui-live-prototype-verification.md)。
+> 本文保留基础表单、Canvas 和既有版本的验收记录。
+
 > 最新的生成说明、等待/错误状态、诊断与重试修复，以及小费分账的真实 JNI 回归，见
 > [ChatPage 展开结构与 GenUI 修复](chat-disclosure-genui-verification.md)。
 
