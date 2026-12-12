@@ -194,7 +194,7 @@ fun ChainOfThoughtScope.ChatMessageReasoningStep(
     // `wrapContent = true`：展开的思考内容落在这一块之内（与标题行同一张卡），
     // 而不是块外的第二张卡 —— 工具行仍用默认值，观感不变。
     ControlledOptionItemStep(
-        expanded = state.expandState == ReasoningCardState.Expanded,
+        expanded = state.expandState != ReasoningCardState.Collapsed,
         onExpandedChange = { state.onExpandedChange(it, loading) },
         wrapContent = true,
         icon = {
@@ -232,7 +232,6 @@ fun ChainOfThoughtScope.ChatMessageReasoningStep(
                 )
             }
         },
-        contentVisible = state.expandState != ReasoningCardState.Collapsed,
         content = {
             ReasoningContent(
                 reasoning = reasoning,

@@ -6,7 +6,6 @@ import ui.feice.mochi.navigation.MochiScrollEdgeDefaults
 import ui.feice.mochi.effect.overscroll.MochiScrollDefaults
 import androidx.compose.ui.platform.LocalResources
 import heizige.kk.khatkit.uikit.mochi.kkAnimateContentSize
-import heizige.kk.khatkit.uikit.mochi.KkExpandedContent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -327,7 +326,6 @@ private fun AboutFooter(egg: AboutEggState, onOpenTerminal: () -> Unit) {
             color = cs.onSurfaceVariant.copy(alpha = 0.7f),
         )
         if (egg.unlocked) {
-            KkExpandedContent {
             Column(
                 modifier = Modifier.padding(top = 2.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
@@ -354,7 +352,6 @@ private fun AboutFooter(egg: AboutEggState, onOpenTerminal: () -> Unit) {
                         color = cs.primary,
                     )
                 }
-            }
             }
         }
     }

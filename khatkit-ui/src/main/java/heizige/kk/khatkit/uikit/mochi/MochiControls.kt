@@ -10,7 +10,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.snap
 import ui.feice.mochi.effect.content.mochiAnimateHeight
-import ui.feice.mochi.effect.content.MochiBlurVisibility
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.material3.MaterialTheme
@@ -46,10 +45,6 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import kotlin.math.roundToInt
@@ -688,7 +683,6 @@ fun MochiExpandableOptionItem(
     supportingContent: (@Composable () -> Unit)? = null,
     trailingContent: (@Composable () -> Unit)? = null,
     showChevron: Boolean = true,
-    contentVisible: Boolean = expanded,
     contentPadding: PaddingValues = PaddingValues(start = 16.dp, end = 16.dp, bottom = 12.dp),
     contentBackgroundColor: Color = Color.Unspecified,
     /** 旧 Kedge 参数：展开内容是否与标题行同卡（Mochi 侧内容总在同一列内，语义保留）。 */
@@ -699,7 +693,7 @@ fun MochiExpandableOptionItem(
     expandedContent: (@Composable () -> Unit)? = null,
     content: (@Composable () -> Unit)? = null,
 ) {
-    // 展开/收起照 Mochi 列表卡的做法：容器高度走 mochiAnimateHeight（spring 1.0/380f），
+    // 展开/收起照 MochiListDisclosure / MochiListCard 的做法：容器高度走 mochiAnimateHeight，
     // 不是「高度+淡入」两段式；连续点击会在过渡途中改目标高度。
     // 整块（标题行 + 展开内容）裁成同一个圆角：展开后内容的角与行按下的涟漪完全对齐；
     // 高度动画只管高度，不改变外形。
@@ -707,8 +701,13 @@ fun MochiExpandableOptionItem(
     val reduceMotion = rememberKkReduceMotion()
     val ownsHeight = !LocalKkContentSizeOwner.current
     val chevronState = androidx.compose.animation.core.animateFloatAsState(
-        targetValue = if (contentVisible) 90f else 0f,
-        animationSpec = if (reduceMotion) snap() else ui.feice.mochi.anim.MochiMotions.responseSpring(0.3f, 0.6f),
+        targetValue = if (expanded) 90f else 0f,
+        // MochiListDisclosure 的 spring(0.8f, 500f) 等价参数：duration≈281ms、bounce=0.2。
+        animationSpec = if (reduceMotion) {
+            snap()
+        } else {
+            ui.feice.mochi.anim.mochiSpring(durationMillis = 281, bounce = 0.2)
+        },
         label = "expand_chevron",
     )
     val chevronRotation = chevronState.value
@@ -749,28 +748,14 @@ fun MochiExpandableOptionItem(
                 },
                 contentPadding = rowContentPadding,
             )
-            if (contentVisible) {
-                KkExpandedContent(modifier = Modifier.padding(contentPadding)) {
+            if (expanded) {
+                Box(modifier = Modifier.padding(contentPadding)) {
                     expandedContent?.invoke()
                     content?.invoke()
                 }
             }
         }
     }
-}
-
-/**
- * Visual-only entry for conditionally composed expansion content. Layout immediately measures
- * the final content; the surrounding Mochi height owner alone animates its height.
- */
-@Composable
-fun KkExpandedContent(
-    modifier: Modifier = Modifier,
-    content: @Composable () -> Unit,
-) {
-    var appeared by remember { mutableStateOf(false) }
-    androidx.compose.runtime.LaunchedEffect(Unit) { appeared = true }
-    MochiBlurVisibility(visible = appeared, modifier = modifier) { content() }
 }
 
 /** 状态标签（Info/Success/Warning/Error）。 */

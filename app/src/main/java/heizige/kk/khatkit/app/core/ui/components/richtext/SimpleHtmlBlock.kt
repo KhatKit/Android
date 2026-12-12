@@ -35,7 +35,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import heizige.kk.khatkit.uikit.mochi.kkAnimateContentSize
-import heizige.kk.khatkit.uikit.mochi.KkExpandedContent
 import androidx.core.graphics.toColorInt
 import heizige.kk.khatkit.app.core.ui.components.table.DataTable
 import org.jsoup.Jsoup
@@ -271,14 +270,12 @@ private fun RenderDetails(
 
         // Details content (animated visibility)
         if (isExpanded) {
-            KkExpandedContent {
-              Column(Modifier.fillMaxWidth().padding(start = 16.dp, top = 4.dp)) {
+            Column(Modifier.fillMaxWidth().padding(start = 16.dp, top = 4.dp)) {
                 detailsElement.children().forEach { child ->
                     if (child.tagName().lowercase() != "summary") {
                         RenderNode(child, onLinkClick)
                     }
                 }
-              }
             }
         }
     }

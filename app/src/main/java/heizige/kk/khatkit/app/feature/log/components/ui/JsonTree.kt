@@ -44,9 +44,6 @@ import heizige.kk.khatkit.app.core.ui.icons.navigation.keyboardArrowDown
 import androidx.compose.ui.res.stringResource
 import heizige.kk.khatkit.app.R
 import heizige.kk.khatkit.uikit.mochi.kkAnimateContentSize
-import heizige.kk.khatkit.uikit.mochi.KkExpandedContent
-import heizige.kk.khatkit.uikit.mochi.LocalKkContentSizeOwner
-import androidx.compose.runtime.CompositionLocalProvider
 
 @Composable
 fun JsonTree(json: JsonElement, modifier: Modifier = Modifier, initialExpandLevel: Int = 1) {
@@ -137,9 +134,7 @@ private fun JsonObjectNode(
         }
 
         if (expanded) {
-            CompositionLocalProvider(LocalKkContentSizeOwner provides true) {
-              KkExpandedContent {
-              Column {
+            Column {
                 entries.forEach { (childKey, childElement) ->
                     JsonNode(
                         element = childElement,
@@ -156,8 +151,6 @@ private fun JsonObjectNode(
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
-              }
-              }
             }
         }
     }
@@ -200,9 +193,7 @@ private fun JsonArrayNode(
         }
 
         if (expanded) {
-            CompositionLocalProvider(LocalKkContentSizeOwner provides true) {
-              KkExpandedContent {
-              Column {
+            Column {
                 array.forEachIndexed { index, childElement ->
                     JsonNode(
                         element = childElement,
@@ -219,8 +210,6 @@ private fun JsonArrayNode(
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
-              }
-              }
             }
         }
     }
