@@ -657,6 +657,7 @@ private fun TextInputRow(
             sendOnEnter = settings.displaySetting.sendOnEnter,
             textStyle = textStyle,
             placeholderColor = placeholderColor,
+            focused = isFocused,
             leadingContent = if (quickMessages.isNotEmpty()) {
                 {
                     QuickMessageButton(quickMessages = quickMessages, state = state)
@@ -676,6 +677,7 @@ private fun ChatInputTextField(
     sendOnEnter: Boolean = false,
     textStyle: androidx.compose.ui.text.TextStyle = MochiTheme.textStyles.body,
     placeholderColor: Color = MochiTheme.colorScheme.onSurfaceVariant,
+    focused: Boolean = false,
     leadingContent: @Composable (() -> Unit)? = null,
     trailingContent: @Composable (() -> Unit)? = null,
     multiline: Boolean = false,
@@ -689,6 +691,8 @@ private fun ChatInputTextField(
     // draft operations. Mochi's composer supplies the surrounding surface and controls.
     val cs = MochiTheme.colorScheme
     val fieldScroll = rememberScrollState()
+    val singleLine = sendOnEnter && !multiline
+    val typingEffect = rememberChatInputTypingEffect(state.textContent, focused, singleLine)
     BasicTextField(
         state = state.textContent,
         scrollState = fieldScroll,
@@ -702,6 +706,7 @@ private fun ChatInputTextField(
         },
         keyboardOptions = keyboardOptions,
         onKeyboardAction = { keyboardAction() },
+        onTextLayout = { typingEffect.layout.result = it },
         decorator = { innerTextField ->
             Row(
                 modifier = Modifier.heightIn(min = MochiComposerBarDefaults.PlatterMinHeight),
@@ -726,7 +731,13 @@ private fun ChatInputTextField(
                             color = placeholderColor,
                         )
                     }
-                    innerTextField()
+                    ChatInputTypingContent(
+                        effect = typingEffect,
+                        scroll = fieldScroll,
+                        singleLine = singleLine,
+                        color = if (textStyle.color == Color.Unspecified) cs.onSurface else textStyle.color,
+                        innerTextField = innerTextField,
+                    )
                 }
                 trailingContent?.invoke()
             }
