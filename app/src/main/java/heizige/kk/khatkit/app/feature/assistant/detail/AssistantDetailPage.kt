@@ -2,6 +2,7 @@ package heizige.kk.khatkit.app.feature.assistant.detail
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -14,21 +15,28 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import heizige.kk.khatkit.app.R
 import heizige.kk.khatkit.app.Screen
+import heizige.kk.khatkit.app.core.data.datastore.findModelById
 import heizige.kk.khatkit.app.core.data.model.Assistant
+import heizige.kk.khatkit.app.core.data.model.Tag
 import heizige.kk.khatkit.app.core.ui.components.ui.UIAvatar
 import heizige.kk.khatkit.app.core.ui.context.LocalNavController
-import ui.feice.mochi.basic.Text
 import ui.feice.mochi.basic.MochiBarIconButton
+import ui.feice.mochi.basic.MochiChipDefaults
+import ui.feice.mochi.basic.MochiChipGroup
+import ui.feice.mochi.effect.content.MochiBlurText
 import ui.feice.mochi.icons.MochiIonicon
 import ui.feice.mochi.icons.MochiLucideIcon
 import ui.feice.mochi.list.MochiListCard
 import ui.feice.mochi.list.MochiListRow
+import ui.feice.mochi.list.MochiListStatusChip
 import ui.feice.mochi.navigation.MochiBackButton
 import ui.feice.mochi.navigation.MochiLazyLargeTitleScaffold
 import ui.feice.mochi.theme.MochiTheme
@@ -44,6 +52,7 @@ fun AssistantDetailPage(id: String) {
             creationCallback = { it.create(id) },
         )
     val assistant by vm.assistant.collectAsStateWithLifecycle()
+    val settings by vm.settings.collectAsStateWithLifecycle()
     val providers by vm.providers.collectAsStateWithLifecycle()
     val navController = LocalNavController.current
     var showShare by remember(assistant.id) { mutableStateOf(false) }
@@ -53,6 +62,13 @@ fun AssistantDetailPage(id: String) {
     val providerName = providers
         .firstOrNull { provider -> provider.models.any { it.id == assistant.chatModelId } }
         ?.name
+    // 模型信息行与角色卡同一套取数口径：优先角色自身绑定，回落全局默认模型。
+    val modelName = settings
+        .findModelById(assistant.chatModelId ?: settings.chatModelId)
+        ?.displayName?.takeIf { it.isNotBlank() }
+    val resolvedTags = assistant.tags.mapNotNull { tagId ->
+        settings.assistantTags.find { it.id == tagId }
+    }
 
     MochiLazyLargeTitleScaffold(
         title = title,
@@ -78,7 +94,9 @@ fun AssistantDetailPage(id: String) {
             AssistantProfileCard(
                 assistant = assistant,
                 providerName = providerName,
+                modelName = modelName,
                 title = title,
+                tags = resolvedTags,
             )
         }
 
@@ -156,17 +174,17 @@ private fun AssistantDetailEntry(
 private fun AssistantProfileCard(
     assistant: Assistant,
     providerName: String?,
+    modelName: String?,
     title: String,
+    tags: List<Tag>,
 ) {
-    val summary = assistant.description.ifBlank { assistant.systemPrompt }
-
     MochiListCard {
-        Row(
+        Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 18.dp, vertical = 18.dp),
-            horizontalArrangement = Arrangement.spacedBy(16.dp),
-            verticalAlignment = Alignment.CenterVertically,
+                .padding(horizontal = 16.dp, vertical = 20.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             UIAvatar(
                 value = assistant.avatar,
@@ -175,36 +193,66 @@ private fun AssistantProfileCard(
                 avatarShape = assistant.avatarShape,
                 defaultIconName = providerName,
                 avatarColor = assistant.avatarColor,
-                modifier = Modifier.size(64.dp),
+                modifier = Modifier.size(80.dp),
             )
-            Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(5.dp),
-            ) {
-                Text(
-                    text = title,
-                    style = MochiTheme.textStyles.titleLarge,
-                    color = MochiTheme.colorScheme.onSurface,
-                    maxLines = 2,
+            MochiBlurText(
+                text = title,
+                modifier = Modifier.fillMaxWidth(),
+                style = MochiTheme.textStyles.headlineMedium.copy(
+                    fontWeight = FontWeight.SemiBold,
+                    textAlign = TextAlign.Center,
+                ),
+                color = MochiTheme.colorScheme.onSurface,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                contentAlignment = Alignment.Center,
+            )
+            if (assistant.description.isNotBlank()) {
+                MochiBlurText(
+                    text = assistant.description,
+                    modifier = Modifier.fillMaxWidth(),
+                    style = MochiTheme.textStyles.subhead.copy(
+                        textAlign = TextAlign.Center,
+                    ),
+                    color = MochiTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 3,
                     overflow = TextOverflow.Ellipsis,
+                    contentAlignment = Alignment.Center,
                 )
-                if (!providerName.isNullOrBlank()) {
-                    Text(
-                        text = providerName,
+            }
+            if (modelName != null) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    MochiLucideIcon(
+                        name = "cpu",
+                        size = 12.dp,
+                        tint = MochiTheme.colorScheme.onSurfaceVariant,
+                    )
+                    MochiBlurText(
+                        text = modelName,
                         style = MochiTheme.textStyles.footnote,
                         color = MochiTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
-                if (summary.isNotBlank()) {
-                    Text(
-                        text = summary,
-                        style = MochiTheme.textStyles.body,
-                        color = MochiTheme.colorScheme.onSurface,
-                        maxLines = 3,
-                        overflow = TextOverflow.Ellipsis,
-                    )
+            }
+            if (tags.isNotEmpty()) {
+                val neutral = MochiChipDefaults.colors()
+                MochiChipGroup(
+                    modifier = Modifier.fillMaxWidth(),
+                    wrap = true,
+                    contentPadding = PaddingValues(0.dp),
+                ) {
+                    tags.forEach { tag ->
+                        MochiListStatusChip(
+                            text = tag.name,
+                            containerColor = neutral.container,
+                            contentColor = neutral.content,
+                        )
+                    }
                 }
             }
         }
