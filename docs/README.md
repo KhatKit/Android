@@ -2,6 +2,7 @@
 
 ## 当前规划
 
+- [编程 Agent 与 Vibe Coding 全面升级方案](coding-agent-upgrade.md) 规划 VC10–VC23、项目预览与竞品评测。已有能力见 [VC01–VC09 实施记录](coding-agent-optimization-plan.md) 和[验收清单](coding-agent-verification.md)。
 - [AI 优先的设计与实施方案](ai-first-design-resolution.md)：最新产品决定；撤掉独立工具箱前台，细化首次对话、能力扩展、设置分类、代码收缩及验收顺序。业务代码待实施。
 - [任务清单与交付状态](task-tracker.md)：汇总对话 Todo、已合入修复、部分完成和暂缓项。
 - [旧 Toolbox Agent 规划](toolbox-agent-usability-plan.md)：工具箱定位和三入口方案已被 AI 优先方案替代；运行记录、结果复用等内容保留作参考。
