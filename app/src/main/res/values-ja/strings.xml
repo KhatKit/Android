@@ -634,7 +634,7 @@
   <string name="setting_display_page_code_block_auto_collapse_title">コードブロックの自動折りたたみ</string>
   <string name="setting_display_page_code_block_auto_wrap_title">コードブロックの自動折り返し</string>
   <string name="setting_display_page_create_new_conversation_on_start_title">起動時に新しいチャット</string>
-  <string name="setting_display_page_enable_auto_scroll_title">自動スクロール</string>
+  <string name="setting_display_page_enable_auto_scroll_title">送信後</string>
   <string name="setting_display_page_enable_blur_effect_title">ぼかし効果を有効にする</string>
   <string name="setting_display_page_enable_latex_rendering_title">LaTeXレンダリングを有効にする</string>
   <string name="setting_display_page_enable_message_generation_haptic_effect_desc">メッセージ生成時に触覚フィードバックを有効にする</string>
@@ -1387,4 +1387,6 @@
   <string name="setting_display_page_floating_chat">フローティングチャット</string>
   <string name="setting_display_page_floating_chat_desc">バックグラウンド生成中にフローティングバブルを表示します。タップで返信。オーバーレイ権限が必要です。</string>
   <string name="splash_tagline">Android ネイティブの AI チャット</string>
+  <string name="setting_chat_scroll_pin_message">自分のメッセージをピン留め</string>
+  <string name="setting_chat_scroll_follow_reply">返信に追従</string>
 </resources>

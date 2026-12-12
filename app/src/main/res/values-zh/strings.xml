@@ -1,5 +1,17 @@
 <?xml version='1.0' encoding='UTF-8'?>
 <resources>
+    <string name="setting_mochi_language_th">ไทย</string>
+    <string name="setting_notification_ignore_battery_keywords">电池 优化 后台 通知 保活</string>
+    <string name="setting_provider_page_apimart_image">APIMart 媒体生成</string>
+    <string name="setting_provider_page_apimart_image_desc">通过 APIMart 生成图片和视频</string>
+    <string name="setting_provider_page_video_model">视频</string>
+    <string name="imggen_page_open_video">播放视频</string>
+    <string name="imggen_page_video_player_unavailable">没有可用的视频播放器</string>
+    <string name="imggen_page_download_failed">无法保存生成的媒体</string>
+    <string name="imggen_page_video_settings">视频每次生成一段。分辨率、时长和参考素材角色可在模型的自定义参数中设置。</string>
+    <string name="imggen_page_video_saved">视频已保存</string>
+    <string name="imggen_page_media_title">媒体生成</string>
+    <string name="imggen_page_media_prompt">描述想要生成的图片或视频</string>
     <string name="card_runs_source_conversation">回到会话</string>
     <string name="card_runs_source_missing">原会话已不存在，无法返回。</string>
     <string name="card_runs_record_id">运行：%1$s</string>
@@ -1004,7 +1016,14 @@
   <string name="setting_display_page_custom_font_not_imported">尚未导入，支持 .ttf、.otf、.ttc</string>
   <string name="setting_display_page_custom_font_remove">移除自定义字体</string>
   <string name="setting_display_page_custom_font_title">自定义字体</string>
-  <string name="setting_display_page_enable_auto_scroll_title">自动滚动</string>
+  <string name="setting_display_page_enable_auto_scroll_title">发送后滚动方式</string>
+  <string name="setting_chat_scroll_pin_message">置顶消息</string>
+  <string name="setting_chat_scroll_follow_reply">跟随回复</string>
+  <string name="setting_notification_ignore_battery">忽略电池优化</string>
+  <string name="setting_notification_battery_allowed">已允许</string>
+  <string name="setting_notification_battery_restricted">允许在后台持续回复</string>
+  <string name="error_generation_out_of_memory">内存不足，无法发送此对话。请移除部分大图或新建对话。</string>
+  <string name="chat_page_compress_blocked_generating">请等待当前任务结束后再压缩。</string>
   <string name="setting_display_page_enable_blur_effect_title">启用模糊效果</string>
   <string name="setting_display_page_enable_latex_rendering_title">显示数学公式（LaTeX）</string>
   <string name="setting_display_page_enable_message_generation_haptic_effect_desc">生成回复时手机轻微振动</string>
@@ -1977,7 +1996,7 @@
   <string name="setting_display_page_send_on_enter_title_keywords">enter send ime keyboard 回车 发送 键盘</string>
   <string name="setting_display_page_show_message_jumper_title_keywords">jumper jump navigation 跳转 消息定位</string>
   <string name="setting_display_page_message_jumper_position_title_keywords">jumper left right position 跳转 位置 左右</string>
-  <string name="setting_display_page_enable_auto_scroll_title_keywords">auto scroll 自动 滚动</string>
+  <string name="setting_display_page_enable_auto_scroll_title_keywords">auto scroll 自动 滚动 置顶 跟随 回复 发送</string>
   <string name="setting_display_page_use_app_icon_style_loading_indicator_title_keywords">loading indicator icon 加载 图标</string>
   <string name="setting_display_page_background_effect_title_keywords">background blur glass effect 背景 模糊 玻璃</string>
   <string name="setting_display_page_background_effect_type_keywords">background blur glass 背景 效果 类型</string>

@@ -1,6 +1,7 @@
 package heizige.kk.khatkit.app.core.data.datastore
 
 import heizige.kk.khatkit.ai.provider.ProviderSetting
+import heizige.kk.khatkit.ai.provider.ModelType
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -8,6 +9,15 @@ import org.junit.Test
 import kotlin.uuid.Uuid
 
 class DefaultProvidersTest {
+    @Test
+    fun `APIMart preset uses asynchronous media API for image and video models`() {
+        val provider = DEFAULT_PROVIDERS.filterIsInstance<ProviderSetting.OpenAI>().single { it.name == "APIMart" }
+        assertFalse(provider.enabled)
+        assertTrue(provider.useApiMartMediaApi)
+        assertTrue(provider.models.any { it.type == ModelType.VIDEO && it.modelId == "MiniMax-H3" })
+        assertEquals(2, provider.models.count { it.type == ModelType.IMAGE })
+    }
+
     @Test
     fun `retired presets are not included for new installations`() {
         val retiredIds = setOf(

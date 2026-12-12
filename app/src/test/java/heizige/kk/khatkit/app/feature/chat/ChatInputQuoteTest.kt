@@ -11,6 +11,23 @@ import kotlin.uuid.Uuid
 
 class ChatInputQuoteTest {
     @Test
+    fun restoredEditingDraftKeepsTextPartOrderAndHistoryAttachments() {
+        val state = ChatInputState()
+        val image = UIMessagePart.Image("file:///history.png")
+        val added = UIMessagePart.Audio("file:///new.wav")
+        state.editingMessage = Uuid.random()
+        state.setContents(listOf(UIMessagePart.Text("first"), image, UIMessagePart.Text("last")))
+        state.messageContent = state.messageContent + added
+        state.setMessageText("changed")
+
+        val restored = ChatInputState().also { it.restoreDraft(state.toDraft()) }
+        assertEquals(state.getContents(), restored.getContents())
+        assertEquals(state.editingMessage, restored.editingMessage)
+        assertFalse(restored.shouldDeleteFileOnRemove(image))
+        assertTrue(restored.shouldDeleteFileOnRemove(added))
+    }
+
+    @Test
     fun multilineSelectionStaysInQuoteAndAttachmentsKeepTheirOrder() {
         val state = ChatInputState()
         val image = UIMessagePart.Image("file:///image.png")

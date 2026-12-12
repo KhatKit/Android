@@ -7,6 +7,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import heizige.kk.khatkit.ai.ui.UIMessagePart
+import heizige.kk.khatkit.app.core.data.model.ChatDraft
 import kotlin.uuid.Uuid
 
 class ChatInputState {
@@ -19,6 +20,26 @@ class ChatInputState {
     var editingMessage by mutableStateOf<Uuid?>(null)
     private var editingParts: List<UIMessagePart>? = null
     private var editingAttachmentUrls: Set<String> = emptySet()
+
+    fun toDraft() = ChatDraft(
+        text = textContent.text.toString(),
+        parts = messageContent,
+        editingMessageId = editingMessage,
+        editingParts = editingParts.takeIf { isEditing() },
+        quoteSender = quote?.sender,
+        quoteText = quote?.text,
+    )
+
+    fun restoreDraft(draft: ChatDraft) {
+        clearInput()
+        editingMessage = draft.editingMessageId
+        draft.editingParts?.let(::setContents)
+        messageContent = draft.parts
+        textContent.setTextAndPlaceCursorAtEnd(draft.text)
+        if (draft.quoteSender != null && draft.quoteText != null) {
+            setQuote(draft.quoteSender, draft.quoteText)
+        }
+    }
 
     fun clearInput() {
         textContent.setTextAndPlaceCursorAtEnd("")

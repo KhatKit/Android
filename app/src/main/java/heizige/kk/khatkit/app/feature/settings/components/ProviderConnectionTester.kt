@@ -37,6 +37,7 @@ import heizige.kk.khatkit.ai.provider.ProviderSetting
 import heizige.kk.khatkit.ai.ui.UIMessagePart
 import heizige.kk.khatkit.app.feature.settings.helper.ProviderConnectionTestHelper
 import heizige.kk.khatkit.app.R
+import heizige.kk.khatkit.app.core.data.datastore.findProvider
 import heizige.kk.khatkit.app.core.ui.components.ai.ModelSelector
 import heizige.kk.khatkit.app.core.ui.theme.extendColors
 import heizige.kk.khatkit.app.core.util.UiState
@@ -134,14 +135,15 @@ fun ProviderConnectionTester(
                 MochiTextButton(
                     onClick = {
                         val selectedModel = model ?: return@MochiTextButton
-                        val provider = providerManager.getProviderByType(internalProvider)
+                        val effectiveProvider = selectedModel.findProvider(listOf(internalProvider)) ?: internalProvider
+                        val provider = providerManager.getProviderByType(effectiveProvider)
                         val tester = ProviderConnectionTestHelper(provider)
                         resetStates()
                         testJob = scope.launch {
                             launch {
                                 runCatching {
                                     nonStreamingState = UiState.Loading
-                                    val text = tester.nonStreaming(internalProvider, selectedModel)
+                                    val text = tester.nonStreaming(effectiveProvider, selectedModel)
                                     nonStreamingState = UiState.Success(text)
                                 }.onFailure {
                                     if (it is CancellationException) throw it
@@ -151,7 +153,7 @@ fun ProviderConnectionTester(
                             launch {
                                 runCatching {
                                     streamingState = UiState.Loading
-                                    tester.streaming(internalProvider, selectedModel) { text ->
+                                    tester.streaming(effectiveProvider, selectedModel) { text ->
                                         streamingText += text
                                     }
                                     streamingState = UiState.Success("")
@@ -163,7 +165,7 @@ fun ProviderConnectionTester(
                             launch {
                                 runCatching {
                                     toolsState = UiState.Loading
-                                    val message = tester.tools(internalProvider, selectedModel)
+                                    val message = tester.tools(effectiveProvider, selectedModel)
                                     val toolCall = message.parts
                                         .filterIsInstance<UIMessagePart.Tool>()
                                         .firstOrNull()

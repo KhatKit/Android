@@ -5,6 +5,7 @@ import android.util.Log
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
@@ -21,6 +22,7 @@ import heizige.kk.khatkit.ai.provider.ImageGenerationParams
 import heizige.kk.khatkit.ai.provider.Model
 import heizige.kk.khatkit.ai.provider.Provider
 import heizige.kk.khatkit.ai.provider.ProviderSetting
+import heizige.kk.khatkit.ai.provider.providers.apimart.ApiMartMediaGenerationHelper
 import heizige.kk.khatkit.ai.provider.TextGenerationResult
 import heizige.kk.khatkit.ai.provider.TextGenerationParams
 import heizige.kk.khatkit.ai.ui.ImageGenerationItem
@@ -54,10 +56,12 @@ class OpenAIProvider(
 
     private val chatCompletionsAPI = ChatCompletionsAPI(client = client, keyRoulette = keyRoulette)
     private val responseAPI = ResponseAPI(client = client, keyRoulette = keyRoulette)
+    private val apiMartImageAPI = ApiMartMediaGenerationHelper(client, keyRoulette)
 
 
     override suspend fun listModels(providerSetting: ProviderSetting.OpenAI): List<Model> =
         withContext(Dispatchers.IO) {
+            if (providerSetting.useApiMartMediaApi) return@withContext providerSetting.models
             val key = keyRoulette.next(providerSetting.apiKey, providerSetting.id.toString())
             val request = Request.Builder()
                 .url("${providerSetting.baseUrl}/models")
@@ -200,6 +204,18 @@ class OpenAIProvider(
         require(providerSetting is ProviderSetting.OpenAI) {
             "Expected OpenAI provider setting"
         }
+        if (providerSetting.useApiMartMediaApi) {
+            emitAll(apiMartImageAPI.generate(
+                setting = providerSetting,
+                model = params.model,
+                prompt = params.prompt,
+                count = params.numOfImages,
+                size = params.size,
+                customHeaders = params.customHeaders,
+                customBody = params.customBody,
+            ))
+            return@flow
+        }
 
         val key = keyRoulette.next(providerSetting.apiKey, providerSetting.id.toString())
 
@@ -252,6 +268,19 @@ class OpenAIProvider(
         }
         require(params.images.isNotEmpty()) {
             "At least one image is required"
+        }
+        if (providerSetting.useApiMartMediaApi) {
+            emitAll(apiMartImageAPI.generate(
+                setting = providerSetting,
+                model = params.model,
+                prompt = params.prompt,
+                count = params.numOfImages,
+                size = params.size,
+                images = params.images,
+                customHeaders = params.customHeaders,
+                customBody = params.customBody,
+            ))
+            return@flow
         }
 
         val key = keyRoulette.next(providerSetting.apiKey, providerSetting.id.toString())

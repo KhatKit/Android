@@ -641,7 +641,7 @@
   <string name="setting_display_page_code_block_auto_collapse_title">程式碼區塊自動摺疊</string>
   <string name="setting_display_page_code_block_auto_wrap_title">程式碼區塊自動換行</string>
   <string name="setting_display_page_create_new_conversation_on_start_title">啟動時新建對話</string>
-  <string name="setting_display_page_enable_auto_scroll_title">自動滾動</string>
+  <string name="setting_display_page_enable_auto_scroll_title">傳送後</string>
   <string name="setting_display_page_enable_blur_effect_title">啟用模糊效果</string>
   <string name="setting_display_page_enable_latex_rendering_title">啟用 LaTeX 渲染</string>
   <string name="setting_display_page_enable_message_generation_haptic_effect_desc">訊息生成時啟用觸覺回饋效果</string>
@@ -1410,4 +1410,6 @@
   <string name="setting_account_waiting_browser">已在瀏覽器開啟授權頁</string>
   <string name="setting_account_device_code">開啟 %1$s 並輸入代碼 %2$s</string>
   <string name="splash_tagline">原生 Android AI 對話用戶端</string>
+  <string name="setting_chat_scroll_pin_message">釘選我的訊息</string>
+  <string name="setting_chat_scroll_follow_reply">跟隨回覆</string>
 </resources>

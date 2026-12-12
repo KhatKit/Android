@@ -16,13 +16,14 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import heizige.kk.khatkit.asr.ASRController
 import heizige.kk.khatkit.asr.ASRProviderSetting
 import heizige.kk.khatkit.asr.ASRState
@@ -40,6 +41,28 @@ import java.util.concurrent.ConcurrentHashMap
 
 private const val TAG = "OpenAIRealtimeASR"
 private const val MAX_WEBSOCKET_QUEUE_BYTES = 100_000L
+private const val FINAL_TRANSCRIPT_TIMEOUT_MS = 5_000L
+private const val COMMIT_EMPTY_ERROR = "input_audio_buffer_commit_empty"
+
+internal data class PendingTranscription(
+    val awaitingCommit: Boolean = false,
+    val items: Set<String> = emptySet(),
+    val serverVad: Boolean = false,
+    val vadStoppedItems: Set<String> = emptySet(),
+) {
+    val isSettled: Boolean get() = !awaitingCommit && items.isEmpty()
+
+    fun committed(itemId: String) = copy(
+        awaitingCommit = awaitingCommit && itemId in vadStoppedItems,
+        items = items + itemId,
+        vadStoppedItems = vadStoppedItems - itemId,
+    )
+
+    fun finished(itemId: String) = copy(
+        awaitingCommit = awaitingCommit && serverVad,
+        items = items - itemId,
+    )
+}
 
 class OpenAIRealtimeASRController(
     private val context: Context,
@@ -57,6 +80,7 @@ class OpenAIRealtimeASRController(
     private var onTranscriptChange: ((String) -> Unit)? = null
     private val completedTranscripts = Collections.synchronizedList(mutableListOf<String>())
     private val partialTranscripts = ConcurrentHashMap<String, String>()
+    private val pending = MutableStateFlow(PendingTranscription())
 
     override fun start(onTranscriptChange: (String) -> Unit) {
         if (state.value.isRecording) return
@@ -72,6 +96,7 @@ class OpenAIRealtimeASRController(
         this.onTranscriptChange = onTranscriptChange
         completedTranscripts.clear()
         partialTranscripts.clear()
+        pending.value = PendingTranscription()
         _state.update {
             ASRState(
                 status = ASRStatus.Connecting,
@@ -104,12 +129,14 @@ class OpenAIRealtimeASRController(
             override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
                 if (this@OpenAIRealtimeASRController.webSocket !== webSocket) return
                 Log.e(TAG, "Realtime ASR websocket failed", t)
+                pending.value = PendingTranscription()
                 releaseRecorder()
                 setError(context.getString(R.string.speech_error_connection))
             }
 
             override fun onClosed(webSocket: WebSocket, code: Int, reason: String) {
                 if (this@OpenAIRealtimeASRController.webSocket !== webSocket) return
+                pending.value = PendingTranscription()
                 releaseRecorder()
                 _state.update {
                     it.copy(
@@ -127,13 +154,23 @@ class OpenAIRealtimeASRController(
     }
 
     override fun stop() {
-        recorderJob?.cancel()
+        if (state.value.status == ASRStatus.Stopping) return
+        val recorder = recorderJob
+        recorder?.cancel()
         releaseRecorder()
         val socket = webSocket
         if (socket != null) {
             _state.update { it.copy(status = ASRStatus.Stopping) }
             scope.launch {
-                delay(500)
+                recorder?.join()
+                if (webSocket !== socket) return@launch
+                pending.update { it.copy(awaitingCommit = true) }
+                if (socket.send(JSONObject().put("type", "input_audio_buffer.commit").toString())) {
+                    val settled = withTimeoutOrNull(FINAL_TRANSCRIPT_TIMEOUT_MS) {
+                        pending.first { it.isSettled }
+                    }
+                    if (settled == null) Log.w(TAG, "Timed out waiting for the final transcript")
+                }
                 socket.close(1000, "stop")
                 if (webSocket === socket) {
                     webSocket = null
@@ -220,18 +257,25 @@ class OpenAIRealtimeASRController(
         when (val type = event.optString("type")) {
             "input_audio_buffer.speech_started" -> {
                 val id = event.optString("item_id")
+                pending.update { it.copy(serverVad = true) }
                 _state.update { it.copy(voiceTurn = it.voiceTurn.started(id)) }
             }
 
             "input_audio_buffer.speech_stopped" -> {
                 val id = event.optString("item_id")
+                pending.update { it.copy(serverVad = true, vadStoppedItems = it.vadStoppedItems + id) }
                 _state.update { it.copy(voiceTurn = it.voiceTurn.stopped(id)) }
+            }
+
+            "input_audio_buffer.committed" -> {
+                pending.update { it.committed(event.optString("item_id", "default")) }
             }
 
             "conversation.item.input_audio_transcription.delta" -> {
                 val itemId = event.optString("item_id", "default")
                 val delta = event.optString("delta")
                 if (delta.isNotEmpty()) {
+                    pending.update { it.copy(items = it.items + itemId) }
                     partialTranscripts[itemId] = (partialTranscripts[itemId] ?: "") + delta
                     publishTranscript()
                 }
@@ -246,15 +290,24 @@ class OpenAIRealtimeASRController(
                     completedTranscripts.add(transcript)
                 }
                 publishTranscript()
+                pending.update { it.finished(itemId) }
             }
 
             "conversation.item.input_audio_transcription.failed" -> {
+                pending.update { it.finished(event.optString("item_id", "default")) }
                 setError(event.optJSONObject("error")?.optString("message") ?: context.getString(R.string.speech_error_transcription))
             }
 
             "error" -> {
                 val error = event.optJSONObject("error")
-                setError(error?.optString("message") ?: context.getString(R.string.speech_error_realtime))
+                if (state.value.status == ASRStatus.Stopping) {
+                    if (error?.optString("code") != COMMIT_EMPTY_ERROR) {
+                        Log.w(TAG, "Realtime error while stopping: ${error?.optString("message")}")
+                    }
+                    pending.update { it.copy(awaitingCommit = false) }
+                } else {
+                    setError(error?.optString("message") ?: context.getString(R.string.speech_error_realtime))
+                }
             }
 
             else -> {

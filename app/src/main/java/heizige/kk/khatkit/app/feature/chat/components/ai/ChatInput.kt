@@ -387,7 +387,7 @@ fun ChatInput(
                 }
             },
         )
-        if (loading) KeepScreenOn()
+        if (loading || asrState.isRecording) KeepScreenOn()
     }
 
     // 长按发送键但没配语音识别模型：只提示去配置，不进录音

@@ -281,6 +281,12 @@ private fun ProviderConfigureOpenAI(
             },
         )
         ProviderSwitchRow(
+            title = stringResource(R.string.setting_provider_page_apimart_image),
+            subtitle = stringResource(R.string.setting_provider_page_apimart_image_desc),
+            checked = provider.useApiMartMediaApi,
+            onCheckedChange = { onEdit(provider.copy(useApiMartMediaApi = it)) },
+        )
+        ProviderSwitchRow(
             title = stringResource(R.string.setting_provider_page_include_history_reasoning),
             checked = provider.includeHistoryReasoning,
             onCheckedChange = { onEdit(provider.copy(includeHistoryReasoning = it)) },

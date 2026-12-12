@@ -48,6 +48,7 @@ class ConversationRepository(
     private val filesManager: FilesManager,
     private val messageFtsManager: MessageFtsManager,
     private val forgetTeam: suspend (Uuid) -> Unit = {},
+    private val discardDraft: suspend (Uuid) -> Unit = {},
 ) {
     companion object {
         private const val PAGE_SIZE = 20
@@ -427,6 +428,7 @@ class ConversationRepository(
             )
         }
         filesManager.deleteChatFiles(fullConversation.files)
+        discardDraft(conversation.id)
     }
 
     suspend fun findMessageAnchor(messageId: String): MessageAnchor? {

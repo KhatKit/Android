@@ -785,7 +785,7 @@
   <string name="setting_display_page_custom_font_not_imported">لا يوجد خط بعد. ‎.ttf، ‎.otf، ‎.ttc</string>
   <string name="setting_display_page_custom_font_remove">إزالة الخط المخصص</string>
   <string name="setting_display_page_custom_font_title">خط مخصص</string>
-  <string name="setting_display_page_enable_auto_scroll_title">تمرير تلقائي</string>
+  <string name="setting_display_page_enable_auto_scroll_title">بعد الإرسال</string>
   <string name="setting_display_page_enable_blur_effect_title">تفعيل تأثير الضبابية</string>
   <string name="setting_display_page_enable_latex_rendering_title">تفعيل عرض LaTeX</string>
   <string name="setting_display_page_enable_message_generation_haptic_effect_desc">تفعيل التغذية الراجعة اللمسية أثناء إنشاء الرسائل</string>
@@ -1376,4 +1376,6 @@
   <string name="setting_display_page_floating_chat">Floating chat window</string>
   <string name="setting_display_page_floating_chat_desc">Show a floating bubble while generating in background; tap it to reply. Needs the overlay permission.</string>
   <string name="splash_tagline">دردشة ذكاء اصطناعي أصلية لنظام Android</string>
+  <string name="setting_chat_scroll_pin_message">تثبيت رسالتي</string>
+  <string name="setting_chat_scroll_follow_reply">متابعة الرد</string>
 </resources>

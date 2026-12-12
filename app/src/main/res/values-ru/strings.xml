@@ -634,7 +634,7 @@
   <string name="setting_display_page_code_block_auto_collapse_title">Автосворачивание блоков кода</string>
   <string name="setting_display_page_code_block_auto_wrap_title">Автоперенос блоков кода</string>
   <string name="setting_display_page_create_new_conversation_on_start_title">Новый чат при запуске</string>
-  <string name="setting_display_page_enable_auto_scroll_title">Автопрокрутка</string>
+  <string name="setting_display_page_enable_auto_scroll_title">После отправки</string>
   <string name="setting_display_page_enable_blur_effect_title">Включить эффект размытия</string>
   <string name="setting_display_page_enable_latex_rendering_title">Включить рендеринг LaTeX</string>
   <string name="setting_display_page_enable_message_generation_haptic_effect_desc">Включить виброотклик при генерации сообщений</string>
@@ -1393,4 +1393,6 @@
   <string name="setting_display_page_floating_chat">Плавающее окно чата</string>
   <string name="setting_display_page_floating_chat_desc">Показывает плавающий пузырь при генерации в фоне; нажмите, чтобы ответить. Нужно разрешение на наложение.</string>
   <string name="splash_tagline">Нативный ИИ-чат для Android</string>
+  <string name="setting_chat_scroll_pin_message">Закрепить моё сообщение</string>
+  <string name="setting_chat_scroll_follow_reply">Следовать за ответом</string>
 </resources>

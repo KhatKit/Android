@@ -15,6 +15,7 @@ class AppLanguageTest {
             "ko-KR" to "ko",
             "de-DE" to "de",
             "ar-EG" to "ar",
+            "th-TH" to "th",
         )
         aliases.forEach { (locale, expected) ->
             assertEquals(locale, expected, AppLanguage.selectedTag(locale))

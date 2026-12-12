@@ -656,7 +656,7 @@
   <string name="setting_display_page_custom_font_not_imported">Keine eigene Schriftart importiert. Unterstützt .ttf-, .otf- und .ttc-Dateien.</string>
   <string name="setting_display_page_custom_font_remove">Eigene Schriftart entfernen</string>
   <string name="setting_display_page_custom_font_title">Eigene Schriftart</string>
-  <string name="setting_display_page_enable_auto_scroll_title">Automatisches Scrollen</string>
+  <string name="setting_display_page_enable_auto_scroll_title">Nach dem Senden</string>
   <string name="setting_display_page_enable_blur_effect_title">Weichzeichner-Effekt aktivieren</string>
   <string name="setting_display_page_enable_latex_rendering_title">LaTeX-Darstellung aktivieren</string>
   <string name="setting_display_page_show_updates_title">Updates anzeigen</string>
@@ -1360,4 +1360,6 @@
   <string name="setting_model_page_memory_model_follow_fast">Wie das schnelle Modell</string>
   <string name="setting_display_page_floating_chat">Schwebendes Chatfenster</string>
   <string name="setting_display_page_floating_chat_desc">Zeigt beim Generieren im Hintergrund eine schwebende Blase; antippen zum Antworten. Benötigt die Overlay-Berechtigung.</string>
+  <string name="setting_chat_scroll_pin_message">Meine Nachricht anheften</string>
+  <string name="setting_chat_scroll_follow_reply">Antwort folgen</string>
 </resources>

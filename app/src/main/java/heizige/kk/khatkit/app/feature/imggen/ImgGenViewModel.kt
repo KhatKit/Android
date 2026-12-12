@@ -25,6 +25,8 @@ import kotlinx.coroutines.launch
 import heizige.kk.khatkit.ai.provider.ImageEditParams
 import heizige.kk.khatkit.ai.provider.ImageGenerationParams
 import heizige.kk.khatkit.ai.provider.ProviderManager
+import heizige.kk.khatkit.ai.provider.ModelType
+import heizige.kk.khatkit.app.core.data.ai.tools.KhatKitToolProvider
 import heizige.kk.khatkit.ai.ui.ImageGenSize
 import heizige.kk.khatkit.ai.ui.ImageGenerationItem
 import heizige.kk.khatkit.app.R
@@ -48,6 +50,7 @@ class ImgGenViewModel @Inject constructor(
     val providerManager: ProviderManager,
     val genMediaRepository: GenMediaRepository,
     private val filesManager: FilesManager,
+    private val toolProvider: KhatKitToolProvider,
 ) : AndroidViewModel(context) {
     private val _prompt = MutableStateFlow("")
     val prompt: StateFlow<String> = _prompt
@@ -140,8 +143,8 @@ class ImgGenViewModel @Inject constructor(
                 val params = ImageGenerationParams(
                     model = model,
                     prompt = requestPrompt,
-                    numOfImages = _numberOfImages.value,
-                    size = _size.value,
+                    numOfImages = if (model.type == ModelType.VIDEO) 1 else _numberOfImages.value,
+                    size = if (model.type == ModelType.VIDEO) "auto" else _size.value,
                     customHeaders = model.customHeaders,
                     customBody = model.customBodies
                 )
@@ -186,8 +189,8 @@ class ImgGenViewModel @Inject constructor(
                     model = model,
                     prompt = requestPrompt,
                     images = sourceImages,
-                    numOfImages = _numberOfImages.value,
-                    size = _size.value,
+                    numOfImages = if (model.type == ModelType.VIDEO) 1 else _numberOfImages.value,
+                    size = if (model.type == ModelType.VIDEO) "auto" else _size.value,
                     customHeaders = model.customHeaders,
                     customBody = model.customBodies
                 )
@@ -290,10 +293,28 @@ class ImgGenViewModel @Inject constructor(
         val imagesDir = filesManager.getImagesDir()
 
         val timestamp = System.currentTimeMillis()
-        val filename = "${timestamp}_${modelName}_$index.png"
+        val video = item.mimeType.startsWith("video/")
+        val extension = if (video) "mp4" else when (item.mimeType.substringBefore(';')) {
+            "image/jpeg" -> "jpg"
+            "image/webp" -> "webp"
+            else -> "png"
+        }
+        val safeModelName = modelName.replace(Regex("[^\\p{L}\\p{N}._-]"), "_").take(80)
+        val filename = "${timestamp}_${safeModelName}_$index.$extension"
         val imageFile = File(imagesDir, filename)
 
-        val createdFile = filesManager.createImageFileFromBase64(item.data, imageFile.absolutePath)
+        val downloadUrl = item.downloadUrl
+        val createdFile = if (downloadUrl != null) {
+            val downloaded = toolProvider.downloadFile(downloadUrl, filename)
+                ?: error(getApplication<Application>().getString(R.string.imggen_page_download_failed))
+            withContext(Dispatchers.IO) {
+                try {
+                    downloaded.copyTo(imageFile, overwrite = false)
+                } finally {
+                    downloaded.delete()
+                }
+            }
+        } else filesManager.createImageFileFromBase64(item.data, imageFile.absolutePath)
 
         // Save to database with relative path
         val relativePath = "images/${imageFile.name}"
@@ -302,7 +323,7 @@ class ImgGenViewModel @Inject constructor(
             modelId = modelName,
             prompt = prompt,
             createAt = timestamp,
-            type = type,
+            type = if (video) GenMediaEntity.TYPE_VIDEO_GENERATION else type,
             sourcePaths = sourcePaths,
         )
         genMediaRepository.insertMedia(entity)

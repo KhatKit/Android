@@ -68,6 +68,12 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import android.content.Intent
+import androidx.core.content.FileProvider
+import heizige.kk.khatkit.app.core.data.datastore.findModelById
+import ui.feice.mochi.icons.MochiLucideIcon
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.style.TextAlign
@@ -166,7 +172,7 @@ fun ImageGenPage(
         edgeFade = false,
         topBar = {
             MochiTitleBar(
-                title = stringResource(R.string.imggen_page_title),
+                title = stringResource(R.string.imggen_page_media_title),
                 backgroundProgress = navPages::scrollEdgeProgress,
                 backdrop = LocalKkBarBackdrop.current,
                 navigationIcon = {
@@ -237,7 +243,7 @@ private fun BottomBar(
             MochiNavTab(
                 selected = 0 == navPages.currentPage,
                 icon = palette,
-                label = stringResource(R.string.imggen_page_title),
+                label = stringResource(R.string.imggen_page_media_title),
                 onClick = { navPages.select(0) },
             ),
             MochiNavTab(
@@ -267,6 +273,7 @@ private fun ImageGenScreen(
     val error by vm.error.collectAsStateWithLifecycle()
     val settings by vm.settingsStore.settingsFlow.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
+    val context = LocalContext.current
 
     var showSettingsSheet by remember { mutableStateOf(false) }
 
@@ -300,15 +307,15 @@ private fun ImageGenScreen(
                 (0 until minOf(2, currentGeneratedImages.size)).forEach { index ->
                     val image = currentGeneratedImages[index]
                     var showPreview by remember { mutableStateOf(false) }
-                    AsyncImage(
-                        model = File(image.filePath),
-                        contentDescription = null,
+                    GeneratedMediaThumbnail(
+                        image = image,
                         modifier = Modifier
                             .weight(1f)
                             .aspectRatio(1f)
                             .clip(MochiTheme.shapes.small)
-                            .clickable { showPreview = true },
-                        contentScale = ContentScale.Crop
+                            .clickable {
+                                if (image.isVideo) openGeneratedVideo(context, image) else showPreview = true
+                            },
                     )
 
                     if (showPreview) {
@@ -406,7 +413,7 @@ private fun InputBar(
         Md3OutlinedTextFieldWithSlots(
             value = prompt,
             onValueChange = vm::updatePrompt,
-            placeholder = { Text(stringResource(R.string.imggen_page_prompt_placeholder)) },
+            placeholder = { Text(stringResource(R.string.imggen_page_media_prompt)) },
             modifier = Modifier
                 .fillMaxWidth()
                 .heightIn(max = 140.dp),
@@ -425,6 +432,7 @@ private fun InputBar(
                 modelId = settings.imageGenerationModelId,
                 providers = settings.providers,
                 type = ModelType.IMAGE,
+                additionalTypes = setOf(ModelType.VIDEO),
                 onlyIcon = true,
                 onSelect = { model ->
                     scope.launch {
@@ -565,6 +573,25 @@ private fun ImageGalleryScreen(
     val filesManager: FilesManager = rememberAppEntryPoint().filesManager()
     val clipboardManager = LocalClipboardManager.current
     val scope = rememberCoroutineScope()
+    var pendingVideoExport by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<String?>(null) }
+    val exportVideo = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("video/mp4")) { uri ->
+        val path = pendingVideoExport
+        pendingVideoExport = null
+        if (uri != null && path != null) scope.launch {
+            try {
+                withContext(Dispatchers.IO) {
+                    context.contentResolver.openOutputStream(uri)?.use { output ->
+                        File(path).inputStream().use { it.copyTo(output) }
+                    } ?: error(resources.getString(R.string.imggen_page_download_failed))
+                }
+                Toast.show(resources.getString(R.string.imggen_page_video_saved), false)
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                Toast.show(String.format(imggenPageSaveFailed, error.message), true)
+            }
+        }
+    }
 
     var selectionMode by remember { mutableStateOf(false) }
     val topInset = LocalKkPageContentPadding.current.calculateTopPadding()
@@ -731,7 +758,9 @@ private fun ImageGalleryScreen(
                             KkCard(
                                 modifier = Modifier.fillMaxWidth().combinedClickable(
                                     onClick = {
-                                        if (selectionMode) toggleSelection(it) else showPreview = true
+                                        if (selectionMode) toggleSelection(it)
+                                        else if (it.isVideo) openGeneratedVideo(context, it)
+                                        else showPreview = true
                                     },
                                     onLongClick = {
                                         if (!isDeleting) {
@@ -747,13 +776,11 @@ private fun ImageGalleryScreen(
                             ) {
                                 Column {
                                     Box {
-                                        AsyncImage(
-                                            model = File(it.filePath),
-                                            contentDescription = null,
+                                        GeneratedMediaThumbnail(
+                                            image = it,
                                             modifier = Modifier
                                                 .fillMaxWidth()
                                                 .aspectRatio(1f),
-                                            contentScale = ContentScale.Crop
                                         )
                                         if (selectionMode) {
                                             Md3Checkbox(
@@ -806,6 +833,11 @@ private fun ImageGalleryScreen(
 
                                             MochiIconButton(
                                                 onClick = {
+                                                    if (it.isVideo) {
+                                                        pendingVideoExport = it.filePath
+                                                        exportVideo.launch(File(it.filePath).name)
+                                                        return@MochiIconButton
+                                                    }
                                                     scope.launch {
                                                         try {
                                                             filesManager.saveMessageImage(context, "file://${it.filePath}")
@@ -862,9 +894,39 @@ private fun ImageGalleryScreen(
     }
 }
 
+@Composable
+private fun GeneratedMediaThumbnail(image: GeneratedImage, modifier: Modifier = Modifier) {
+    if (image.isVideo) {
+        KkSurface(modifier = modifier, shape = MochiTheme.shapes.small) {
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                MochiLucideIcon("play", contentDescription = stringResource(R.string.imggen_page_open_video), size = 44.dp)
+            }
+        }
+    } else {
+        AsyncImage(
+            model = File(image.filePath),
+            contentDescription = null,
+            modifier = modifier,
+            contentScale = ContentScale.Crop,
+        )
+    }
+}
+
+private fun openGeneratedVideo(context: android.content.Context, image: GeneratedImage) {
+    runCatching {
+        val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", File(image.filePath))
+        context.startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(uri, "video/mp4")
+            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))
+    }.onFailure {
+        Toast.show(context.getString(R.string.imggen_page_video_player_unavailable), true)
+    }
+}
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun SettingsBottomSheet(vm: ImgGenViewModel, numberOfImages: Int, size: String, scope: CoroutineScope, onDismiss: () -> Unit) {
+    val settings by vm.settingsStore.settingsFlow.collectAsStateWithLifecycle()
+    val video = settings.findModelById(settings.imageGenerationModelId)?.type == ModelType.VIDEO
     PrimaryBottomSheet(
         visible = true,
         title = stringResource(R.string.imggen_page_settings_title),
@@ -872,6 +934,10 @@ private fun SettingsBottomSheet(vm: ImgGenViewModel, numberOfImages: Int, size: 
         onDismiss = onDismiss,
     ) { _ ->
         Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            if (video) {
+                ui.feice.mochi.list.MochiListSectionFooter(stringResource(R.string.imggen_page_video_settings))
+                return@Column
+            }
             MochiListSection(footer = stringResource(R.string.imggen_page_generation_count_desc)) {
                 MochiListRow(
                     title = stringResource(R.string.imggen_page_generation_count),

@@ -109,7 +109,8 @@ class InteractionsApiTest {
         assertNull(thinkingLevel("gemini-3.8-flash", ReasoningLevel.AUTO))
         assertEquals("minimal", thinkingLevel("gemini-3-flash-preview", ReasoningLevel.OFF))
         assertEquals("low", thinkingLevel("gemini-2.5-flash", ReasoningLevel.OFF))
-        assertEquals("high", thinkingLevel("gemini-2.5-pro", ReasoningLevel.XHIGH))
+        assertEquals("xhigh", thinkingLevel("gemini-2.5-pro", ReasoningLevel.XHIGH))
+        assertEquals("xhigh", thinkingLevel("gemini-4-neon", ReasoningLevel.MAX))
     }
 
     @Test

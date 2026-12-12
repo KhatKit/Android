@@ -830,6 +830,7 @@ class ChatManager(
         var groupRunToken: String? = null
         var codingRun: CodingRun? = null
         val undeliveredCheckpoint = java.util.concurrent.atomic.AtomicReference<List<UIMessage>?>(null)
+        var lastTurnCheckpoint = kotlin.time.TimeSource.Monotonic.markNow()
         val deliveredMessages = java.util.concurrent.atomic.AtomicReference<List<UIMessage>?>(null)
         var model = TaskRoutes.resolve(settings, ModelTaskType.CHAT, assistant.chatModelId)
 
@@ -1082,16 +1083,25 @@ class ChatManager(
                     if (run != null && codingRunManager != null) codingRunManager.claim(run.id, tool) else true
                 },
                 onCheckpoint = { snapshot ->
-                    if (run != null) {
+                    val elapsed = lastTurnCheckpoint.elapsedNow().inWholeSeconds >= 30
+                    if (run != null || elapsed) {
                         undeliveredCheckpoint.set(snapshot)
                         // Persist directly: flowOn may still be delivering older streaming frames.
                         // Updating live UI state here would let those frames roll it back.
                         val checkpoint = getConversationFlow(conversationId).value
                             .updateCurrentMessages(snapshot).fillModelSnapshots(settings)
-                        if (conversationRepo.existsConversationById(conversationId)) {
-                            conversationRepo.updateConversation(checkpoint)
-                        } else {
-                            conversationRepo.insertConversation(checkpoint)
+                        try {
+                            if (conversationRepo.existsConversationById(conversationId)) {
+                                conversationRepo.updateConversation(checkpoint)
+                            } else {
+                                conversationRepo.insertConversation(checkpoint)
+                            }
+                            lastTurnCheckpoint = kotlin.time.TimeSource.Monotonic.markNow()
+                        } catch (cancelled: CancellationException) {
+                            throw cancelled
+                        } catch (error: Exception) {
+                            if (run != null) throw error
+                            android.util.Log.w(TAG, "Cannot save turn checkpoint", error)
                         }
                         if (deliveredMessages.get() == snapshot) {
                             undeliveredCheckpoint.compareAndSet(snapshot, null)
@@ -1211,7 +1221,13 @@ class ChatManager(
             sessionManager.get(conversationId)?.messageQueue?.pause()
 
             it.printStackTrace()
-            addError(it, conversationId, title = context.getString(R.string.error_title_generation))
+            addError(
+                if (it is OutOfMemoryError) IllegalStateException(
+                    context.getString(R.string.error_generation_out_of_memory), it,
+                ) else it,
+                conversationId,
+                title = context.getString(R.string.error_title_generation),
+            )
             Logging.log(TAG, "handleMessageComplete: $it")
             Logging.log(TAG, it.stackTraceToString())
         }.onSuccess {
@@ -1550,6 +1566,33 @@ class ChatManager(
      * `messagesToKeep` 仍来自完整 `currentMessages`。这是有意的：库存消息保持完整，
      * 不落第二套消息库（契约硬约束）。单聊路径逐字不变。
      */
+    fun startContextCompression(
+        conversationId: Uuid,
+        additionalPrompt: String,
+        targetTokens: Int,
+        keepRecentMessages: Int,
+    ): Result<Unit> = runCatching {
+        val session = sessionManager.getOrCreate(conversationId)
+        synchronized(session) {
+            check(session.getJob() == null) { context.getString(R.string.chat_page_compress_blocked_generating) }
+            val job = launchGenerationJob(conversationId) {
+                session.processingStatus.value = context.getString(R.string.chat_page_compressing)
+                try {
+                    compressConversation(
+                        conversationId, session.state.value, additionalPrompt, targetTokens, keepRecentMessages,
+                    ).getOrThrow()
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (error: Exception) {
+                    addError(error, conversationId, title = context.getString(R.string.error_title_compress_conversation))
+                } finally {
+                    session.processingStatus.value = null
+                }
+            }
+            session.setJob(job)
+        }
+    }
+
     suspend fun compressConversation(
         conversationId: Uuid,
         conversation: Conversation,

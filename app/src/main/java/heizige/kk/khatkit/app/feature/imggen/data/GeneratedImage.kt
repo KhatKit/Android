@@ -10,4 +10,6 @@ data class GeneratedImage(
     val filePath: String,
     val timestamp: Long,
     val model: String
-)
+) {
+    val isVideo: Boolean get() = filePath.endsWith(".mp4", ignoreCase = true)
+}

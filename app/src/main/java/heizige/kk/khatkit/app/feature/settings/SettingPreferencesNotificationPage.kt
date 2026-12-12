@@ -10,6 +10,7 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
+import android.os.PowerManager
 import android.provider.Settings
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -61,6 +62,12 @@ fun SettingPreferencesNotificationPage(vm: SettingViewModel = hiltViewModel()) {
     val context = androidx.compose.ui.platform.LocalContext.current
     var showUpdatePauseDialog by remember { mutableStateOf(false) }
     var selectedUpdatePauseDays by remember { mutableStateOf(UPDATE_PAUSE_DAY_OPTIONS.first()) }
+    var batteryExempt by remember { mutableStateOf(false) }
+    androidx.lifecycle.compose.LifecycleResumeEffect(context) {
+        batteryExempt = context.getSystemService(PowerManager::class.java)
+            .isIgnoringBatteryOptimizations(context.packageName)
+        onPauseOrDispose { }
+    }
 
     fun updateDisplaySetting(setting: DisplaySetting) {
         displaySetting = setting
@@ -155,6 +162,24 @@ fun SettingPreferencesNotificationPage(vm: SettingViewModel = hiltViewModel()) {
                             },
                         ),
                         anchor = settingAnchor(R.string.setting_display_page_floating_chat),
+                    )
+                    item(
+                        headlineContent = { Text(stringResource(R.string.setting_notification_ignore_battery)) },
+                        supportingContent = {
+                            Text(stringResource(
+                                if (batteryExempt) R.string.setting_notification_battery_allowed
+                                else R.string.setting_notification_battery_restricted,
+                            ))
+                        },
+                        onClick = {
+                            val intent = if (batteryExempt) Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)
+                            else Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
+                                Uri.parse("package:${context.packageName}"))
+                            runCatching { context.startActivity(intent) }.recoverCatching {
+                                context.startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
+                            }
+                        },
+                        anchor = settingAnchor(R.string.setting_notification_ignore_battery),
                     )
                 }
             }

@@ -106,6 +106,7 @@ internal object SettingLeafEntries {
         Leaf(R.string.setting_display_page_notification_message_generated, null, R.string.setting_display_page_notification_message_generated_keywords, Screen.SettingPreferencesNotification),
         Leaf(R.string.setting_display_page_live_update_notification, null, R.string.setting_display_page_live_update_notification_keywords, Screen.SettingPreferencesNotification),
         Leaf(R.string.setting_display_page_floating_chat, null, R.string.setting_display_page_floating_chat_keywords, Screen.SettingPreferencesNotification),
+        Leaf(R.string.setting_notification_ignore_battery, null, R.string.setting_notification_ignore_battery_keywords, Screen.SettingPreferencesNotification),
         // ── 网络 ────────────────────────────────────────────────────
         Leaf(R.string.setting_page_preferences_network_auto_retry, null, R.string.setting_page_preferences_network_auto_retry_keywords, Screen.SettingPreferencesNetwork),
         // ── 网页服务 ────────────────────────────────────────────────

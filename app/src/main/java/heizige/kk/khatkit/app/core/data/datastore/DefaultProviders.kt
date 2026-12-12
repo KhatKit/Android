@@ -10,6 +10,7 @@ import androidx.compose.ui.text.withLink
 import androidx.compose.ui.text.withStyle
 import heizige.kk.khatkit.ai.provider.BalanceOption
 import heizige.kk.khatkit.ai.provider.Model
+import heizige.kk.khatkit.ai.provider.ModelType
 import heizige.kk.khatkit.ai.provider.ProviderSetting
 import heizige.kk.khatkit.app.R
 import kotlin.uuid.Uuid
@@ -17,6 +18,34 @@ import kotlin.uuid.Uuid
 val DEFAULT_AUTO_MODEL_ID = Uuid.parse("5a86b2d6-9c3c-4c58-9b27-f9295ba39201")
 
 val DEFAULT_PROVIDERS = listOf(
+    ProviderSetting.OpenAI(
+        id = Uuid.parse("b103e9d9-5dfc-4cff-8fea-ced87d536adc"),
+        name = "APIMart",
+        baseUrl = "https://api.apimart.ai/v1",
+        enabled = false,
+        builtIn = true,
+        useApiMartMediaApi = true,
+        models = listOf(
+            Model(
+                id = Uuid.parse("8b5d241a-809c-4771-b27f-d4fb6837cd31"),
+                modelId = "MiniMax-H3",
+                displayName = "MiniMax H3",
+                type = ModelType.VIDEO,
+            ),
+            Model(
+                id = Uuid.parse("1d89b502-7a0f-407f-8372-e202c878a871"),
+                modelId = "gpt-image-2.6-flare",
+                displayName = "GPT Image 2.6 Flare",
+                type = ModelType.IMAGE,
+            ),
+            Model(
+                id = Uuid.parse("5550b485-cbbe-423c-96f8-feb98ea6facc"),
+                modelId = "gpt-image-2.6-sunburst",
+                displayName = "GPT Image 2.6 Sunburst",
+                type = ModelType.IMAGE,
+            ),
+        ),
+    ),
     ProviderSetting.OpenAI(
         id = Uuid.parse("1eeea727-9ee5-4cae-93e6-6fb01a4d051e"),
         name = "OpenAI",

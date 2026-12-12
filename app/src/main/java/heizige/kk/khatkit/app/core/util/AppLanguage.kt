@@ -12,7 +12,7 @@ import java.util.Locale
 
 /** Matches the translations shipped by the app and its generated locale config. */
 internal object AppLanguage {
-    val tags = listOf("", "en", "zh", "zh-TW", "ja", "ko", "ru", "de", "ar")
+    val tags = listOf("", "en", "zh", "zh-TW", "ja", "ko", "ru", "de", "ar", "th")
     private const val PreferenceKey = "app_language"
 
     fun current(context: Context): String = if (Build.VERSION.SDK_INT >= 33) {

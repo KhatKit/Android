@@ -32,6 +32,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import heizige.kk.khatkit.app.R
 import heizige.kk.khatkit.app.core.data.datastore.BackgroundEffectType
 import heizige.kk.khatkit.app.core.data.datastore.DisplaySetting
+import heizige.kk.khatkit.app.core.data.datastore.ChatScrollMode
 import heizige.kk.khatkit.app.core.ui.components.ui.CardGroup
 import ui.feice.mochi.theme.MochiTheme
 import heizige.kk.khatkit.app.core.ui.components.ui.sliderItem
@@ -121,13 +122,23 @@ fun SettingPreferencesGeneralPage(vm: SettingViewModel = hiltViewModel()) {
                         visible = displaySetting.showMessageJumper,
                         anchor = settingAnchor(R.string.setting_display_page_message_jumper_position_title),
                     )
-                    settingItem(
-                        SwitchSetting(
-                            R.string.setting_display_page_enable_auto_scroll_title,
-                            null,
-                            checked = displaySetting.enableAutoScroll,
-                            onCheckedChange = { updateDisplaySetting(displaySetting.copy(enableAutoScroll = it)) },
-                        ),
+                    item(
+                        headlineContent = { Text(stringResource(R.string.setting_display_page_enable_auto_scroll_title)) },
+                        trailingContent = {
+                            Select(
+                                options = ChatScrollMode.entries,
+                                selectedOption = displaySetting.chatScrollMode,
+                                onOptionSelected = {
+                                    updateDisplaySetting(displaySetting.copy(chatScrollMode = it))
+                                },
+                                optionToString = {
+                                    when (it) {
+                                        ChatScrollMode.PIN_MESSAGE -> stringResource(R.string.setting_chat_scroll_pin_message)
+                                        ChatScrollMode.FOLLOW_REPLY -> stringResource(R.string.setting_chat_scroll_follow_reply)
+                                    }
+                                },
+                            )
+                        },
                         anchor = settingAnchor(R.string.setting_display_page_enable_auto_scroll_title),
                     )
                     settingItem(

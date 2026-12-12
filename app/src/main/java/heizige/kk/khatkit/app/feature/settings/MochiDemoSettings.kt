@@ -72,6 +72,7 @@ internal fun MochiLanguageSettings() {
         R.string.setting_mochi_language_ru,
         R.string.setting_mochi_language_de,
         R.string.setting_mochi_language_ar,
+        R.string.setting_mochi_language_th,
     ).map { stringResource(it) }.toImmutableList()
     MochiListSection(header = stringResource(R.string.setting_mochi_language)) {
         MochiListPickerRow(

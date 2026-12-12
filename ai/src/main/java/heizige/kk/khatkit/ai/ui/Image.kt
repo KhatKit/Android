@@ -8,6 +8,7 @@ data class ImageGenerationItem(
     val mimeType: String,
     val partial: Boolean = false,
     val partialImageIndex: Int? = null,
+    val downloadUrl: String? = null,
 )
 
 @Serializable

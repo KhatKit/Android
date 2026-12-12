@@ -1,5 +1,17 @@
 <?xml version='1.0' encoding='UTF-8'?>
 <resources>
+    <string name="setting_mochi_language_th">ไทย</string>
+    <string name="setting_notification_ignore_battery_keywords">battery optimization background notification keep alive</string>
+    <string name="setting_provider_page_apimart_image">APIMart media generation</string>
+    <string name="setting_provider_page_apimart_image_desc">Generate images and videos with APIMart</string>
+    <string name="setting_provider_page_video_model">Video</string>
+    <string name="imggen_page_open_video">Play video</string>
+    <string name="imggen_page_video_player_unavailable">No video player available</string>
+    <string name="imggen_page_download_failed">Could not save the generated media</string>
+    <string name="imggen_page_video_settings">Video tasks generate one clip. Set resolution, duration and reference roles in the model’s custom parameters.</string>
+    <string name="imggen_page_video_saved">Video saved</string>
+    <string name="imggen_page_media_title">Media generation</string>
+    <string name="imggen_page_media_prompt">Describe the image or video to generate</string>
     <string name="card_runs_source_conversation">Return to conversation</string>
     <string name="card_runs_source_missing">The source conversation is no longer available.</string>
     <string name="card_runs_record_id">Run: %1$s</string>
@@ -1026,7 +1038,14 @@
   <string name="setting_display_page_custom_font_not_imported">Not imported. Supports .ttf, .otf, .ttc</string>
   <string name="setting_display_page_custom_font_remove">Remove custom font</string>
   <string name="setting_display_page_custom_font_title">Custom Font</string>
-  <string name="setting_display_page_enable_auto_scroll_title">Auto Scroll</string>
+  <string name="setting_display_page_enable_auto_scroll_title">Scroll after sending</string>
+  <string name="setting_chat_scroll_pin_message">Pin message</string>
+  <string name="setting_chat_scroll_follow_reply">Follow reply</string>
+  <string name="setting_notification_ignore_battery">Ignore battery optimization</string>
+  <string name="setting_notification_battery_allowed">Allowed</string>
+  <string name="setting_notification_battery_restricted">Allow background replies to continue</string>
+  <string name="error_generation_out_of_memory">Not enough memory to send this conversation. Remove some large images or start a new conversation.</string>
+  <string name="chat_page_compress_blocked_generating">Wait for the current task to finish before compressing.</string>
   <string name="setting_display_page_enable_blur_effect_title">Enable Blur Effect</string>
   <string name="setting_display_page_enable_latex_rendering_title">Render Math (LaTeX)</string>
   <string name="setting_display_page_enable_message_generation_haptic_effect_desc">Light vibration while a reply is being generated</string>
@@ -1994,7 +2013,7 @@
   <string name="setting_display_page_send_on_enter_title_keywords">enter send ime keyboard</string>
   <string name="setting_display_page_show_message_jumper_title_keywords">jumper jump navigation</string>
   <string name="setting_display_page_message_jumper_position_title_keywords">jumper left right position</string>
-  <string name="setting_display_page_enable_auto_scroll_title_keywords">auto scroll</string>
+  <string name="setting_display_page_enable_auto_scroll_title_keywords">auto scroll pin message follow reply sending</string>
   <string name="setting_display_page_use_app_icon_style_loading_indicator_title_keywords">loading indicator icon</string>
   <string name="setting_display_page_background_effect_title_keywords">background blur glass effect</string>
   <string name="setting_display_page_background_effect_type_keywords">background blur glass</string>

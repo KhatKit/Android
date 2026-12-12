@@ -197,6 +197,7 @@ private fun createShellTool(
         InputSchema.Obj(
             properties = buildJsonObject {
                 put("command", workspaceStringProperty("Shell command to run"))
+                put("description", workspaceStringProperty("Optional short description shown as the step title"))
                 put("cwd", workspaceStringProperty("Working directory; defaults to $defaultCwd"))
                 put("timeout", workspaceIntegerProperty("Timeout seconds, default 30", 1, SHELL_TIMEOUT_MAX_SECONDS))
             },

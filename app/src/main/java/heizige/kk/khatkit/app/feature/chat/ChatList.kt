@@ -128,11 +128,30 @@ private const val LoadingIndicatorKey = "LoadingIndicator"
 private const val ScrollBottomKey = "ScrollBottomKey"
 
 @Composable
+private fun ChatLoadingIndicator(processingStatus: String?, modifier: Modifier = Modifier) {
+    Row(
+        modifier = modifier.padding(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        RabbitLoadingIndicator()
+        ui.feice.mochi.effect.content.MochiBlurVisibility(visible = processingStatus != null) {
+            Text(
+                text = processingStatus.orEmpty(),
+                style = MochiTheme.textStyles.body,
+                color = MochiTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+@Composable
 fun ChatList(
     innerPadding: PaddingValues,
     conversation: Conversation,
     state: LazyListState,
     previewState: LazyListState,
+    scrollAnchor: ChatScrollAnchorState,
     loading: Boolean,
     processingStatus: String? = null,
     previewMode: Boolean,
@@ -181,6 +200,7 @@ fun ChatList(
                 innerPadding = innerPadding,
                 conversation = conversation,
                 state = state,
+                scrollAnchor = scrollAnchor,
                 loading = loading,
                 processingStatus = processingStatus,
                 settings = settings,
@@ -341,6 +361,7 @@ private fun ChatListNormal(
     innerPadding: PaddingValues,
     conversation: Conversation,
     state: LazyListState,
+    scrollAnchor: ChatScrollAnchorState,
     loading: Boolean,
     processingStatus: String? = null,
     settings: Settings,
@@ -388,11 +409,10 @@ private fun ChatListNormal(
 
     fun List<LazyListItemInfo>.isAtBottom(): Boolean {
         val lastItem = lastOrNull() ?: return false
-        val inputBarHeight = with(density) { innerPadding.calculateBottomPadding().toPx() }
-        val lastPos = lastItem.offset + lastItem.size
-        val inputPos = (state.layoutInfo.viewportEndOffset - inputBarHeight.roundToInt())
-        // println("lastPos = $lastPos, inputPos = $inputPos  | ${lastPos <= inputPos - 8}")
-        return lastPos <= inputPos - 8
+        if (lastItem.key != ScrollBottomKey) return false
+        val inputBarHeight = with(density) { innerPadding.calculateBottomPadding().roundToPx() }
+        val inputTop = state.layoutInfo.viewportEndOffset - inputBarHeight
+        return lastItem.offset + lastItem.size <= inputTop + 8
     }
 
     // 聊天选择
@@ -401,7 +421,12 @@ private fun ChatListNormal(
     var showExportSheet by remember { mutableStateOf(false) }
 
     // 自动跟随键盘滚动
-    ImeLazyListAutoScroller(lazyListState = state)
+    ImeLazyListAutoScroller(lazyListState = state, canScroll = scrollAnchor::allowsImeScroll)
+    val lastNodeMinHeight = scrollAnchor.rememberLastNodeMinHeight(
+        listState = state,
+        nodes = conversation.messageNodes,
+        bottomKey = ScrollBottomKey,
+    )
 
     // 对话大小警告对话框
     val sizeInfo = rememberConversationSizeInfo(conversation)
@@ -438,11 +463,14 @@ private fun ChatListNormal(
         // 旧写法只在「已经贴底」这个事实变成 true 时补一次滚动；流式输出里内容一直在长，
         // 贴底之后立刻又不贴底，flow 不会再发 true，于是整段生成期间列表都不跟随（生成完才落底）。
         // 改成粘性跟随：用户往上滚就脱钩，滚回底部再挂钩；挂钩期间每次布局都重新贴底。
-        if (settings.displaySetting.enableAutoScroll) {
+        if (scrollAnchor.followReply) {
             val loadingNow by rememberUpdatedState(loadingState)
             val lastIndexNow by rememberUpdatedState(conversationUpdated.messageNodes.lastIndex)
             var followBottom by remember(state) { mutableStateOf(true) }
-            LaunchedEffect(state) {
+            LaunchedEffect(scrollAnchor.scrollRequest) {
+                if (scrollAnchor.scrollRequest > 0) followBottom = true
+            }
+            LaunchedEffect(state, scrollAnchor) {
                 snapshotFlow { state.layoutInfo }.collect { info ->
                     val atBottom = info.visibleItemsInfo.isAtBottom()
                     when {
@@ -486,130 +514,124 @@ private fun ChatListNormal(
                     .mochiVelocityBlur(state, enabled = !rememberKkReduceMotion()),
                 flingBehavior = MochiScrollDefaults.flingBehavior(),
             ) {
-            itemsIndexed(
-                items = conversation.messageNodes,
-                key = { _, item -> item.id },
-                // Message layouts contain very different measurement trees (plain text,
-                // reasoning and tool output). Content types let LazyColumn reuse a compatible
-                // slot while flinging instead of subcomposing an unrelated row.
-                contentType = { _, node -> node.currentMessage.role },
-            ) { index, node ->
-                ListSelectableItem(
-                        key = node.id,
-                        onSelectChange = {
-                            if (!selectedItems.contains(node.id)) {
-                                selectedItems.add(node.id)
-                            } else {
-                                selectedItems.remove(node.id)
-                            }
-                        },
-                        selectedKeys = selectedItems,
-                        enabled = selecting,
+                itemsIndexed(
+                    items = conversation.messageNodes,
+                    key = { _, item -> item.id },
+                    // Message layouts contain very different measurement trees (plain text,
+                    // reasoning and tool output). Content types let LazyColumn reuse a compatible
+                    // slot while flinging instead of subcomposing an unrelated row.
+                    contentType = { _, node -> node.currentMessage.role },
+                ) { index, node ->
+                    Column(
+                        modifier = if (index == lastMessageIndex) Modifier.chatAnchorMinHeight(lastNodeMinHeight) else Modifier,
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
-                        val currentMessage = node.currentMessage
-                        // 群聊：这条消息是谁说的由 role_id 决定，不是会话级助手。
-                        val groupSpeaker = remember(currentMessage, groupConfig) {
-                            GroupSpeakerResolver.resolve(currentMessage, groupConfig)
-                        }
-                        val speaker = groupSpeaker as? GroupSpeakerIdentity.Group
-                        // 群聊切角色必须换助手（头像/名字跟着角色走）；单聊保持会话级助手原样。
-                        // 解析口径与发言时挑角色助手一致（`Uuid.parse(role.assistantId)`），
-                        // 但这里必须 runCatching：配置里的 assistantId 非法不能让列表崩掉。
-                        val messageAssistant = remember(speaker?.assistantId, assistant, assistantById) {
-                            val roleAssistantId = speaker?.assistantId
-                                ?.let { runCatching { Uuid.parse(it) }.getOrNull() }
-                                ?.let { assistantById[it] }
-                            roleAssistantId ?: assistant
-                        }
-                        // 群聊气泡显示的模型：这条消息自己记的 modelId（= 当时实际调用的模型）
-                        // 优先，缺失时才回落角色的 model_id。单聊 role 恒为 null，走的就是
-                        // `message.modelId?.let(modelById::get)`，与 C1 之前一字不差。
-                        val messageModel = remember(
-                            currentMessage.modelId,
-                            speaker?.roleId,
-                            groupConfig,
-                            modelById,
-                        ) {
-                            resolveMessageModel(
-                                messageModelId = currentMessage.modelId,
-                                role = speaker?.roleId
-                                    ?.let { roleId -> groupConfig?.roles?.firstOrNull { it.id == roleId } },
-                                modelById = modelById,
-                            )
-                        }
-                        ChatMessage(
-                            node = node,
-                            animateEntry = node.id !in initialMessageIds && currentMessage.role == MessageRole.USER,
-                            model = messageModel,
-                            assistant = messageAssistant,
-                            loading = loading && index == lastMessageIndex,
-                            speakerName = speaker?.displayName,
-                            speakerBadge = speaker?.badge,
-                            speakerBadgeIsError = speaker?.isError == true,
-                            groupChat = groupChat,
-                            // 群聊下这几个动作既不显示（见 ChatMessage）也不触发，双保险。
-                            onRegenerate = {
-                                if (!groupChat) onRegenerate(currentMessage)
-                            },
-                            onGroupResume = null,
-                            onEdit = {
-                                if (!groupChat) {
-                                    onEdit(currentMessage)
+                        ListSelectableItem(
+                            key = node.id,
+                            modifier = if (node.id == scrollAnchor.nodeId) Modifier.chatAnchorMessage(scrollAnchor) else Modifier,
+                            onSelectChange = {
+                                if (!selectedItems.contains(node.id)) {
+                                    selectedItems.add(node.id)
+                                } else {
+                                    selectedItems.remove(node.id)
                                 }
                             },
-                            onFork = {
-                                if (!groupChat) onForkMessage(currentMessage)
-                            },
-                            onDelete = {
-                                if (!groupChat) onDelete(currentMessage)
-                            },
-                            onShare = {
-                                selecting = true  // 使用 CoroutineScope 延迟状态更新
-                                selectedItems.clear()
-                                selectedItems.addAll(conversation.messageNodes.map { it.id }
-                                    .subList(0, conversation.messageNodes.indexOf(node) + 1))
-                            },
-                            onUpdate = {
-                                if (!groupChat) onUpdateMessage(it)
-                            },
-                            onTranslate = onTranslate.takeUnless { groupChat },
-                            onClearTranslation = { if (!groupChat) onClearTranslation(it) },
-                            onToolApproval = onToolApproval.takeUnless { groupChat },
-                            onToolAnswer = onToolAnswer.takeUnless { groupChat },
-                            lastMessage = index == lastMessageIndex,
-                )
-                }
-            }
-
-            if (loading) {
-                item(LoadingIndicatorKey) {
-                    Row(
-                        modifier = Modifier.padding(8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        RabbitLoadingIndicator()
-                        AnimatedVisibility(
-                            visible = processingStatus != null,
+                            selectedKeys = selectedItems,
+                            enabled = selecting,
                         ) {
-                            Text(
-                                text = processingStatus ?: "",
-                                style = MochiTheme.textStyles.body,
-                                color = MochiTheme.colorScheme.onSurfaceVariant,
+                            val currentMessage = node.currentMessage
+                            // 群聊：这条消息是谁说的由 role_id 决定，不是会话级助手。
+                            val groupSpeaker = remember(currentMessage, groupConfig) {
+                                GroupSpeakerResolver.resolve(currentMessage, groupConfig)
+                            }
+                            val speaker = groupSpeaker as? GroupSpeakerIdentity.Group
+                            // 群聊切角色必须换助手（头像/名字跟着角色走）；单聊保持会话级助手原样。
+                            // 解析口径与发言时挑角色助手一致（`Uuid.parse(role.assistantId)`），
+                            // 但这里必须 runCatching：配置里的 assistantId 非法不能让列表崩掉。
+                            val messageAssistant = remember(speaker?.assistantId, assistant, assistantById) {
+                                val roleAssistantId = speaker?.assistantId
+                                    ?.let { runCatching { Uuid.parse(it) }.getOrNull() }
+                                    ?.let { assistantById[it] }
+                                roleAssistantId ?: assistant
+                            }
+                            // 群聊气泡显示的模型：这条消息自己记的 modelId（= 当时实际调用的模型）
+                            // 优先，缺失时才回落角色的 model_id。单聊 role 恒为 null，走的就是
+                            // `message.modelId?.let(modelById::get)`，与 C1 之前一字不差。
+                            val messageModel = remember(
+                                currentMessage.modelId,
+                                speaker?.roleId,
+                                groupConfig,
+                                modelById,
+                            ) {
+                                resolveMessageModel(
+                                    messageModelId = currentMessage.modelId,
+                                    role = speaker?.roleId
+                                        ?.let { roleId -> groupConfig?.roles?.firstOrNull { it.id == roleId } },
+                                    modelById = modelById,
+                                )
+                            }
+                            ChatMessage(
+                                node = node,
+                                animateEntry = node.id !in initialMessageIds && currentMessage.role == MessageRole.USER,
+                                model = messageModel,
+                                assistant = messageAssistant,
+                                loading = loading && index == lastMessageIndex,
+                                speakerName = speaker?.displayName,
+                                speakerBadge = speaker?.badge,
+                                speakerBadgeIsError = speaker?.isError == true,
+                                groupChat = groupChat,
+                                // 群聊下这几个动作既不显示（见 ChatMessage）也不触发，双保险。
+                                onRegenerate = {
+                                    if (!groupChat) onRegenerate(currentMessage)
+                                },
+                                onGroupResume = null,
+                                onEdit = {
+                                    if (!groupChat) {
+                                        onEdit(currentMessage)
+                                    }
+                                },
+                                onFork = {
+                                    if (!groupChat) onForkMessage(currentMessage)
+                                },
+                                onDelete = {
+                                    if (!groupChat) onDelete(currentMessage)
+                                },
+                                onShare = {
+                                    selecting = true  // 使用 CoroutineScope 延迟状态更新
+                                    selectedItems.clear()
+                                    selectedItems.addAll(conversation.messageNodes.map { it.id }
+                                        .subList(0, conversation.messageNodes.indexOf(node) + 1))
+                                },
+                                onUpdate = {
+                                    if (!groupChat) onUpdateMessage(it)
+                                },
+                                onTranslate = onTranslate.takeUnless { groupChat },
+                                onClearTranslation = { if (!groupChat) onClearTranslation(it) },
+                                onToolApproval = onToolApproval.takeUnless { groupChat },
+                                onToolAnswer = onToolAnswer.takeUnless { groupChat },
+                                lastMessage = index == lastMessageIndex,
                             )
+                        }
+                        if (loading && index == lastMessageIndex) {
+                            ChatLoadingIndicator(processingStatus, Modifier.align(Alignment.CenterHorizontally))
                         }
                     }
                 }
-            }
 
-            // 为了能正确滚动到这
-            item(ScrollBottomKey) {
-                Spacer(
-                    Modifier
-                        .fillMaxWidth()
-                        .height(5.dp)
-                )
-            }
+                if (loading && conversation.messageNodes.isEmpty()) {
+                    item(LoadingIndicatorKey) {
+                        ChatLoadingIndicator(processingStatus)
+                    }
+                }
+
+                // 为了能正确滚动到这
+                item(ScrollBottomKey) {
+                    Spacer(
+                        Modifier
+                            .fillMaxWidth()
+                            .height(5.dp)
+                    )
+                }
             }
         }
 

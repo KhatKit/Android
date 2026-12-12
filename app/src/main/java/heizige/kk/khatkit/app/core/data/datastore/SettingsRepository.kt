@@ -739,6 +739,14 @@ enum class BackgroundEffectType {
 }
 
 @Serializable
+enum class ChatScrollMode {
+    @SerialName("pin_message")
+    PIN_MESSAGE,
+    @SerialName("follow_reply")
+    FOLLOW_REPLY,
+}
+
+@Serializable
 data class DisplaySetting(
     val userAvatar: Avatar = Avatar.Dummy,
     val userNickname: String = "",
@@ -777,6 +785,7 @@ data class DisplaySetting(
     val pasteLongTextThreshold: Int = 1000,
     val sendOnEnter: Boolean = false,
     val enableAutoScroll: Boolean = true,
+    val chatScrollMode: ChatScrollMode = ChatScrollMode.FOLLOW_REPLY,
     val enableLatexRendering: Boolean = true,
     val enableBlurEffect: Boolean = false,
     val backgroundEffectType: BackgroundEffectType = BackgroundEffectType.BLUR,

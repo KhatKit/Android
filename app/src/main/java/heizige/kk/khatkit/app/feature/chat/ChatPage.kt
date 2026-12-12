@@ -345,6 +345,12 @@ internal fun ChatScaffold(
     var previewSearchQuery by rememberSaveable { mutableStateOf("") }
     val assistant = setting.getAssistantById(conversation.assistantId) ?: setting.getCurrentAssistant()
     val messageSelection = remember(conversation.id) { ChatMessageSelectionManager() }
+    val chatScrollAnchor = remember(conversation.id, setting.displaySetting.chatScrollMode) {
+        ChatScrollAnchorState(
+            followReply = setting.displaySetting.chatScrollMode ==
+                heizige.kk.khatkit.app.core.data.datastore.ChatScrollMode.FOLLOW_REPLY,
+        )
+    }
     LaunchedEffect(previewMode, sidebarState.isOpen) { messageSelection.hide() }
     var showRolePicker by remember { mutableStateOf(false) }
     var showFilesSheet by remember { mutableStateOf(false) }
@@ -490,13 +496,10 @@ internal fun ChatScaffold(
                             messageId = inputState.editingMessage!!,
                         )
                     } else {
+                        chatScrollAnchor.anchorNextUserMessage(conversation.messageNodes)
                         vm.handleMessageSend(inputState.getContents())
-                        scope.launch {
-                            delay(100.milliseconds)
-                            chatListState.requestScrollToItem(conversation.currentMessages.size + 5)
-                        }
                     }
-                    inputState.clearInput()
+                    vm.clearSentDraft()
                 },
                 onLongSendClick = {
                     if (inputState.isEditing()) {
@@ -505,12 +508,10 @@ internal fun ChatScaffold(
                             messageId = inputState.editingMessage!!,
                         )
                     } else {
+                        chatScrollAnchor.anchorNextUserMessage(conversation.messageNodes)
                         vm.handleMessageSend(content = inputState.getContents(), answer = false)
-                        scope.launch {
-                            chatListState.requestScrollToItem(conversation.currentMessages.size + 5)
-                        }
                     }
-                    inputState.clearInput()
+                    vm.clearSentDraft()
                 },
                 // 长按发送键但没配语音识别模型 → 弹「去配置」→ 跳到语音设置页
                 onConfigureVoice = { navController.navigate(Screen.SettingSpeech) },
@@ -627,6 +628,7 @@ internal fun ChatScaffold(
                 conversation = conversation,
                 state = chatListState,
                 previewState = previewListState,
+                scrollAnchor = chatScrollAnchor,
                 loading = loadingJob != null,
                 processingStatus = processingStatus,
                 previewMode = previewMode,
@@ -637,6 +639,7 @@ internal fun ChatScaffold(
                 onDismissError = onDismissError,
                 onClearAllErrors = onClearAllErrors,
                 onRegenerate = {
+                    chatScrollAnchor.anchorTurnOf(conversation.messageNodes, it.id)
                     vm.regenerateAtMessage(it)
                 },
                 onEdit = { message ->

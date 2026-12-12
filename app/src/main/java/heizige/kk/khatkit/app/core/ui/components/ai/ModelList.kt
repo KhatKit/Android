@@ -118,7 +118,10 @@ class ModelListState internal constructor(
     modelId: Uuid?,
     providers: List<ProviderSetting>,
     type: ModelType,
+    additionalTypes: Set<ModelType> = emptySet(),
 ) {
+    var additionalTypes by mutableStateOf(additionalTypes)
+        private set
     var modelId by mutableStateOf(modelId)
         private set
 
@@ -136,7 +139,7 @@ class ModelListState internal constructor(
 
     val filteredProviders: List<ProviderSetting>
         get() = providers.fastFilter { provider ->
-            provider.enabled && provider.models.fastAny { model -> model.type == type }
+            provider.enabled && provider.models.fastAny { model -> model.type == type || model.type in additionalTypes }
         }
 
     fun open() {
@@ -151,10 +154,12 @@ class ModelListState internal constructor(
         modelId: Uuid?,
         providers: List<ProviderSetting>,
         type: ModelType,
+        additionalTypes: Set<ModelType> = emptySet(),
     ) {
         this.modelId = modelId
         this.providers = providers
         this.type = type
+        this.additionalTypes = additionalTypes
     }
 }
 
@@ -163,18 +168,21 @@ fun rememberModelListState(
     modelId: Uuid?,
     providers: List<ProviderSetting>,
     type: ModelType,
+    additionalTypes: Set<ModelType> = emptySet(),
 ): ModelListState {
     return remember {
         ModelListState(
             modelId = modelId,
             providers = providers,
             type = type,
+            additionalTypes = additionalTypes,
         )
     }.also {
         it.update(
             modelId = modelId,
             providers = providers,
             type = type,
+            additionalTypes = additionalTypes,
         )
     }
 }
@@ -187,12 +195,14 @@ fun ModelSelector(
     modifier: Modifier = Modifier,
     onlyIcon: Boolean = false,
     allowClear: Boolean = false,
+    additionalTypes: Set<ModelType> = emptySet(),
     onSelect: (Model) -> Unit
 ) {
     val state = rememberModelListState(
         modelId = modelId,
         providers = providers,
         type = type,
+        additionalTypes = additionalTypes,
     )
 
     ModelSelectorButton(
@@ -308,6 +318,7 @@ fun ModelListSheet(
                 currentModel = state.modelId,
                 providers = state.filteredProviders,
                 modelType = state.type,
+                additionalTypes = state.additionalTypes,
                 onSelect = {
                     onSelect(it)
                     dismiss()
@@ -325,6 +336,7 @@ private fun ColumnScope.ModelList(
     currentModel: Uuid? = null,
     providers: List<ProviderSetting>,
     modelType: ModelType,
+    additionalTypes: Set<ModelType> = emptySet(),
     onSelect: (Model) -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -338,7 +350,7 @@ private fun ColumnScope.ModelList(
     val favoriteModels =
         (draggingFavoriteOrder ?: settings.value.favoriteModels).mapNotNull { modelId ->
             val model = settings.value.providers.findModelById(modelId) ?: return@mapNotNull null
-            if (model.type != modelType) return@mapNotNull null
+            if (model.type != modelType && model.type !in additionalTypes) return@mapNotNull null
             val provider = model.findProvider(providers = settings.value.providers, checkOverwrite = false) ?: return@mapNotNull null
             model to provider
         }
@@ -357,14 +369,16 @@ private fun ColumnScope.ModelList(
     }
 
     val typeFilteredModelsByProvider =
-        remember(providers, modelType) {
-            providers.associate { provider -> provider.id to provider.models.fastFilter { it.type == modelType } }
+        remember(providers, modelType, additionalTypes) {
+            providers.associate { provider -> provider.id to provider.models.fastFilter { it.type == modelType || it.type in additionalTypes } }
         }
 
     val searchFilteredModelsByProvider =
-        remember(providers, modelType, searchKeywords) {
+        remember(providers, modelType, additionalTypes, searchKeywords) {
             providers.associate { provider ->
-                provider.id to provider.models.fastFilter { it.type == modelType && it.displayName.contains(searchKeywords, true) }
+                provider.id to provider.models.fastFilter {
+                    (it.type == modelType || it.type in additionalTypes) && it.displayName.contains(searchKeywords, true)
+                }
             }
         }
 
@@ -770,6 +784,7 @@ fun ModelTypeTag(model: Model) {
                     ModelType.CHAT -> R.string.setting_provider_page_chat_model
                     ModelType.EMBEDDING -> R.string.setting_provider_page_embedding_model
                     ModelType.IMAGE -> R.string.setting_provider_page_image_model
+                    ModelType.VIDEO -> R.string.setting_provider_page_video_model
                 }
             )
         )

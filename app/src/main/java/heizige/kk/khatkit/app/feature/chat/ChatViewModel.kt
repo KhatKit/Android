@@ -8,6 +8,7 @@ import android.app.Application
 import android.content.Context
 import android.net.Uri
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.core.net.toUri
@@ -15,6 +16,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import heizige.kk.khatkit.app.core.util.AppAnalytics
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -26,6 +29,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import heizige.kk.khatkit.ai.provider.Model
@@ -91,6 +95,8 @@ class ChatViewModel @AssistedInject constructor(
     private val codingChangeRepository: CodingChangeRepository,
     private val workspaceRepository: WorkspaceRepository,
     private val cardRunDao: heizige.kk.khatkit.app.core.data.db.dao.CardRunDAO,
+    private val draftRepository: heizige.kk.khatkit.app.core.data.files.ChatDraftRepository,
+    private val appScope: heizige.kk.khatkit.app.AppScope,
 ) : ViewModel() {
     @AssistedFactory
     interface Factory {
@@ -242,12 +248,16 @@ class ChatViewModel @AssistedInject constructor(
 
     // 聊天输入状态 - 保存在 ViewModel 中避免 TransactionTooLargeException
     val inputState = ChatInputState()
+    private val draftReady = CompletableDeferred<Boolean>()
+    private var draftToken: Uuid? = null
+    private var savedDraft: heizige.kk.khatkit.app.core.data.model.ChatDraft? = null
     private val incomingDraftGate = heizige.kk.khatkit.app.feature.chat.helper.IncomingDraftGate()
 
     /** Attachment IO belongs to the conversation, including while model configuration is open. */
     fun importDraft(text: String?, files: List<Uri>) = incomingDraftGate.launchOnce(
         viewModelScope, text, files.map(Uri::toString),
     ) {
+        if (draftReady.await()) return@launchOnce
         runCatching { text?.base64Decode() }.getOrNull()?.takeIf(String::isNotEmpty)?.let(inputState::appendText)
         if (files.isEmpty()) return@launchOnce
         try {
@@ -301,6 +311,40 @@ class ChatViewModel @AssistedInject constructor(
         // 初始化对话
         viewModelScope.launch {
             chatService.initializeConversation(_conversationId)
+            val draft = try {
+                val session = draftRepository.open(_conversationId)
+                draftToken = session.token
+                session.draft
+            } catch (cancelled: CancellationException) {
+                draftReady.complete(false)
+                throw cancelled
+            } catch (error: Exception) {
+                android.util.Log.w(TAG, "Cannot load draft", error)
+                null
+            }
+            if (draft != null && inputState.isEmpty() && !inputState.isEditing()) {
+                val editingId = draft.editingMessageId
+                val stale = editingId != null && conversation.value.getMessageNodeByMessageId(editingId)
+                    ?.messages?.firstOrNull { it.id == editingId }?.parts != draft.editingParts
+                inputState.restoreDraft(if (stale) draft.withoutEditing() else draft)
+                // A reopened page may inherit a cached draft whose old writer has been superseded.
+                // Flush it once even when the restored input remains unchanged.
+                draftReady.complete(true)
+            } else {
+                draftReady.complete(false)
+            }
+            observeDraft()
+        }
+        viewModelScope.launch {
+            draftRepository.deletedConversations.collect { id ->
+                if (id == _conversationId) {
+                    inputState.clearInput()
+                    savedDraft = inputState.toDraft()
+                }
+            }
+        }
+        appScope.launch {
+            runCatching { draftRepository.pruneUnsaved(conversationRepo::existsConversationById) }
         }
 
         // 记住对话ID, 方便下次启动恢复
@@ -309,9 +353,46 @@ class ChatViewModel @AssistedInject constructor(
 
     override fun onCleared() {
         voiceSession.stop()
+        if (draftReady.isCompleted) {
+            val draft = inputState.toDraft()
+            draftToken?.let { token ->
+                draftRepository.cache(_conversationId, token, draft)
+                appScope.launch { runCatching { draftRepository.save(_conversationId, token, draft, close = true) } }
+            }
+        }
         super.onCleared()
         // 移除对话引用
         chatService.removeConversationReference(_conversationId)
+    }
+
+    @OptIn(kotlinx.coroutines.FlowPreview::class)
+    private suspend fun observeDraft() {
+        snapshotFlow { inputState.toDraft() }
+            .onEach { draft -> draftToken?.let { draftRepository.cache(_conversationId, it, draft) } }
+            .debounce(300).collect { draft ->
+            if (draft != savedDraft) {
+                try {
+                    draftToken?.let {
+                        draftRepository.cache(_conversationId, it, draft)
+                        draftRepository.save(_conversationId, it, draft)
+                    }
+                    savedDraft = draft
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (error: Exception) {
+                    android.util.Log.w(TAG, "Cannot save draft", error)
+                }
+            }
+        }
+    }
+
+    fun clearSentDraft() {
+        inputState.clearInput()
+        val cleared = inputState.toDraft()
+        draftToken?.let { token ->
+            draftRepository.cache(_conversationId, token, cleared)
+            appScope.launch { runCatching { draftRepository.save(_conversationId, token, cleared) } }
+        }
     }
 
     // 用户设置
@@ -430,17 +511,11 @@ class ChatViewModel @AssistedInject constructor(
         }
     }
 
-    fun handleCompressContext(additionalPrompt: String, targetTokens: Int, keepRecentMessages: Int): Job {
-        return viewModelScope.launch {
-            chatService.compressConversation(
-                _conversationId,
-                conversation.value,
-                additionalPrompt,
-                targetTokens,
-                keepRecentMessages
-            ).onFailure {
-                chatService.addError(it, title = context.getString(R.string.error_title_compress_conversation))
-            }
+    fun handleCompressContext(additionalPrompt: String, targetTokens: Int, keepRecentMessages: Int) {
+        chatService.startContextCompression(
+            _conversationId, additionalPrompt, targetTokens, keepRecentMessages,
+        ).onFailure {
+            chatService.addError(it, _conversationId, title = context.getString(R.string.error_title_compress_conversation))
         }
     }
 
