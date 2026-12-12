@@ -7,7 +7,6 @@ import heizige.kk.khatkit.app.core.ui.components.ui.KkRichInputChip
 import heizige.kk.khatkit.uikit.mochi.Md3OutlinedTextFieldWithSlots
 import heizige.kk.khatkit.uikit.mochi.MochiIconButton
 import heizige.kk.khatkit.uikit.mochi.kkAnimateContentSize
-import heizige.kk.khatkit.uikit.mochi.KkExpandedContent
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -107,7 +106,6 @@ import androidx.compose.runtime.CompositionLocalProvider
 import kotlinx.collections.immutable.toImmutableList
 import ui.feice.mochi.basic.MochiListTextFieldRow
 import ui.feice.mochi.basic.MochiSwitch
-import ui.feice.mochi.effect.content.MochiBlurVisibility
 import ui.feice.mochi.list.LocalMochiListItemSpacing
 import ui.feice.mochi.list.MochiListPickerRow
 import ui.feice.mochi.list.MochiListRow
@@ -429,7 +427,7 @@ private fun ModeInjectionFields(injection: PromptInjection.ModeInjection, onEdit
                 selectedIndex = InjectionPosition.entries.indexOf(injection.position),
                 onSelect = { onEdit(injection.copy(position = InjectionPosition.entries[it])) },
             )
-            MochiBlurVisibility(visible = injection.position == InjectionPosition.AT_DEPTH) {
+            if (injection.position == InjectionPosition.AT_DEPTH) {
                 MochiListTextFieldRow(
                     value = injection.injectDepth.toString(),
                     onValueChange = { it.toIntOrNull()?.let { d -> onEdit(injection.copy(injectDepth = d)) } },
@@ -437,7 +435,7 @@ private fun ModeInjectionFields(injection: PromptInjection.ModeInjection, onEdit
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                 )
             }
-            MochiBlurVisibility(visible = injection.position.usesStandaloneMessage()) {
+            if (injection.position.usesStandaloneMessage()) {
                 val roles = listOf(MessageRole.USER, MessageRole.ASSISTANT)
                 MochiListPickerRow(
                     title = stringResource(R.string.prompt_page_injection_role),
@@ -907,7 +905,6 @@ private fun RegexInjectionFields(entry: PromptInjection.RegexInjection, onEdit: 
         )
 
         if (entry.position == InjectionPosition.AT_DEPTH) {
-            KkExpandedContent {
             Md3OutlinedTextFieldWithSlots(
                 value = entry.injectDepth.toString(),
                 onValueChange = {
@@ -918,7 +915,6 @@ private fun RegexInjectionFields(entry: PromptInjection.RegexInjection, onEdit: 
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                 shape = MochiTheme.shapes.large
             )
-            }
         }
 
         // 关键词
@@ -1003,7 +999,6 @@ private fun RegexInjectionFields(entry: PromptInjection.RegexInjection, onEdit: 
         )
 
         if (entry.position.usesStandaloneMessage()) {
-            KkExpandedContent {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(
                     stringResource(R.string.prompt_page_injection_role),
@@ -1013,7 +1008,6 @@ private fun RegexInjectionFields(entry: PromptInjection.RegexInjection, onEdit: 
                     role = entry.role,
                     onSelect = { onEdit(entry.copy(role = it)) }
                 )
-            }
             }
         }
 

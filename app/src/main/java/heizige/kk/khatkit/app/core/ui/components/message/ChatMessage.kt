@@ -34,7 +34,6 @@ import androidx.compose.runtime.key
 import heizige.kk.khatkit.app.core.ui.components.charts.ChartCard
 import heizige.kk.khatkit.app.core.ui.components.charts.ChartSpec
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import heizige.kk.khatkit.uikit.mochi.StreamingTextHistory
@@ -493,12 +492,11 @@ private fun MessagePartsBlock(
 
     // Render parts in original order (group thinking/tool as chain-of-thought)
     val groupedParts = remember(parts) { parts.groupMessageParts() }
-    val visibleThinkingContent = remember { mutableStateMapOf<Int, Boolean>() }
-    // One boundary per assistant message; collapsed headers alone do not separate body content.
+    // One boundary per assistant message between the thinking chain and the body, expanded or not.
     val dividerBefore = if (role == MessageRole.ASSISTANT) {
         groupedParts.indices.firstOrNull { index ->
             val thinking = groupedParts.getOrNull(index - 1) as? MessagePartBlock.ThinkingBlock
-            thinking?.steps?.isNotEmpty() == true && visibleThinkingContent[index - 1] == true &&
+            thinking?.steps?.isNotEmpty() == true &&
                 when (val block = groupedParts[index]) {
                     is MessagePartBlock.MediaBlock -> block.parts.isNotEmpty()
                     is MessagePartBlock.ContentBlock -> when (val part = block.part) {
@@ -541,7 +539,6 @@ private fun MessagePartsBlock(
                     // 行自己的底块变透明（optionRowBackground），只靠时间线和行距分层。
                     ChainOfThought(
                         steps = block.steps,
-                        onContentVisibilityChange = { visibleThinkingContent[blockIndex] = it },
                         // 共享卡里展开内容四周等距，首个思考项与卡片边缘也共用同一内缩。
                         expandedContentPadding = if (insideAssistantCard) {
                             PaddingValues(12.dp)

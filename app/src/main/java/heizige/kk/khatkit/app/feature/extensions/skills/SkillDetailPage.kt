@@ -63,9 +63,6 @@ import heizige.kk.khatkit.app.core.ui.icons.files.folderOpen
 import heizige.kk.khatkit.app.core.ui.icons.navigation.keyboardArrowDown
 import heizige.kk.khatkit.uikit.mochi.KkFloatingActionButton
 import heizige.kk.khatkit.uikit.mochi.kkAnimateContentSize
-import heizige.kk.khatkit.uikit.mochi.KkExpandedContent
-import heizige.kk.khatkit.uikit.mochi.LocalKkContentSizeOwner
-import androidx.compose.runtime.CompositionLocalProvider
 import heizige.kk.khatkit.app.core.ui.shell.MochiSettingsPageScaffold
 import ui.feice.mochi.theme.MochiTheme
 
@@ -301,18 +298,14 @@ private fun DirItem(
                 )
             }
             if (expanded) {
-                CompositionLocalProvider(LocalKkContentSizeOwner provides true) {
-                    KkExpandedContent {
-                        Column {
-                            FileTree(
-                                nodes = node.children,
-                                depth = depth + 1,
-                                readOnly = readOnly,
-                                onEdit = onEdit,
-                                onDelete = onDelete,
-                            )
-                        }
-                    }
+                Column {
+                    FileTree(
+                        nodes = node.children,
+                        depth = depth + 1,
+                        readOnly = readOnly,
+                        onEdit = onEdit,
+                        onDelete = onDelete,
+                    )
                 }
             }
         }

@@ -27,14 +27,9 @@ import heizige.kk.khatkit.uikit.mochi.MochiExpandableOptionItem
 import androidx.compose.material3.LocalContentColor
 import heizige.kk.khatkit.uikit.mochi.MochiOptionItem
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.SideEffect
-import androidx.compose.runtime.mutableStateMapOf
-import androidx.compose.runtime.snapshots.SnapshotStateMap
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -56,6 +51,7 @@ import heizige.kk.khatkit.app.core.ui.icons.navigation.keyboardArrowUp
 import heizige.kk.khatkit.app.core.ui.icons.utility.search
 import heizige.kk.khatkit.app.core.ui.theme.listCardStyle
 import heizige.kk.khatkit.uikit.mochi.kkAnimateContentSize
+import heizige.kk.khatkit.uikit.mochi.rememberKkReduceMotion
 
 /**
  * 以时间线/步骤卡片的形式展示一组思考过程。
@@ -95,18 +91,10 @@ fun <T> ChainOfThought(
      * 聊天页在「整条消息一张卡」的形态里传四周 12dp，让展开内容保持等距内缩。
      */
     expandedContentPadding: PaddingValues = ExpandedContentPadding,
-    /** Only counts content in currently composed steps, including reasoning previews. */
-    onContentVisibilityChange: (Boolean) -> Unit = {},
     content: @Composable ChainOfThoughtScope.(T) -> Unit
 ) {
     var expanded by remember { mutableStateOf(false) }
-    val visibleContent = remember { mutableStateMapOf<Any, Boolean>() }
-    val hasVisibleContent = visibleContent.values.any { it }
-    val visibilityCallback by rememberUpdatedState(onContentVisibilityChange)
-    SideEffect { onContentVisibilityChange(hasVisibleContent) }
-    DisposableEffect(Unit) {
-        onDispose { visibilityCallback(false) }
-    }
+    val reduceMotion = rememberKkReduceMotion()
     // 已经被外层消息卡包住时（行底块透明），这里不再自造另一套圆角：
     // 内层容器直接跟随外层消息卡的大圆角（26dp），把它里面所有行/折叠条的底色都裁成同一个弧。
     val sharedCard = optionRowBackground == Color.Transparent
@@ -170,7 +158,12 @@ fun <T> ChainOfThought(
                         // 右侧展开指示：收起 ›、展开翻转 90° 朝下，和 Mochi 列表的展开手感一致
                         val chevronRotation = androidx.compose.animation.core.animateFloatAsState(
                             targetValue = if (expanded) 90f else 0f,
-                            animationSpec = ui.feice.mochi.anim.MochiMotions.responseSpring(0.3f, 0.6f),
+                            animationSpec = if (reduceMotion) {
+                                androidx.compose.animation.core.snap()
+                            } else {
+                                // MochiListDisclosure 的 spring(0.8f, 500f) 等价参数。
+                                ui.feice.mochi.anim.mochiSpring(durationMillis = 281, bounce = 0.2)
+                            },
                             label = "collapse_chevron",
                         ).value
                         Box(Modifier.graphicsLayer { rotationZ = chevronRotation }) {
@@ -248,7 +241,6 @@ fun <T> ChainOfThought(
                             optionRowPadding = optionRowPadding,
                             optionRowBackground = optionRowBackground,
                             expandedContentPadding = expandedContentPadding,
-                            visibleContent = visibleContent,
                         )
                     }
                     scope.content(step)
@@ -306,7 +298,6 @@ interface ChainOfThoughtScope {
      * @param extra 标题右侧的附加信息
      * @param onClick 自定义点击行为；设置后优先于展开/折叠逻辑
      * @param collapsedAdaptiveWidth 是否在折叠且内容隐藏时使用自适应宽度
-     * @param contentVisible 是否展示内容区域，可与 [expanded] 解耦
      * @param content 步骤内容；为 `null` 时步骤不可展开
      */
     @Composable
@@ -357,7 +348,6 @@ interface ChainOfThoughtScope {
         label: (@Composable () -> Unit),
         extra: (@Composable () -> Unit)? = null,
         onClick: (() -> Unit)? = null,
-        contentVisible: Boolean = expanded,
         content: (@Composable () -> Unit)? = null,
         /**
          * 展开内容是否与标题行合成同一张卡（透传给
@@ -389,17 +379,7 @@ private class ChainOfThoughtScopeImpl(
     private val optionRowBackground: Color = Color.Unspecified,
     /** 展开内容边距，见 [ChainOfThought.expandedContentPadding] */
     private val expandedContentPadding: PaddingValues = ExpandedContentPadding,
-    private val visibleContent: SnapshotStateMap<Any, Boolean>,
 ) : ChainOfThoughtScope {
-    @Composable
-    private fun TrackContentVisibility(visible: Boolean) {
-        val id = remember { Any() }
-        SideEffect { visibleContent[id] = visible }
-        DisposableEffect(Unit) {
-            onDispose { visibleContent.remove(id) }
-        }
-    }
-
     @Composable
     override fun ChainOfThoughtStep(
         icon: @Composable (() -> Unit)?,
@@ -464,7 +444,6 @@ private class ChainOfThoughtScopeImpl(
             onClick = onClick,
             expanded = expanded,
             onExpandedChange = { expanded = it },
-            contentVisible = expanded,
             content = content,
             optionRowShape = optionRowShape,
             optionRowPadding = optionRowPadding,
@@ -481,7 +460,6 @@ private class ChainOfThoughtScopeImpl(
         label: @Composable () -> Unit,
         extra: @Composable (() -> Unit)?,
         onClick: (() -> Unit)?,
-        contentVisible: Boolean,
         content: @Composable (() -> Unit)?,
         wrapContent: Boolean,
     ) {
@@ -492,7 +470,6 @@ private class ChainOfThoughtScopeImpl(
             onClick = onClick,
             expanded = expanded,
             onExpandedChange = onExpandedChange,
-            contentVisible = contentVisible,
             content = content,
             optionRowShape = optionRowShape,
             optionRowPadding = optionRowPadding,
@@ -574,7 +551,6 @@ private class ChainOfThoughtScopeImpl(
         onClick: (() -> Unit)?,
         expanded: Boolean,
         onExpandedChange: (Boolean) -> Unit,
-        contentVisible: Boolean,
         content: @Composable (() -> Unit)?,
         /** 本行在整块里的圆角，见 [ChainOfThought] 的 `cards.indexedShape(...)` */
         optionRowShape: Shape,
@@ -585,7 +561,6 @@ private class ChainOfThoughtScopeImpl(
         /** 底块颜色：共享卡片里传透明，让整条链透出同一层背景 */
         rowBackground: Color = Color.Unspecified,
     ) {
-        TrackContentVisibility(contentVisible && content != null)
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -602,7 +577,7 @@ private class ChainOfThoughtScopeImpl(
             // 标题行四周共用 16dp；折叠控制条与首个思考项遵循同一规则。
             val rowPadding = ThinkingRowPadding
             // 只有「能展开且已展开」的行，标题才用主色（图标和其它文字不受影响）
-            val titleHighlighted = content != null && contentVisible
+            val titleHighlighted = content != null && expanded
             androidx.compose.runtime.CompositionLocalProvider(
                 LocalChainTitleHighlight provides titleHighlighted
             ) {
@@ -632,7 +607,6 @@ private class ChainOfThoughtScopeImpl(
                     leadingContent = icon,
                     titleContent = label,
                     trailingContent = extra,
-                    contentVisible = contentVisible,
                     rowContentPadding = rowPadding,
                     // 可展开内容的边距：默认思考正文 / 工具结果 / 询问表单共用一套；
                     // 聊天页「整条一张卡」时传四周 12dp
@@ -657,7 +631,6 @@ private class ChainOfThoughtScopeImpl(
         content: @Composable (() -> Unit)?
     ) {
         val hasContent = content != null
-        TrackContentVisibility(contentVisible && hasContent)
         val shouldFillMaxWidth = !collapsedAdaptiveWidth || contentVisible
 
         Column(

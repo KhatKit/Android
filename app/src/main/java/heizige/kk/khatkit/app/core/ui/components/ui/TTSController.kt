@@ -38,7 +38,6 @@ import heizige.kk.khatkit.app.core.ui.icons.media.pause
 import heizige.kk.khatkit.app.core.ui.icons.media.playArrow
 import heizige.kk.khatkit.uikit.mochi.MochiIconButtonVariant
 import heizige.kk.khatkit.uikit.mochi.kkAnimateContentSize
-import heizige.kk.khatkit.uikit.mochi.KkExpandedContent
 
 @Composable
 fun TTSController() {
@@ -98,14 +97,12 @@ fun TTSController() {
                 }
 
                 if (expand) {
-                    KkExpandedContent {
-                        Row(
-                            horizontalArrangement = Arrangement.spacedBy(4.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            SpeedButton(playbackState, ttsState)
-                            FastForwardButton(ttsState = ttsState)
-                        }
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        SpeedButton(playbackState, ttsState)
+                        FastForwardButton(ttsState = ttsState)
                     }
                 }
 
