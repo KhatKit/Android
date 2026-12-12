@@ -27,7 +27,7 @@ const LEAVES: &[&str] = &[
     "Spacer", "Divider", "Text", "Icon", "Markdown", "Image", "Badge", "ProgressBar", "TextField",
     "NumberField", "Slider", "Switch", "Checkbox", "Select", "RadioGroup", "FilePicker",
     "DirPicker", "CounterButton", "Stepper", "Selector", "Button", "IconButton", "ListRow",
-    "ChipRow", "Dropdown",
+    "ChipRow", "Dropdown", "Canvas",
 ];
 
 /// 表单字段组件（必须有唯一 id）。
@@ -49,6 +49,7 @@ enum PropKind {
     Paths,
     /// 字符串或字符串数组（ChipRow 的 value：单选/多选共用同一字段）。
     StrOrStrings,
+    CanvasCommands,
     Enum(&'static [&'static str]),
 }
 
@@ -122,6 +123,12 @@ fn specific_props(kind: &str) -> Option<&'static [(&'static str, PropKind)]> {
             ("color", PropKind::Color),
         ],
         "ProgressBar" => &[("ratio", PropKind::Number), ("label", PropKind::Str)],
+        "Canvas" => &[
+            ("viewBoxWidth", PropKind::Number), ("viewBoxHeight", PropKind::Number),
+            ("height", PropKind::Number), ("contentDescription", PropKind::Str),
+            ("backgroundColor", PropKind::Color), ("commands", PropKind::CanvasCommands),
+            ("modifier", PropKind::Modifier), ("key", PropKind::Str),
+        ],
         "TextField" => &[
             ("placeholder", PropKind::Str),
             ("multiline", PropKind::Bool),
@@ -213,7 +220,7 @@ fn specific_props(kind: &str) -> Option<&'static [(&'static str, PropKind)]> {
 pub fn components() -> Vec<&'static str> {
     [
         "Column", "Row", "Box", "Spacer", "Divider", "Card", "Section", "Text", "Icon",
-        "Markdown", "Image", "Badge", "ProgressBar", "TextField", "NumberField", "Slider",
+        "Markdown", "Image", "Canvas", "Badge", "ProgressBar", "TextField", "NumberField", "Slider",
         "Switch", "Checkbox", "Select", "RadioGroup", "FilePicker", "DirPicker", "CounterButton",
         "Stepper", "Selector", "Button", "IconButton", "Group", "ListRow", "ChipRow", "Dropdown",
     ]
@@ -263,6 +270,11 @@ fn fail(path: &str, reason: &str) -> String {
 
 fn check_value(kind: PropKind, value: &Value, path: &str) -> Result<(), String> {
     match kind {
+        PropKind::CanvasCommands => match value {
+            Value::Array(_) => Ok(()),
+            Value::Object(map) if map.is_empty() => Ok(()),
+            _ => Err(fail(path, "expected drawing commands array")),
+        },
         PropKind::Number => {
             if value.is_number() {
                 Ok(())
@@ -371,6 +383,9 @@ fn normalize_node(
         let prop_type = prop_kind(&kind, key)
             .ok_or_else(|| fail(&format!("{kind}.{key}"), "unknown property"))?;
         check_value(prop_type, value, &format!("{kind}.{key}"))?;
+    }
+    if kind == "Canvas" {
+        crate::ui_canvas::validate(&props_source)?;
     }
     if is_field(&kind) {
         let id = props_source.get("id").and_then(|value| value.as_str()).unwrap_or("");

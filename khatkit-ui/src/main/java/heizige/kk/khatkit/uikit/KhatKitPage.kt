@@ -11,6 +11,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.takeOrElse
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
@@ -50,6 +52,8 @@ internal val LocalKhatKitContentPageTitle = staticCompositionLocalOf<String?> { 
 val LocalKhatKitPageBack = staticCompositionLocalOf<(() -> Unit)?> { null }
 /** Inline page content for card routes that already own the outer title bar. */
 val LocalKhatKitPageInline = staticCompositionLocalOf { false }
+/** Optional surface supplied by embedded hosts; ordinary card pages keep their theme surface. */
+val LocalKhatKitPageBackground = compositionLocalOf { Color.Unspecified }
 /** The outer route supplies its bar height as scrollable content padding. */
 val LocalKhatKitPageTopInset = compositionLocalOf { 0.dp }
 /** Selected card-page navigation event, supplied by the shared page host. */
@@ -186,13 +190,14 @@ fun KhatKitPage(
             ) { Icon(rememberKkIcon("ellipsis"), contentDescription = stringResource(R.string.khatkit_sheet_more_actions)) }
         }
     }
-    val barBackdrop = rememberMochiBackdrop(background = MochiDefaults.groupedBackground())
+    val background = LocalKhatKitPageBackground.current.takeOrElse { MochiDefaults.groupedBackground() }
+    val barBackdrop = rememberMochiBackdrop(background = background)
     CompositionLocalProvider(
         LocalMochiBackdrop provides barBackdrop,
         LocalMochiScrollEdgeProgress provides edgeProgress,
         LocalKhatKitContentPageTitle provides bodyTitle,
     ) {
-        Box(Modifier.fillMaxSize().background(MochiDefaults.groupedBackground())) {
+        Box(Modifier.fillMaxSize().background(background)) {
             if (largeScaffold) {
                 CompositionLocalProvider(
                     LocalMochiBottomBarInset provides bottomInset,

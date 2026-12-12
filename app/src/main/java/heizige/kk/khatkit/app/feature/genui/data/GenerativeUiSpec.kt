@@ -1,5 +1,6 @@
 package heizige.kk.khatkit.app.feature.genui.data
 
+import heizige.kk.khatkit.ui.UiColors
 import heizige.kk.khatkit.ui.UiNode
 import heizige.kk.khatkit.ui.UiNodeParser
 import kotlinx.serialization.json.*
@@ -12,12 +13,14 @@ data class GenerativeUiSpec(
     val title: String,
     val root: UiNode,
     val actions: JsonObject,
+    val backgroundColor: String? = null,
 ) {
     fun output(): JsonObject = buildJsonObject {
         put("success", true)
         put("title", title)
         put("tree", root.toGenerativeJson())
         put("actions", actions)
+        backgroundColor?.let { put("backgroundColor", it) }
         put("runtime", "moonbit-wasm")
     }
 }
@@ -26,11 +29,15 @@ data class GenerativeUiSpec(
 fun parseGenerativeUiSpec(raw: JsonElement): GenerativeUiSpec {
     require(raw.toString().toByteArray().size <= GENERATIVE_UI_MAX_BYTES) { "spec exceeds 128 KiB" }
     val spec = raw as? JsonObject ?: error("spec must be an object")
-    require(spec.keys.all { it in setOf("title", "tree", "actions", "success", "runtime") }) { "unknown spec property" }
+    require(spec.keys.all { it in setOf("title", "tree", "actions", "backgroundColor", "success", "runtime") }) { "unknown spec property" }
     val title = spec["title"]?.let {
         require(it is JsonPrimitive && it.isString && it.content.length <= 200) { "invalid title" }
         it.content
     }.orEmpty()
+    val backgroundColor = spec["backgroundColor"]?.let {
+        require(it is JsonPrimitive && it.isString && UiColors.isValid(it.content)) { "invalid backgroundColor" }
+        it.content
+    }
     var count = 0
     fun node(rawNode: JsonElement, depth: Int): Map<String, Any?> {
         require(depth <= 32 && ++count <= 512) { "tree depth/count exceeds 32/512" }
@@ -72,11 +79,12 @@ fun parseGenerativeUiSpec(raw: JsonElement): GenerativeUiSpec {
         require("modifier" !in n.props) { "modifiers are unavailable in chat" }
         if (n.type == "Column") require(n.props["scrollable"] != true) { "the inline host owns scrolling" }
         listOf("spacing", "height", "width").forEach { key ->
-            (n.props[key] as? Number)?.let { require(it.toDouble() <= 64) { "$key exceeds 64" } }
+            val limit = if (n.type == "Canvas" && key == "height") 420 else 64
+            (n.props[key] as? Number)?.let { require(it.toDouble() <= limit) { "$key exceeds $limit" } }
         }
         (n.props["lines"] as? Number)?.let { require(it.toDouble() <= 12) { "lines exceeds 12" } }
     }
-    return GenerativeUiSpec(title, root, actions)
+    return GenerativeUiSpec(title, root, actions, backgroundColor)
 }
 
 fun UiNode.toGenerativeJson(): JsonObject = buildJsonObject {

@@ -247,7 +247,7 @@ private fun hex(value: String): Color? {
 }
 
 @Composable
-private fun nodeColor(value: String): Color? = when (value) {
+internal fun nodeColor(value: String): Color? = when (value) {
     "surface" -> MaterialTheme.colorScheme.surface
     "on_surface" -> MaterialTheme.colorScheme.onSurface
     "on_surface_variant" -> MaterialTheme.colorScheme.onSurfaceVariant
@@ -472,6 +472,10 @@ fun UiNode.Render(
         }
         "Markdown" -> markdown(text("text"), m)
         "Image" -> image(text("src"), props["contentDescription"] as? String, m)
+        "Canvas" -> NodeCanvas(
+            canvas ?: remember(props) { heizige.kk.khatkit.ui.UiCanvasParser.parse(props) },
+            modifier = m,
+        )
         "Badge" -> KkSurface(modifier = m) {
             Text(text("text"), Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
                 style = style.textStyle("label"),

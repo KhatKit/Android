@@ -32,6 +32,32 @@ class GenerativeUiSpecTest {
         }
     }
 
+    @Test fun customBackgroundAndCanvasSurvivePersistenceAndLegacySpecsKeepTheirDefault() {
+        val spec = parseGenerativeUiSpec(Json.parseToJsonElement("""
+            {"backgroundColor":"#FFE8F0","tree":{"kind":"Canvas","height":200,"commands":[
+              {"op":"circle","cx":50,"cy":50,"radius":30,"color":"#3366FF"}
+            ]}}
+        """.trimIndent()))
+        assertEquals("#FFE8F0", spec.backgroundColor)
+        assertEquals(spec, parseGenerativeUiSpec(spec.output()))
+        val legacy = parse("""{"kind":"Text","text":"Legacy"}""")
+        assertNull(legacy.backgroundColor)
+        assertFalse("Legacy outputs stay free of an optional color", "backgroundColor" in legacy.output())
+        assertEquals("Canvas", parseGenerativeUiSpec(Json.parseToJsonElement("""
+            {"backgroundColor":"primary_container","tree":{"kind":"Canvas","height":420,"commands":[]}}
+        """.trimIndent())).root.type)
+        listOf("null", "true", "123", "{}", "[]", "\"red\"", "\"#xyzxyz\"", "\"#fff\"").forEach { color ->
+            assertThrows(IllegalArgumentException::class.java) {
+                parseGenerativeUiSpec(Json.parseToJsonElement(
+                    """{"backgroundColor":$color,"tree":{"kind":"Text","text":"Invalid"}}""",
+                ))
+            }
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            parse("""{"kind":"Canvas","height":421,"commands":[]}""")
+        }
+    }
+
     @Test fun unknownKindsPropertiesDuplicateFieldsAndInvalidTypesAreRejected() {
         listOf(
             """{"kind":"WebView","url":"https://example.com"}""",

@@ -47,6 +47,24 @@ class GenerativeUiWasmTest {
         assertEquals("Save my choice", action["message"]?.jsonPrimitive?.content)
     }
 
+    @Test fun bundledMoonbitPreservesCanvasCommandsAndCustomBackground() {
+        loadNative()
+        val drawing = parseGenerativeUiSpec(Json.parseToJsonElement("""
+            {"title":"Drawing","backgroundColor":"#FFE8F0","tree":{"kind":"Canvas","height":220,
+             "contentDescription":"Blue circle","commands":[
+               {"op":"circle","cx":50,"cy":50,"radius":30,"color":"#3366FF"},
+               {"op":"path","style":"stroke","segments":[
+                 {"op":"moveTo","x":10,"y":10},{"op":"lineTo","x":90,"y":90}
+               ]}
+             ]}}
+        """.trimIndent()))
+        val output = executeGenerativeUi(
+            File(assets, "card.wasm").readBytes(), File(assets, "manifest.json").readText(), drawing,
+        )
+        assertEquals(drawing, parseGenerativeUiSpec(output))
+        assertEquals("#FFE8F0", output["backgroundColor"]?.jsonPrimitive?.content)
+    }
+
     @Test fun unavailableCapabilityAndBrokenWasmFailWithoutRenderingTheInput() {
         loadNative()
         val wasm = File(assets, "card.wasm").readBytes()
@@ -73,6 +91,12 @@ class GenerativeUiWasmTest {
             val badProperty = run(mapOf("kind" to "Text", "text" to "Hello", "script" to "run()"))
             assertTrue(badProperty is EngineResult.Err)
             assertEquals("GENUI_BRIDGE_REJECTED", (badProperty as EngineResult.Err).message)
+            assertNull(sink.root)
+            val badDrawing = run(mapOf("kind" to "Canvas", "commands" to listOf(
+                mapOf("op" to "circle", "cx" to 50, "cy" to 50, "radius" to -1),
+            )))
+            assertTrue(badDrawing is EngineResult.Err)
+            assertEquals("GENUI_BRIDGE_REJECTED", (badDrawing as EngineResult.Err).message)
             assertNull(sink.root)
         } finally {
             engine.close()

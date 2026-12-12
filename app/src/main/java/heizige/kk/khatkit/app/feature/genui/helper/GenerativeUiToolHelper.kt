@@ -11,6 +11,7 @@ import heizige.kk.khatkit.bridge.UiBridge
 import heizige.kk.khatkit.engine.EngineResult
 import heizige.kk.khatkit.engine.WasmScriptEngine
 import heizige.kk.khatkit.ui.HeadlessUiBridge
+import heizige.kk.khatkit.ui.UiColors
 import heizige.kk.khatkit.ui.UiNode
 import heizige.kk.khatkit.ui.UiNodeParser
 import kotlinx.coroutines.CancellationException
@@ -25,6 +26,8 @@ fun buildGenerativeUiTool(context: Context): Tool = Tool(
         Example: {"title":"Choose","tree":{"kind":"Column","spacing":8,"children":[
         {"kind":"Text","text":"Pick a plan","style":"body"},
         {"kind":"Button","label":"Plan A","action":"a"}]},"actions":{"a":{"message":"I choose plan A"}}}.
+        Optional top-level backgroundColor sets the rounded UI surface: ${UiColors.roles}, #RRGGBB or #AARRGGBB.
+        Omit it for the theme background. Prefer theme roles for light/dark adaptation.
         A click sends a user message with the action id and all current field values, and continues the conversation.
         actions is optional; each entry only supports {"message":"user message"}. Omitted entries send the action id.
         Supported kinds: ${UiNodeParser.components - setOf("FilePicker", "DirPicker")}.
@@ -40,18 +43,34 @@ fun buildGenerativeUiTool(context: Context): Tool = Tool(
         CounterButton(action,count). Image requires an https src; Badge(text,tone);
         ProgressBar(ratio 0..1,label); Spacer(height,width); Divider; Icon(name);
         IconButton(icon,action,contentDescription). Icon names must belong to the existing card icon whitelist.
-        Maximum depth 32, nodes 512, spec 128 KiB, title 200 characters, spacing/width/height 0..64.
-        Unknown kinds and properties are forbidden. No modifier, local file access, HTML, scripts, custom colors,
+        Canvas(commands,viewBoxWidth=100,viewBoxHeight=100,height=200,backgroundColor,contentDescription) draws data only.
+        It uniformly fits and centers the logical viewBox; height is 1..420dp, each viewBox dimension is 1..10000.
+        commands: at most 256 objects with op and these operands:
+        line(x1,y1,x2,y2); rect(x,y,width,height); circle(cx,cy,radius);
+        path(segments); text(x,y,text,fontSize=12). Each accepts color (theme role/#RRGGBB/#AARRGGBB).
+        Shapes accept style=fill|stroke (default fill); line/shapes accept strokeWidth=1 (.1..100 logical units).
+        Path segments use op: moveTo/lineTo(x,y), quadraticTo(x1,y1,x,y), cubicTo(x1,y1,x2,y2,x,y), close.
+        Start with moveTo; 1..256 segments/path, <=2048 total/Canvas. Coordinates -10000..10000,
+        dimensions/radius 0..10000, fontSize 1..100 logical units, text <=512 chars. No children on Canvas.
+        Example drawing: {"kind":"Canvas","height":200,"contentDescription":"Blue circle",
+        "commands":[{"op":"circle","cx":50,"cy":50,"radius":30,"color":"#3366FF"}]}.
+        Maximum depth 32, nodes 512, spec 128 KiB, title 200 characters, spacing/width/height 0..64 except Canvas.height.
+        Unknown kinds and properties are forbidden. No modifier, local file access, HTML, scripts, custom control colors,
         Text/Icon.size, or scrollable Column. Use theme styles and tones. Non-container nodes cannot have children.
         The normalized result is persisted; do not repeat its raw JSON in your reply.
     """.trimIndent(),
     systemPrompt = { _, _ ->
-        "Use render_generative_ui when the user needs an interactive form, selection, checklist or structured result in chat."
+        "Use render_generative_ui when the user needs an interactive form, selection, checklist, structured result, diagram or drawing in chat."
     },
     parameters = {
         InputSchema.Obj(
             properties = buildJsonObject {
                 put("title", buildJsonObject { put("type", "string"); put("maxLength", 200) })
+                put("backgroundColor", buildJsonObject {
+                    put("type", "string")
+                    put("description", "Optional rounded surface color: a theme role, #RRGGBB or #AARRGGBB; omitted follows the theme.")
+                    put("maxLength", 32)
+                })
                 put("tree", buildJsonObject {
                     put("type", "object")
                     put("description", "Flat node DSL, e.g. {kind:Column,children:[{kind:Button,label:Choose,action:choose}]}.")

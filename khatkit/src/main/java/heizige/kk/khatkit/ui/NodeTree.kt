@@ -1,7 +1,12 @@
 package heizige.kk.khatkit.ui
 
 /** Kept in the runtime module so validation precedes UI dispatch without a module cycle. */
-data class UiNode(val type: String, val props: Map<String, Any?>, val children: List<UiNode>) {
+data class UiNode(
+    val type: String,
+    val props: Map<String, Any?>,
+    val children: List<UiNode>,
+    val canvas: UiCanvas? = null,
+) {
     fun walk(): Sequence<UiNode> = sequence {
         yield(this@UiNode)
         children.forEach { yieldAll(it.walk()) }
@@ -102,6 +107,11 @@ object UiNodeParser {
         ),
         "Markdown" to schema("text" to "string", "modifier" to "modifier"),
         "Image" to schema("src" to "string", "contentDescription" to "string", "modifier" to "modifier"),
+        "Canvas" to schema(
+            "viewBoxWidth" to "number", "viewBoxHeight" to "number", "height" to "number",
+            "contentDescription" to "string", "backgroundColor" to "color",
+            "commands" to "canvas_commands", "modifier" to "modifier",
+        ),
         "Badge" to schema("text" to "string", "tone" to "default|primary|success|warning|error", "color" to "color"),
         "ProgressBar" to schema("ratio" to "number", "label" to "string"),
         "TextField" to schema("placeholder" to "string", "multiline" to "boolean", "lines" to "number"),
@@ -274,7 +284,8 @@ object UiNodeParser {
             val keys = parsedChildren.mapNotNull { it.props["key"] as? String }
             if (keys.any { it.isBlank() || it.length > 128 } || keys.distinct().size != keys.size)
                 fail("$name.children.key", "expected distinct nonblank keys up to 128 characters")
-            return UiNode(name, copy, parsedChildren)
+            val canvas = if (name == "Canvas") UiCanvasParser.parse(copy) else null
+            return UiNode(name, copy, parsedChildren, canvas)
         }
         val root = visit(raw, 1)
         return root
@@ -296,6 +307,7 @@ object UiNodeParser {
             "string_or_strings" -> v is String || array(v, where).all { it is String }
             "paths" -> v is String || array(v, where).all { it is String }
             "modifier" -> { if (v == null) fail(where, "expected Modifier"); modifierOps(v, where); true }
+            "canvas_commands" -> v is List<*> || v is Map<*, *> && v.isEmpty()
             "color" -> v is String && UiColors.isValid(v)
             "icon" -> v is String && UiIcons.isValid(v)
             else -> v is String && v in kind.split('|')

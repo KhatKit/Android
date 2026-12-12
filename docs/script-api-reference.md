@@ -549,7 +549,7 @@ local values = ui.form("无障碍点击", Column {
 if not values then return { cancelled = true } end
 ```
 
-节点组件：Column、Row、Box、Spacer、Divider、Card、Section、Text、Icon、Markdown、Image、
+节点组件：Column、Row、Box、Spacer、Divider、Card、Section、Text、Icon、Markdown、Image、Canvas、
 Badge、ProgressBar、TextField、NumberField、Switch、Checkbox、Slider、Select、RadioGroup、
 FilePicker、DirPicker、Button、IconButton。布局接受节点子项，裸字符串提升为 Text；叶子不接受子项。
 字段以 `id` 为键，默认值使用 `value`；`required` 空值阻止提交。
@@ -569,6 +569,62 @@ Row/Column 直接子项；背景色要配 `clip` 才有圆角（先 clip 再 bac
 嵌套滚动容器有界高，避免与弹层滚动冲突。Image 仅接受经过本次卡片文件权限检查的本地路径或可读 content URI。
 form 内没有 submit Button 时宿主提供提交底栏。form/screen 默认等待 300s；
 等待时间也计入 host.setTimeout 预算，超时返回 nil，弹层保留并等待用户在之后提交后续跑。
+
+### Canvas 数据绘图节点
+
+`Canvas` 是没有子节点的原生绘图节点，不参与表单取值。Lua 使用 `ui.Canvas { commands = {...} }`，
+JS/WASM 直接传入节点数据；聊天工具使用扁平 `kind` 写法。桥接树使用
+`{"__ui":"Canvas","props":{...},"children":[]}`；`commands` 必填，可以为空数组
+（Lua 编码的空表 `{}` 也按空数组处理）。未知属性、未知操作和缺失操作数均被拒绝。
+
+| 属性 | 默认值与范围 |
+|---|---|
+| `viewBoxWidth` / `viewBoxHeight` | 100；有限数字 1–10000，定义逻辑坐标平面 |
+| `height` | 200dp；有限数字 1–420dp |
+| `contentDescription` | 可选；最多 1024 字符，供无障碍朗读 |
+| `backgroundColor` | 可选；省略时透明，指定时铺满绘图视口 |
+| `commands` | 必填；最多 256 条，按数组顺序绘制 |
+| `modifier` / `key` | 沿用节点通用规则；绘图视口仍限制在 1–420dp 高 |
+
+颜色沿用已有主题角色和 `#RRGGBB` / `#AARRGGBB`（八位是 ARGB，前两位为透明度）。
+每条命令的 `color` 默认 `on_surface`。图形内容可使用自定义颜色。
+
+| `op` | 必填操作数 | 可选属性 |
+|---|---|---|
+| `line` | `x1,y1,x2,y2` | `color,strokeWidth` |
+| `rect` | `x,y,width,height` | `color,style,strokeWidth` |
+| `circle` | `cx,cy,radius` | `color,style,strokeWidth` |
+| `path` | `segments` | `color,style,strokeWidth` |
+| `text` | `x,y,text` | `color,fontSize` |
+
+坐标均为有限数字，范围 −10000–10000；`width` / `height` / `radius` 为 0–10000。
+`style` 为 `fill`（默认）或 `stroke`，`strokeWidth` 默认 1，范围 0.1–100 逻辑单位。
+`text` 最多 512 字符，`x,y` 是文字布局左上角，`fontSize` 默认 12，范围 1–100
+逻辑单位，字体沿用宿主正文并响应系统字号。所有尺寸随坐标平面等比缩放。
+
+每条 path 的 `segments` 为 1–256 个对象，每个 Canvas 合计不超过 2048 个路径段，
+首段必须是 `moveTo`。段属性也严格限制：
+
+| 段 `op` | 必填操作数 |
+|---|---|
+| `moveTo` / `lineTo` | `x,y` |
+| `quadraticTo` | `x1,y1,x,y`（控制点、终点） |
+| `cubicTo` | `x1,y1,x2,y2,x,y`（两个控制点、终点） |
+| `close` | 无 |
+
+```json
+{"__ui":"Canvas","props":{"viewBoxWidth":160,"viewBoxHeight":100,"height":200,"contentDescription":"曲线示意图","commands":[
+  {"op":"path","style":"stroke","strokeWidth":2,"color":"primary","segments":[
+    {"op":"moveTo","x":10,"y":80},
+    {"op":"quadraticTo","x1":80,"y1":0,"x":150,"y":40}
+  ]},
+  {"op":"circle","cx":150,"cy":40,"radius":4,"color":"#E56A4D"},
+  {"op":"text","x":10,"y":8,"text":"Trend","fontSize":10}
+]},"children":[]}
+```
+
+宿主用原生 Compose Canvas 等比缩放并居中，保留逻辑平面宽高比；超出平面的绘图被裁切，
+不会覆盖相邻节点。背景覆盖整个视口，剩余留白保持背景色。没有脚本执行、HTML 或 WebView。
 
 旧语法迁移：input→TextField、number→NumberField、switch→Switch、slider→Slider、
 select→Select、radio→RadioGroup、file_picker→FilePicker、dir_picker→DirPicker，

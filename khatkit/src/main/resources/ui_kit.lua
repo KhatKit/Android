@@ -35,6 +35,8 @@ do
     Image={src="string",contentDescription="string",modifier="modifier"},
     Badge={text="string",tone="default|primary|success|warning|error",color="color"},
     ProgressBar={ratio="number",label="string"},
+    Canvas={commands="commands",viewBoxWidth="number",viewBoxHeight="number",height="number",
+      backgroundColor="color",contentDescription="string",modifier="modifier"},
     TextField={placeholder="string",multiline="boolean",lines="number"},
     NumberField={min="number",max="number",step="number"},
     Switch={}, Checkbox={}, Slider={min="number",max="number",step="number"},
@@ -74,6 +76,62 @@ do
     end
     for i=1,n do if t[i]==nil then fail(where,"sparse array") end end
     return n
+  end
+  local function range(v, low, high, where)
+    if not number(v) or v<low or v>high then fail(where,"number out of range") end
+  end
+  local function text_length(text)
+    local n=0
+    for i=1,#text do
+      local b=text:byte(i)
+      if b<128 or b>=192 then n=n+(b>=240 and 2 or 1) end
+    end
+    return n
+  end
+  local function drawing(commands, where)
+    if array(commands,where)>256 then fail(where,"too many commands") end
+    local operands={line={"x1","y1","x2","y2"},rect={"x","y","width","height"},
+      circle={"cx","cy","radius"},path={},text={"x","y"}}
+    local segment_ops={moveTo={"x","y"},lineTo={"x","y"},quadraticTo={"x1","y1","x","y"},
+      cubicTo={"x1","y1","x2","y2","x","y"},close={}}
+    local total=0
+    for _,cmd in ipairs(commands) do
+      if type(cmd)~="table" or not operands[cmd.op] then fail(where,"invalid drawing command") end
+      local allowed={op=true,color=true}
+      for _,key in ipairs(operands[cmd.op]) do
+        allowed[key]=true
+        range(cmd[key],(key=="width" or key=="height" or key=="radius") and 0 or -10000,10000,where)
+      end
+      if cmd.op=="text" then
+        allowed.text,allowed.fontSize=true,true
+        if type(cmd.text)~="string" or text_length(cmd.text)>512 then fail(where,"invalid drawing text") end
+        if cmd.fontSize~=nil then range(cmd.fontSize,1,100,where) end
+      else
+        allowed.strokeWidth=true
+        if cmd.strokeWidth~=nil then range(cmd.strokeWidth,0.1,100,where) end
+        if cmd.op~="line" then
+          allowed.style=true
+          if cmd.style~=nil and cmd.style~="fill" and cmd.style~="stroke" then fail(where,"invalid style") end
+        end
+      end
+      if cmd.color~=nil and not color(cmd.color) then fail(where,"invalid drawing color") end
+      if cmd.op=="path" then
+        allowed.segments=true
+        local n=array(cmd.segments,where)
+        total=total+n
+        if n<1 or n>256 or total>2048 or type(cmd.segments[1])~="table" or cmd.segments[1].op~="moveTo" then fail(where,"invalid path") end
+        for _,segment in ipairs(cmd.segments) do
+          if type(segment)~="table" or not segment_ops[segment.op] then fail(where,"invalid path segment") end
+          local keys={op=true}
+          for _,key in ipairs(segment_ops[segment.op]) do
+            keys[key]=true
+            range(segment[key],-10000,10000,where)
+          end
+          for key in pairs(segment) do if not keys[key] then fail(where,"unknown path property") end end
+        end
+      end
+      for key in pairs(cmd) do if not allowed[key] then fail(where,"unknown drawing property") end end
+    end
   end
   local noargs={fillMaxSize=true,fillMaxWidth=true,fillMaxHeight=true,scrollable=true}
   local dimensions={width=true,height=true,size=true,weight=true}
@@ -128,7 +186,9 @@ do
     end, __metatable=false})
   end
   local function checkvalue(v, kind, where)
-    if kind=="modifier" then
+    if kind=="commands" then
+      drawing(v,where)
+    elseif kind=="modifier" then
       if type(v)~="table" then fail(where,"expected Modifier") end
       for k in pairs(v) do if k~="__mod" then fail(where,"invalid Modifier property") end end
       array(v.__mod,where)
@@ -179,6 +239,14 @@ do
         checkvalue(v,kind,name.."."..k)
       end
       local p=node.props
+      if name=="Canvas" then
+        if p.commands==nil then fail(name..".commands","required") end
+        for _,key in ipairs({"viewBoxWidth","viewBoxHeight"}) do
+          if p[key]~=nil then range(p[key],1,10000,name.."."..key) end
+        end
+        if p.height~=nil then range(p.height,1,420,name..".height") end
+        if p.contentDescription~=nil and text_length(p.contentDescription)>1024 then fail(name,"description too long") end
+      end
       if fields[name] then
         if type(p.id)~="string" or not p.id:find("%S") then fail(name..".id","required") end
         if ids[p.id] then fail(name..".id","duplicate "..p.id) end

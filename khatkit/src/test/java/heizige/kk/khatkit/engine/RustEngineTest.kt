@@ -34,6 +34,31 @@ class RustEngineTest {
     }
 
     @Test
+    fun luaCanvasConstructorReachesTheSharedParserAndRejectsInvalidDrawingData() {
+        assumeTrue(NativeLib.luaAvailable)
+        val engine = RustScriptEngine.create(RustScriptEngine.KIND_LUA)
+        try {
+            engine.define("ui", heizige.kk.khatkit.ui.HeadlessUiBridge)
+            val output = engine.eval("""
+                local node = ui.Canvas { height=200, commands={
+                  {op="circle",cx=50,cy=50,radius=20,color="#3366FF"},
+                  {op="text",x=10,y=20,text="Canvas"}
+                } }
+                local bad = pcall(function() return ui.Canvas {commands={{op="circle",cx=0,cy=0,radius=-1}}} end)
+                local unknown = pcall(function() return ui.Canvas {commands={{op="rect",x=0,y=0,width=1,height=1,script="run()"}}} end)
+                return { node=node, bad=bad, unknown=unknown }
+            """.trimIndent(), emptyMap()).getOrThrow()
+            @Suppress("UNCHECKED_CAST")
+            val node = heizige.kk.khatkit.ui.UiNodeParser.parse(output["node"] as Map<String, Any?>)
+            assertEquals("Canvas", node.type)
+            assertEquals(false, output["bad"])
+            assertEquals(false, output["unknown"])
+        } finally {
+            engine.close()
+        }
+    }
+
+    @Test
     fun jsEngineRuns() {
         assumeTrue(NativeLib.available)
         val engine = RustScriptEngine.create(RustScriptEngine.KIND_JS)

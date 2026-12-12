@@ -41,6 +41,7 @@ pub mod manifest;
 pub mod mock_host;
 pub mod package;
 pub mod ui;
+mod ui_canvas;
 
 #[cfg(test)]
 mod tests;

@@ -4,6 +4,8 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import heizige.kk.khatkit.ai.ui.UIMessagePart
@@ -12,6 +14,8 @@ import heizige.kk.khatkit.app.core.ui.components.richtext.MarkdownBlock
 import heizige.kk.khatkit.app.core.ui.components.richtext.ZoomableAsyncImage
 import heizige.kk.khatkit.app.feature.genui.data.parseGenerativeUiSpec
 import heizige.kk.khatkit.ui.UiSheetOptions
+import heizige.kk.khatkit.uikit.LocalKhatKitPageBackground
+import heizige.kk.khatkit.uikit.resolveUiColor
 import heizige.kk.khatkit.uikit.LocalKhatKitPageInline
 import heizige.kk.khatkit.uikit.NodeTreePage
 import kotlinx.serialization.json.Json
@@ -51,8 +55,15 @@ fun GenerativeUiCard(tool: UIMessagePart.Tool) {
         if (spec.title.isNotBlank()) Text(spec.title, style = MochiTheme.textStyles.titleMedium)
         // Bound the existing page's lazy viewport inside the message's lazy list.
         // Long trees recycle rows instead of composing 512 nodes on every chat scroll.
-        Box(Modifier.fillMaxWidth().heightIn(max = 420.dp)) {
-            CompositionLocalProvider(LocalKhatKitPageInline provides true) {
+        Box(
+            Modifier.fillMaxWidth()
+                .heightIn(max = 420.dp)
+                .clip(MochiTheme.shapes.extraLarge),
+        ) {
+            CompositionLocalProvider(
+                LocalKhatKitPageInline provides true,
+                LocalKhatKitPageBackground provides (spec.backgroundColor?.let { resolveUiColor(it) } ?: Color.Unspecified),
+            ) {
                 NodeTreePage(
                     title = spec.title,
                     root = spec.root,
