@@ -68,6 +68,7 @@ internal fun StorageImageViewer(
     saving: Boolean,
     onSave: (ManagedFileEntity) -> Unit,
     onBrowseAll: (ManagedFileEntity) -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     var retainedSource by remember { mutableStateOf<StorageImageSource?>(null) }
     val activeSource = state.activeKey as? StorageImageSource
@@ -78,14 +79,21 @@ internal fun StorageImageViewer(
     }
     // Keep the closing frame's painter alive until Mochi has landed back at the source.
     val source = activeSource ?: retainedSource
-    val index = images.indexOfFirst { it.id == source?.fileId }
-    val file = images.getOrNull(index)
+    val file = remember(images, source?.fileId) {
+        source?.let { active -> images.firstOrNull { it.id == active.fileId } }
+    }
     val context = LocalContext.current
-    val onDisk = file?.let(fileOnDisk)
-    val request =
-        remember(context, onDisk) { ImageRequest.Builder(context).data(onDisk).size(2048).build() }
-    val painter = rememberAsyncImagePainter(request)
-    val imageState by painter.state.collectAsStateWithLifecycle()
+    val onDisk = remember(file, fileOnDisk) { file?.let(fileOnDisk) }
+    // The host stays composed for dismissal; its high-resolution request exists only while needed.
+    val painter =
+        if (onDisk != null) {
+            val request = remember(context, onDisk) {
+                ImageRequest.Builder(context).data(onDisk).size(2048).build()
+            }
+            rememberAsyncImagePainter(request)
+        } else null
+    val imageState =
+        painter?.state?.collectAsStateWithLifecycle()?.value ?: AsyncImagePainter.State.Empty
     val image = (imageState as? AsyncImagePainter.State.Success)?.result?.image
     val aspectRatio =
         if (image != null && image.width > 0 && image.height > 0) {
@@ -96,6 +104,7 @@ internal fun StorageImageViewer(
 
     MochiLightbox(
         state = state,
+        modifier = modifier,
         backdrop = backdrop,
         targetAspectRatio = aspectRatio,
         caption = {
@@ -142,7 +151,7 @@ internal fun StorageImageViewer(
             }
         },
     ) {
-        if (onDisk != null) {
+        if (onDisk != null && painter != null) {
             key(file?.id) { StorageImageContent(onDisk, painter, imageState, ContentScale.Crop) }
         }
     }
@@ -157,9 +166,11 @@ internal fun StorageFileDetails(
     state: MochiBlurSheetState,
     fileOnDisk: (ManagedFileEntity) -> File,
     backdrop: MochiBackdrop,
+    modifier: Modifier = Modifier,
 ) {
     MochiBlurSheet(
         state = state,
+        modifier = modifier,
         backdrop = backdrop,
         header = { _, _ ->
             Row(

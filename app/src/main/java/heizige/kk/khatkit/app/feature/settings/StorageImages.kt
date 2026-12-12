@@ -20,14 +20,19 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.layout
@@ -93,6 +98,7 @@ internal fun StorageImageGallery(
     onDetails: (ManagedFileEntity) -> Unit,
 ) {
     val state = rememberLazyListState()
+    val stackFiles = remember(files) { files.toImmutableList() }
     val reduceMotion = rememberKkReduceMotion()
     var layout by rememberSaveable { mutableIntStateOf(0) }
     var activeIndex by rememberSaveable { mutableIntStateOf(0) }
@@ -113,7 +119,7 @@ internal fun StorageImageGallery(
         if (layout == 1 && files.isNotEmpty()) {
             val active = files[activeIndex.coerceIn(files.indices)]
             MochiDepthStack(
-                items = files.toImmutableList(),
+                items = stackFiles,
                 activeIndex = activeIndex.coerceIn(files.indices),
                 onActiveIndexChange = { activeIndex = it },
                 key = { it.id },
@@ -367,7 +373,18 @@ internal fun StorageFileThumbnail(
                 }
             val painter = rememberAsyncImagePainter(request, contentScale = ContentScale.Crop)
             val state by painter.state.collectAsStateWithLifecycle()
-            StorageProgressivePhoto(onDisk, painter, state, Modifier.fillMaxSize(), shape = shape)
+            // A 96px row image needs one decode, not a second progressive thumbnail request.
+            Image(
+                painter,
+                contentDescription = null,
+                modifier = Modifier.fillMaxSize(),
+                contentScale = ContentScale.Crop,
+            )
+            MochiBlurVisibility(
+                state is AsyncImagePainter.State.Empty || state is AsyncImagePainter.State.Loading
+            ) {
+                KkSkeletonBlock(Modifier.fillMaxSize(), shape = shape)
+            }
             MochiBlurVisibility(state is AsyncImagePainter.State.Error) {
                 MochiIonicon(
                     type.icon,
@@ -393,17 +410,12 @@ internal fun StorageProgressivePhoto(
     contentScale: ContentScale = ContentScale.Crop,
     shape: androidx.compose.ui.graphics.Shape = MochiTheme.shapes.extraLarge,
 ) {
-    val context = LocalContext.current
-    val tinyRequest =
-        remember(onDisk, context) {
-            ImageRequest.Builder(context).data(onDisk).size(36).allowHardware(false).build()
-        }
-    val tinyPainter = rememberAsyncImagePainter(tinyRequest)
-    val tinyState by tinyPainter.state.collectAsStateWithLifecycle()
     val image = (state as? AsyncImagePainter.State.Success)?.result?.image
-    val tiny = (tinyState as? AsyncImagePainter.State.Success)?.result?.image as? BitmapImage
+    val thumbnail = rememberStorageBlurThumbnail(
+        onDisk,
+        loading = image == null && state !is AsyncImagePainter.State.Error,
+    )
     val bitmap = remember(image) { (image as? BitmapImage)?.bitmap?.asImageBitmap() }
-    val thumbnail = remember(tiny) { tiny?.bitmap?.asImageBitmap() }
     if (image != null && bitmap == null) {
         Image(painter, contentDescription = null, modifier = modifier, contentScale = contentScale)
     } else {
@@ -423,5 +435,40 @@ internal fun StorageProgressivePhoto(
                 KkSkeletonBlock(Modifier.fillMaxSize(), shape = shape)
             }
         }
+    }
+}
+
+@Composable
+private fun rememberStorageBlurThumbnail(onDisk: File, loading: Boolean): ImageBitmap? {
+    var retained by remember(onDisk) { mutableStateOf<ImageBitmap?>(null) }
+    var loadThumbnail by remember(onDisk) { mutableStateOf(false) }
+    LaunchedEffect(onDisk, loading) {
+        if (loading) {
+            // Let a full-size memory-cache hit arrive before starting a second request.
+            withFrameNanos { }
+            loadThumbnail = true
+        } else loadThumbnail = false
+    }
+    if (loading && loadThumbnail && retained == null) {
+        val thumbnail = storageBlurThumbnail(onDisk)
+        SideEffect { if (thumbnail != null) retained = thumbnail }
+        return thumbnail
+    }
+    // Keep the same owned input throughout Mochi's reveal, including its initial transparent frame.
+    return retained
+}
+
+@Composable
+private fun storageBlurThumbnail(onDisk: File): ImageBitmap? {
+    val context = LocalContext.current
+    val request = remember(onDisk, context) {
+        ImageRequest.Builder(context).data(onDisk).size(36).allowHardware(false).build()
+    }
+    val painter = rememberAsyncImagePainter(request)
+    val state by painter.state.collectAsStateWithLifecycle()
+    val bitmap = ((state as? AsyncImagePainter.State.Success)?.result?.image as? BitmapImage)?.bitmap
+    // Mochi's tiny blur may mutate/recycle its input. Never pass Coil's shared cached bitmap.
+    return remember(bitmap) {
+        bitmap?.copy(android.graphics.Bitmap.Config.ARGB_8888, true)?.asImageBitmap()
     }
 }

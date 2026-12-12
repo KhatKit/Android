@@ -2,6 +2,10 @@ package heizige.kk.khatkit.app.feature.settings.data
 
 import heizige.kk.khatkit.app.core.data.db.entity.ManagedFileEntity
 import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -63,7 +67,7 @@ class StorageFilesTest {
     }
 
     @Test
-    fun searchMatchesEveryTokenAcrossFileNameAndMimeWithoutChangingOrder() {
+    fun searchMatchesEveryTokenAcrossFileNameAndMimeWithoutChangingOrder() = runBlocking {
         val files = listOf(
             file(id = 1, mime = "image/png").copy(displayName = "Weekend PHOTO.PNG"),
             file(id = 2, mime = "image/jpeg").copy(displayName = "Weekend photo.jpg"),
@@ -75,7 +79,7 @@ class StorageFilesTest {
     }
 
     @Test
-    fun searchCombinesTheActiveTypeFilterWithUnicodeWhitespace() {
+    fun searchCombinesTheActiveTypeFilterWithUnicodeWhitespace() = runBlocking {
         val files = listOf(
             file(id = 1).copy(displayName = "旅行 照片.png"),
             file(id = 2, mime = "application/pdf").copy(displayName = "旅行 照片.pdf"),
@@ -88,11 +92,44 @@ class StorageFilesTest {
     }
 
     @Test
-    fun blankSearchReturnsTheSelectedTypeAndMissingSearchReturnsNoFiles() {
+    fun blankSearchReturnsTheSelectedTypeAndMissingSearchReturnsNoFiles() = runBlocking {
         val files = listOf(file(id = 1), file(id = 2, mime = "audio/ogg"))
         assertEquals(listOf(2L), searchStorageFiles(files, StorageFileType.AUDIO, "　 ").map { it.id })
         assertEquals(files, searchStorageFiles(files, StorageFileType.ALL, ""))
         assertEquals(emptyList<ManagedFileEntity>(), searchStorageFiles(files, StorageFileType.ALL, "not found"))
+    }
+
+    @Test
+    fun overviewReusesDaoOrderAndBoundsTheGalleryWithoutLosingBrowserImages() = runBlocking {
+        val files = (1L..12L).map { id -> file(id = id, createdAt = now - id, bytes = id) } +
+            file(id = 13, bytes = -1, mime = "application/pdf")
+        val overview = storageFileOverview(files)
+        assertEquals(files, overview.files)
+        assertEquals((1L..12L).toList(), overview.images.map { it.id })
+        assertEquals((1L..8L).toList(), overview.recentImages.map { it.id })
+        assertEquals(78L, overview.totalBytes)
+    }
+
+    @Test
+    fun staleSearchStopsReadingTheListWhenItsJobIsCancelled() = runBlocking {
+        val scanJob = Job()
+        var reads = 0
+        val files = object : AbstractList<ManagedFileEntity>() {
+            override val size = 100_000
+            override fun get(index: Int): ManagedFileEntity {
+                reads++
+                if (reads == 4) scanJob.cancel()
+                return file(id = index.toLong())
+            }
+        }
+        var cancelled = false
+        try {
+            withContext(scanJob) { searchStorageFiles(files, StorageFileType.ALL, "missing") }
+        } catch (_: CancellationException) {
+            cancelled = true
+        }
+        assertTrue(cancelled)
+        assertEquals(4, reads)
     }
 
     private fun file(

@@ -14,6 +14,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -21,6 +22,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
@@ -40,8 +42,10 @@ import heizige.kk.khatkit.app.core.util.fileSizeToString
 import heizige.kk.khatkit.app.core.util.plus
 import heizige.kk.khatkit.app.feature.settings.data.CleanRange
 import heizige.kk.khatkit.app.feature.settings.data.StorageFileType
+import heizige.kk.khatkit.app.feature.settings.data.StorageFileOverview
 import heizige.kk.khatkit.app.feature.settings.data.searchStorageFiles
 import heizige.kk.khatkit.app.feature.settings.data.storageCleanup
+import heizige.kk.khatkit.app.feature.settings.data.storageFileOverview
 import heizige.kk.khatkit.uikit.mochi.KkLoadingSkeleton
 import heizige.kk.khatkit.uikit.mochi.KkSheetHeader
 import heizige.kk.khatkit.uikit.mochi.KkSheetScaffold
@@ -52,7 +56,13 @@ import heizige.kk.khatkit.uikit.mochi.rememberKkReduceMotion
 import java.io.File
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import ui.feice.mochi.basic.MochiBarButton
 import ui.feice.mochi.basic.MochiBarIconButton
 import ui.feice.mochi.basic.MochiCapsuleHudHost
@@ -104,30 +114,51 @@ fun SettingFilesPage() {
     val context = LocalContext.current
     val focusManager = LocalFocusManager.current
     val filesManager = rememberAppEntryPoint().filesManager()
-    val filesFlow = remember(filesManager) { filesManager.observe(FileFolders.UPLOAD) }
-    val observedFiles: List<ManagedFileEntity>? by
-        filesFlow.collectAsStateWithLifecycle(initialValue = null)
-    val files = observedFiles.orEmpty()
-    val totalBytes = remember(files) { files.sumOf { it.sizeBytes.coerceAtLeast(0L) } }
-    val images =
-        remember(files) {
-            files.filter(StorageFileType.IMAGES::matches).sortedByDescending { it.createdAt }
-        }
+    val overviewFlow = remember(filesManager) {
+        filesManager
+            .observe(FileFolders.UPLOAD)
+            .mapLatest { storageFileOverview(it) }
+            .flowOn(Dispatchers.Default)
+    }
+    val overview: StorageFileOverview? by overviewFlow.collectAsStateWithLifecycle(initialValue = null)
+    val files = overview?.files.orEmpty()
+    val totalBytes = overview?.totalBytes ?: 0L
+    val images = overview?.images.orEmpty()
+    val recentImages = overview?.recentImages.orEmpty()
     var selectedType by rememberSaveable { mutableStateOf(StorageFileType.ALL) }
-    val filteredFiles = remember(files, selectedType) { files.filter(selectedType::matches) }
+    val filteredFiles = remember(files, selectedType) {
+        if (selectedType == StorageFileType.ALL) files else files.filter(selectedType::matches)
+    }
     val lightbox = rememberMochiLightboxState()
     var previewImages by remember { mutableStateOf(emptyList<ManagedFileEntity>()) }
     var fullPreviewId by remember { mutableStateOf<Long?>(null) }
     val backdrop = rememberMochiBackdrop(MochiDefaults.groupedBackground())
     val contentBackdrop = rememberMochiBackdrop(MochiDefaults.groupedBackground())
+    val searchCapture = remember { StorageBackdropCapture() }
+    val overlayCapture = remember { StorageBackdropCapture() }
     val spotlight = rememberMochiSpotlightState()
     val detailsSheet = rememberMochiBlurSheetState()
     var detailsFile by remember { mutableStateOf<ManagedFileEntity?>(null) }
     val hud = rememberMochiCapsuleHudState()
     var searching by rememberSaveable { mutableStateOf(false) }
     var query by rememberSaveable { mutableStateOf("") }
-    val searchResults =
-        remember(files, selectedType, query) { searchStorageFiles(files, selectedType, query) }
+    var searchResults by remember { mutableStateOf(emptyList<ManagedFileEntity>()) }
+    // Cancel stale work immediately, scan off the UI thread, and do nothing while search is closed.
+    LaunchedEffect(files) {
+        snapshotFlow { StorageSearchInput(files, selectedType, query, searching) }
+            .collectLatest { input ->
+                if (input.expanded) {
+                    if (input.query.isNotBlank()) delay(120)
+                    searchResults = withContext(Dispatchers.Default) {
+                        searchStorageFiles(input.files, input.type, input.query)
+                    }
+                } else searchResults = emptyList()
+            }
+    }
+    val capturePage = searching || searchCapture.required
+    val captureContent =
+        lightbox.activeKey != null || detailsSheet.isVisible ||
+            hud.current != null || overlayCapture.required
     val searchListState = rememberLazyListState()
     val motionEnabled = LocalKkEffectsEnabled.current && !rememberKkReduceMotion()
     val listState = rememberLazyListState()
@@ -135,10 +166,6 @@ fun SettingFilesPage() {
     val cleanSheet = rememberMochiSheetState()
     var selectedCleanRange by rememberSaveable { mutableStateOf(CleanRange.DAYS_7) }
     var cleanReferenceMillis by rememberSaveable { mutableLongStateOf(System.currentTimeMillis()) }
-    val cleanup =
-        remember(files, selectedCleanRange, cleanReferenceMillis) {
-            storageCleanup(files, selectedCleanRange, cleanReferenceMillis)
-        }
     var busy by remember { mutableStateOf(false) }
     var saving by remember { mutableStateOf(false) }
 
@@ -264,6 +291,9 @@ fun SettingFilesPage() {
     )
 
     MochiSheet(state = cleanSheet, onDismiss = { cleanSheet.hide() }) {
+        val cleanup = remember(files, selectedCleanRange, cleanReferenceMillis) {
+            storageCleanup(files, selectedCleanRange, cleanReferenceMillis)
+        }
         var confirmClean by remember { mutableStateOf(false) }
         KkSheetScaffold(
             header = {
@@ -409,8 +439,8 @@ fun SettingFilesPage() {
 
     Box(Modifier.fillMaxSize()) {
         // Search samples the page; media/details sample the page together with search results.
-        Box(Modifier.fillMaxSize().mochiBackdropSource(contentBackdrop)) {
-            Box(Modifier.fillMaxSize().mochiBackdropSource(backdrop)) {
+        Box(Modifier.fillMaxSize().mochiBackdropSource(contentBackdrop.takeIf { captureContent })) {
+            Box(Modifier.fillMaxSize().mochiBackdropSource(backdrop.takeIf { capturePage })) {
                 MochiSpotlightStage(
                     state = spotlight,
                     modifier = Modifier.fillMaxSize(),
@@ -487,7 +517,7 @@ fun SettingFilesPage() {
                                     Arrangement.spacedBy(MochiListDefaults.SectionSpacing),
                                 flingBehavior = MochiScrollDefaults.flingBehavior(),
                             ) {
-                                if (observedFiles == null) {
+                                if (overview == null) {
                                     item("loading") { KkLoadingSkeleton(rows = 4) }
                                 } else {
                                     item("usage") {
@@ -500,7 +530,7 @@ fun SettingFilesPage() {
                                     if (images.isNotEmpty()) {
                                         item("recent-images") {
                                             StorageImageGallery(
-                                                images.take(8),
+                                                recentImages,
                                                 filesManager::getFile,
                                                 lightbox = lightbox,
                                                 enabled = !busy,
@@ -571,6 +601,7 @@ fun SettingFilesPage() {
                 }
             }
             MochiSearchOverlay(
+                modifier = Modifier.storageBackdropConsumer(searchCapture),
                 expanded = searching,
                 enabled = searching,
                 onExpandedChange = {
@@ -619,9 +650,16 @@ fun SettingFilesPage() {
                 }
             }
         }
-        StorageFileDetails(detailsFile, detailsSheet, filesManager::getFile, contentBackdrop)
+        StorageFileDetails(
+            detailsFile,
+            detailsSheet,
+            filesManager::getFile,
+            contentBackdrop,
+            modifier = Modifier.storageBackdropConsumer(overlayCapture),
+        )
         StorageImageViewer(
             state = lightbox,
+            modifier = Modifier.storageBackdropConsumer(overlayCapture),
             images = previewImages,
             fileOnDisk = filesManager::getFile,
             backdrop = contentBackdrop,
@@ -659,7 +697,11 @@ fun SettingFilesPage() {
                 }
             },
         )
-        MochiCapsuleHudHost(state = hud, backdrop = contentBackdrop)
+        MochiCapsuleHudHost(
+            state = hud,
+            backdrop = contentBackdrop,
+            modifier = Modifier.storageBackdropConsumer(overlayCapture),
+        )
         // Preserve the existing pinch-zoom and swipe pager without competing with Lightbox
         // gestures.
         fullPreviewId?.let { fileId ->
@@ -675,6 +717,13 @@ fun SettingFilesPage() {
         }
     }
 }
+
+private data class StorageSearchInput(
+    val files: List<ManagedFileEntity>,
+    val type: StorageFileType,
+    val query: String,
+    val expanded: Boolean,
+)
 
 @Composable
 private fun StorageUsage(fileCount: Int, totalBytes: Long, spotlight: MochiSpotlightState) {
