@@ -495,7 +495,7 @@ private fun MessagePartsBlock(
 
     // Render parts in original order (group thinking/tool as chain-of-thought)
     val groupedParts = remember(parts) { parts.groupMessageParts() }
-    // One boundary per assistant message; collapsed headers alone do not separate body content.
+    // One boundary per assistant message between the thinking chain and the body, expanded or not.
     val dividerBefore = if (role == MessageRole.ASSISTANT) {
         groupedParts.indices.firstOrNull { index ->
             val thinking = groupedParts.getOrNull(index - 1) as? MessagePartBlock.ThinkingBlock
@@ -508,6 +508,7 @@ private fun MessagePartsBlock(
                             scope = AssistantAffectScope.ASSISTANT,
                             visual = true,
                         ).isNotBlank()
+                        is UIMessagePart.Audio, is UIMessagePart.Document -> true
                         is UIMessagePart.Tool -> part.toolName == GENERATIVE_UI_TOOL_NAME
                         else -> false
                     }
