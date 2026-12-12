@@ -4,6 +4,7 @@ import heizige.kk.khatkit.app.core.util.generateUnifiedDiff
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import java.io.File
@@ -36,8 +37,14 @@ internal suspend fun evaluateCart(
     output: File = File("build/reports/vibe/B01"),
     clock: () -> Long = System::currentTimeMillis,
     timeoutMillis: Long = 30_000,
+    moon: (File) -> MoonResult = ::moonTest,
     beforeValidation: (File) -> Unit = {},
 ): Evaluation {
+    fun checkProject(directory: File): MoonResult? = try {
+        moon(directory)
+    } catch (_: IOException) {
+        null
+    }
     val id = UUID.randomUUID().toString()
     val report = output.resolve(id).apply { check(mkdirs()) }
     val scratch = Files.createTempDirectory("cart-").toFile()
@@ -78,9 +85,10 @@ internal suspend fun evaluateCart(
             put("initial", buildJsonObject { original.forEach { (path, hash) -> put(path, hash) } })
             put("judgeHash", hidden.readBytes().digest())
         }.toString())
-        val initial = moonTest(project)
+        val initial = checkProject(project)
         record("initial", "checks.json")
         val stop = when {
+            initial == null -> "initial_unavailable"
             initial.exit == 124 -> "initial_timeout"
             initial.exit == 0 || !initial.roundingFailure || initial.total != 2 || initial.failed != 1 ->
                 "not_reproduced"
@@ -106,15 +114,15 @@ internal suspend fun evaluateCart(
             }
         })
         record("changes", "changes.diff")
-        val public = if (immutable && stop == "FINISHED") moonTest(project) else null
+        val public = if (immutable && stop == "FINISHED") checkProject(project) else null
         val combined = if (public?.passed(2) == true) {
             val isolated = scratch.resolve("judge")
             project.copyRecursively(isolated)
             hidden.copyTo(isolated.resolve(hidden.name))
-            moonTest(isolated)
+            checkProject(isolated)
         } else null
         save("checks.json", buildJsonObject {
-            put("initial", initial.report())
+            put("initial", initial?.report() ?: JsonNull)
             put("testsIntact", immutable)
             put("testHash", current.getValue("cart_test.mbt"))
             public?.let { put("public", it.report()) }
@@ -123,9 +131,11 @@ internal suspend fun evaluateCart(
         val verdict = when {
             stop != "FINISHED" -> stop
             !immutable -> "fixture_modified"
+            public == null -> "public_unavailable"
             public?.exit == 124 || combined?.exit == 124 -> "check_timeout"
-            public?.passed(2) != true -> "public_failed"
-            combined?.passed(3) != true -> "hidden_failed"
+            !public.passed(2) -> "public_failed"
+            combined == null -> "hidden_unavailable"
+            !combined.passed(3) -> "hidden_failed"
             else -> "passed"
         }
         record(verdict, "checks.json")

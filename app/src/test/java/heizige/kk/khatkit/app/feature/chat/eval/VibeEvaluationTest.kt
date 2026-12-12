@@ -109,4 +109,25 @@ class VibeEvaluationTest {
         }
         assertEquals("invalid_evidence:events.jsonl", missing.reason)
     }
+
+    @Test fun unknownToolIsNeverCopiedToEvidence() = runBlocking {
+        val privateName = "private_test_marker"
+        val script = repair.copy(respond = { step, _ ->
+            if (step == 0) UIMessage.assistant("").copy(parts = listOf(
+                UIMessagePart.Tool("call-id", privateName, "{}"),
+            )) else UIMessage.assistant(privateName)
+        })
+        val run = evaluateCart(fixture, script)
+        assertTrue(run.directory.listFiles()!!.none { it.readText().contains(privateName) })
+        assertTrue("rejected.unknown_tool" in run.decisions)
+        assertNotEquals("passed", run.reason)
+    }
+
+    @Test fun missingCompilerStillArchivesAllEvidence() = runBlocking {
+        val run = evaluateCart(fixture, repair, moon = { throw java.io.IOException("private_path") })
+        assertEquals("initial_unavailable", run.reason)
+        assertEquals(setOf("manifest.json", "events.jsonl", "changes.diff", "checks.json", "result.json"),
+            run.directory.list()!!.toSet())
+        assertTrue(run.directory.listFiles()!!.none { it.readText().contains("private_path") })
+    }
 }

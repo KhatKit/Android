@@ -90,6 +90,7 @@ internal suspend fun Replay.runIn(project: File, runId: String, event: (String) 
         val scripted = ScriptedProvider(this)
         val providers = ProviderManager(OkHttpClient(), context).apply { registerProvider("openai", scripted) }
         val loop = GenerationLoop(context, providers, UsageRecorder(db.usageRecordDao()), JsonInstant)
+        val allowedNames = tools.map { it.name }.toSet()
         var history = listOf(UIMessage.user(task))
         var remaining = budget
         var denied = false
@@ -103,8 +104,12 @@ internal suspend fun Replay.runIn(project: File, runId: String, event: (String) 
                 assistant = assistant, tools = tools, maxSteps = remaining, workspaceCwd = "/workspace",
                 onCheckpoint = { history = it },
                 onStopped = { stop = it },
-                onToolStarting = { event("start.${it.toolName}"); true },
-                onToolFinished = { event("finish.${it.toolName}") },
+                onToolStarting = {
+                    val allowed = it.toolName in allowedNames
+                    event(if (allowed) "start.${it.toolName}" else "rejected.unknown_tool")
+                    allowed
+                },
+                onToolFinished = { if (it.toolName in allowedNames) event("finish.${it.toolName}") },
             ).collect()
             remaining -= scripted.requests - before + if (resume) 1 else 0
             event(checkNotNull(stop).name)
