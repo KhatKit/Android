@@ -40,6 +40,7 @@ internal fun File.command(vararg args: String): CommandResult {
 internal class VibeCase(val task: String) {
     val run = UUID.randomUUID().toString()
     val workspaceId = kotlin.uuid.Uuid.random()
+    val assistantId = kotlin.uuid.Uuid.random()
     val scratch = Files.createTempDirectory("vibe-$task-").toFile()
     val project = scratch.resolve("work").apply { check(mkdir()) }
     val report = File("build/reports/vibe/$task/$run").apply { check(mkdirs()) }
@@ -69,6 +70,13 @@ internal class VibeCase(val task: String) {
         put("ref", "checks.json")
     }.toString() }
 
+    fun recordCall(tool: UIMessagePart.Tool) {
+        val id = tool.toolCallId
+        check(id.matches(Regex("[a-z0-9-]+")) && id !in calls)
+        calls += id
+        event("call.$id")
+    }
+
     suspend fun edit(id: String, path: String, old: String, new: String, context: String = "") {
         val input = buildJsonObject { put("path", path); put("old_text", old); put("new_text", new) }
         val replay = Replay("$prompt\n$context", "baseline-v1", 4, { true }) { step, history ->
@@ -79,10 +87,9 @@ internal class VibeCase(val task: String) {
         }
         val original = project.resolve(path).readText()
         check(old in original)
-        check(replay.runIn(project, run, workspaceId, onCall = {
-            check(it.toolCallId == id && id !in calls)
-            calls += id
-            event("call.$id")
+        check(replay.runIn(project, run, workspaceId, assistantId = assistantId, onCall = {
+            check(it.toolCallId == id)
+            recordCall(it)
         }, event = ::event) == "FINISHED")
         check(id in calls)
         check(project.resolve(path).readText() == original.replaceFirst(old, new)) { "Edit $id did not land" }

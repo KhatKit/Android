@@ -83,7 +83,10 @@ class VibeCoreSuiteTest {
                     if (index == 0) tool("rules-$step", "workspace_edit_file", input.toString())
                     else UIMessage.assistant("done")
                 }
-                check(replay.runIn(project, run, workspaceId, onResult = {
+                check(replay.runIn(project, run, workspaceId, onCall = {
+                    check(it.toolCallId == "rules-$step")
+                    recordCall(it)
+                }, onResult = {
                     response = Json.parseToJsonElement((it.output.single() as UIMessagePart.Text).text).jsonObject
                 }, event = ::event) == "FINISHED")
                 val actual = checkNotNull(response)
@@ -245,7 +248,10 @@ private suspend fun VibeCase.readOnlyReplay(
         }
     }
     check(replay.runIn(project, run, workspaceId, readOnly = true, onAnswer = { answer = it },
-        onCall = { check(it.toolName == "workspace_read_file"); event("call.read-1") }, event = ::event) == "FINISHED")
+        onCall = {
+            check(it.toolName == "workspace_read_file" && it.toolCallId == "read-1")
+            recordCall(it)
+        }, event = ::event) == "FINISHED")
     return answer
 }
 

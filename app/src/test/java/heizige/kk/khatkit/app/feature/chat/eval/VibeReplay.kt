@@ -65,6 +65,7 @@ internal suspend fun Replay.runIn(
     project: File,
     runId: String,
     workspaceId: Uuid = Uuid.random(),
+    assistantId: Uuid = Uuid.random(),
     readOnly: Boolean = false,
     onAnswer: (String) -> Unit = {},
     onTools: (Set<String>) -> Unit = {},
@@ -97,7 +98,7 @@ internal suspend fun Replay.runIn(
         } else available.filter { it.name == "workspace_edit_file" || it.name == "workspace_read_file" }
         check(tools.any { it.name == "workspace_read_file" })
         val model = Model(modelId = modelRef)
-        val assistant = Assistant(workspaceId = id, streamOutput = false)
+        val assistant = Assistant(id = assistantId, workspaceId = id, streamOutput = false)
         val settings = Settings(
             providers = listOf(ProviderSetting.OpenAI(models = listOf(model))),
             assistants = listOf(assistant), networkSetting = NetworkSetting(enableAutoRetry = false),
