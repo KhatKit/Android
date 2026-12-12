@@ -11,7 +11,7 @@ import heizige.kk.khatkit.uikit.mochi.Md3OutlinedTextField
 import heizige.kk.khatkit.uikit.mochi.Md3OutlinedTextFieldWithSlots
 import heizige.kk.khatkit.uikit.mochi.MochiButton
 import android.content.ClipData
-import androidx.compose.animation.AnimatedVisibility
+import ui.feice.mochi.effect.content.MochiBlurVisibility
 import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -189,7 +189,7 @@ fun TranslatorPage(vm: TranslatorViewModel = hiltViewModel()) {
                 )
             }
 
-            AnimatedVisibility(translatedText.isNotBlank()) {
+            MochiBlurVisibility(visible = translatedText.isNotBlank()) {
                 MochiButton(
                     onClick = {
                         scope.launch {

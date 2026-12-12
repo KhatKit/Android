@@ -39,8 +39,6 @@ import heizige.kk.khatkit.app.core.ui.icons.media.playArrow
 import heizige.kk.khatkit.uikit.mochi.MochiIconButtonVariant
 import heizige.kk.khatkit.uikit.mochi.kkAnimateContentSize
 import heizige.kk.khatkit.uikit.mochi.KkExpandedContent
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxWidth
 
 @Composable
 fun TTSController() {

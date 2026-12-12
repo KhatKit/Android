@@ -6,7 +6,8 @@ import ui.feice.mochi.list.MochiListDefaults
 import heizige.kk.khatkit.app.core.ui.components.ui.KkRichInputChip
 import heizige.kk.khatkit.uikit.mochi.Md3OutlinedTextFieldWithSlots
 import heizige.kk.khatkit.uikit.mochi.MochiIconButton
-import androidx.compose.animation.AnimatedVisibility
+import heizige.kk.khatkit.uikit.mochi.kkAnimateContentSize
+import heizige.kk.khatkit.uikit.mochi.KkExpandedContent
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -866,6 +867,7 @@ private fun RegexInjectionFields(entry: PromptInjection.RegexInjection, onEdit: 
     Column(
         modifier = Modifier
             .fillMaxWidth()
+            .kkAnimateContentSize()
             .verticalScroll(rememberScrollState(), flingBehavior = MochiScrollDefaults.flingBehavior())
             .imePadding(),
         verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -904,7 +906,8 @@ private fun RegexInjectionFields(entry: PromptInjection.RegexInjection, onEdit: 
             onSelect = { onEdit(entry.copy(position = it)) }
         )
 
-        AnimatedVisibility(visible = entry.position == InjectionPosition.AT_DEPTH) {
+        if (entry.position == InjectionPosition.AT_DEPTH) {
+            KkExpandedContent {
             Md3OutlinedTextFieldWithSlots(
                 value = entry.injectDepth.toString(),
                 onValueChange = {
@@ -915,6 +918,7 @@ private fun RegexInjectionFields(entry: PromptInjection.RegexInjection, onEdit: 
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                 shape = MochiTheme.shapes.large
             )
+            }
         }
 
         // 关键词
@@ -998,7 +1002,8 @@ private fun RegexInjectionFields(entry: PromptInjection.RegexInjection, onEdit: 
             shape = MochiTheme.shapes.large
         )
 
-        AnimatedVisibility(visible = entry.position.usesStandaloneMessage()) {
+        if (entry.position.usesStandaloneMessage()) {
+            KkExpandedContent {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(
                     stringResource(R.string.prompt_page_injection_role),
@@ -1008,6 +1013,7 @@ private fun RegexInjectionFields(entry: PromptInjection.RegexInjection, onEdit: 
                     role = entry.role,
                     onSelect = { onEdit(entry.copy(role = it)) }
                 )
+            }
             }
         }
 

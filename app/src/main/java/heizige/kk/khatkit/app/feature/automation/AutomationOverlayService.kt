@@ -573,7 +573,7 @@ private sealed interface BoardContent {
  * 定位在宿主完成，点击区域只覆盖胶囊；长文案最多占屏幕短边的 85%。
  *
  * 内容由 [AnimatedContent] 承载：尺寸变化交给 [SizeTransform] 做容器动画，子内容
- * 始终按目标尺寸测量，避免独立 animateContentSize 在 WRAP_CONTENT 悬浮窗里
+ * 始终按目标尺寸测量，避免独立内容高度动画在 WRAP_CONTENT 悬浮窗里
  * 逐帧把高度反哺测量导致抖动。
  */
 @Composable

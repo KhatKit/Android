@@ -5,12 +5,8 @@ import ui.feice.mochi.navigation.MochiScrollEdgeDefaults
 
 import ui.feice.mochi.effect.overscroll.MochiScrollDefaults
 import androidx.compose.ui.platform.LocalResources
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.shrinkVertically
+import heizige.kk.khatkit.uikit.mochi.kkAnimateContentSize
+import heizige.kk.khatkit.uikit.mochi.KkExpandedContent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -315,6 +311,7 @@ private fun AboutFooter(egg: AboutEggState, onOpenTerminal: () -> Unit) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
+            .kkAnimateContentSize()
             .padding(horizontal = 24.dp, vertical = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(6.dp),
@@ -329,11 +326,8 @@ private fun AboutFooter(egg: AboutEggState, onOpenTerminal: () -> Unit) {
             style = MochiTheme.textStyles.footnote,
             color = cs.onSurfaceVariant.copy(alpha = 0.7f),
         )
-        AnimatedVisibility(
-            visible = egg.unlocked,
-            enter = fadeIn(tween(220)) + expandVertically(tween(260)),
-            exit = fadeOut(tween(120)) + shrinkVertically(tween(160)),
-        ) {
+        if (egg.unlocked) {
+            KkExpandedContent {
             Column(
                 modifier = Modifier.padding(top = 2.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
@@ -360,6 +354,7 @@ private fun AboutFooter(egg: AboutEggState, onOpenTerminal: () -> Unit) {
                         color = cs.primary,
                     )
                 }
+            }
             }
         }
     }

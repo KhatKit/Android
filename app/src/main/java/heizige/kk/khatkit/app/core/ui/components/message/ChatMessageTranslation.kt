@@ -186,19 +186,18 @@ fun CollapsibleTranslationText(
                     animateHeight = false,
                 ) {
                     KkExpandedContent {
-                // Check if it's loading state
-                val isTranslating = content == stringResource(R.string.translating)
-
-                if (isTranslating) {
-                    KkLoadingSkeleton(Modifier.fillMaxWidth(), rows = 2, avatar = false, card = false)
-                } else {
-                    // Show normal translation content
-                    MarkdownBlock(
-                        content = content,
-                        onClickCitation = onClickCitation,
+                        // Check if it's loading state
+                        val isTranslating = content == stringResource(R.string.translating)
+                        if (isTranslating) {
+                            KkLoadingSkeleton(Modifier.fillMaxWidth(), rows = 2, avatar = false, card = false)
+                        } else {
+                            // Show normal translation content
+                            MarkdownBlock(
+                                content = content,
+                                onClickCitation = onClickCitation,
                             modifier = Modifier.padding(12.dp)
-                    )
-                }
+                            )
+                        }
                     }
                 }
             }

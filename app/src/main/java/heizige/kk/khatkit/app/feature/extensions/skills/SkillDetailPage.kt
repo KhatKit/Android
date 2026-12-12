@@ -62,6 +62,10 @@ import heizige.kk.khatkit.app.core.ui.icons.files.folder
 import heizige.kk.khatkit.app.core.ui.icons.files.folderOpen
 import heizige.kk.khatkit.app.core.ui.icons.navigation.keyboardArrowDown
 import heizige.kk.khatkit.uikit.mochi.KkFloatingActionButton
+import heizige.kk.khatkit.uikit.mochi.kkAnimateContentSize
+import heizige.kk.khatkit.uikit.mochi.KkExpandedContent
+import heizige.kk.khatkit.uikit.mochi.LocalKkContentSizeOwner
+import androidx.compose.runtime.CompositionLocalProvider
 import heizige.kk.khatkit.app.core.ui.shell.MochiSettingsPageScaffold
 import ui.feice.mochi.theme.MochiTheme
 
@@ -267,7 +271,7 @@ private fun DirItem(
         modifier = Modifier.fillMaxWidth(),
         color = MochiTheme.colorScheme.surface,
     ) {
-        Column {
+        Column(Modifier.kkAnimateContentSize()) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -296,15 +300,19 @@ private fun DirItem(
                     modifier = Modifier.weight(1f),
                 )
             }
-            AnimatedVisibility(visible = expanded) {
-                Column {
-                    FileTree(
-                        nodes = node.children,
-                        depth = depth + 1,
-                        readOnly = readOnly,
-                        onEdit = onEdit,
-                        onDelete = onDelete,
-                    )
+            if (expanded) {
+                CompositionLocalProvider(LocalKkContentSizeOwner provides true) {
+                    KkExpandedContent {
+                        Column {
+                            FileTree(
+                                nodes = node.children,
+                                depth = depth + 1,
+                                readOnly = readOnly,
+                                onEdit = onEdit,
+                                onDelete = onDelete,
+                            )
+                        }
+                    }
                 }
             }
         }

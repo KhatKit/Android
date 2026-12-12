@@ -15,15 +15,8 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
-import androidx.compose.animation.shrinkVertically
+import ui.feice.mochi.effect.content.mochiAnimateHeight
+import ui.feice.mochi.theme.MochiTheme
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.defaultMinSize
@@ -93,17 +86,16 @@ internal fun MediaAlbumRow(
     val isRefreshing = mediaState.isLoading && mediaState.media.isNotEmpty()
 
     Column(modifier = modifier) {
-        AnimatedVisibility(
-            visible = hasAlbums && !collapsed,
-            modifier = Modifier.fillMaxWidth(),
-            enter = expandVertically() + fadeIn(),
-            exit = shrinkVertically() + fadeOut(),
+        Column(
+            modifier = Modifier.fillMaxWidth().mochiAnimateHeight(shape = MochiTheme.shapes.medium),
         ) {
-            MediaAlbumChips(
-                albums = albumsState.albums,
-                selectedAlbumId = selectedAlbumId,
-                onAlbumSelected = onAlbumSelected,
-            )
+            if (hasAlbums && !collapsed) {
+                MediaAlbumChips(
+                    albums = albumsState.albums,
+                    selectedAlbumId = selectedAlbumId,
+                    onAlbumSelected = onAlbumSelected,
+                )
+            }
         }
         AnimatedVisibility(visible = isRefreshing, modifier = Modifier.fillMaxWidth()) {
             WavyPickerProgress(modifier = Modifier.padding(12.dp))

@@ -2,9 +2,6 @@ package heizige.kk.khatkit.app.feature.log.components.ui
 
 import ui.feice.mochi.effect.mask.mochiScrollFadeMask
 import ui.feice.mochi.effect.overscroll.MochiScrollDefaults
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Column
@@ -46,6 +43,10 @@ import heizige.kk.khatkit.app.core.ui.icons.utility.code
 import heizige.kk.khatkit.app.core.ui.icons.navigation.keyboardArrowDown
 import androidx.compose.ui.res.stringResource
 import heizige.kk.khatkit.app.R
+import heizige.kk.khatkit.uikit.mochi.kkAnimateContentSize
+import heizige.kk.khatkit.uikit.mochi.KkExpandedContent
+import heizige.kk.khatkit.uikit.mochi.LocalKkContentSizeOwner
+import androidx.compose.runtime.CompositionLocalProvider
 
 @Composable
 fun JsonTree(json: JsonElement, modifier: Modifier = Modifier, initialExpandLevel: Int = 1) {
@@ -109,7 +110,7 @@ private fun JsonObjectNode(
     var expanded by rememberSaveable { mutableStateOf(depth < initialExpandLevel) }
     val entries = remember(obj) { obj.entries.toList() }
 
-    Column {
+    Column(Modifier.kkAnimateContentSize()) {
         Row(
             modifier = Modifier
                 .clickable { expanded = !expanded }
@@ -135,12 +136,10 @@ private fun JsonObjectNode(
             )
         }
 
-        AnimatedVisibility(
-            visible = expanded,
-            enter = expandVertically(),
-            exit = shrinkVertically()
-        ) {
-            Column {
+        if (expanded) {
+            CompositionLocalProvider(LocalKkContentSizeOwner provides true) {
+              KkExpandedContent {
+              Column {
                 entries.forEach { (childKey, childElement) ->
                     JsonNode(
                         element = childElement,
@@ -157,6 +156,8 @@ private fun JsonObjectNode(
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
+              }
+              }
             }
         }
     }
@@ -172,7 +173,7 @@ private fun JsonArrayNode(
 ) {
     var expanded by rememberSaveable { mutableStateOf(depth < initialExpandLevel) }
 
-    Column {
+    Column(Modifier.kkAnimateContentSize()) {
         Row(
             modifier = Modifier
                 .clickable { expanded = !expanded }
@@ -198,12 +199,10 @@ private fun JsonArrayNode(
             )
         }
 
-        AnimatedVisibility(
-            visible = expanded,
-            enter = expandVertically(),
-            exit = shrinkVertically()
-        ) {
-            Column {
+        if (expanded) {
+            CompositionLocalProvider(LocalKkContentSizeOwner provides true) {
+              KkExpandedContent {
+              Column {
                 array.forEachIndexed { index, childElement ->
                     JsonNode(
                         element = childElement,
@@ -220,6 +219,8 @@ private fun JsonArrayNode(
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
+              }
+              }
             }
         }
     }
