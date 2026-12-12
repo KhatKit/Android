@@ -1,29 +1,24 @@
 package heizige.kk.khatkit.app.core.ui.components.richtext
 
-import ui.feice.mochi.shape.mochiBorder
-import ui.feice.mochi.effect.overscroll.MochiScrollDefaults
 import heizige.kk.khatkit.app.R
-import androidx.compose.ui.res.stringResource
+import ui.feice.mochi.effect.overscroll.MochiScrollDefaults
 import heizige.kk.khatkit.uikit.mochi.KkStreamingText
 import heizige.kk.khatkit.uikit.mochi.StreamingTextHistory
 import heizige.kk.khatkit.uikit.mochi.rememberStreamingTextHistory
 import heizige.kk.khatkit.uikit.mochi.KkSurface
-import android.content.ClipData
 import android.content.Intent
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import ui.feice.mochi.shape.MochiRoundedRectangle
 import ui.feice.mochi.theme.MochiTheme
-import androidx.compose.foundation.border
+import ui.feice.mochi.theme.mochiOpticalLeading
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -36,8 +31,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.InlineTextContent
 import androidx.compose.foundation.text.appendInlineContent
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.ColorScheme
-import androidx.compose.material3.HorizontalDivider
+import ui.feice.mochi.theme.MochiColorScheme
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.LocalTextStyle
@@ -48,25 +42,16 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.RectangleShape
-import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.toArgb
-import androidx.compose.ui.platform.ClipEntry
-import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.AnnotatedString
@@ -96,13 +81,8 @@ import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.mapLatest
-import kotlinx.coroutines.launch
-import kotlinx.datetime.TimeZone
-import kotlinx.datetime.toLocalDateTime
 import heizige.kk.khatkit.app.core.data.datastore.Settings
-import heizige.kk.khatkit.app.core.ui.components.table.DataTable
 import heizige.kk.khatkit.app.core.ui.context.LocalSettings
-import heizige.kk.khatkit.app.core.ui.modifier.onClick
 import heizige.kk.khatkit.app.core.ui.theme.JetbrainsMono
 import heizige.kk.khatkit.app.core.util.expandLocalImagePathLines
 import heizige.kk.khatkit.app.core.util.toDp
@@ -115,10 +95,7 @@ import org.intellij.markdown.flavours.gfm.GFMElementTypes
 import org.intellij.markdown.flavours.gfm.GFMFlavourDescriptor
 import org.intellij.markdown.flavours.gfm.GFMTokenTypes
 import org.intellij.markdown.parser.MarkdownParser
-import kotlin.time.Clock
 import heizige.kk.khatkit.app.core.ui.icons.utility.check
-import heizige.kk.khatkit.app.core.ui.icons.utility.contentCopy
-import heizige.kk.khatkit.app.core.ui.icons.files.downloadForOffline
 import heizige.kk.khatkit.uikit.mochi.MochiHorizontalDivider
 
 private val flavour by lazy {
@@ -289,10 +266,8 @@ fun MarkdownBlock(
             onClickCitation = onClickCitation,
         )
     } else {
-        ProvideTextStyle(style) {
-            Column(
-                modifier = modifier.padding(horizontal = 4.dp)
-            ) {
+        ProvideTextStyle(MochiTheme.textStyles.body.merge(style)) {
+            Column(modifier = modifier) {
                 val children = data.astTree.children
                 // 忽略尾部换行。列表和引用内的段落同样继承进场，代码/公式仍用各自渲染器。
                 val riseIndex = if (animateStreamingTail) {
@@ -327,26 +302,9 @@ private fun dumpAst(node: ASTNode, text: String, indent: String = "") {
 }
 
 object HeaderStyle {
-    private const val LINE_HEIGHT_RATIO = 1.25f
-
-    fun fromLevel(level: Int, fontSizeRatio: Float): TextStyle {
-        // Mochi 的字阶：标题比正文大但不夸张，字重 600（Mochi 的标题一律半粗，不用 Bold）
-        val fontSize = when (level) {
-            1 -> 22.sp
-            2 -> 20.sp
-            3 -> 18.sp
-            4 -> 16.sp
-            5 -> 15.sp
-            else -> 14.sp
-        } * fontSizeRatio
-
-        return TextStyle(
-            fontStyle = FontStyle.Normal,
-            fontWeight = FontWeight.SemiBold,
-            fontSize = fontSize,
-            lineHeight = fontSize * LINE_HEIGHT_RATIO,
-        )
-    }
+    @Composable
+    fun fromLevel(level: Int, fontSizeRatio: Float): TextStyle =
+        markdownHeadingStyle(MochiTheme.textStyles, level, fontSizeRatio)
 
     fun verticalPadding(level: Int) = when (level) {
         1 -> 16.dp
@@ -357,6 +315,7 @@ object HeaderStyle {
         else -> 6.dp
     }
 
+    @Composable
     fun fromMarkdownType(type: IElementType, fontSizeRatio: Float): TextStyle = fromLevel(
         level = when (type) {
             MarkdownElementTypes.ATX_1 -> 1
@@ -422,7 +381,10 @@ private fun MarkdownNode(
                                 node = node,
                                 content = content,
                                 onClickCitation = onClickCitation,
-                                modifier = modifier.padding(vertical = headingPadding),
+                                modifier = modifier
+                                    .padding(vertical = headingPadding)
+                                    .mochiOpticalLeading(style)
+                                    .semantics { heading() },
                                 trim = true,
                             )
                         }
@@ -457,7 +419,7 @@ private fun MarkdownNode(
             val isChecked = node.getTextInNode(content).trim() == "[x]"
             KkSurface(
                 shape = MochiRoundedRectangle(2.dp),
-                color = MaterialTheme.colorScheme.primary.copy(alpha = 0.1f),
+                color = MochiTheme.colorScheme.primary.copy(alpha = 0.1f),
                 modifier = modifier,
             ) {
                 Box(
@@ -470,7 +432,7 @@ private fun MarkdownNode(
                         Icon(
                             imageVector = check,
                             contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary
+                            tint = MochiTheme.colorScheme.primary
                         )
                     }
                 }
@@ -479,25 +441,9 @@ private fun MarkdownNode(
 
         // 引用块
         MarkdownElementTypes.BLOCK_QUOTE -> {
-            // Mochi 的引用块：一块浅色圆角底 + 左侧 3dp 主色竖条，不用斜体（Mochi 正文不改字形）
-            ProvideTextStyle(LocalTextStyle.current.copy(color = MochiTheme.colorScheme.onSurfaceVariant)) {
-                val accent = MochiTheme.colorScheme.primary.copy(alpha = 0.6f)
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 4.dp)
-                        .clip(MochiTheme.shapes.medium)
-                        .background(MochiTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.55f))
-                        .drawBehind {
-                            drawRect(color = accent, size = Size(3.dp.toPx(), size.height))
-                        }
-                        .padding(start = 14.dp, end = 12.dp, top = 10.dp, bottom = 10.dp)
-                ) {
-                    node.children.fastForEach { child ->
-                        MarkdownNode(
-                            node = child, content = content, onClickCitation = onClickCitation
-                        )
-                    }
+            MarkdownQuote {
+                node.children.fastForEach { child ->
+                    MarkdownNode(node = child, content = content, onClickCitation = onClickCitation)
                 }
             }
         }
@@ -512,7 +458,7 @@ private fun MarkdownNode(
             val context = LocalContext.current
             Text(
                 text = linkText,
-                color = MaterialTheme.colorScheme.primary,
+                color = MochiTheme.colorScheme.primary,
                 textDecoration = TextDecoration.Underline,
                 modifier = modifier.clickable {
                     val intent = Intent(Intent.ACTION_VIEW, linkDest.toUri())
@@ -555,7 +501,7 @@ private fun MarkdownNode(
         MarkdownTokenTypes.HORIZONTAL_RULE -> {
             MochiHorizontalDivider(
                 modifier = Modifier.padding(vertical = 16.dp),
-                color = MaterialTheme.colorScheme.primary.copy(alpha = 0.5f),
+                color = MochiTheme.colorScheme.outlineVariant,
                 thickness = 0.5.dp
             )
         }
@@ -763,7 +709,7 @@ private fun ListItemNode(
                 Text(
                     text = bulletText,
                     modifier = Modifier.alignByBaseline(),
-                    color = MaterialTheme.colorScheme.primary,
+                    color = MochiTheme.colorScheme.primary,
                 )
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -827,10 +773,7 @@ private fun Paragraph(
         return
     }
 
-    val colorScheme = MaterialTheme.colorScheme
-    val inlineContents = remember {
-        mutableStateMapOf<String, InlineTextContent>()
-    }
+    val colorScheme = MochiTheme.colorScheme
     val hasInlineMath = remember(node) {
         node.findChildOfTypeRecursive(GFMElementTypes.INLINE_MATH) != null
     }
@@ -845,13 +788,17 @@ private fun Paragraph(
             else Modifier
         )
     ) {
-        val annotatedString = remember(content, enableLatexRendering, latexColorArgb) {
-            buildAnnotatedString {
+        val (annotatedString, inlineContents) = remember(
+            node, content, trim, colorScheme, textStyle, density,
+            enableLatexRendering, latexColorArgb, onClickCitation,
+        ) {
+            val contents = mutableMapOf<String, InlineTextContent>()
+            val text = buildAnnotatedString {
                 node.children.fastForEach { child ->
                     appendMarkdownNodeContent(
                         node = child,
                         content = content,
-                        inlineContents = inlineContents,
+                        inlineContents = contents,
                         colorScheme = colorScheme,
                         onClickCitation = onClickCitation,
                         style = textStyle,
@@ -862,6 +809,7 @@ private fun Paragraph(
                     )
                 }
             }
+            text to contents
         }
         val riseTail = LocalMarkdownRiseTail.current
         val paragraphStyle = LocalTextStyle.current.copy(
@@ -934,119 +882,14 @@ private fun TableNode(node: ASTNode, content: String, modifier: Modifier = Modif
         }
     }
 
-    val clipboardManager = LocalClipboard.current
-    val scope = rememberCoroutineScope()
-    val context = LocalContext.current
-
-    // 表格原始markdown文本（用于复制）和CSV内容（用于下载）
-    val tableMarkdown = remember(node, content) { node.getTextInNode(content).trim() }
-    val tableCsv = remember(headerCells, rows) { buildTableCsv(headerCells, rows) }
-
-    val createDocumentLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.CreateDocument("text/csv")
-    ) { uri ->
-        uri?.let {
-            scope.launch {
-                try {
-                    context.contentResolver.openOutputStream(it)?.use { outputStream ->
-                        outputStream.write(tableCsv.toByteArray())
-                    }
-                } catch (e: Exception) {
-                    e.printStackTrace()
-                }
-            }
-        }
-    }
-
-    // 渲染表格卡片（工具栏 + 表格）
-    Column(
-        modifier = modifier
-            .padding(vertical = 8.dp)
-            .clip(MaterialTheme.shapes.large)
-            .mochiBorder(1.dp, MaterialTheme.colorScheme.outlineVariant, MaterialTheme.shapes.large)
-            .background(MaterialTheme.colorScheme.surfaceContainer)
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(MaterialTheme.colorScheme.surfaceContainerHighest)
-                .padding(horizontal = 12.dp, vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                text = stringResource(R.string.markdown_table),
-                fontSize = MochiTheme.textStyles.bodySmall.fontSize,
-                lineHeight = MochiTheme.textStyles.bodySmall.lineHeight,
-                fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Spacer(Modifier.weight(1f))
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(16.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                val iconSize = 16.dp
-                val iconTint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
-
-                Icon(
-                    imageVector = contentCopy,
-                    contentDescription = stringResource(R.string.markdown_copy),
-                    tint = iconTint,
-                    modifier = Modifier
-                        .clip(MochiTheme.shapes.extraSmall)
-                        .onClick {
-                            scope.launch {
-                                clipboardManager.setClipEntry(ClipEntry(ClipData.newPlainText("table", tableMarkdown)))
-                            }
-                        }
-                        .padding(4.dp)
-                        .size(iconSize)
-                )
-
-                Icon(
-                    imageVector = downloadForOffline,
-                    contentDescription = stringResource(R.string.markdown_download),
-                    tint = iconTint,
-                    modifier = Modifier
-                        .clip(MochiTheme.shapes.extraSmall)
-                        .onClick {
-                            createDocumentLauncher.launch(
-                                "table_${
-                                    Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault())
-                                }.csv"
-                            )
-                        }
-                        .padding(4.dp)
-                        .size(iconSize)
-                )
-            }
-        }
-        DataTable(
-            headers = headers,
-            rows = rowComposables,
-            columnMinWidths = List(columnCount) { 80.dp },
-            columnMaxWidths = List(columnCount) { 200.dp },
-            outerBorder = null,
-            shape = RectangleShape,
-        )
-    }
-}
-
-// 构建CSV内容，对包含逗号/引号/换行的字段进行转义
-private fun buildTableCsv(headerCells: List<String>, rows: List<List<String>>): String {
-    fun escape(field: String): String {
-        return if (field.any { it == ',' || it == '"' || it == '\n' }) {
-            "\"${field.replace("\"", "\"\"")}\""
-        } else {
-            field
-        }
-    }
-    return buildString {
-        appendLine(headerCells.joinToString(",") { escape(it) })
-        rows.forEach { row ->
-            appendLine(row.joinToString(",") { escape(it) })
-        }
-    }
+    MarkdownTable(
+        headers = headers,
+        rows = rowComposables,
+        headerCells = headerCells,
+        cellValues = rows,
+        copyText = node.getTextInNode(content).trim(),
+        modifier = modifier,
+    )
 }
 
 private fun AnnotatedString.Builder.appendMarkdownNodeContent(
@@ -1054,7 +897,7 @@ private fun AnnotatedString.Builder.appendMarkdownNodeContent(
     content: String,
     trim: Boolean = false,
     inlineContents: MutableMap<String, InlineTextContent>,
-    colorScheme: ColorScheme,
+    colorScheme: MochiColorScheme,
     density: Density,
     style: TextStyle,
     enableLatexRendering: Boolean = true,

@@ -77,7 +77,7 @@ import heizige.kk.khatkit.app.core.data.model.AssistantAffectScope
 import heizige.kk.khatkit.app.core.data.model.MessageNode
 import heizige.kk.khatkit.app.core.data.model.replaceRegexes
 import heizige.kk.khatkit.app.core.ui.components.richtext.MarkdownBlock
-import heizige.kk.khatkit.app.core.ui.components.richtext.buildMarkdownPreviewHtml
+import heizige.kk.khatkit.app.core.ui.components.richtext.rememberMarkdownPreviewBuilder
 import heizige.kk.khatkit.app.core.ui.components.webview.WebViewContentCache
 import heizige.kk.khatkit.app.core.ui.components.ui.ChainOfThought
 import heizige.kk.khatkit.app.core.ui.components.ui.ExpandedContentPadding
@@ -168,6 +168,7 @@ fun ChatMessage(
     val navController = LocalNavController.current
     val context = LocalContext.current
     val colorScheme = MaterialTheme.colorScheme
+    val buildMarkdownPreview = rememberMarkdownPreviewBuilder()
     val reduceMotion = rememberKkReduceMotion()
     val streamingHistory = rememberStreamingTextHistory(message.id.toString())
     // Tool rounds reuse the message and may already have a finishedAt from an earlier step.
@@ -405,11 +406,7 @@ fun ChatMessage(
                     .joinToString("\n\n") { it.text }
                     .trim()
                 if (textContent.isNotBlank()) {
-                    val htmlContent = buildMarkdownPreviewHtml(
-                        context = context,
-                        markdown = textContent,
-                        colorScheme = colorScheme
-                    )
+                    val htmlContent = buildMarkdownPreview(textContent)
                     val contentId = WebViewContentCache.store(context.cacheDir, htmlContent)
                     navController.navigate(Screen.WebView(contentId = contentId))
                 }

@@ -3146,6 +3146,9 @@
   <string name="provider_balance_unavailable">Balance unavailable</string>
   <string name="provider_balance_refresh">Refresh balance</string>
   <string name="markdown_table">Table</string>
+  <string name="markdown_details">Details</string>
+  <string name="markdown_preview_error">Unable to display this document. Close the preview and try again.</string>
+  <string name="markdown_preview_webview_unsupported">Update Android System WebView to display this document.</string>
   <string name="agent_loading_thinking">Thinking</string>
   <string name="market_mcp_service">MCP service</string>
   <string name="assistant_manager">Manager</string>

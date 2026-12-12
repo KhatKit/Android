@@ -423,6 +423,28 @@ TalkBack 使用按钮长按语义可完成确认；系统返回与预测性返�
 当前 JVM 报告共 172 个测试类、1226 个用例，1223 个通过、3 个跳过，0 个失败或错误。
 `git diff --check` 通过；未操作设备。
 
+### 6.4 Markdown 富文本 Mochi 化（2026-12-12，待手动验收）
+
+**改动点**：
+- `app/src/main/java/heizige/kk/khatkit/app/core/ui/components/richtext/Markdown.kt` / `MarkdownNew.kt`：标题、正文、引用、表格统一使用 Mochi 字阶、主题和分组卡片；HTML 详情采用列表展开行。
+- `MarkdownPresentation.kt` / `HighlightCodeBlock.kt`：统一代码卡片、状态变化、等高无障碍按钮、表格复制和下载操作；保留 AtomOne 高亮、流式渲染与代码预览。
+- `MarkdownWeb.kt` / `app/src/main/assets/html/mark.html` / `ChatMessage.kt`：全文预览跟随 Mochi 深浅色、字体比例、主题形状和主色；表格横向滚动且主题能随系统更新。
+- `app/src/main/res/values/strings.xml` 与 `values-zh/strings.xml`：全文预览错误和 WebView 提示新增英／中文案。
+
+**复现路径**：聊天 → 选择已配置模型的助手 → 点击含 Markdown 正文的消息 → 分别测试普通回复和全文预览。正文依次包含各级标题、段落、链接、引用、行内代码、长代码块、宽表格、数学公式及 HTML `details`。再打开代码的复制／保存／展开／SVG 预览；消息菜单 → 全文预览。
+
+**预期结果**：
+
+- [ ] 标题与正文保持 Mochi 字阶关系、语义朗读标题层级；窄屏与换行不裁切正文。
+- [ ] 引用、代码、表格表面和圆角与当前外观一致；表格宽时只在表格区域横向滚动。
+- [ ] 代码卡片展开后能复制／保存，HTML／SVG 预览路径和语法高亮仍可用。
+- [ ] 详情行能展开、收起；开启「减少动效」后不滞留或叠加高度动画。
+- [ ] 全文预览标题、正文、代码块和 Mermaid 适配浅／深色及系统字号；错误文案使用当前中文或英文语言。
+
+**边界**：浅色／深色／AMOLED、Mochi／iOS／Nothing、系统字号与应用字体比例、窄屏／宽屏、超长代码／无表格空行、WebView 断网、TalkBack 与「减少动效」。不操作设备时不宣称上述显示和手势已验证。
+
+**验证方式与未验证项**：`./gradlew :app:compileDebugKotlin :app:testDebugUnitTest :khatkit-ui:testDebugUnitTest` 退出码 0；Gradle 日志末尾显示 `BUILD SUCCESSFUL`。Python 检查 35 项 HTML 占位符均有值、英文与简体中文资源 XML 解析成功；Node `--check` 检查 HTML 两个 JavaScript 片段退出码 0；`git diff --check` 退出码 0。UI 截图、触屏、WebView/CDN 真实渲染与 TalkBack 仍待设备手动验收。
+
 ## 7. 已知缺口（验证时请忽略，不要报缺陷）
 
 1. 抽屉背景**无模糊**（已退回 MD3 不透明层次色）。

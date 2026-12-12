@@ -1,8 +1,5 @@
 package heizige.kk.khatkit.app.core.ui.components.richtext
 
-import ui.feice.mochi.effect.mask.mochiScrollFadeMask
-import ui.feice.mochi.theme.MochiTheme
-import ui.feice.mochi.effect.overscroll.MochiScrollDefaults
 import android.content.ClipData
 import android.net.Uri
 import androidx.activity.compose.ManagedActivityResultLauncher
@@ -10,7 +7,6 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -20,19 +16,16 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.selection.DisableSelection
 import androidx.compose.foundation.text.selection.SelectionContainer
-import androidx.compose.material3.Icon
-import androidx.compose.material3.LocalTextStyle
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -42,6 +35,8 @@ import androidx.compose.ui.platform.Clipboard
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -50,15 +45,6 @@ import androidx.compose.ui.text.input.TransformedText
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
-import kotlinx.datetime.TimeZone
-import kotlinx.datetime.toLocalDateTime
-import heizige.kk.khatkit.highlight.HighlightTextColorPalette
-import heizige.kk.khatkit.highlight.buildHighlightText
-import heizige.kk.khatkit.highlight.CodeHighlightText
-import heizige.kk.khatkit.highlight.CodeHighlighter
 import heizige.kk.khatkit.app.R
 import heizige.kk.khatkit.app.Screen
 import heizige.kk.khatkit.app.core.ui.components.webview.WebView
@@ -67,20 +53,33 @@ import heizige.kk.khatkit.app.core.ui.components.webview.rememberWebViewState
 import heizige.kk.khatkit.app.core.ui.context.LocalNavController
 import heizige.kk.khatkit.app.core.ui.context.LocalSettings
 import heizige.kk.khatkit.app.core.ui.context.Navigator
-import heizige.kk.khatkit.app.core.ui.modifier.onClick
 import heizige.kk.khatkit.app.core.ui.theme.AtomOneDarkPalette
 import heizige.kk.khatkit.app.core.ui.theme.AtomOneLightPalette
 import heizige.kk.khatkit.app.core.ui.theme.JetbrainsMono
 import heizige.kk.khatkit.app.core.ui.theme.LocalDarkMode
-import heizige.kk.khatkit.app.core.util.toDp
+import heizige.kk.khatkit.highlight.CodeHighlightText
+import heizige.kk.khatkit.highlight.CodeHighlighter
+import heizige.kk.khatkit.highlight.HighlightTextColorPalette
+import heizige.kk.khatkit.highlight.buildHighlightText
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.toLocalDateTime
+import ui.feice.mochi.basic.MochiButton
+import ui.feice.mochi.basic.MochiButtonDefaults
+import ui.feice.mochi.basic.MochiButtonStyle
+import ui.feice.mochi.basic.MochiIconButton
+import ui.feice.mochi.effect.content.MochiBlurCrossfade
+import ui.feice.mochi.effect.content.MochiBlurText
+import ui.feice.mochi.effect.mask.mochiScrollFadeMask
+import ui.feice.mochi.effect.overscroll.MochiScrollDefaults
+import ui.feice.mochi.icons.MochiIonicon
+import ui.feice.mochi.list.MochiListDefaults
+import ui.feice.mochi.shape.MochiRoundedRectangle
+import ui.feice.mochi.theme.MochiDefaults
+import ui.feice.mochi.theme.MochiTheme
 import kotlin.time.Clock
-import heizige.kk.khatkit.app.core.ui.icons.utility.code as codeIcon
-import heizige.kk.khatkit.app.core.ui.icons.utility.contentCopy
-import heizige.kk.khatkit.app.core.ui.icons.files.downloadForOffline
-import heizige.kk.khatkit.app.core.ui.icons.navigation.keyboardArrowDown
-import heizige.kk.khatkit.app.core.ui.icons.navigation.keyboardArrowUp
-import heizige.kk.khatkit.app.core.ui.icons.utility.visibility
-import heizige.kk.khatkit.uikit.mochi.kkAnimateContentSize
 
 private const val COLLAPSE_LINES = 10
 private val PREVIEWABLE_LANGUAGES = setOf("html", "svg")
@@ -119,11 +118,11 @@ private fun HighlightCodeBlockContent(
     val settings = LocalSettings.current
     val normalizedLanguage = remember(language) { language.lowercase() }
     val canInlinePreview = completeCodeBlock && normalizedLanguage in PREVIEWABLE_LANGUAGES
-    var previewMode by remember(canInlinePreview, code, normalizedLanguage) {
+    var previewMode by rememberSaveable(canInlinePreview, code, normalizedLanguage) {
         mutableStateOf(false)
     }
 
-    var isExpanded by remember(settings.displaySetting.codeBlockAutoCollapse) {
+    var isExpanded by rememberSaveable(settings.displaySetting.codeBlockAutoCollapse) {
         mutableStateOf(!settings.displaySetting.codeBlockAutoCollapse)
     }
     val autoWrap = settings.displaySetting.codeBlockAutoWrap
@@ -145,18 +144,13 @@ private fun HighlightCodeBlockContent(
         }
     }
 
-    // Mochi 的代码块：无描边，纯 surface 填充 + 连续圆角（12dp），头部条用 surfaceContainerHigh
-    Column(
-        modifier = modifier
-            .clip(MochiTheme.shapes.medium)
-            .background(MaterialTheme.colorScheme.surfaceContainer)
-            .kkAnimateContentSize(),
-    ) {
+    val cardShape = remember { MochiRoundedRectangle(MochiListDefaults.SectionCorner) }
+    MarkdownCard(modifier = modifier.clip(cardShape)) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(MaterialTheme.colorScheme.surfaceContainerHighest)
-                .padding(horizontal = 12.dp, vertical = 8.dp)
+                .background(MochiDefaults.fill())
+                .padding(horizontal = MochiListDefaults.RowPadding, vertical = 8.dp)
         ) {
             HighlightCodeActions(
                 language = language,
@@ -174,7 +168,7 @@ private fun HighlightCodeBlockContent(
             )
         }
         Column(
-            modifier = Modifier.padding(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 8.dp)
+            modifier = Modifier.padding(horizontal = MochiListDefaults.RowPadding, vertical = 8.dp)
         ) {
             when {
                 canInlinePreview && previewMode -> {
@@ -193,7 +187,7 @@ private fun HighlightCodeBlockContent(
                     )
                 }
                 else -> {
-                    val textStyle = LocalTextStyle.current.merge(style)
+                    val textStyle = MochiTheme.textStyles.bodySmall.merge(style)
                     val codeLines = remember(code) { code.lines() }
                     val collapsedCode = remember(codeLines) { codeLines.take(COLLAPSE_LINES).joinToString("\n") }
                     val displayCode = if (isExpanded) code else collapsedCode
@@ -223,39 +217,25 @@ private fun HighlightCodeBlockContent(
                         }
                     }
 
-                    Spacer(Modifier.height(4.dp))
-                    // 代码折叠按钮
                     if (settings.displaySetting.codeBlockAutoCollapse && codeLines.size > COLLAPSE_LINES) {
-                        Box(
-                            modifier = Modifier
-                                .onClick {
-                                    isExpanded = !isExpanded
-                                }
-                                .fillMaxWidth(),
+                        Spacer(Modifier.height(4.dp))
+                        MochiButton(
+                            onClick = { isExpanded = !isExpanded },
+                            modifier = Modifier.fillMaxWidth(),
+                            style = MochiButtonStyle.Text,
                         ) {
-                            Row(
-                                modifier = Modifier
-                                    .align(Alignment.Center)
-                                    .padding(vertical = 4.dp),
-                                horizontalArrangement = Arrangement.spacedBy(4.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Icon(
-                                    imageVector = if (isExpanded) keyboardArrowUp else keyboardArrowDown,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
-                                    modifier = Modifier.size(textStyle.fontSize.toDp())
-                                )
-                                Text(
-                                    text = if (isExpanded) {
-                                        stringResource(id = R.string.code_block_collapse)
-                                    } else {
-                                        stringResource(id = R.string.code_block_expand)
-                                    },
-                                    fontSize = textStyle.fontSize,
-                                    lineHeight = textStyle.lineHeight,
+                            MochiBlurCrossfade(targetState = isExpanded) { expanded ->
+                                MochiIonicon(
+                                    name = if (expanded) "chevron-up" else "chevron-down",
+                                    optical = false,
                                 )
                             }
+                            MochiBlurText(
+                                text = stringResource(
+                                    if (isExpanded) R.string.code_block_collapse else R.string.code_block_expand
+                                ),
+                                style = MochiTheme.textStyles.bodySmall,
+                            )
                         }
                     }
                 }
@@ -286,7 +266,7 @@ private fun CodeBlockWithLineNumbersWrapped(
                             fontSize = textStyle.fontSize,
                             lineHeight = textStyle.lineHeight,
                             fontFamily = JetbrainsMono,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f),
+                            color = MochiTheme.colorScheme.onSurfaceVariant,
                             softWrap = false,
                             modifier = Modifier.padding(end = 8.dp)
                         )
@@ -342,7 +322,7 @@ private fun CodeBlockDefault(
                         fontSize = textStyle.fontSize,
                         lineHeight = textStyle.lineHeight,
                         fontFamily = JetbrainsMono,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f),
+                        color = MochiTheme.colorScheme.onSurfaceVariant,
                         softWrap = false,
                     )
                 }
@@ -379,108 +359,101 @@ private fun HighlightCodeActions(
     onTogglePreviewMode: () -> Unit = {},
 ) {
     val context = LocalContext.current
+    val normalizedLanguage = language.lowercase()
+    val codeLabel = stringResource(R.string.setting_page_preferences_ui_code)
     Row(
         modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically
+        verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
             text = language,
-            fontSize = MochiTheme.textStyles.bodySmall.fontSize,
-            lineHeight = MochiTheme.textStyles.bodySmall.lineHeight,
-            fontFamily = JetbrainsMono,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-                .copy(alpha = 0.5f),
+            modifier = Modifier.weight(1f),
+            style = MochiTheme.textStyles.bodySmall.copy(fontFamily = JetbrainsMono),
+            color = MochiTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
         )
-        Spacer(Modifier.weight(1f))
         Row(
-            horizontalArrangement = Arrangement.spacedBy(16.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            val iconSize = 16.dp
-            val iconTint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
-
-            Icon(
-                imageVector = downloadForOffline,
-                contentDescription = stringResource(id = R.string.chat_page_save),
-                tint = iconTint,
-                modifier = Modifier
-                    .clip(MochiTheme.shapes.extraSmall)
-                    .onClick {
-                        val extension = when (language.lowercase()) {
-                            "kotlin" -> "kt"
-                            "java" -> "java"
-                            "python" -> "py"
-                            "javascript" -> "js"
-                            "typescript" -> "ts"
-                            "cpp", "c++" -> "cpp"
-                            "c" -> "c"
-                            "html" -> "html"
-                            "css" -> "css"
-                            "xml" -> "xml"
-                            "json" -> "json"
-                            "yaml", "yml" -> "yml"
-                            "markdown", "md" -> "md"
-                            "sql" -> "sql"
-                            "sh", "bash" -> "sh"
-                            "svg" -> "svg"
-                            else -> "txt"
-                        }
-                        createDocumentLauncher.launch(
-                            "code_${
-                                Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault())
-                            }.$extension"
-                        )
+            MochiIconButton(
+                onClick = {
+                    val extension = when (normalizedLanguage) {
+                        "kotlin" -> "kt"
+                        "java" -> "java"
+                        "python" -> "py"
+                        "javascript" -> "js"
+                        "typescript" -> "ts"
+                        "cpp", "c++" -> "cpp"
+                        "c" -> "c"
+                        "html" -> "html"
+                        "css" -> "css"
+                        "xml" -> "xml"
+                        "json" -> "json"
+                        "yaml", "yml" -> "yml"
+                        "markdown", "md" -> "md"
+                        "sql" -> "sql"
+                        "sh", "bash" -> "sh"
+                        "svg" -> "svg"
+                        else -> "txt"
                     }
-                    .padding(4.dp)
-                    .size(iconSize)
-            )
-
-            Icon(
-                imageVector = contentCopy,
-                contentDescription = stringResource(id = R.string.code_block_copy),
-                tint = iconTint,
-                modifier = Modifier
-                    .clip(MochiTheme.shapes.extraSmall)
-                    .onClick {
-                        scope.launch {
-                            clipboardManager.setClipEntry(ClipEntry(ClipData.newPlainText("code", code)))
-                        }
-                    }
-                    .padding(4.dp)
-                    .size(iconSize)
-            )
-
-            val normalizedLanguage = language.lowercase()
-            if (canInlinePreview) {
-                Icon(
-                    imageVector = if (previewMode) codeIcon else visibility,
-                    contentDescription = if (previewMode) "Code" else stringResource(id = R.string.code_block_preview),
-                    tint = iconTint,
-                    modifier = Modifier
-                        .clip(MochiTheme.shapes.extraSmall)
-                        .onClick {
-                            onTogglePreviewMode()
-                        }
-                        .padding(4.dp)
-                        .size(iconSize)
+                    createDocumentLauncher.launch(
+                        "code_${
+                            Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault())
+                        }.$extension"
+                    )
+                },
+                style = MochiButtonStyle.Text,
+                size = MochiButtonDefaults.BarItemSize,
+            ) {
+                MochiIonicon(
+                    name = "download",
+                    contentDescription = stringResource(R.string.chat_page_save),
                 )
             }
-
-            if (completeCodeBlock && normalizedLanguage in PREVIEWABLE_LANGUAGES) {
-                Icon(
-                    imageVector = visibility,
-                    contentDescription = stringResource(id = R.string.code_block_preview),
-                    tint = iconTint,
-                    modifier = Modifier
-                        .clip(MochiTheme.shapes.extraSmall)
-                        .onClick {
-                            val content = buildCodePreviewHtml(code = code, language = normalizedLanguage)
-                            val contentId = WebViewContentCache.store(context.cacheDir, content)
-                            navController.navigate(Screen.WebView(contentId = contentId))
-                        }
-                        .padding(4.dp)
-                        .size(iconSize)
+            MochiIconButton(
+                onClick = {
+                    scope.launch {
+                        clipboardManager.setClipEntry(ClipEntry(ClipData.newPlainText(codeLabel, code)))
+                    }
+                },
+                style = MochiButtonStyle.Text,
+                size = MochiButtonDefaults.BarItemSize,
+            ) {
+                MochiIonicon(
+                    name = "copy",
+                    contentDescription = stringResource(R.string.code_block_copy),
                 )
+            }
+            if (canInlinePreview) {
+                val previewLabel = if (previewMode) codeLabel else stringResource(R.string.code_block_preview)
+                MochiIconButton(
+                    onClick = onTogglePreviewMode,
+                    modifier = Modifier.semantics { contentDescription = previewLabel },
+                    style = MochiButtonStyle.Text,
+                    size = MochiButtonDefaults.BarItemSize,
+                ) {
+                    MochiBlurCrossfade(targetState = previewMode) { preview ->
+                        MochiIonicon(name = if (preview) "code-slash" else "eye")
+                    }
+                }
+            }
+            if (completeCodeBlock && normalizedLanguage in PREVIEWABLE_LANGUAGES) {
+                MochiIconButton(
+                    onClick = {
+                        val content = buildCodePreviewHtml(code = code, language = normalizedLanguage)
+                        val contentId = WebViewContentCache.store(context.cacheDir, content)
+                        navController.navigate(Screen.WebView(contentId = contentId))
+                    },
+                    style = MochiButtonStyle.Text,
+                    size = MochiButtonDefaults.BarItemSize,
+                ) {
+                    MochiIonicon(
+                        name = "expand",
+                        contentDescription = stringResource(R.string.code_block_preview),
+                    )
+                }
             }
         }
     }

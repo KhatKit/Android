@@ -1,13 +1,22 @@
 package heizige.kk.khatkit.app.core.ui.components.richtext
 
+import androidx.compose.ui.text.style.TextAlign
 import ui.feice.mochi.theme.MochiTheme
+import ui.feice.mochi.theme.MochiColorScheme
+import ui.feice.mochi.theme.mochiOpticalLeading
+import ui.feice.mochi.list.MochiListDefaults
+import ui.feice.mochi.list.MochiListDisclosure
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import heizige.kk.khatkit.app.R
 import ui.feice.mochi.shape.MochiRoundedRectangle
 import heizige.kk.khatkit.uikit.mochi.KkSurface
 import heizige.kk.khatkit.uikit.mochi.KkProgressIndicator
 import heizige.kk.khatkit.uikit.mochi.KkProgressIndicatorType
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
@@ -23,10 +32,8 @@ import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.InlineTextContent
 import androidx.compose.foundation.text.appendInlineContent
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalTextStyle
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ProvideTextStyle
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -40,8 +47,6 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.AnnotatedString
@@ -54,7 +59,6 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withLink
@@ -67,13 +71,11 @@ import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.isSpecified
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.util.fastForEach
-import androidx.core.graphics.toColorInt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.mapLatest
-import heizige.kk.khatkit.app.core.ui.components.table.DataTable
 import heizige.kk.khatkit.app.core.ui.context.LocalSettings
 import heizige.kk.khatkit.app.core.ui.theme.JetbrainsMono
 import heizige.kk.khatkit.app.core.util.toDp
@@ -198,8 +200,8 @@ fun MarkdownNew(
         runCatching { Jsoup.parse(html) }.getOrElse { Jsoup.parse("") }
     }
 
-    ProvideTextStyle(style) {
-        Column(modifier = modifier.padding(start = 4.dp)) {
+    ProvideTextStyle(MochiTheme.textStyles.body.merge(style)) {
+        Column(modifier = modifier) {
             document.body().childNodes().fastForEach { node ->
                 HtmlBodyNode(node = node, onClickCitation = onClickCitation)
             }
@@ -290,7 +292,7 @@ private fun HtmlBlockElement(
 
         "hr" -> MochiHorizontalDivider(
             modifier = Modifier.padding(vertical = 16.dp),
-            color = MaterialTheme.colorScheme.primary.copy(alpha = 0.5f),
+            color = MochiTheme.colorScheme.outlineVariant,
             thickness = 0.5.dp,
         )
 
@@ -394,7 +396,7 @@ private fun HtmlParagraphContent(
 
     val enableLatexRendering = LocalSettings.current.displaySetting.enableLatexRendering
     val hasInlineMath = element.select("span.math").any { it.attr("inline") == "true" }
-    val colorScheme = MaterialTheme.colorScheme
+    val colorScheme = MochiTheme.colorScheme
     val textStyle = LocalTextStyle.current
 
     val (annotatedString, inlineContents) = remember(
@@ -446,7 +448,12 @@ private fun HtmlHeading(element: Element, onClickCitation: (String) -> Unit) {
     )
     val verticalPadding = HeaderStyle.verticalPadding(level)
     ProvideTextStyle(LocalTextStyle.current.merge(headingStyle)) {
-        Box(modifier = Modifier.padding(vertical = verticalPadding)) {
+        Box(
+            modifier = Modifier
+                .padding(vertical = verticalPadding)
+                .mochiOpticalLeading(headingStyle)
+                .semantics { heading() },
+        ) {
             HtmlParagraph(element = element, onClickCitation = onClickCitation)
         }
     }
@@ -501,7 +508,7 @@ private fun HtmlListItem(
                     // Checkbox indicator
                     KkSurface(
                         shape = MochiRoundedRectangle(2.dp),
-                        color = MaterialTheme.colorScheme.primary.copy(alpha = 0.1f),
+                        color = MochiTheme.colorScheme.primary.copy(alpha = 0.1f),
                         modifier = Modifier.padding(end = 4.dp, top = 2.dp),
                     ) {
                         Box(
@@ -514,7 +521,7 @@ private fun HtmlListItem(
                                 Icon(
                                     imageVector = check,
                                     contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.primary,
+                                    tint = MochiTheme.colorScheme.primary,
                                 )
                             }
                         }
@@ -522,7 +529,7 @@ private fun HtmlListItem(
                 } else {
                     Text(
                         text = bulletText,
-                        color = MaterialTheme.colorScheme.primary,
+                        color = MochiTheme.colorScheme.primary,
                         modifier = Modifier.alignByBaseline(),
                     )
                 }
@@ -598,20 +605,8 @@ private fun HtmlCodeBlock(element: Element) {
 
 @Composable
 private fun HtmlBlockquote(element: Element, onClickCitation: (String) -> Unit) {
-    ProvideTextStyle(LocalTextStyle.current.copy(fontStyle = FontStyle.Italic)) {
-        val borderColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.3f)
-        val bgColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.2f)
-        Column(
-            modifier = Modifier
-                .drawWithContent {
-                    drawContent()
-                    drawRect(color = bgColor, size = size)
-                    drawRect(color = borderColor, size = Size(10f, size.height))
-                }
-                .padding(8.dp),
-        ) {
-            element.childNodes().fastForEach { HtmlBodyNode(it, onClickCitation) }
-        }
+    MarkdownQuote {
+        element.childNodes().fastForEach { HtmlBodyNode(it, onClickCitation) }
     }
 }
 
@@ -673,12 +668,12 @@ private fun HtmlTable(element: Element, onClickCitation: (String) -> Unit) {
         }
     }
 
-    DataTable(
+    MarkdownTable(
         headers = headers,
         rows = rows,
-        modifier = Modifier.padding(vertical = 8.dp),
-        columnMinWidths = List(columnCount) { 80.dp },
-        columnMaxWidths = List(columnCount) { 200.dp },
+        headerCells = headerElements.map { it.text() },
+        cellValues = bodyRows.map { row -> row.select("td").map { it.text() } },
+        copyText = element.outerHtml(),
     )
 }
 
@@ -686,23 +681,22 @@ private fun HtmlTable(element: Element, onClickCitation: (String) -> Unit) {
 private fun HtmlDetails(element: Element, onClickCitation: (String) -> Unit) {
     // Delegate to the existing SimpleHtmlBlock details renderer via a mini-document
     val summaryElement = element.children().find { it.tagName().lowercase() == "summary" }
-    val summaryText = summaryElement?.text() ?: "Details"
+    val summaryText = summaryElement?.text() ?: stringResource(R.string.markdown_details)
+    var expanded by rememberSaveable(summaryText, element.hasAttr("open")) {
+        mutableStateOf(element.hasAttr("open"))
+    }
 
-    var expanded by remember { mutableStateOf(element.hasAttr("open")) }
-
-    Column(modifier = Modifier.padding(vertical = 4.dp)) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clickable { expanded = !expanded }
-                .padding(vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
+    MarkdownCard(modifier = Modifier.padding(vertical = 8.dp)) {
+        MochiListDisclosure(
+            title = summaryText,
+            expanded = expanded,
+            onExpandedChange = { expanded = it },
         ) {
-            Text(text = if (expanded) "▼ " else "▶ ")
-            Text(text = summaryText, fontWeight = FontWeight.Medium)
-        }
-        if (expanded) {
-            Column(modifier = Modifier.padding(start = 16.dp)) {
+            Column(
+                modifier = Modifier
+                    .padding(horizontal = MochiListDefaults.RowPadding)
+                    .padding(bottom = MochiListDefaults.RowPadding),
+            ) {
                 element.childNodes().fastForEach { child ->
                     if (!(child is Element && child.tagName().lowercase() == "summary")) {
                         HtmlBodyNode(child, onClickCitation)
@@ -749,7 +743,7 @@ private fun HtmlProgress(element: Element) {
 @Composable
 private fun HtmlInlineGroup(nodes: List<Node>, onClickCitation: (String) -> Unit) {
     val enableLatexRendering = LocalSettings.current.displaySetting.enableLatexRendering
-    val colorScheme = MaterialTheme.colorScheme
+    val colorScheme = MochiTheme.colorScheme
     val textStyle = LocalTextStyle.current
     val density = LocalDensity.current
 
@@ -826,7 +820,7 @@ private fun HtmlInlineAsComposable(node: Node, onClickCitation: (String) -> Unit
 
                 else -> {
                     // Render as an inline text segment
-                    val colorScheme = MaterialTheme.colorScheme
+                    val colorScheme = MochiTheme.colorScheme
                     val textStyle = LocalTextStyle.current
                     val density = LocalDensity.current
                     val enableLatexRendering = LocalSettings.current.displaySetting.enableLatexRendering
@@ -863,7 +857,7 @@ private fun HtmlInlineAsComposable(node: Node, onClickCitation: (String) -> Unit
 
 private fun AnnotatedString.Builder.appendHtmlInlineNode(
     node: Node,
-    colorScheme: androidx.compose.material3.ColorScheme,
+    colorScheme: MochiColorScheme,
     inlineContents: MutableMap<String, InlineTextContent>,
     density: Density,
     style: TextStyle,
@@ -886,7 +880,7 @@ private fun AnnotatedString.Builder.appendHtmlInlineNode(
 
 private fun AnnotatedString.Builder.appendHtmlInlineElement(
     element: Element,
-    colorScheme: androidx.compose.material3.ColorScheme,
+    colorScheme: MochiColorScheme,
     inlineContents: MutableMap<String, InlineTextContent>,
     density: Density,
     style: TextStyle,

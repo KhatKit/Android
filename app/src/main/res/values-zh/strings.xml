@@ -3120,6 +3120,9 @@
   <string name="provider_balance_unavailable">余额不可用</string>
   <string name="provider_balance_refresh">刷新余额</string>
   <string name="markdown_table">表格</string>
+  <string name="markdown_details">详细信息</string>
+  <string name="markdown_preview_error">无法显示此文档。请关闭预览后重试。</string>
+  <string name="markdown_preview_webview_unsupported">请更新 Android 系统 WebView 后查看此文档。</string>
   <string name="agent_loading_thinking">思考中</string>
   <string name="market_mcp_service">MCP 服务</string>
   <string name="assistant_manager">主管</string>
