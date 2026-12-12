@@ -13,6 +13,49 @@ import kotlin.coroutines.EmptyCoroutineContext
 class WorkspaceSearchCursorTest {
     @get:Rule val temporary = TemporaryFolder()
 
+    @Test fun fullQueueOfDirectoriesResumesDeferredChild() {
+        val root = temporary.root
+        repeat(9_999) { root.resolve("z$it").mkdir() }
+        val src = root.resolve("src").apply { mkdir() }
+        repeat(2_001) { src.resolve("d$it").mkdir() }
+        val first = java.nio.file.Files.newDirectoryStream(src.toPath()).use { stream ->
+            stream.take(2_000).minBy { it.fileName.toString() }.toFile()
+        }
+        first.resolve("target.kt").writeText("needle")
+        var cursor: String? = null
+        val hits = mutableListOf<String>()
+        var pages = 0
+        do {
+            check(++pages <= 5)
+            val page = searchWorkspaceFiles(root, "needle", "**/*.kt", false, 0, 20, EmptyCoroutineContext, cursor)
+            hits += page.matches.map { it.path }
+            cursor = page.scanCursor
+            if (cursor == null) assertTrue(page.skipped.toString(), page.complete)
+        } while (cursor != null)
+        assertEquals(listOf("src/${first.name}/target.kt"), hits)
+    }
+
+    @Test fun fullQueueDrainsBeforeResumingItsDirectory() {
+        val root = temporary.root
+        repeat(9_999) { root.resolve("$it.txt").createNewFile() }
+        val src = root.resolve("src").apply { mkdir() }
+        repeat(2_001) { src.resolve("$it.kt").createNewFile() }
+        val files = java.nio.file.Files.newDirectoryStream(src.toPath()).use { it.toList() }
+        files.first().toFile().writeText("needle")
+        files.last().toFile().writeText("needle")
+        val hits = mutableListOf<String>()
+        var cursor: String? = null
+        var pages = 0
+        do {
+            check(++pages <= 5)
+            val page = searchWorkspaceFiles(root, "needle", "**/*.kt", false, 0, 20, EmptyCoroutineContext, cursor)
+            hits += page.matches.map { it.path }
+            cursor = page.scanCursor
+            if (cursor == null) assertTrue(page.skipped.toString(), page.complete)
+        } while (cursor != null)
+        assertEquals(listOf("src/${files.first().fileName}", "src/${files.last().fileName}"), hits)
+    }
+
     @Test fun nestedDirectoriesShareOneEnumerationBudget() {
         val root = temporary.root
         val src = root.resolve("src").apply { mkdir() }

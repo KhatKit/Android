@@ -466,7 +466,7 @@ internal fun searchWorkspaceFiles(
     var matchedLines = state.matchedLines
     var partial = false
     var hasMore = false
-    search@ while (pending.isNotEmpty()) {
+    search@ while (state.hasWork()) {
         coroutineContext.ensureActive()
         if (state.full) {
             state.skip("session_limit")

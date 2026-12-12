@@ -48,6 +48,7 @@ private fun priority(name: String) = when (name) {
 
 internal class WorkspaceSearchState(val scope: SearchScope) {
     val pending = ArrayDeque<Path>().apply { addLast(scope.root) }
+    private val deferredDirectories = ArrayDeque<Path>()
     private val visited = mutableMapOf<Path, SearchStamp>()
     private val positions = mutableMapOf<Path, DirectoryPosition>()
     private val rules = mutableMapOf<Path, WorkspaceIgnoreMatcher>()
@@ -56,7 +57,14 @@ internal class WorkspaceSearchState(val scope: SearchScope) {
     var resumeLine = 1
     var ruleBytes = 0L
         private set
-    val full get() = visited.size >= MAX_SESSION_ENTRIES || pending.size >= MAX_PENDING
+    val full get() = visited.size >= MAX_SESSION_ENTRIES
+
+    fun hasWork(): Boolean {
+        if (pending.isEmpty() && deferredDirectories.isNotEmpty()) {
+            pending.addLast(deferredDirectories.removeLast())
+        }
+        return pending.isNotEmpty()
+    }
 
     fun skip(reason: String) { skipped[reason] = skipped.getOrDefault(reason, 0) + 1 }
     fun observe(path: Path) { visited.putIfAbsent(path, path.stamp()) }
@@ -96,6 +104,12 @@ internal class WorkspaceSearchState(val scope: SearchScope) {
     // Do not retain open descriptors between calls. Verify the enumerated prefix before
     // resuming: DirectoryStream does not promise the same order across opens.
     fun enqueueChildren(path: Path, capacity: Int, context: CoroutineContext): Int {
+        // A directory needs space for both a child and its own continuation.
+        // Park it once and drain the active batch, even if every sibling is a directory.
+        if (pending.size >= MAX_PENDING - 1) {
+            deferredDirectories.addLast(path)
+            return 0
+        }
         val position = positions.remove(path)
         val digest = CRC32()
         val children = mutableListOf<Path>()
