@@ -55,7 +55,6 @@ import heizige.kk.khatkit.app.core.ui.components.ui.KkFilterChip
 import ui.feice.mochi.navigation.MochiTitleBar
 import ui.feice.mochi.basic.MochiBarIconButton
 import heizige.kk.khatkit.app.core.ui.shell.LocalKkBarBackdrop
-import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -82,6 +81,8 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.flow.first
+import androidx.compose.runtime.snapshotFlow
 import heizige.kk.khatkit.app.core.ui.components.ui.PrimaryBottomSheet // 项目内转发，按风格分流：Miuix 走 MochiPrimaryBottomSheet
 import heizige.kk.khatkit.uikit.mochi.Toast
 import heizige.kk.khatkit.ai.provider.ModelType
@@ -565,7 +566,6 @@ private fun ImageGalleryScreen(
     val clipboardManager = LocalClipboardManager.current
     val scope = rememberCoroutineScope()
 
-    val pullToRefreshState = rememberPullToRefreshState()
     var selectionMode by remember { mutableStateOf(false) }
     val topInset = LocalKkPageContentPadding.current.calculateTopPadding()
     val gridProgress = MochiScrollEdgeDefaults.progress(gridState)
@@ -670,9 +670,18 @@ private fun ImageGalleryScreen(
         }
 
         MochiPullToRefreshBox(
-            isRefreshing = false,
-            onRefresh = { generatedImages.refresh() },
-        ) {
+            onRefresh = {
+                generatedImages.refresh()
+                // Paging 的刷新请求异步开始；还在 Loading 就等它结束再释放刷新占位。
+                // 不先等 Loading 出现：本地 Room 刷新可能在一帧内完成，等 Loading 会挂住指示器。
+                snapshotFlow { generatedImages.loadState.refresh }
+                    .first { it !is androidx.paging.LoadState.Loading }
+                if (gridState.firstVisibleItemIndex == 0 && gridState.firstVisibleItemScrollOffset == 0) {
+                    gridState.requestScrollToItem(0)
+                }
+            },
+            indicatorPadding = PaddingValues(top = if (selectionMode) 0.dp else topInset),
+        ) { overscroll, hold ->
             if (generatedImages.itemCount == 0) {
                 Box(
                     modifier = Modifier.fillMaxSize(),
@@ -706,7 +715,8 @@ private fun ImageGalleryScreen(
                     ),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier.fillMaxSize().kkScrollEdgeFade(top = 0.dp),
+                    modifier = Modifier.fillMaxSize().then(hold).kkScrollEdgeFade(top = 0.dp),
+                    overscrollEffect = overscroll,
                     flingBehavior = MochiScrollDefaults.flingBehavior(),
                 ) {
                     items(

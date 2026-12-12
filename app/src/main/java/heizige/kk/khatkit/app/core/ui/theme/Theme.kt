@@ -173,7 +173,12 @@ fun KhatKitTheme(
     }
     val appearance = display.resolvedMochiAppearance
     if (syncStartupTheme && !settings.init) {
-        SyncSystemSplashTheme(appearance, colorMode)
+        val splashPalette = if (appearance == MochiAppearance.MOCHI) {
+            SystemSplashPalette(mochiController.colorScheme(false), mochiController.colorScheme(true))
+        } else {
+            null
+        }
+        SyncSystemSplashTheme(appearance, colorMode, paletteStyle, splashPalette)
     }
     val colors = when (appearance) {
         MochiAppearance.IOS -> iosColorScheme(darkTheme)

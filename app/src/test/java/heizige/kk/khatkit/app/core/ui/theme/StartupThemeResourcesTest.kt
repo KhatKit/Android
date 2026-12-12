@@ -1,6 +1,7 @@
 package heizige.kk.khatkit.app.core.ui.theme
 
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.graphics.Color
 import heizige.kk.khatkit.app.R
 import heizige.kk.khatkit.app.core.data.datastore.DisplaySetting
 import heizige.kk.khatkit.app.core.data.datastore.MochiAppearance
@@ -13,6 +14,10 @@ import java.io.File
 import javax.xml.parsers.DocumentBuilderFactory
 import ui.feice.mochi.ios.iosColorScheme
 import ui.feice.mochi.nothing.nothingColorScheme
+import ui.feice.mochi.theme.DefaultKeyColor
+import ui.feice.mochi.theme.PaletteStyle
+import ui.feice.mochi.theme.darkColorScheme
+import ui.feice.mochi.theme.lightColorScheme
 
 /** 平台启动资源和 Compose 使用不同渲染器，校验它们之间的外观、明暗与配色契约。 */
 class StartupThemeResourcesTest {
@@ -77,6 +82,90 @@ class StartupThemeResourcesTest {
                     )
                 }
             }
+        }
+    }
+
+    @Test
+    fun `preset seeds and every algorithm resolve to their actual Mochi starting colors`() {
+        val seeds = listOf(DefaultKeyColor) + PresetThemes.map { it.standardLight.primary }
+        seeds.forEach { seed ->
+            PaletteStyle.entries.forEach { style ->
+                val expected = SystemSplashPalette(lightColorScheme(seed, style), darkColorScheme(seed, style))
+                ColorMode.entries.forEach { mode ->
+                    val theme = systemSplashTheme(MochiAppearance.MOCHI, mode, style, expected)
+                    val exported = exportedMochiSplashPalettes.first { it.themes.forMode(mode) == theme }
+                    assertEquals(style, exported.style)
+                    assertEquals("$seed $style $mode", expected, exported.colors)
+                }
+            }
+        }
+    }
+
+    @Test
+    fun `neutral black no longer selects the default green splash`() {
+        val seed = PresetThemes.first { it.id == "black" }.standardLight.primary
+        val palette = SystemSplashPalette(
+            lightColorScheme(seed, PaletteStyle.Neutral),
+            darkColorScheme(seed, PaletteStyle.Neutral),
+        )
+        ColorMode.entries.forEach { mode ->
+            assertNotEquals(
+                systemSplashTheme(MochiAppearance.MOCHI, mode),
+                systemSplashTheme(MochiAppearance.MOCHI, mode, PaletteStyle.Neutral, palette),
+            )
+        }
+    }
+
+    @Test
+    fun `arbitrary seeds keep the selected algorithm and choose its closest exported palette`() {
+        PaletteStyle.entries.forEach { style ->
+            val seed = Color(0xFFA155CB)
+            val palette = SystemSplashPalette(lightColorScheme(seed, style), darkColorScheme(seed, style))
+            val theme = systemSplashTheme(MochiAppearance.MOCHI, ColorMode.SYSTEM, style, palette)
+            val exported = exportedMochiSplashPalettes.first { it.themes.system == theme }
+            assertEquals(style, exported.style)
+            assertEquals(
+                exportedMochiSplashPalettes.filter { it.style == style }.minOf { it.colors.distanceTo(palette) },
+                exported.colors.distanceTo(palette),
+            )
+        }
+    }
+
+    @Test
+    fun `exported resources keep exact tokens fixed modes and night aliases`() {
+        val day = elements("values/splash_palettes.xml", "color").associate { it.getAttribute("name") to it.textContent }
+        val night = elements("values-night/splash_palettes.xml", "color").associate { it.getAttribute("name") to it.textContent }
+        val styles = elements("values/splash_palettes.xml", "style")
+        val themes = exportedMochiSplashPalettes.iterator()
+        styles.chunked(3).forEach { family ->
+            val palette = themes.next().colors
+            val (system, light, dark) = family.map(::items)
+            listOf(
+                "android:colorBackground" to (palette.lightBackground to palette.darkBackground),
+                "android:colorAccent" to (palette.lightForeground to palette.darkForeground),
+            ).forEach { (role, colors) ->
+                val alias = system.getValue(role).removePrefix("@color/")
+                val lightName = "${alias}_light"
+                val darkName = "${alias}_dark"
+                assertEquals("@color/$lightName", day.getValue(alias))
+                assertEquals("@color/$darkName", night.getValue(alias))
+                assertEquals("@color/$lightName", light.getValue(role))
+                assertEquals("@color/$darkName", dark.getValue(role))
+                assertEquals(colors.first.toUInt().toString(16), day.getValue(lightName).removePrefix("#").lowercase())
+                assertEquals(colors.second.toUInt().toString(16), day.getValue(darkName).removePrefix("#").lowercase())
+            }
+            listOf("android:windowLightStatusBar", "android:windowLightNavigationBar").forEach { role ->
+                assertEquals("true", light.getValue(role))
+                assertEquals("false", dark.getValue(role))
+            }
+        }
+        assertEquals(false, themes.hasNext())
+    }
+
+    private fun items(style: Element): Map<String, String> {
+        val nodes = style.getElementsByTagName("item")
+        return List(nodes.length) { nodes.item(it) as Element }.associate {
+            it.getAttribute("name") to it.textContent
         }
     }
 

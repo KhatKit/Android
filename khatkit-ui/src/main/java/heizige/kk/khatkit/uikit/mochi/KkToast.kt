@@ -13,6 +13,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.vector.ImageVector
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.withTimeoutOrNull
 import java.util.concurrent.atomic.AtomicLong
 import ui.feice.mochi.basic.MochiToastHost
 import ui.feice.mochi.basic.rememberMochiToastState
@@ -32,7 +34,14 @@ data class ToastModel(
     val durationMillis: Long = Toast.SHORT_DURATION,
     /** 每条提示的序号：同文案连着来两次也要能再放一次（host 的 LaunchedEffect 按它取 key）。 */
     val id: Long = 0L,
+    val subtitle: String? = null,
+    internal val action: ToastAction? = null,
 )
+
+/** 一次操作只完成一次；被替换、取消或超时的提示不能再触发旧操作。 */
+class ToastAction internal constructor() {
+    internal val result = CompletableDeferred<Boolean>()
+}
 
 /**
  * [Toast.showProgress] 返回的句柄：操作结束时调用 [dismiss] 收起那条「进行中」提示。
@@ -53,16 +62,46 @@ object Toast {
 
     private fun nextId(): Long = seq.incrementAndGet()
 
+    private fun publish(model: ToastModel) {
+        val old = queue.value
+        queue.value = model
+        old?.action?.result?.complete(false)
+    }
+
     fun show(message: String, isError: Boolean = false) {
-        queue.value = ToastModel(message = message, isError = isError, id = nextId())
+        publish(ToastModel(message = message, isError = isError, id = nextId()))
     }
 
     fun show(message: String, icon: ImageVector, isError: Boolean = false) {
-        queue.value = ToastModel(message = message, isError = isError, iconVector = icon, id = nextId())
+        publish(ToastModel(message = message, isError = isError, iconVector = icon, id = nextId()))
     }
 
     fun show(message: String, painter: Painter, isError: Boolean = false) {
-        queue.value = ToastModel(message = message, isError = isError, iconPainter = painter, id = nextId())
+        publish(ToastModel(message = message, isError = isError, iconPainter = painter, id = nextId()))
+    }
+
+    /** 整条 Mochi 胶囊可点，副标题显示动作；挂起至点击、替换、超时或调用方取消。 */
+    suspend fun showAction(
+        message: String,
+        actionLabel: String,
+        durationMillis: Long = 5000L,
+    ): Boolean {
+        val action = ToastAction()
+        val id = nextId()
+        publish(
+            ToastModel(
+                message = message,
+                subtitle = actionLabel,
+                durationMillis = durationMillis,
+                action = action,
+                id = id,
+            ),
+        )
+        return try {
+            withTimeoutOrNull(durationMillis) { action.result.await() } ?: false
+        } finally {
+            dismiss(id)
+        }
     }
 
     /**
@@ -73,12 +112,12 @@ object Toast {
      */
     fun showProgress(message: String, icon: ImageVector? = null): ToastHandle {
         val id = nextId()
-        queue.value = ToastModel(
+        publish(ToastModel(
             message = message,
             iconVector = icon,
             durationMillis = INFINITE_DURATION,
             id = id,
-        )
+        ))
         return ToastHandle(id)
     }
 
@@ -88,17 +127,26 @@ object Toast {
         duration: Long = SHORT_DURATION,
         content: @Composable () -> Unit,
     ) {
-        queue.value = ToastModel(message = "", durationMillis = duration, id = nextId())
+        publish(ToastModel(message = "", durationMillis = duration, id = nextId()))
     }
 
     fun dismiss() {
+        val old = queue.value
         queue.value = null
+        old?.action?.result?.complete(false)
     }
 
     /** 按 id 收：只有当前那条还是它时才清队列（结果提示已经顶上来时不要被后到的句柄收掉）。 */
     internal fun dismiss(id: Long) {
         val current = queue.value ?: return
-        if (current.id == id) queue.compareAndSet(current, null)
+        if (current.id == id && queue.compareAndSet(current, null)) {
+            current.action?.result?.complete(false)
+        }
+    }
+
+    internal fun performAction(id: Long) {
+        val current = queue.value ?: return
+        if (current.id == id) current.action?.result?.complete(true)
     }
 
     /** 根 host 用：把最新一条转成 Mochi 的 show 调用。 */
@@ -114,19 +162,19 @@ object Toast {
 fun KkToastHost(modifier: Modifier = Modifier) {
     val state = rememberMochiToastState()
     val model = Toast.collectForHost()
-    // 上一条是不是「进行中」提示：只有它需要主动收胶囊（定时提示由 Mochi 自己按 duration 收）。
-    var progressShown by remember { mutableStateOf(false) }
+    // 操作提示等待调用者处理结果；取消/超时后也要让库宿主收起。
+    var persistentShown by remember { mutableStateOf(false) }
     // key 用 id 而不是整条 model：同文案连来两次也能再放一次（原实现靠 show 完立刻 dismiss 达到同样效果）。
     LaunchedEffect(model?.id) {
         val m = model
         if (m == null) {
-            if (progressShown) {
-                progressShown = false
+            if (persistentShown) {
+                persistentShown = false
                 state.dismiss()
             }
             return@LaunchedEffect
         }
-        progressShown = m.durationMillis == Toast.INFINITE_DURATION
+        persistentShown = m.durationMillis == Toast.INFINITE_DURATION || m.action != null
         val icon: (@Composable (Color) -> Unit)? = when {
             m.iconVector != null -> { tint -> Icon(m.iconVector, contentDescription = null, tint = tint) }
             m.iconPainter != null -> { tint -> Icon(m.iconPainter, contentDescription = null, tint = tint) }
@@ -135,11 +183,13 @@ fun KkToastHost(modifier: Modifier = Modifier) {
         }
         state.show(
             title = m.message,
+            subtitle = m.subtitle,
             icon = icon,
             durationMillis = m.durationMillis,
+            onClick = if (m.action != null) ({ Toast.performAction(m.id) }) else null,
         )
         // 定时提示立刻从队列消费掉，让位给下一条；进行中的提示留在队里，等句柄收起
-        if (!progressShown) Toast.dismiss(m.id)
+        if (!persistentShown) Toast.dismiss(m.id)
     }
     MochiToastHost(state = state, modifier = modifier)
 }

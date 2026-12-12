@@ -239,6 +239,19 @@ tasks.withType<org.gradle.api.tasks.testing.Test>().configureEach {
         .withPathSensitivity(PathSensitivity.RELATIVE)
 }
 
+// 手动维护系统启动资源：直接运行当前 Mochi 依赖的取色算法，不在脚本里复制 HCT 实现。
+tasks.register<JavaExec>("exportStartupThemePalettes") {
+    group = "development"
+    description = "Export Mochi preset/palette colors to stable Android splash themes."
+    notCompatibleWithConfigurationCache("Maintenance exporter reads the Android unit-test runtime classpath.")
+    dependsOn("compileDebugUnitTestKotlin")
+    classpath = files(provider {
+        tasks.named<org.gradle.api.tasks.testing.Test>("testDebugUnitTest").get().classpath
+    })
+    mainClass.set("heizige.kk.khatkit.app.core.ui.theme.StartupThemePaletteExporterKt")
+    args(layout.projectDirectory.asFile.absolutePath)
+}
+
 // 统一 exifinterface / guava 的版本，保证 --offline 构建能取到 artifact。
 //
 // 这两个是既有依赖树里就存在的坑（不是本次扫码依赖引入的：把本次改动 stash 掉后

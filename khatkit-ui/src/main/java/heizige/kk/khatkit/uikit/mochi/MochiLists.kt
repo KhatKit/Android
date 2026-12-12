@@ -2,13 +2,10 @@ package heizige.kk.khatkit.uikit.mochi
 
 import ui.feice.mochi.anim.MochiSprings
 import androidx.compose.animation.AnimatedVisibility
-import ui.feice.mochi.effect.content.MochiBlurVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.core.FiniteAnimationSpec
 import androidx.compose.foundation.background
@@ -22,6 +19,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -31,7 +30,6 @@ import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import ui.feice.mochi.effect.elastic.mochiPressDeform
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -46,16 +44,17 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupProperties
 import ui.feice.mochi.basic.Text
-import heizige.kk.khatkit.uikit.mochi.KkActivityIndicator as MochiActivityIndicator
 import ui.feice.mochi.basic.MochiButtonDefaults
 import ui.feice.mochi.basic.MochiButtonStyle
 import ui.feice.mochi.basic.MochiDropdownDefaults
 import ui.feice.mochi.basic.MochiTipPopover
 import ui.feice.mochi.theme.MochiTheme
 import androidx.compose.material3.Icon
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.pulltorefresh.PullToRefreshBox
-import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
+import ui.feice.mochi.basic.MochiRefreshIndicator
+import ui.feice.mochi.basic.mochiRefreshHold
+import ui.feice.mochi.basic.rememberMochiRefreshState
+import ui.feice.mochi.effect.overscroll.MochiOverscrollEffect
+import ui.feice.mochi.effect.overscroll.rememberMochiOverscrollEffect
 import kotlinx.collections.immutable.persistentListOf
 import ui.feice.mochi.basic.MochiDialog as NativeMochiDialog
 import androidx.compose.runtime.LaunchedEffect
@@ -68,7 +67,7 @@ import ui.feice.mochi.basic.rememberMochiSheetState
  * 参数名沿用旧组件。面板转发到 MochiSheet 与阅读骨架：
  * - [MochiDialog]：保留旧内容槽，由 Mochi 对话框渲染；
  * - [MochiMenuPopup] / [MochiMenuRow]：Popup 内的菜单列表；
- * - [MochiSnackbarHost]：底部 Mochi 胶囊条。
+ * - 反馈统一由根部 [KkToastHost] 渲染。
  */
 
 /** 列表行。 */
@@ -342,127 +341,22 @@ fun MochiTooltipIconButton(
     )
 }
 
-/** Mochi 风格的下拉刷新容器，保留 Material3 的手势状态但替换默认指示器。 */
-@OptIn(ExperimentalMaterial3Api::class)
+/** 与 demo RefreshPage 同源：列表和刷新共用回弹，挂起操作结束后才收起指示器。 */
 @Composable
 fun MochiPullToRefreshBox(
-    isRefreshing: Boolean,
-    onRefresh: () -> Unit,
+    onRefresh: suspend () -> Unit,
     modifier: Modifier = Modifier,
-    content: @Composable () -> Unit,
+    listState: LazyListState? = null,
+    indicatorPadding: PaddingValues = PaddingValues(),
+    content: @Composable (overscroll: MochiOverscrollEffect, hold: Modifier) -> Unit,
 ) {
-    val state = rememberPullToRefreshState()
-    PullToRefreshBox(
-        isRefreshing = isRefreshing,
-        onRefresh = onRefresh,
-        state = state,
-        modifier = modifier.fillMaxSize(),
-        indicator = {
-            MochiRefreshIndicator(
-                isRefreshing = isRefreshing,
-                modifier = Modifier.align(Alignment.TopCenter),
-            )
-        },
-        content = { content() },
-    )
-}
-
-@Composable
-private fun MochiRefreshIndicator(
-    isRefreshing: Boolean,
-    modifier: Modifier = Modifier,
-) {
-    MochiBlurVisibility(
-        visible = isRefreshing,
-        modifier = modifier.padding(top = 10.dp),
-    ) {
-        Box(
-            modifier = Modifier
-                .background(
-                    MochiTheme.colorScheme.surfaceContainerHighest,
-                    MochiTheme.shapes.full,
-                )
-                .padding(horizontal = 12.dp, vertical = 8.dp),
-        ) {
-            MochiActivityIndicator(size = 20.dp)
-        }
-    }
-}
-
-// ---- Snackbar / Toast 族 ----
-
-enum class MochiSnackbarResult { Dismissed, ActionPerformed }
-
-enum class MochiSnackbarDuration { Short, Long, Indefinite }
-
-class MochiSnackbarHostState {
-    internal var message by mutableStateOf<String?>(null)
-    internal var actionLabel by mutableStateOf<String?>(null)
-    internal var actionTaken by mutableStateOf(false)
-
-    suspend fun showSnackbar(
-        message: String,
-        actionLabel: String? = null,
-        withDismissAction: Boolean = false,
-        duration: MochiSnackbarDuration = MochiSnackbarDuration.Short,
-    ): MochiSnackbarResult {
-        this.message = message
-        this.actionLabel = actionLabel
-        this.actionTaken = false
-        return if (actionTaken) MochiSnackbarResult.ActionPerformed else MochiSnackbarResult.Dismissed
-    }
-
-    fun dismiss() {
-        message = null
-    }
-}
-
-val LocalMochiSnackbarHostState = staticCompositionLocalOf<MochiSnackbarHostState?> { null }
-
-@Composable
-fun rememberMochiSnackbarHostState(): MochiSnackbarHostState = remember { MochiSnackbarHostState() }
-
-@Composable
-fun MochiSnackbarHost(state: MochiSnackbarHostState, modifier: Modifier = Modifier) {
-    val message = state.message
-    AnimatedVisibility(
-        visible = message != null,
-        modifier = modifier,
-        enter = slideInVertically(initialOffsetY = { it / 2 }) + fadeIn(),
-        exit = slideOutVertically(targetOffsetY = { it / 2 }) + fadeOut(),
-    ) {
-        message?.let { currentMessage ->
-            Row(
-                modifier = Modifier
-                    .padding(16.dp)
-                    // Replacing a visible message or its action changes only this
-                    // capsule's size; entry/exit motion stays on AnimatedVisibility.
-                    .kkAnimateContentSize()
-                    .background(MochiTheme.colorScheme.inverseSurface, MochiTheme.shapes.full)
-                    .padding(start = 16.dp, end = 8.dp, top = 6.dp, bottom = 6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    text = currentMessage,
-                    color = MochiTheme.colorScheme.inverseOnSurface,
-                    style = MochiTheme.textStyles.body,
-                )
-                state.actionLabel?.let { label ->
-                    Text(
-                        text = label,
-                        color = MochiTheme.colorScheme.inversePrimary,
-                        style = MochiTheme.textStyles.labelMedium,
-                        modifier = Modifier
-                            .padding(start = 12.dp)
-                            .background(MochiTheme.colorScheme.inverseOnSurface.copy(alpha = 0.08f), MochiTheme.shapes.full)
-                            .clickable {
-                                state.actionTaken = true
-                                state.message = null
-                            }
-                            .padding(horizontal = 10.dp, vertical = 7.dp),
-                    )
-                }
-            }
-        }
+    val overscroll = rememberMochiOverscrollEffect()
+    val state = rememberMochiRefreshState(overscroll, listState, onRefresh)
+    Box(modifier.fillMaxSize()) {
+        content(overscroll, Modifier.mochiRefreshHold(state))
+        MochiRefreshIndicator(
+            state,
+            Modifier.align(Alignment.TopCenter).padding(indicatorPadding),
+        )
     }
 }
