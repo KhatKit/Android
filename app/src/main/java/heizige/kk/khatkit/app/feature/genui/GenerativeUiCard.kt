@@ -3,6 +3,7 @@ package heizige.kk.khatkit.app.feature.genui
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
@@ -12,28 +13,32 @@ import heizige.kk.khatkit.ai.ui.UIMessagePart
 import heizige.kk.khatkit.app.R
 import heizige.kk.khatkit.app.core.ui.components.richtext.MarkdownBlock
 import heizige.kk.khatkit.app.core.ui.components.richtext.ZoomableAsyncImage
-import heizige.kk.khatkit.app.feature.genui.data.parseGenerativeUiSpec
+import heizige.kk.khatkit.app.feature.genui.data.GenerativeUiResult
+import heizige.kk.khatkit.app.feature.genui.data.generativeUiResult
 import heizige.kk.khatkit.ui.UiSheetOptions
 import heizige.kk.khatkit.uikit.LocalKhatKitPageBackground
 import heizige.kk.khatkit.uikit.resolveUiColor
 import heizige.kk.khatkit.uikit.LocalKhatKitPageInline
 import heizige.kk.khatkit.uikit.NodeTreePage
-import kotlinx.serialization.json.Json
-import ui.feice.mochi.list.MochiListSection
+import heizige.kk.khatkit.uikit.mochi.LocalKkContentSizeOwner
+import heizige.kk.khatkit.uikit.mochi.rememberKkReduceMotion
+import ui.feice.mochi.basic.MochiButton
+import ui.feice.mochi.list.MochiListCard
+import ui.feice.mochi.list.MochiListDisclosure
 import ui.feice.mochi.list.MochiListRow
 import ui.feice.mochi.theme.MochiTheme
 
 /** Only the owning, writable conversation installs this callback. Export/history are read-only. */
 val LocalGenerativeUiAction = staticCompositionLocalOf<((String, String, Map<String, Any?>) -> Unit)?> { null }
+val LocalGenerativeUiRetry = staticCompositionLocalOf<((String) -> Unit)?> { null }
 
 @Composable
-fun GenerativeUiCard(tool: UIMessagePart.Tool) {
-    val spec = remember(tool.output) {
-        runCatching {
-            parseGenerativeUiSpec(Json.parseToJsonElement(tool.output.filterIsInstance<UIMessagePart.Text>().joinToString("\n") { it.text }))
-        }.getOrNull()
-    }
+fun GenerativeUiCard(tool: UIMessagePart.Tool, loading: Boolean = false) {
+    val result = remember(tool.output) { tool.generativeUiResult() }
     val onAction = LocalGenerativeUiAction.current
+    val onRetry = LocalGenerativeUiRetry.current
+    val ownsHeight = !LocalKkContentSizeOwner.current
+    val reduceMotion = rememberKkReduceMotion()
     val toolCallId = tool.toolCallId
     val handleAction = remember(toolCallId, onAction) {
         { action: String, values: Map<String, Any?> ->
@@ -42,15 +47,45 @@ fun GenerativeUiCard(tool: UIMessagePart.Tool) {
         }
     }
     val options = remember { UiSheetOptions(hideTopBar = true, hideBottomBar = true) }
-    if (spec == null) {
-        MochiListSection {
-            MochiListRow(
-                title = stringResource(R.string.genui_title),
-                subtitle = stringResource(R.string.genui_error),
-            )
+    if (result !is GenerativeUiResult.Ready) {
+        MochiListCard(animateHeight = ownsHeight && !reduceMotion) {
+            when (result) {
+                GenerativeUiResult.Pending -> MochiListRow(
+                    title = stringResource(R.string.genui_title),
+                    subtitle = stringResource(if (loading) R.string.genui_generating else R.string.genui_incomplete),
+                    loading = loading,
+                )
+                is GenerativeUiResult.Failed -> {
+                    var expanded by rememberSaveable(tool.toolCallId) { mutableStateOf(false) }
+                    MochiListDisclosure(
+                        title = stringResource(R.string.genui_title),
+                        subtitle = stringResource(
+                            if (result.code == "WASM_UNAVAILABLE") R.string.genui_runtime_unavailable else R.string.genui_invalid_spec,
+                        ),
+                        expanded = expanded,
+                        onExpandedChange = { expanded = it },
+                    ) {
+                        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text(result.code, style = MochiTheme.textStyles.footnote)
+                            if (result.diagnostic.isNotBlank()) {
+                                Text(result.diagnostic, style = MochiTheme.textStyles.footnote)
+                            }
+                        }
+                    }
+                    if (onRetry != null && result.code != "WASM_UNAVAILABLE") {
+                        Box(Modifier.padding(16.dp)) {
+                            MochiButton(onClick = { onRetry(toolCallId) }) {
+                                Text(stringResource(R.string.genui_retry))
+                            }
+                        }
+                    }
+                }
+                else -> Unit
+            }
         }
         return
     }
+    val spec = result.spec
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (spec.title.isNotBlank()) Text(spec.title, style = MochiTheme.textStyles.titleMedium)
         // Bound the existing page's lazy viewport inside the message's lazy list.

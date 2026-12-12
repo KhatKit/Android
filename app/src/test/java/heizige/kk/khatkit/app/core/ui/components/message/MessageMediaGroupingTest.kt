@@ -60,15 +60,14 @@ class MessageMediaGroupingTest {
     }
 
     @Test
-    fun `executed generative UI stays inline including errors while pending calls stay in thinking`() {
+    fun `generative UI keeps its inline position from generation through errors`() {
         val pending = UIMessagePart.Tool("pending", GENERATIVE_UI_TOOL_NAME, "{}")
         val complete = pending.copy(toolCallId = "complete", output = listOf(UIMessagePart.Text("""{"success":true}""")))
         val failed = pending.copy(toolCallId = "error", output = listOf(UIMessagePart.Text("""{"success":false}""")))
         val parts = listOf(pending, complete, failed, UIMessagePart.Text("After UI"))
         val blocks = parts.groupMessageParts()
 
-        assertTrue(blocks[0] is MessagePartBlock.ThinkingBlock)
-        assertEquals(listOf(complete, failed), blocks.drop(1).take(2).map { (it as MessagePartBlock.ContentBlock).part })
+        assertEquals(listOf(pending, complete, failed), blocks.take(3).map { (it as MessagePartBlock.ContentBlock).part })
         assertEquals(parts, blocks.flatMap { it.originalParts() })
     }
 

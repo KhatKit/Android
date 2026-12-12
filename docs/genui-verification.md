@@ -1,5 +1,8 @@
 # Generative UI 验收（待设备手动验收）
 
+> 最新的生成说明、等待/错误状态、诊断与重试修复，以及小费分账的真实 JNI 回归，见
+> [ChatPage 展开结构与 GenUI 修复](chat-disclosure-genui-verification.md)。
+
 ## 改动点
 
 - `app/src/main/java/heizige/kk/khatkit/app/core/data/ai/tools/KhatKitTools.kt:1096`：注册内置 `render_generative_ui`，随助手工具列表下发；不要求安装市场卡片或开通 Hub 套餐。
@@ -16,7 +19,8 @@ Canvas 节点由 `UiCanvas.kt:41` 校验、`NodeCanvas.kt:37` 原生绘制；Lua
 Canvas（`docscard-runtime-wasm/src/ui_canvas.rs:91`），两种 Android ABI 的内置库随本次源码重建。
 
 内联入口使用消息 `ContentBlock`：现有 `ToolUIRegistry.Preview` 是 sheet 详情入口，
-不适合作为这项功能的主体。待执行工具仍沿用现有思考步骤，已执行结果（含错误）才进入正文。
+不适合作为这项功能的主体。普通调用从等待到已执行结果（含错误）保留在正文内联位置；
+待用户批准或被拒绝的调用仍保留工具步骤的批准/拒绝交互。
 
 DSL 支持 30 种：Column、Row、Box、Spacer、Divider、Card、Section、Group、ListRow、Text、Icon、
 Markdown、Image、Badge、ProgressBar、TextField、NumberField、Slider、Switch、Checkbox、Select、

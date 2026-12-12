@@ -1,47 +1,32 @@
 package heizige.kk.khatkit.app.core.ui.components.message
 
-import heizige.kk.khatkit.uikit.mochi.MochiIconButton
-import heizige.kk.khatkit.uikit.mochi.KkCard
 import heizige.kk.khatkit.uikit.mochi.KkLoadingSkeleton
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButtonDefaults
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import heizige.kk.khatkit.app.R
 import heizige.kk.khatkit.app.core.ui.components.richtext.MarkdownBlock
 import java.util.Locale
 import heizige.kk.khatkit.app.core.ui.icons.navigation.close
-import heizige.kk.khatkit.app.core.ui.icons.navigation.keyboardArrowDown
-import heizige.kk.khatkit.app.core.ui.icons.navigation.keyboardArrowUp
 import heizige.kk.khatkit.app.core.ui.icons.utility.translate
-import heizige.kk.khatkit.uikit.mochi.MochiHorizontalDivider
 import ui.feice.mochi.basic.MochiSheet
 import ui.feice.mochi.basic.MochiSheetState
-import heizige.kk.khatkit.uikit.mochi.kkAnimateContentSize
 import heizige.kk.khatkit.uikit.mochi.KkSheetHeader
 import heizige.kk.khatkit.uikit.mochi.KkSheetScaffold
 import ui.feice.mochi.list.MochiListRow
 import ui.feice.mochi.list.MochiListSection
+import ui.feice.mochi.icons.MochiLucideIcon
 
 @Composable
 fun LanguageSelectionDialog(
@@ -123,81 +108,21 @@ fun CollapsibleTranslationText(
     onClickCitation: (String) -> Unit
 ) {
     if (content.isNotBlank()) {
-        var isCollapsed by remember { mutableStateOf(false) }
-
-        Spacer(modifier = Modifier.height(12.dp))
-
-        MochiHorizontalDivider(
-            modifier = Modifier.padding(vertical = 8.dp),
-            color = MaterialTheme.colorScheme.outline.copy(alpha = 0.3f)
-        )
-
-        // Translation title and collapse button
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+        val translation: @Composable () -> Unit = {
+            var expanded by rememberSaveable { mutableStateOf(true) }
+            ChatMessageDisclosure(
+                title = stringResource(R.string.translation_text),
+                expanded = expanded,
+                onExpandedChange = { expanded = it },
+                leading = { MochiLucideIcon("languages") },
             ) {
-                Icon(
-                    imageVector = translate,
-                    contentDescription = null,
-                    modifier = Modifier.size(16.dp),
-                    tint = MaterialTheme.colorScheme.primary
-                )
-                Text(
-                    text = stringResource(R.string.translation_text),
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.primary,
-                    fontWeight = FontWeight.SemiBold
-                )
-            }
-
-            // 折叠/展开按钮
-            MochiIconButton(
-                onClick = { isCollapsed = !isCollapsed },
-                modifier = Modifier.size(32.dp),
-                shapes = IconButtonDefaults.shapes(),
-            ) {
-                Icon(
-                    imageVector = if (isCollapsed) keyboardArrowDown else keyboardArrowUp,
-                    contentDescription = if (isCollapsed) stringResource(R.string.expand_translation) else stringResource(
-                        R.string.collapse_translation
-                    ),
-                    modifier = Modifier.size(16.dp),
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-        }
-
-        // Translation content (collapsible)
-        Column(Modifier.fillMaxWidth().kkAnimateContentSize()) {
-            if (!isCollapsed) {
-                KkCard(
-                    modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
-                    colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.3f)
-                    ),
-                    shape = MaterialTheme.shapes.medium,
-                    animateHeight = false,
-                ) {
-                    // Check if it's loading state
-                    val isTranslating = content == stringResource(R.string.translating)
-                    if (isTranslating) {
-                        KkLoadingSkeleton(Modifier.fillMaxWidth(), rows = 2, avatar = false, card = false)
-                    } else {
-                        // Show normal translation content
-                        MarkdownBlock(
-                            content = content,
-                            onClickCitation = onClickCitation,
-                            modifier = Modifier.padding(12.dp)
-                        )
-                    }
+                if (content == stringResource(R.string.translating)) {
+                    KkLoadingSkeleton(Modifier.fillMaxWidth(), rows = 2, avatar = false, card = false)
+                } else {
+                    MarkdownBlock(content = content, onClickCitation = onClickCitation)
                 }
             }
         }
+        if (LocalAssistantCard.current) translation() else ChatMessageItemCard(content = translation)
     }
 }

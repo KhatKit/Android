@@ -1,5 +1,9 @@
 # 展开动画核对（2026-12-12）
 
+> ChatPage 已进一步改为直接使用 `MochiListCard` / `MochiListDisclosure`，覆盖思考、工具、问答、
+> 引用和翻译；聊天路径不再使用下面记录的自定义展开行。最新结构、复现步骤与验证结果见
+> [ChatPage 展开结构与 GenUI 修复](chat-disclosure-genui-verification.md)。下面保留同日其它展开项的记录。
+
 ## 改动点
 
 - `ChatMessage.kt:500-650`：助手消息中，非空思考链与后续非空文本/媒体/GenUI Tool 之间始终插入一次 Mochi 分割线，不判断思考内容是否展开。

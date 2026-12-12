@@ -35,6 +35,7 @@ import heizige.kk.khatkit.ai.ui.isEmptyInputMessage
 import heizige.kk.khatkit.app.R
 import heizige.kk.khatkit.app.feature.genui.data.GENERATIVE_UI_TOOL_NAME
 import heizige.kk.khatkit.app.feature.genui.data.generativeUiActionMessage
+import heizige.kk.khatkit.app.feature.genui.data.generativeUiRetryMessage
 import heizige.kk.khatkit.app.core.data.datastore.Settings
 import heizige.kk.khatkit.app.core.data.datastore.SettingsRepository
 import heizige.kk.khatkit.app.core.data.datastore.getCurrentAssistant
@@ -499,6 +500,17 @@ class ChatViewModel @AssistedInject constructor(
             val raw = tool.output.filterIsInstance<UIMessagePart.Text>().joinToString("\n") { it.text }
             generativeUiActionMessage(raw, toolCallId, action, values)
         }.getOrNull() ?: return
+        handleMessageSend(listOf(UIMessagePart.Text(message)))
+    }
+
+    fun retryGenerativeUi(toolCallId: String) {
+        if (conversationJob.value?.isActive == true) return
+        val tool = conversation.value.currentMessages.asSequence()
+            .flatMap { it.parts.asSequence() }.filterIsInstance<UIMessagePart.Tool>()
+            .firstOrNull {
+                it.toolCallId == toolCallId && it.toolName == GENERATIVE_UI_TOOL_NAME && it.isExecuted
+            } ?: return
+        val message = runCatching { tool.generativeUiRetryMessage() }.getOrNull() ?: return
         handleMessageSend(listOf(UIMessagePart.Text(message)))
     }
 

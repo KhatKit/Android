@@ -3,8 +3,6 @@ package heizige.kk.khatkit.app.core.ui.components.message
 import androidx.compose.foundation.lazy.rememberLazyListState
 import ui.feice.mochi.effect.mask.mochiScrollFadeMask
 import ui.feice.mochi.effect.overscroll.MochiScrollDefaults
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.width
 import heizige.kk.khatkit.uikit.mochi.Md3OutlinedTextFieldWithSlots
 import heizige.kk.khatkit.uikit.mochi.MochiIconButton
 import androidx.compose.foundation.layout.PaddingValues
@@ -14,8 +12,6 @@ import ui.feice.mochi.basic.MochiChip
 import ui.feice.mochi.basic.MochiChipGroup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -24,22 +20,20 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LocalContentColor
-import heizige.kk.khatkit.app.core.ui.components.ui.LocalChainTitleHighlight
 import androidx.compose.material3.MaterialTheme
 import heizige.kk.khatkit.app.core.ui.components.ui.PrimaryBottomSheet // 项目内转发，按风格分流：Miuix 走 MochiPrimaryBottomSheet
 import androidx.compose.material3.Text
-import heizige.kk.khatkit.app.core.ui.components.ui.KkFilterChip
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.movableContentOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.mapSaver
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.snapshots.SnapshotStateMap
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -61,7 +55,6 @@ import heizige.kk.khatkit.app.R
 import heizige.kk.khatkit.app.core.ui.components.message.tools.ToolUIContext
 import heizige.kk.khatkit.app.core.ui.components.message.tools.ToolUIRegistry
 import heizige.kk.khatkit.app.core.ui.components.richtext.ZoomableAsyncImage
-import heizige.kk.khatkit.app.core.ui.components.ui.ChainOfThoughtScope
 import heizige.kk.khatkit.app.core.ui.components.ui.DotLoading
 import heizige.kk.khatkit.app.core.ui.components.ui.ToolWaveLoadingIcon
 import heizige.kk.khatkit.uikit.mochi.KkLoadingSkeleton
@@ -71,8 +64,8 @@ import ui.feice.mochi.basic.MochiDialogAction
 import ui.feice.mochi.basic.MochiDialogActionRole
 import ui.feice.mochi.basic.MochiTextField
 import ui.feice.mochi.theme.MochiTheme
+import ui.feice.mochi.list.MochiListRow
 import heizige.kk.khatkit.app.core.ui.icons.utility.build
-import heizige.kk.khatkit.app.core.ui.icons.utility.check
 import heizige.kk.khatkit.app.core.ui.icons.navigation.close
 import heizige.kk.khatkit.app.core.ui.icons.chat.questionAnswer
 import heizige.kk.khatkit.uikit.mochi.MochiIconButtonVariant
@@ -82,34 +75,26 @@ import heizige.kk.khatkit.uikit.mochi.MochiIconButtonVariant
 internal const val ASK_USER_TOOL_NAME = "ask_user"
 
 @Composable
-fun ChainOfThoughtScope.ChatMessageServerToolStep(tool: UIMessagePart.ServerTool) {
+fun ChatMessageServerToolStep(tool: UIMessagePart.ServerTool) {
     val loading = !tool.isFinished
+    var expanded by rememberSaveable(tool.toolCallId) { mutableStateOf(false) }
     // loading 内容消失时行从可展开切到普通项，移动同一图标实例以保留退场进度。
     val toolIcon = remember {
         movableContentOf { running: Boolean, icon: ImageVector ->
             ToolWaveLoadingIcon(loading = running, icon = icon)
         }
     }
-    // 选项行（MochiOptionItem）皮：与设置页那种圆角底块一致，见 ChainOfThoughtScope.OptionItemStep
-    OptionItemStep(
-        icon = {
-            toolIcon(loading, build)
-        },
-        label = {
-            Text(
-                text = stringResource(R.string.chat_message_tool_call_generic, tool.toolName),
-                style = MaterialTheme.typography.titleMedium,
-                color = if (LocalChainTitleHighlight.current) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.secondary,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
-        },
-        content = if (loading) {
-            { KkLoadingSkeleton(rows = 2, avatar = false, card = false) }
-        } else {
-            null
-        },
-    )
+    val title = stringResource(R.string.chat_message_tool_call_generic, tool.toolName)
+    if (loading) {
+        ChatMessageDisclosure(
+            title = title,
+            expanded = expanded,
+            onExpandedChange = { expanded = it },
+            leading = { toolIcon(loading, build) },
+        ) { KkLoadingSkeleton(rows = 2, avatar = false, card = false) }
+    } else {
+        MochiListRow(title = title, leading = { toolIcon(loading, build) })
+    }
 }
 
 /** P1-1（上游 8bb488e3a）：工具执行耗时；执行中每 100ms 刷新，没有计时（拒绝/问答/旧消息）返回 null。 */
@@ -133,7 +118,7 @@ private fun rememberToolDuration(tool: UIMessagePart.Tool, loading: Boolean): ko
 }
 
 @Composable
-fun ChainOfThoughtScope.ChatMessageToolStep(
+fun ChatMessageToolStep(
     tool: UIMessagePart.Tool,
     loading: Boolean = false,
     onToolApproval: ((toolCallId: String, approved: Boolean, reason: String) -> Unit)? = null,
@@ -169,123 +154,78 @@ fun ChainOfThoughtScope.ChatMessageToolStep(
 
     var showResult by remember { mutableStateOf(false) }
     var showDenyDialog by remember { mutableStateOf(false) }
-    var expanded by remember { mutableStateOf(true) }
+    var expanded by rememberSaveable(tool.toolCallId) { mutableStateOf(true) }
     val isPending = tool.isPending
     val isDenied = tool.approvalState is ToolApprovalState.Denied
     val images = remember(tool.output) { tool.output.filterIsInstance<UIMessagePart.Image>() }
 
     // 摘要由注册的渲染器决定; 图片输出与拒绝原因为所有工具通用
     val awaitingResult = loading && !isPending && !isDenied && context.content == null
-    val hasExtraContent = renderer.hasSummary(context) || isDenied || images.isNotEmpty() || awaitingResult
     val toolIcon = remember {
         movableContentOf { running: Boolean, icon: ImageVector ->
             ToolWaveLoadingIcon(loading = running, icon = icon)
         }
     }
 
-    // 「调用工具」这一行用 MochiOptionItem 的皮（圆角底块 + 左图标），
-    // 时间线/展开内容/批准按钮全部原样保留。
-    ControlledOptionItemStep(
+    ChatMessageDisclosure(
+        title = renderer.title(context),
         expanded = expanded,
         onExpandedChange = { expanded = it },
-        icon = {
+        leading = {
             toolIcon(loading && !isPending && !isDenied, renderer.icon(context))
         },
-        label = {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    text = renderer.title(context),
-                    style = MaterialTheme.typography.titleMedium,
-                    color = if (LocalChainTitleHighlight.current) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.secondary,
-                    modifier = Modifier.weight(1f, fill = false),
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                // P1-1：执行耗时（执行中实时走字）；不足 100ms 与无计时的不显示
-                rememberToolDuration(tool, loading)?.takeIf { it.inWholeMilliseconds >= 100 }?.let { d ->
-                    Spacer(Modifier.width(8.dp))
-                    Text(
-                        text = d.toString(kotlin.time.DurationUnit.SECONDS, 1),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.secondary.copy(alpha = 0.7f),
-                    )
-                }
-            }
-        },
-        extra = if (isPending && onToolApproval != null) {
-            {
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    MochiIconButton(
-                        variant = MochiIconButtonVariant.Tonal,
-                        onClick = { showDenyDialog = true },
-                        modifier = Modifier.size(28.dp),
-                        shapes = IconButtonDefaults.shapes(),
-                    ) {
-                        Icon(
-                            imageVector = close,
-                            contentDescription = stringResource(R.string.chat_message_tool_deny),
-                            modifier = Modifier.size(14.dp)
-                        )
-                    }
-                    MochiIconButton(
-                        variant = MochiIconButtonVariant.Tonal,
-                        onClick = { onToolApproval(tool.toolCallId, true, "") },
-                        modifier = Modifier.size(28.dp),
-                        shapes = IconButtonDefaults.shapes(),
-                    ) {
-                        Icon(
-                            imageVector = check,
-                            contentDescription = stringResource(R.string.chat_message_tool_approve),
-                            modifier = Modifier.size(14.dp)
-                        )
+        value = rememberToolDuration(tool, loading)?.takeIf { it.inWholeMilliseconds >= 100 }
+            ?.toString(kotlin.time.DurationUnit.SECONDS, 1),
+        content = {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                if (isPending && onToolApproval != null) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        MochiRealButton(
+                            onClick = { showDenyDialog = true },
+                            style = MochiRealButtonStyle.Tonal,
+                        ) { Text(stringResource(R.string.chat_message_tool_deny)) }
+                        MochiRealButton(
+                            onClick = { onToolApproval(tool.toolCallId, true, "") },
+                        ) { Text(stringResource(R.string.chat_message_tool_approve)) }
                     }
                 }
-            }
-        } else {
-            null
-        },
-        onClick = { showResult = true },
-        content = if (hasExtraContent) {
-            {
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    renderer.Summary(context)
-                    if (awaitingResult) {
-                        KkLoadingSkeleton(rows = 2, avatar = false, card = false)
-                    }
-                    if (images.isNotEmpty()) {
-                        val horizontalListState = rememberLazyListState()
-                        LazyRow(
-                            state = horizontalListState,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp),
-                            modifier = Modifier.wrapContentWidth().mochiScrollFadeMask(horizontalListState, vertical = false),
-                            flingBehavior = MochiScrollDefaults.flingBehavior(),
-                        ) {
-                            items(images) { image ->
-                                ZoomableAsyncImage(
-                                    model = image.url,
-                                    contentDescription = null,
-                                    modifier = Modifier
-                                        .height(64.dp)
-                                        .wrapContentWidth(),
-                                )
-                            }
+                renderer.Summary(context)
+                if (awaitingResult) {
+                    KkLoadingSkeleton(rows = 2, avatar = false, card = false)
+                }
+                if (images.isNotEmpty()) {
+                    val horizontalListState = rememberLazyListState()
+                    LazyRow(
+                        state = horizontalListState,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        modifier = Modifier.wrapContentWidth().mochiScrollFadeMask(horizontalListState, vertical = false),
+                        flingBehavior = MochiScrollDefaults.flingBehavior(),
+                    ) {
+                        items(images) { image ->
+                            ZoomableAsyncImage(
+                                model = image.url,
+                                contentDescription = null,
+                                modifier = Modifier
+                                    .height(64.dp)
+                                    .wrapContentWidth(),
+                            )
                         }
                     }
-                    if (isDenied) {
-                        val reason = (tool.approvalState as ToolApprovalState.Denied).reason
-                        Text(
-                            text = stringResource(R.string.chat_message_tool_denied) +
-                                if (reason.isNotBlank()) ": $reason" else "",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.error,
-                        )
-                    }
                 }
+                if (isDenied) {
+                    val reason = (tool.approvalState as ToolApprovalState.Denied).reason
+                    Text(
+                        text = stringResource(R.string.chat_message_tool_denied) +
+                            if (reason.isNotBlank()) ": $reason" else "",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                }
+                MochiRealButton(
+                    onClick = { showResult = true },
+                    style = MochiRealButtonStyle.Tonal,
+                ) { Text(stringResource(R.string.chat_message_tool_view_details)) }
             }
-        } else {
-            null
         },
     )
 
@@ -299,23 +239,22 @@ fun ChainOfThoughtScope.ChatMessageToolStep(
         )
     }
 
-        PrimaryBottomSheet(
-            visible = showResult,
-            title = renderer.title(context),
-            imageVector = build,
-            onDismiss = { showResult = false },
-            scrollable = false,
-        ) { dismiss ->
-            renderer.Preview(
-                context = context,
-                onDismissRequest = dismiss,
-            )
-        }
+    PrimaryBottomSheet(
+        visible = showResult,
+        title = renderer.title(context),
+        imageVector = build,
+        onDismiss = { showResult = false },
+        scrollable = false,
+    ) { dismiss ->
+        renderer.Preview(
+            context = context,
+            onDismissRequest = dismiss,
+        )
+    }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun ChainOfThoughtScope.AskUserToolStep(
+private fun AskUserToolStep(
     tool: UIMessagePart.Tool,
     loading: Boolean,
     onToolAnswer: ((toolCallId: String, answer: String) -> Unit)?,
@@ -342,13 +281,27 @@ private fun ChainOfThoughtScope.AskUserToolStep(
     }
 
     // Track answers for text/single questions
-    val answers = remember { mutableStateMapOf<String, String>() }
+    val answers = rememberSaveable(tool.toolCallId, saver = mapSaver(
+        save = { state: SnapshotStateMap<String, String> -> state.toMap() },
+        restore = { saved ->
+            mutableStateMapOf<String, String>().apply {
+                saved.forEach { (id, value) -> put(id, value as String) }
+            }
+        },
+    )) { mutableStateMapOf<String, String>() }
     // Track selected options for multi questions
-    val multiAnswers = remember { mutableStateMapOf<String, Set<String>>() }
+    val multiAnswers = rememberSaveable(tool.toolCallId, saver = mapSaver(
+        save = { state: SnapshotStateMap<String, Set<String>> -> state.mapValues { ArrayList(it.value) } },
+        restore = { saved ->
+            mutableStateMapOf<String, Set<String>>().apply {
+                saved.forEach { (id, value) -> put(id, (value as List<*>).filterIsInstance<String>().toSet()) }
+            }
+        },
+    )) { mutableStateMapOf<String, Set<String>>() }
 
     val firstQuestion = questions.firstOrNull()?.question ?: "..."
 
-    var expanded by remember { mutableStateOf(true) }
+    var expanded by rememberSaveable(tool.toolCallId) { mutableStateOf(true) }
 
     fun answerPayload(skip: Boolean): String = buildJsonObject {
         if (skip) {
@@ -374,13 +327,14 @@ private fun ChainOfThoughtScope.AskUserToolStep(
         })
     }.toString()
 
-    // 和思考、工具调用同一套皮：MochiOptionItem 的圆角底块 + 左图标，
-    // 表单内容用 wrapContent 落进同一张卡（推理行同款）
-    ControlledOptionItemStep(
+    ChatMessageDisclosure(
+        title = if (questions.size <= 1) firstQuestion else stringResource(
+            R.string.chat_message_tool_ask_questions,
+            questions.size,
+        ),
         expanded = expanded,
         onExpandedChange = { expanded = it },
-        wrapContent = true,
-        icon = {
+        leading = {
             if (loading) {
                 DotLoading(size = 10.dp)
             } else {
@@ -391,18 +345,6 @@ private fun ChainOfThoughtScope.AskUserToolStep(
                     tint = LocalContentColor.current.copy(alpha = 0.7f)
                 )
             }
-        },
-        label = {
-            Text(
-                text = if (questions.size <= 1) firstQuestion else stringResource(
-                    R.string.chat_message_tool_ask_questions,
-                    questions.size
-                ),
-                style = MaterialTheme.typography.titleMedium,
-                color = if (LocalChainTitleHighlight.current) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.secondary,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
         },
         content = {
             // Mochi 表单形态：问题当分组标题，选项走 MochiChip，输入走 MochiTextField，

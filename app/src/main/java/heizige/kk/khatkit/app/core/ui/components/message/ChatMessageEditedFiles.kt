@@ -1,34 +1,23 @@
 package heizige.kk.khatkit.app.core.ui.components.message
 
-import ui.feice.mochi.shape.MochiCapsule
 import androidx.compose.runtime.LaunchedEffect
 import ui.feice.mochi.basic.MochiSheet
 import ui.feice.mochi.basic.rememberMochiSheetState
-import heizige.kk.khatkit.uikit.mochi.KkSurface
 import android.content.Intent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
 import kotlinx.coroutines.launch
@@ -49,11 +38,11 @@ import heizige.kk.khatkit.uikit.mochi.KkSheetHeader
 import heizige.kk.khatkit.uikit.mochi.KkSheetScaffold
 import ui.feice.mochi.list.MochiListRow
 import ui.feice.mochi.list.MochiListSection
+import ui.feice.mochi.list.MochiListDisclosure
 
 private const val DEFAULT_VISIBLE_COUNT = 3
 private val WORKSPACE_FILE_TOOL_NAMES = setOf("workspace_write_file", "workspace_edit_file")
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun EditedFilesList(parts: List<UIMessagePart>, assistant: Assistant?) {
     val workspaceId = assistant?.workspaceId?.toString() ?: return
@@ -72,8 +61,7 @@ internal fun EditedFilesList(parts: List<UIMessagePart>, assistant: Assistant?) 
     val workspaceRepository: WorkspaceRepository = rememberAppEntryPoint().workspaceRepository()
 
     var selectedPath by remember { mutableStateOf<String?>(null) }
-    var expanded by remember { mutableStateOf(false) }
-    val visibleFiles = if (expanded) editedFiles else editedFiles.take(DEFAULT_VISIBLE_COUNT)
+    var expanded by rememberSaveable { mutableStateOf(false) }
     val hasMore = editedFiles.size > DEFAULT_VISIBLE_COUNT
 
     val exportLauncher =
@@ -89,33 +77,22 @@ internal fun EditedFilesList(parts: List<UIMessagePart>, assistant: Assistant?) 
             }
         }
 
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        visibleFiles.forEach { path ->
-            val fileName = remember(path) { path.substringAfterLast('/') }
-            KkSurface(onClick = { selectedPath = path }, shape = MochiCapsule, color = MaterialTheme.colorScheme.tertiaryContainer) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                ) {
-                    Icon(imageVector = insertDriveFile, contentDescription = null, modifier = Modifier.size(16.dp))
-                    Text(
-                        text = fileName,
-                        style = MaterialTheme.typography.labelSmall,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.widthIn(max = 200.dp),
-                    )
-                }
-            }
-        }
-        if (hasMore && !expanded) {
-            KkSurface(onClick = { expanded = true }, shape = MochiCapsule, color = MaterialTheme.colorScheme.surfaceContainerHigh) {
-                Text(
-                    text = "+${editedFiles.size - DEFAULT_VISIBLE_COUNT}",
-                    style = MaterialTheme.typography.labelSmall,
-                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                )
+    val fileRow: @Composable (String) -> Unit = { path ->
+        MochiListRow(
+            title = path.substringAfterLast('/'),
+            leading = { Icon(insertDriveFile, contentDescription = null) },
+            onClick = { selectedPath = path },
+        )
+    }
+    ChatMessageItemCard {
+        editedFiles.take(DEFAULT_VISIBLE_COUNT).forEach { fileRow(it) }
+        if (hasMore) {
+            MochiListDisclosure(
+                title = stringResource(R.string.chat_message_show_more_files, editedFiles.size - DEFAULT_VISIBLE_COUNT),
+                expanded = expanded,
+                onExpandedChange = { expanded = it },
+            ) {
+                editedFiles.drop(DEFAULT_VISIBLE_COUNT).forEach { fileRow(it) }
             }
         }
     }

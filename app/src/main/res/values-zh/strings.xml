@@ -516,6 +516,8 @@
   <string name="chat_message_more_actions_description">更多选项。长按预览消息。</string>
   <string name="chat_message_context_preview">消息预览</string>
   <string name="chat_message_tool_approve">批准</string>
+  <string name="chat_message_tool_view_details">查看工具详情</string>
+  <string name="chat_message_show_more_files">再显示 %1$d 个文件</string>
   <string name="chat_message_tool_ask_questions">询问 %d 个问题</string>
   <string name="chat_message_tool_call_generic">调用工具 %1$s</string>
   <string name="chat_message_tool_call_label">调用工具 %1$s</string>
@@ -3334,6 +3336,11 @@
     <string name="avatar_shape_triangle">三角形</string>
     <string name="avatar_shape_very_sunny">多芒太阳</string>
     <string name="genui_title">交互界面</string>
+    <string name="genui_generating">正在生成界面…</string>
+    <string name="genui_incomplete">界面尚未生成，可重新生成回复后重试。</string>
+    <string name="genui_invalid_spec">生成的界面格式有误，可展开查看原因或让助手修复。</string>
+    <string name="genui_runtime_unavailable">界面运行时不可用，请更新应用后重试。</string>
+    <string name="genui_retry">修复并重新生成</string>
     <string name="genui_error">无法显示此界面，请让助手重新生成。</string>
     <string name="chat_input_quote">引用</string>
     <string name="chat_input_quote_me">我</string>

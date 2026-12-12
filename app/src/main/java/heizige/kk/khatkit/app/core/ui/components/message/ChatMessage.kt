@@ -1,24 +1,19 @@
 package heizige.kk.khatkit.app.core.ui.components.message
 
-import heizige.kk.khatkit.uikit.mochi.MochiTextButton
 import heizige.kk.khatkit.uikit.mochi.rememberKkHaptics
 import heizige.kk.khatkit.uikit.mochi.KkSurface
 import heizige.kk.khatkit.uikit.mochi.MochiHorizontalDivider
 import ui.feice.mochi.effect.content.MochiBlurVisibility
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.PaddingValues
 import ui.feice.mochi.shape.MochiRoundedRectangle
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ProvideTextStyle
@@ -42,18 +37,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.TextStyle
 import heizige.kk.khatkit.app.core.data.datastore.DisplaySetting
-import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.text.withLink
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.fastForEach
 import androidx.compose.ui.util.fastForEachIndexed
@@ -78,14 +68,11 @@ import heizige.kk.khatkit.app.core.data.model.replaceRegexes
 import heizige.kk.khatkit.app.core.ui.components.richtext.MarkdownBlock
 import heizige.kk.khatkit.app.core.ui.components.richtext.rememberMarkdownPreviewBuilder
 import heizige.kk.khatkit.app.core.ui.components.webview.WebViewContentCache
-import heizige.kk.khatkit.app.core.ui.components.ui.ChainOfThought
-import heizige.kk.khatkit.app.core.ui.components.ui.ExpandedContentPadding
 import heizige.kk.khatkit.app.core.ui.components.ui.Favicon
 import heizige.kk.khatkit.app.core.ui.context.LocalNavController
 import heizige.kk.khatkit.app.core.ui.context.LocalSettings
 import heizige.kk.khatkit.app.core.ui.theme.LocalChatFontFamily
 import heizige.kk.khatkit.app.core.ui.theme.rememberChatFontFamily
-import heizige.kk.khatkit.app.core.ui.theme.extendColors
 import heizige.kk.khatkit.app.core.util.JsonInstant
 import heizige.kk.khatkit.app.core.util.openUrl
 import heizige.kk.khatkit.app.core.util.urlDecode
@@ -97,6 +84,10 @@ import heizige.kk.khatkit.uikit.mochi.KkMotionSpecs
 import heizige.kk.khatkit.uikit.mochi.rememberKkReduceMotion
 import ui.feice.mochi.effect.content.mochiAnimateHeight
 import ui.feice.mochi.list.MochiListDefaults
+import ui.feice.mochi.list.MochiListDisclosure
+import ui.feice.mochi.list.MochiListRow
+import ui.feice.mochi.icons.MochiLucideIcon
+import androidx.compose.runtime.saveable.rememberSaveable
 
 
 
@@ -166,7 +157,6 @@ fun ChatMessage(
     var showSelectCopySheet by remember { mutableStateOf(false) }
     val navController = LocalNavController.current
     val context = LocalContext.current
-    val colorScheme = MaterialTheme.colorScheme
     val buildMarkdownPreview = rememberMarkdownPreviewBuilder()
     val reduceMotion = rememberKkReduceMotion()
     val streamingHistory = rememberStreamingTextHistory(message.id.toString())
@@ -361,21 +351,8 @@ fun ChatMessage(
             if (settings.showAssistantBubble && !settings.splitAssistantBubbleByParagraph) {
                 CompositionLocalProvider(
                     LocalAssistantCard provides true,
-                    LocalKkContentSizeOwner provides true,
                 ) {
-                    KkSurface(
-                        modifier = Modifier.mochiAnimateHeight(
-                            shape = AssistantMessageShape,
-                            enabled = !reduceMotion,
-                        ),
-                        // 整条消息一个大圆角（Mochi 列表卡 26dp），里面所有行都不带圆角
-                        shape = AssistantMessageShape,
-                        color = chatMessageBubbleColor(MessageRole.ASSISTANT, settings),
-                    ) {
-                        Column(modifier = Modifier.padding(AssistantMessagePadding)) {
-                            messageBody()
-                        }
-                    }
+                    ChatMessageItemCard { messageBody() }
                 }
             } else {
                 messageBody()
@@ -443,7 +420,6 @@ private fun MessagePartsBlock(
 ) {
     val context = LocalContext.current
     val insideAssistantCard = LocalAssistantCard.current
-    val contentColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f)
 
     // 消息输出HapticFeedback
     val haptics = rememberKkHaptics()
@@ -513,10 +489,10 @@ private fun MessagePartsBlock(
                 }
         }
     } else null
-    // 思考链 / 工具链 / 正文各段之间统一留 8dp：原来在「整条消息一张卡」的形态里它们是贴着的
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    // Emit rows directly into MochiListCard, as the About demo does. The card owns
+    // separators, press highlights, corner insets and the only height animation.
     groupedParts.fastForEachIndexed { blockIndex, block ->
-        if (blockIndex == dividerBefore) {
+        if (!insideAssistantCard && blockIndex == dividerBefore) {
             MochiHorizontalDivider(
                 modifier = Modifier.padding(
                     horizontal = when {
@@ -531,74 +507,46 @@ private fun MessagePartsBlock(
         when (block) {
             is MessagePartBlock.ChartBlock -> key(block.index) {
                 val spec = remember(block.tool.input) { ChartSpec.fromJson(block.tool.inputAsJson()) }
-                spec?.let { ChartCard(spec = it) }
+                spec?.let {
+                    Box(Modifier.padding(if (insideAssistantCard) AssistantMessagePadding else PaddingValues(0.dp))) {
+                        ChartCard(spec = it)
+                    }
+                }
             }
             is MessagePartBlock.ThinkingBlock -> {
                 if (block.steps.isNotEmpty()) {
-                    // 整条链共用一个背景卡：推理 / 工具调用 / 询问用户都套在这张卡里，
-                    // 行自己的底块变透明（optionRowBackground），只靠时间线和行距分层。
-                    ChainOfThought(
-                        steps = block.steps,
-                        // 共享卡里展开内容四周等距，首个思考项与卡片边缘也共用同一内缩。
-                        expandedContentPadding = if (insideAssistantCard) {
-                            PaddingValues(12.dp)
-                        } else {
-                            ExpandedContentPadding
-                        },
-                        // 不要左侧竖线：卡片底 + 行内分隔线就够分层了
-                        showTimeline = false,
-                        optionRowBackground = Color.Transparent,
-                        showRowDivider = true,
-                        cardColors = CardDefaults.cardColors(
-                            containerColor = if (insideAssistantCard) {
-                                Color.Transparent
-                            } else {
-                                MaterialTheme.colorScheme.surfaceContainerHigh
-                                    .copy(alpha = settings.displaySetting.bubbleOpacity)
-                            },
-                        ),
-                    ) { step ->
+                    ChatMessageThinkingBlock(steps = block.steps) { step ->
                         when (step) {
-                            is ThinkingStep.ReasoningStep -> {
-                                key(step.reasoning.createdAt) {
-                                    ChatMessageReasoningStep(
-                                        reasoning = step.reasoning,
-                                        model = model,
-                                        assistant = assistant,
-                                    )
-                                }
-                            }
-
-                            is ThinkingStep.ToolStep -> {
-                                key(step.tool.toolCallId.ifBlank { step.hashCode().toString() }) {
-                                    ChatMessageToolStep(
-                                        tool = step.tool,
-                                        loading = loading && !step.tool.isExecuted,
-                                        onToolApproval = onToolApproval,
-                                        onToolAnswer = onToolAnswer,
-                                    )
-                                }
-                            }
-
-                            is ThinkingStep.ServerToolStep -> {
-                                key(step.tool.toolCallId.ifBlank { step.hashCode().toString() }) {
-                                    ChatMessageServerToolStep(tool = step.tool)
-                                }
-                            }
+                            is ThinkingStep.ReasoningStep -> ChatMessageReasoningStep(
+                                reasoning = step.reasoning,
+                                model = model,
+                                assistant = assistant,
+                            )
+                            is ThinkingStep.ToolStep -> ChatMessageToolStep(
+                                tool = step.tool,
+                                loading = loading && !step.tool.isExecuted,
+                                onToolApproval = onToolApproval,
+                                onToolAnswer = onToolAnswer,
+                            )
+                            is ThinkingStep.ServerToolStep -> ChatMessageServerToolStep(tool = step.tool)
                         }
                     }
                 }
             }
 
             is MessagePartBlock.MediaBlock -> key(block.index) {
-                ChatMessageMedia(parts = block.parts)
+                Box(Modifier.padding(if (insideAssistantCard) AssistantMessagePadding else PaddingValues(0.dp))) {
+                    ChatMessageMedia(parts = block.parts)
+                }
             }
 
             is MessagePartBlock.ContentBlock -> key(block.index) {
                 when (val part = block.part) {
                     is UIMessagePart.Tool -> {
                         if (part.toolName == GENERATIVE_UI_TOOL_NAME) {
-                            GenerativeUiCard(part)
+                            Box(Modifier.padding(if (insideAssistantCard) AssistantMessagePadding else PaddingValues(0.dp))) {
+                                GenerativeUiCard(part, loading = loading)
+                            }
                         }
                     }
                     is UIMessagePart.Text -> {
@@ -649,7 +597,9 @@ private fun MessagePartsBlock(
                                 MarkdownBlock(
                                     content = content,
                                     onClickCitation = handleClickCitation,
-                                    modifier = Modifier.kkAnimateContentSize(),
+                                    modifier = Modifier
+                                        .kkAnimateContentSize()
+                                        .padding(if (insideAssistantCard) AssistantMessagePadding else PaddingValues(0.dp)),
                                     animateStreamingTail = loading || settlingStream,
                                     streamingHistory = streamingHistory,
                                     streamingKey = "${block.index}:0",
@@ -700,64 +650,30 @@ private fun MessagePartsBlock(
             }
         }
     }
-    }
 
     // Annotations (always rendered at the end)
     if (annotations.isNotEmpty()) {
-        Column(
-            modifier = Modifier.kkAnimateContentSize(),
-        ) {
-            var expand by remember { mutableStateOf(false) }
-            if (expand) {
-                ProvideTextStyle(
-                    MaterialTheme.typography.bodyMedium.copy(
-                        color = MaterialTheme.extendColors.gray8.copy(alpha = 0.65f)
-                    )
-                ) {
-                    Column(
-                        modifier = Modifier
-                            .drawWithContent {
-                                drawContent()
-                                drawRect(
-                                    color = contentColor.copy(alpha = 0.2f),
-                                    size = Size(width = 10f, height = size.height),
-                                )
-                            }
-                            .padding(start = 16.dp)
-                            .padding(4.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        annotations.fastForEachIndexed { index, annotation ->
-                            when (annotation) {
-                                is UIMessageAnnotation.UrlCitation -> {
-                                    Row(
-                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                    ) {
-                                        Favicon(annotation.url, modifier = Modifier.size(20.dp))
-                                        Text(
-                                            text = buildAnnotatedString {
-                                                append("${index + 1}. ")
-                                                withLink(LinkAnnotation.Url(annotation.url)) {
-                                                    append(annotation.title.urlDecode())
-                                                }
-                                            }
-                                        )
-                                    }
-                                }
-                            }
-                        }
+        val citations: @Composable () -> Unit = {
+            var expanded by rememberSaveable { mutableStateOf(false) }
+            MochiListDisclosure(
+                title = stringResource(R.string.citations_count, annotations.size),
+                expanded = expanded,
+                onExpandedChange = { expanded = it },
+                leading = { MochiLucideIcon("link", size = MochiListDefaults.LeadingSize) },
+            ) {
+                annotations.fastForEach { annotation ->
+                    if (annotation is UIMessageAnnotation.UrlCitation) {
+                        MochiListRow(
+                            title = annotation.title.urlDecode(),
+                            subtitle = annotation.url,
+                            leading = { Favicon(annotation.url, modifier = Modifier.size(MochiListDefaults.LeadingSize)) },
+                            onClick = { context.openUrl(annotation.url) },
+                        )
                     }
                 }
             }
-            MochiTextButton(
-                onClick = {
-                    expand = !expand
-                },
-                shapes = ButtonDefaults.shapes(),
-            ) {
-                Text(stringResource(R.string.citations_count, annotations.size))
-            }
         }
+        if (insideAssistantCard) citations() else ChatMessageItemCard(content = citations)
     }
 }
 
@@ -791,8 +707,6 @@ internal fun ChatMessageSpeakerBadge(text: String, isError: Boolean) {
 // 取自 Mochi 示例的 DemoChatBubble。
 internal val ChatBubbleShape = MochiRoundedRectangle(18.dp)
 
-/** 助手整条消息的共享卡：Mochi 列表卡的大圆角，卡里所有行都不再各自做圆角。 */
-internal val AssistantMessageShape = MochiRoundedRectangle(ui.feice.mochi.list.MochiListDefaults.SectionCorner)
 internal val ChatBubblePadding = PaddingValues(horizontal = 14.dp, vertical = 9.dp)
 internal val AssistantMessagePadding = PaddingValues(MochiListDefaults.TextRowPadding)
 

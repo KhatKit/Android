@@ -65,6 +65,33 @@ class GenerativeUiWasmTest {
         assertEquals("#FFE8F0", output["backgroundColor"]?.jsonPrimitive?.content)
     }
 
+    @Test fun tipCalculatorFieldsSurviveWasmPersistenceAndSubmitTheirEditedValues() {
+        loadNative()
+        val form = parseGenerativeUiSpec(Json.parseToJsonElement("""
+            {"title":"Split a bill","tree":{"kind":"Column","spacing":8,"children":[
+              {"kind":"NumberField","id":"bill","label":"Bill","value":200,"min":0,"step":0.01},
+              {"kind":"Slider","id":"tip","label":"Tip (%)","value":15,"min":0,"max":30,"step":1},
+              {"kind":"Select","id":"people","label":"People","options":["1","2","3","4"],"value":"2"},
+              {"kind":"Button","label":"Calculate","action":"calculate"}
+            ]},"actions":{"calculate":{"message":"Calculate the tip, total and amount per person"}}}
+        """.trimIndent()))
+        val output = executeGenerativeUi(
+            File(assets, "card.wasm").readBytes(), File(assets, "manifest.json").readText(), form,
+        )
+        val restored = parseGenerativeUiSpec(output)
+        assertEquals(listOf("NumberField", "Slider", "Select", "Button"), restored.root.children.map { it.type })
+        val action = Json.parseToJsonElement(generativeUiActionMessage(
+            output.toString(), "tip-form", "calculate",
+            mapOf("bill" to 268.0, "tip" to 18.0, "people" to "3"),
+        )).jsonObject
+        val values = action.getValue("values").jsonObject
+        assertEquals(268.0, values.getValue("bill").jsonPrimitive.double, 0.0)
+        assertEquals(18.0, values.getValue("tip").jsonPrimitive.double, 0.0)
+        assertEquals("3", values.getValue("people").jsonPrimitive.content)
+        assertEquals("calculate", action.getValue("action").jsonPrimitive.content)
+        assertEquals("moonbit-wasm", output.getValue("runtime").jsonPrimitive.content)
+    }
+
     @Test fun unavailableCapabilityAndBrokenWasmFailWithoutRenderingTheInput() {
         loadNative()
         val wasm = File(assets, "card.wasm").readBytes()

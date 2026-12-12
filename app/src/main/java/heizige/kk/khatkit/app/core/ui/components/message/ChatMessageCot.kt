@@ -2,6 +2,7 @@ package heizige.kk.khatkit.app.core.ui.components.message
 
 import androidx.compose.ui.util.fastForEachIndexed
 import heizige.kk.khatkit.ai.ui.UIMessagePart
+import heizige.kk.khatkit.ai.ui.ToolApprovalState
 import heizige.kk.khatkit.app.core.util.JsonInstant
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -89,7 +90,9 @@ fun List<UIMessagePart>.groupMessageParts(): List<MessagePartBlock> {
             }
 
             is UIMessagePart.Tool -> {
-                if (part.toolName == GENERATIVE_UI_TOOL_NAME && part.isExecuted) {
+                if (part.toolName == GENERATIVE_UI_TOOL_NAME && !part.isPending &&
+                    part.approvalState !is ToolApprovalState.Denied
+                ) {
                     flushThinkingSteps()
                     result.add(MessagePartBlock.ContentBlock(part, index))
                 } else if (part.isSuccessfulChartDisplay()) {

@@ -522,6 +522,8 @@
   <string name="chat_message_more_actions_description">More options. Long press to preview message.</string>
   <string name="chat_message_context_preview">Message preview</string>
   <string name="chat_message_tool_approve">Approve</string>
+  <string name="chat_message_tool_view_details">View tool details</string>
+  <string name="chat_message_show_more_files">Show %1$d more files</string>
   <string name="chat_message_tool_ask_questions">Ask %d questions</string>
   <string name="chat_message_tool_call_generic">Called tool %1$s</string>
   <string name="chat_message_tool_call_label">Called tool %1$s</string>
@@ -3351,6 +3353,11 @@
     <string name="avatar_shape_triangle">Triangle</string>
     <string name="avatar_shape_very_sunny">Many-rayed sun</string>
     <string name="genui_title">Interactive UI</string>
+    <string name="genui_generating">Creating the interface…</string>
+    <string name="genui_incomplete">The interface was not generated. Regenerate the reply to try again.</string>
+    <string name="genui_invalid_spec">The generated interface is invalid. Expand for details or ask the assistant to repair it.</string>
+    <string name="genui_runtime_unavailable">The interface runtime is unavailable. Update the app and try again.</string>
+    <string name="genui_retry">Repair and regenerate</string>
     <string name="genui_error">This interface could not be displayed. Ask the assistant to create it again.</string>
     <string name="chat_input_quote">Quote</string>
     <string name="chat_input_quote_me">Me</string>

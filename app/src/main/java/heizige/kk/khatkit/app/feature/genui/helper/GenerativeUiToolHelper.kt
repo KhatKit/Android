@@ -12,6 +12,7 @@ import heizige.kk.khatkit.engine.EngineResult
 import heizige.kk.khatkit.engine.WasmScriptEngine
 import heizige.kk.khatkit.ui.HeadlessUiBridge
 import heizige.kk.khatkit.ui.UiColors
+import heizige.kk.khatkit.ui.UiIcons
 import heizige.kk.khatkit.ui.UiNode
 import heizige.kk.khatkit.ui.UiNodeParser
 import kotlinx.coroutines.CancellationException
@@ -29,6 +30,10 @@ fun buildGenerativeUiTool(context: Context): Tool = Tool(
         Optional top-level backgroundColor sets the rounded UI surface: ${UiColors.roles}, #RRGGBB or #AARRGGBB.
         Omit it for the theme background. Prefer theme roles for light/dark adaptation.
         A click sends a user message with the action id and all current field values, and continues the conversation.
+        Editing fields only changes their values. There are no local expressions, computed fields, event handlers or scripts.
+        For calculators, collect inputs with fields and a Button; calculate from the returned values after the user clicks.
+        Never promise instant recalculation on typing or dragging. Only claim the UI was created after success=true.
+        On success=false, read diagnostic, fix the arguments and call this tool again.
         actions is optional; each entry only supports {"message":"user message"}. Omitted entries send the action id.
         Supported kinds: ${UiNodeParser.components - setOf("FilePicker", "DirPicker")}.
         Containers: Column/Row(spacing), Box, Card(title), Section(required title), Group; use children arrays.
@@ -39,10 +44,17 @@ fun buildGenerativeUiTool(context: Context): Tool = Tool(
         TextField(placeholder,multiline,lines<=12), NumberField/Slider(min,max,step),
         Switch/Checkbox(boolean value), Select/RadioGroup(options:string[]),
         Selector/ChipRow/Dropdown(options:string[],action); ChipRow supports multiple=true with value:string[].
-        Stepper(min,max,step,action);
-        CounterButton(action,count). Image requires an https src; Badge(text,tone);
+        Stepper(id,value,min,max,step,action);
+        CounterButton(id,action,count). Image requires an https src; Badge(text,tone=default|primary|success|warning|error);
         ProgressBar(ratio 0..1,label); Spacer(height,width); Divider; Icon(name);
-        IconButton(icon,action,contentDescription). Icon names must belong to the existing card icon whitelist.
+        IconButton(icon,action,contentDescription). Optional icons must use exactly one of: ${UiIcons.names.joinToString(", ")}.
+        Do not use Lucide/Ionicons names or invent icons such as calculator, receipt, users or dollar-sign. Omit icons if unsure.
+        Example tip form: {"title":"Split a bill","tree":{"kind":"Column","spacing":8,"children":[
+        {"kind":"NumberField","id":"bill","label":"Bill","value":268,"min":0,"step":0.01},
+        {"kind":"Slider","id":"tip","label":"Tip (%)","value":18,"min":0,"max":30,"step":1},
+        {"kind":"Select","id":"people","label":"People","options":["1","2","3","4"],"value":"3"},
+        {"kind":"Button","label":"Calculate","action":"calculate"}]},
+        "actions":{"calculate":{"message":"Calculate the tip, total and amount per person from these values"}}}.
         Canvas(commands,viewBoxWidth=100,viewBoxHeight=100,height=200,backgroundColor,contentDescription) draws data only.
         It uniformly fits and centers the logical viewBox; height is 1..420dp, each viewBox dimension is 1..10000.
         commands: at most 256 objects with op and these operands:
@@ -92,7 +104,7 @@ fun buildGenerativeUiTool(context: Context): Tool = Tool(
             } catch (e: Exception) {
                 buildJsonObject {
                     put("success", false)
-                    put("error", "INVALID_GENERATIVE_UI")
+                    put("error", if (e is GenerativeUiRuntimeException) "WASM_UNAVAILABLE" else "INVALID_GENERATIVE_UI")
                     put("message", context.getString(R.string.genui_error))
                     // Protocol diagnostics let the model repair the spec; UI shows the localized message.
                     put("diagnostic", e.message.orEmpty().take(500))
@@ -117,7 +129,7 @@ private fun executeGenerativeUi(context: Context, spec: GenerativeUiSpec): JsonO
 
 /** Shared with the JVM integration test so it exercises the same JNI/bridge/persistence path. */
 internal fun executeGenerativeUi(wasm: ByteArray, manifest: String, spec: GenerativeUiSpec): JsonObject {
-    check(WasmScriptEngine.isAvailable) { "WASM runtime unavailable" }
+    if (!WasmScriptEngine.isAvailable) throw GenerativeUiRuntimeException()
     val sink = GenerativeUiBridge()
     val engine = WasmScriptEngine.create(wasm, manifest)
     try {
@@ -131,6 +143,8 @@ internal fun executeGenerativeUi(wasm: ByteArray, manifest: String, spec: Genera
         engine.close()
     }
 }
+
+private class GenerativeUiRuntimeException : IllegalStateException("WASM runtime unavailable")
 
 /** A run-local sink: generated UI cannot open sheets or acquire another bridge. */
 @Keep

@@ -30,6 +30,9 @@ fun parseGenerativeUiSpec(raw: JsonElement): GenerativeUiSpec {
     require(raw.toString().toByteArray().size <= GENERATIVE_UI_MAX_BYTES) { "spec exceeds 128 KiB" }
     val spec = raw as? JsonObject ?: error("spec must be an object")
     require(spec.keys.all { it in setOf("title", "tree", "actions", "backgroundColor", "success", "runtime") }) { "unknown spec property" }
+    spec["success"]?.let {
+        require((it as? JsonPrimitive)?.booleanOrNull == true) { "UI generation did not succeed" }
+    }
     val title = spec["title"]?.let {
         require(it is JsonPrimitive && it.isString && it.content.length <= 200) { "invalid title" }
         it.content

@@ -68,6 +68,7 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import heizige.kk.khatkit.app.feature.genui.LocalGenerativeUiAction
+import heizige.kk.khatkit.app.feature.genui.LocalGenerativeUiRetry
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
@@ -611,6 +612,8 @@ internal fun ChatScaffold(
                     LocalChatMessageSelectionManager provides messageSelection.takeUnless { archived || previewMode },
                     LocalGenerativeUiAction provides
                         if (archived || previewMode || loadingJob != null) null else vm::handleGenerativeUiAction,
+                    LocalGenerativeUiRetry provides
+                        if (archived || previewMode || loadingJob != null) null else vm::retryGenerativeUi,
                 ) {
                     ChatList(
                 // U3b：列表底部补输入栏高度，滚到底时最后一条完整可见。
