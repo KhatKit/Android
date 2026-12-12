@@ -48,9 +48,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import java.time.Instant
 import heizige.kk.khatkit.app.core.ui.icons.utility.delete
 import heizige.kk.khatkit.app.core.ui.components.ui.mochi.MochiSettingsPageScaffold
-import heizige.kk.khatkit.uikit.mochi.rememberMochiSnackbarHostState
-import heizige.kk.khatkit.uikit.mochi.MochiSnackbarHost
-import heizige.kk.khatkit.uikit.mochi.MochiSnackbarResult
+import heizige.kk.khatkit.uikit.mochi.Toast
 import heizige.kk.khatkit.uikit.mochi.KkSwipeToDismissBox
 import heizige.kk.khatkit.uikit.mochi.KkSwipeToDismissDefaults
 import heizige.kk.khatkit.uikit.mochi.KkSwipeToDismissValue
@@ -61,7 +59,6 @@ import heizige.kk.khatkit.app.feature.favorite.data.NodeFavoriteListItem
 fun FavoritePage(vm: FavoriteViewModel = hiltViewModel()) {
     val navController = LocalNavController.current
     val scope = rememberCoroutineScope()
-    val snackbarHostState = rememberMochiSnackbarHostState()
     val favorites = vm.nodeFavorites.collectAsStateWithLifecycle().value
     val favoriteRemovedText = stringResource(R.string.favorite_page_removed)
     val undoText = stringResource(R.string.history_page_undo)
@@ -95,12 +92,11 @@ fun FavoritePage(vm: FavoriteViewModel = hiltViewModel()) {
                         scope.launch {
                             val entity = vm.getEntityByRefKey(item.refKey) ?: return@launch
                             vm.removeFavorite(item.refKey)
-                            val result = snackbarHostState.showSnackbar(
+                            val undone = Toast.showAction(
                                 message = favoriteRemovedText,
                                 actionLabel = undoText,
-                                withDismissAction = true,
                             )
-                            if (result == MochiSnackbarResult.ActionPerformed) {
+                            if (undone) {
                                 vm.restoreFavorite(entity)
                             }
                         }
@@ -109,7 +105,6 @@ fun FavoritePage(vm: FavoriteViewModel = hiltViewModel()) {
                 )
             }
         }
-        MochiSnackbarHost(state = snackbarHostState)
     }
 }
 

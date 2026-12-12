@@ -159,24 +159,18 @@ fun SettingMcpPage(vm: SettingViewModel = hiltViewModel()) {
         },
     ) { innerPadding ->
         val mcpManager = rememberAppEntryPoint().mcpManager()
-        val status by mcpManager.syncingStatus.collectAsStateWithLifecycle()
-        val scope = rememberCoroutineScope()
-        val state = rememberPullToRefreshState()
-        val loading = status.values.any { it == McpStatus.Connecting || it is McpStatus.Reconnecting }
         val layoutDirection = LocalLayoutDirection.current
         MochiPullToRefreshBox(
-            isRefreshing = loading,
-            onRefresh = {
-                scope.launch {
-                    mcpManager.syncAll()
-                }
-            },
+            onRefresh = { mcpManager.syncAll() },
+            listState = barListState,
+            indicatorPadding = PaddingValues(top = innerPadding.calculateTopPadding()),
             modifier = Modifier.fillMaxSize()
-        ) {
+        ) { overscroll, hold ->
             LazyColumn(
                 state = barListState,
                 modifier = Modifier
-                    .fillMaxSize(),
+                    .fillMaxSize().then(hold),
+                overscrollEffect = overscroll,
                 verticalArrangement = Arrangement.spacedBy(8.dp),
                 contentPadding = PaddingValues(
                     start = innerPadding.calculateStartPadding(layoutDirection) + 16.dp,

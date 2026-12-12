@@ -11,6 +11,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -36,7 +37,16 @@ class SearchViewModel @Inject constructor(
     private val conversationRepo: ConversationRepository,
     private val settingsStore: SettingsRepository,
 ) : ViewModel() {
-    private val searchRequests = Channel<SearchRequest>(Channel.CONFLATED)
+    private data class PendingSearch(
+        val request: SearchRequest,
+        val keepResults: Boolean = false,
+        val completion: CompletableDeferred<Unit>? = null,
+    )
+
+    private val searchRequests = Channel<PendingSearch>(
+        Channel.CONFLATED,
+        onUndeliveredElement = { it.completion?.complete(Unit) },
+    )
     private var currentAssistantId: Uuid? = null
 
     var searchQuery by mutableStateOf("")
@@ -60,7 +70,13 @@ class SearchViewModel @Inject constructor(
 
     init {
         viewModelScope.launch {
-            searchRequests.receiveAsFlow().collectLatest { request -> performSearch(request) }
+            searchRequests.receiveAsFlow().collectLatest { pending ->
+                try {
+                    performSearch(pending.request, pending.keepResults)
+                } finally {
+                    pending.completion?.complete(Unit)
+                }
+            }
         }
         viewModelScope.launch {
             settingsStore.settingsFlow
@@ -103,21 +119,30 @@ class SearchViewModel @Inject constructor(
         requestSearch()
     }
 
-    private fun requestSearch(debounce: Boolean = false) {
+    /** Keep the refresh container mounted until the queued query finishes. */
+    suspend fun refresh() {
+        val completion = CompletableDeferred<Unit>()
+        searchRequests.send(PendingSearch(currentRequest(), keepResults = true, completion = completion))
+        completion.await()
+    }
+
+    private fun currentRequest(debounce: Boolean = false): SearchRequest {
         val assistantId = when (searchScope) {
             MessageSearchScope.CURRENT_ASSISTANT -> currentAssistantId
             MessageSearchScope.ALL_ASSISTANTS -> null
         }
-        searchRequests.trySend(
-            SearchRequest(
-                query = searchQuery,
-                sort = sortOrder,
-                scope = searchScope,
-                assistantId = assistantId,
-                debounce = debounce,
-                mode = mode,
-            )
+        return SearchRequest(
+            query = searchQuery,
+            sort = sortOrder,
+            scope = searchScope,
+            assistantId = assistantId,
+            debounce = debounce,
+            mode = mode,
         )
+    }
+
+    private fun requestSearch(debounce: Boolean = false) {
+        searchRequests.trySend(PendingSearch(currentRequest(debounce)))
     }
 
     fun rebuildIndex() {
@@ -134,8 +159,8 @@ class SearchViewModel @Inject constructor(
         }
     }
 
-    private suspend fun performSearch(request: SearchRequest) {
-        results = emptyList()
+    private suspend fun performSearch(request: SearchRequest, keepResults: Boolean) {
+        if (!keepResults) results = emptyList()
         searchError = null
         if (request.query.isBlank() ||
             (request.scope == MessageSearchScope.CURRENT_ASSISTANT && request.assistantId == null)

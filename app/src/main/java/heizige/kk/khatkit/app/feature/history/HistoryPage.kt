@@ -48,9 +48,7 @@ import heizige.kk.khatkit.app.core.ui.icons.utility.pushPin
 import heizige.kk.khatkit.app.core.ui.icons.utility.travelExplore
 import heizige.kk.khatkit.app.core.ui.components.ui.mochi.MochiPageContentPadding
 import heizige.kk.khatkit.app.core.ui.components.ui.mochi.MochiSettingsPageScaffold
-import heizige.kk.khatkit.uikit.mochi.rememberMochiSnackbarHostState
-import heizige.kk.khatkit.uikit.mochi.MochiSnackbarHost
-import heizige.kk.khatkit.uikit.mochi.MochiSnackbarResult
+import heizige.kk.khatkit.uikit.mochi.Toast
 import kotlinx.collections.immutable.persistentListOf
 import ui.feice.mochi.basic.MochiDialog
 import ui.feice.mochi.basic.MochiContextMenu
@@ -69,7 +67,6 @@ import ui.feice.mochi.theme.MochiTheme
 fun HistoryPage(vm: HistoryViewModel = hiltViewModel()) {
     val navController = LocalNavController.current
     val scope = rememberCoroutineScope()
-    val snackbarHostState = rememberMochiSnackbarHostState()
     var showDeleteAllDialog by remember { mutableStateOf(false) }
     // 栏底渐显：正文滚进栏下面才把底色淡入（标题常显，底色跟滚动走）。
     val listState = rememberLazyListState()
@@ -151,12 +148,11 @@ fun HistoryPage(vm: HistoryViewModel = hiltViewModel()) {
                                             // 先获取完整的对话数据（包含 messageNodes），用于撤销恢复
                                             val fullConversation = vm.getFullConversation(conversation.id) ?: conversation
                                             vm.deleteConversation(conversation)
-                                            val result = snackbarHostState.showSnackbar(
+                                            val undone = Toast.showAction(
                                                 message = snackMessageDeleted,
                                                 actionLabel = snackMessageUndo,
-                                                withDismissAction = true,
                                             )
-                                            if (result == MochiSnackbarResult.ActionPerformed) {
+                                            if (undone) {
                                                 vm.restoreConversation(fullConversation)
                                             }
                                         }
@@ -170,7 +166,6 @@ fun HistoryPage(vm: HistoryViewModel = hiltViewModel()) {
             }
         }
 
-        MochiSnackbarHost(state = snackbarHostState)
     }
 
     // 删全部是不可逆操作：用 Mochi 对话框 + 长按确认按钮（holdToConfirm），

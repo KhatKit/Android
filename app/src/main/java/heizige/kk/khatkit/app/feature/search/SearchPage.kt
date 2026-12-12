@@ -305,17 +305,19 @@ private fun SearchResultSection(
                 }
                 else -> {
                     // 下拉刷新替代顶栏刷新图标：重新跑一次当前查询。
+                    val resultsState = rememberLazyListState()
                     MochiPullToRefreshBox(
-                        isRefreshing = vm.isLoading,
-                        onRefresh = { vm.search() },
-                    ) {
+                        onRefresh = { vm.refresh() },
+                        listState = resultsState,
+                        indicatorPadding = PaddingValues(top = contentPadding.calculateTopPadding()),
+                    ) { overscroll, hold ->
                         CompositionLocalProvider(
                             LocalMochiListItemSpacing provides MochiListDefaults.SectionSpacing,
                         ) {
-                            val resultsState = rememberLazyListState()
                             LazyColumn(
                                 state = resultsState,
-                                modifier = Modifier.fillMaxSize(),
+                                modifier = Modifier.fillMaxSize().then(hold),
+                                overscrollEffect = overscroll,
                                 contentPadding = PaddingValues(
                                     start = 16.dp,
                                     end = 16.dp,
