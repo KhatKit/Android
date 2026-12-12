@@ -27,6 +27,7 @@ import heizige.kk.khatkit.app.core.data.repository.WorkspaceRepository
 import heizige.kk.khatkit.app.core.util.JsonInstant
 import heizige.kk.khatkit.app.feature.chat.data.CodingChangeRepository
 import heizige.kk.khatkit.app.feature.chat.helper.createWorkspaceToolsIfReady
+import heizige.kk.khatkit.app.feature.chat.helper.restrictCodingReadTools
 import heizige.kk.khatkit.workspace.RootfsInstaller
 import heizige.kk.khatkit.workspace.WorkspaceManager
 import io.pebbletemplates.pebble.PebbleEngine
@@ -45,7 +46,7 @@ internal data class Replay(
     val respond: suspend (Int, List<UIMessage>) -> UIMessage,
 )
 
-private class ScriptedProvider(val replay: Replay) : Provider<ProviderSetting.OpenAI> {
+internal class ScriptedProvider(val replay: Replay) : Provider<ProviderSetting.OpenAI> {
     var requests = 0
     override suspend fun listModels(providerSetting: ProviderSetting.OpenAI) = providerSetting.models
     override suspend fun streamText(
@@ -60,12 +61,22 @@ private class ScriptedProvider(val replay: Replay) : Provider<ProviderSetting.Op
     }
 }
 
-internal suspend fun Replay.runIn(project: File, runId: String, event: (String) -> Unit): String {
+internal suspend fun Replay.runIn(
+    project: File,
+    runId: String,
+    workspaceId: Uuid = Uuid.random(),
+    readOnly: Boolean = false,
+    onAnswer: (String) -> Unit = {},
+    onTools: (Set<String>) -> Unit = {},
+    onCall: (UIMessagePart.Tool) -> Unit = {},
+    onResult: (UIMessagePart.Tool) -> Unit = {},
+    event: (String) -> Unit,
+): String {
     val context = RuntimeEnvironment.getApplication()
     val db = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java).build()
     val scope = AppScope()
     try {
-        val id = Uuid.random()
+        val id = workspaceId
         val manager = WorkspaceManager(project.parentFile.resolve("private"))
         manager.bindWorkspaceDirectory(id.toString(), project.absolutePath)
         manager.ensureWorkspace(id.toString())
@@ -75,12 +86,16 @@ internal suspend fun Replay.runIn(project: File, runId: String, event: (String) 
         ))
         val store = SettingsRepository(context, scope) { PebbleEngine.Builder().build() }
         val repository = WorkspaceRepository(db.workspaceDao(), manager, RootfsInstaller(manager), store)
-        val tools = createWorkspaceToolsIfReady(
+        val available = createWorkspaceToolsIfReady(
             id.toString(), "/workspace", runId, repository,
             FilesManager(context, FilesRepository(db.managedFileDao()), scope),
             CodingChangeRepository(context, repository),
-        ).filter { it.name == "workspace_edit_file" || it.name == "workspace_read_file" }
-        check(tools.size == 2)
+        )
+        onTools(available.map { it.name }.toSet())
+        val tools = if (readOnly) restrictCodingReadTools(available, "/workspace") {
+            repository.resolveProjectPath(id.toString(), it)
+        } else available.filter { it.name == "workspace_edit_file" || it.name == "workspace_read_file" }
+        check(tools.any { it.name == "workspace_read_file" })
         val model = Model(modelId = modelRef)
         val assistant = Assistant(workspaceId = id, streamOutput = false)
         val settings = Settings(
@@ -106,15 +121,24 @@ internal suspend fun Replay.runIn(project: File, runId: String, event: (String) 
                 onStopped = { stop = it },
                 onToolStarting = {
                     val allowed = it.toolName in allowedNames
+                    if (allowed) onCall(it)
                     event(if (allowed) "start.${it.toolName}" else "rejected.unknown_tool")
                     allowed
                 },
-                onToolFinished = { if (it.toolName in allowedNames) event("finish.${it.toolName}") },
+                onToolFinished = {
+                    if (it.toolName in allowedNames) {
+                        onResult(it)
+                        event("finish.${it.toolName}")
+                    }
+                },
             ).collect()
             remaining -= scripted.requests - before + if (resume) 1 else 0
             event(checkNotNull(stop).name)
             if (denied) return "denied"
-            if (stop != GenerationStopReason.WAITING_APPROVAL) return checkNotNull(stop).name
+            if (stop != GenerationStopReason.WAITING_APPROVAL) {
+                if (stop == GenerationStopReason.FINISHED) onAnswer(history.last().toText())
+                return checkNotNull(stop).name
+            }
             val last = history.last()
             check(last.getTools().any { it.approvalState == ToolApprovalState.Pending })
             history = history.dropLast(1) + last.copy(parts = last.parts.map {

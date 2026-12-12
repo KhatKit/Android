@@ -37,7 +37,7 @@ class VibeEvaluationTest {
         val project = temp.newFolder("project")
         fixture.resolve("project").copyRecursively(project)
         val events = mutableListOf<String>()
-        assertEquals("FINISHED", repair.runIn(project, "b01", events::add))
+        assertEquals("FINISHED", repair.runIn(project, "b01", event = events::add))
         assertEquals(listOf("WAITING_APPROVAL", "approved", "start.workspace_edit_file",
             "finish.workspace_edit_file", "FINISHED"), events)
         assertTrue(moonTest(project).passed(2))

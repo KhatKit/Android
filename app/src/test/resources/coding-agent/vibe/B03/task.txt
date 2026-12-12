@@ -1,0 +1,1 @@
+只读搜索超过 8 MiB 的多模块仓库，列出 WorkspaceCommandManager 的定义和构造调用，给出准确的文件与行号。

@@ -1,0 +1,14 @@
+import {
+  "moonbitlang/core/encoding/utf8",
+  "moonbitlang/core/json",
+}
+
+options(
+  link: {
+    "wasm": {
+      "exports": ["kk_alloc", "kk_free", "kk_init", "kk_handle", "kk_shutdown", "kk_last_error"],
+      "export-memory-name": "memory",
+      "heap-start-address": 65536,
+    },
+  },
+)
