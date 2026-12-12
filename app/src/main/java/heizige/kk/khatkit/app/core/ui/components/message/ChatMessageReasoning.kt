@@ -34,7 +34,8 @@ import heizige.kk.khatkit.app.core.data.model.replaceRegexes
 import heizige.kk.khatkit.app.core.ui.components.richtext.MarkdownBlock
 import heizige.kk.khatkit.app.core.ui.components.ui.ChainOfThoughtScope
 import heizige.kk.khatkit.app.core.ui.context.LocalSettings
-import heizige.kk.khatkit.uikit.mochi.KkActivityIndicator
+import ui.feice.mochi.effect.symbol.MochiSymbolEffect
+import ui.feice.mochi.effect.symbol.mochiSymbolEffect
 import heizige.kk.khatkit.uikit.mochi.KkLoadingSkeleton
 import heizige.kk.khatkit.uikit.mochi.rememberKkReduceMotion
 import ui.feice.mochi.basic.Text
@@ -198,16 +199,16 @@ fun ChainOfThoughtScope.ChatMessageReasoningStep(
         onExpandedChange = { state.onExpandedChange(it, loading) },
         wrapContent = true,
         icon = {
-            if (loading) {
-                KkActivityIndicator(size = 20.dp)
-            } else {
-                MochiIonicon(
-                    name = "bulb-outline",
-                    contentDescription = null,
-                    size = 20.dp,
-                    tint = MochiTheme.colorScheme.onSurfaceVariant,
-                )
-            }
+            MochiIonicon(
+                name = "bulb-outline",
+                contentDescription = null,
+                size = 20.dp,
+                tint = if (loading) MochiTheme.colorScheme.primary else MochiTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.mochiSymbolEffect(
+                    effect = MochiSymbolEffect.Pulse,
+                    isActive = loading && !rememberKkReduceMotion(),
+                ),
+            )
         },
         label = {
             if (showThinkingTitle) {

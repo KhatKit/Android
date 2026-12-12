@@ -189,7 +189,7 @@ fun ChainOfThoughtScope.ChatMessageToolStep(
         expanded = expanded,
         onExpandedChange = { expanded = it },
         icon = {
-            toolIcon(loading, renderer.icon(context))
+            toolIcon(loading && !isPending && !isDenied, renderer.icon(context))
         },
         label = {
             Row(verticalAlignment = Alignment.CenterVertically) {
