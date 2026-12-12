@@ -935,6 +935,50 @@ patch(
                     }""",
 )
 
+# A title bar and its search row share one surface and one glass source.
+component(
+    "title-bar-bottom-content",
+    purpose="Keep title controls and their search row on one continuous scroll-edge surface.",
+    callers=["app/core/ui/components/ui/mochi/MochiSettingsPageScaffold.kt"],
+    verification="Compile app; manually compare title/search backgrounds at rest and while scrolling.",
+    remove_when="Upstream TitleBar exposes a bottom content slot inside its background and glass provider.",
+)
+patch(
+    "../navigation/MochiTitleBar.kt",
+    """    backdrop: MochiBackdrop? = null,
+) {""",
+    """    backdrop: MochiBackdrop? = null,
+    /** Optional search row sharing the title bar's background, glass source and occlusion bounds. */
+    bottomContent: (@Composable () -> Unit)? = null,
+) {""",
+)
+patch(
+    "../navigation/MochiTitleBar.kt",
+    """            MochiTitleBar(title, modifier, subtitle, navigationIcon, actions, background, barHeight, titleProgress, backgroundProgress)""",
+    """            MochiTitleBar(title, modifier, subtitle, navigationIcon, actions, background, barHeight, titleProgress, backgroundProgress, bottomContent = bottomContent)""",
+)
+patch(
+    "../navigation/MochiTitleBar.kt",
+    """    val hasControls = navigationIcon != null || actions != null""",
+    """    val hasControls = navigationIcon != null || actions != null || bottomContent != null""",
+)
+patch(
+    "../navigation/MochiTitleBar.kt",
+    """                TitleBarRow(title, subtitle, navigationIcon, actions, barHeight, titleProgress, textColor, subColor)
+            }
+        } else {
+            TitleBarRow(title, subtitle, null, null, barHeight, titleProgress, textColor, subColor)
+        }""",
+    """                Column {
+                    TitleBarRow(title, subtitle, navigationIcon, actions, barHeight, titleProgress, textColor, subColor)
+                    bottomContent?.invoke()
+                }
+            }
+        } else {
+            TitleBarRow(title, subtitle, null, null, barHeight, titleProgress, textColor, subColor)
+        }""",
+)
+
 # Search integrations keep focus, disabled state and localization in the real
 # Mochi controls instead of duplicating their layout inside application wrappers.
 component(
