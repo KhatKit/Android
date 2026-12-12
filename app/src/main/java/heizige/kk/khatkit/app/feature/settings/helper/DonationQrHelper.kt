@@ -10,9 +10,6 @@ import androidx.core.content.ContextCompat
 import heizige.kk.khatkit.app.R
 import java.io.IOException
 import java.io.OutputStream
-import heizige.kk.khatkit.app.core.network.NotFoundException
-
-
 
 object DonationQrHelper {
     /** Writes a PNG without closing [output]; the caller owns the stream. */
@@ -25,7 +22,6 @@ object DonationQrHelper {
         val drawable = ContextCompat.getDrawable(context, drawableRes)
             ?: throw Resources.NotFoundException("Donation QR drawable not found: $drawableRes")
         drawable.mutate().apply {
-            setTint(Color.BLACK)
             setBounds(0, 0, OUTPUT_SIZE, OUTPUT_SIZE)
         }
 

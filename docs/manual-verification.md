@@ -392,6 +392,50 @@ app JVM 合计 1,334 例、0 失败、0 错误、7 个既有跳过；未代操�
 改动点、复现路径、预期结果、边界及 Mochi 接入核对见
 [头像样式验收清单](avatar-style-verification.md)；设备视觉与交互项目均待手动验收。
 
+### 5.4 赞助入口首帧渲染（2026-12-12，待手动验收）
+
+**改动点**：
+
+- `app/src/main/java/heizige/kk/khatkit/app/feature/settings/components/donation/DonationPaymentCard.kt:109`：
+  二维码复用 Coil 异步加载，移除进入页面时 `painterResource` 的同步矢量解析。
+- `app/src/main/res/drawable-nodpi/donate_wechat_qr.png`、
+  `app/src/main/res/drawable-nodpi/donate_alipay_qr.png`：
+  将各含约 3000 条路径指令的矢量图预先栅格化为 1110px 无损图片，保留原轮廓、四周留白与收款内容。
+- `app/src/main/java/heizige/kk/khatkit/app/feature/settings/helper/DonationQrHelper.kt:16`、
+  `app/src/main/java/heizige/kk/khatkit/app/feature/settings/helper/DonationPaymentLinkHelper.kt:19`：
+  导出和识别保留图片自身的黑白颜色，避免给不透明图片整体染黑。
+- `app/src/main/java/heizige/kk/khatkit/app/feature/settings/data/DonationRepository.kt:23`：
+  提供内部数据源注入入口，页面回归测试使用离线/空鸣谢响应，不访问真实接口。
+
+**复现路径**：启动 → 设置 → 赞助；另测设置 → 关于 → 赞助作者。
+首次进入、返回后再次进入，以及离线无缓存时分别操作。进入后切换「鸣谢榜」「赞助」，
+切换微信/支付宝，点二维码放大、关闭、复制链接、保存 PNG。
+
+**预期结果**：
+
+- [ ] 点入口后侧推完成，可滚动和返回；二维码加载不阻塞导航。
+- [ ] 联网、离线均可使用本地微信/支付宝二维码；远程信息失败时可重试。
+- [ ] 两种支付方式的预览、放大与导出均为白底黑码，收款对象与修改前一致。
+- [ ] 复制得到对应支付链接，导出的 PNG 可被支付应用识别。
+- [ ] 切换标签后能继续操作；关闭二维码面板后回到赞助正文，返回只退出一层。
+
+**边界**：浅色/深色、Mochi/iOS/Nothing、玻璃开/关、仅选中项文字/仅图标、
+滚动收起开/关、减弱动效、320dp 窄屏与系统两倍字号、系统返回与预测性返回。
+JVM 渲染不能确认设备 GPU、玻璃材质和真实手势表现；这些仍需手动验收。
+此前 JVM 测试未复现用户报告的整页卡住，本次消除同步矢量解析及绘制路径，不据此宣称已定位设备端唯一原因。
+
+**Mochi 接入核对**：沿用根主题、`MochiTabScaffold`、懒加载紧凑标题、稳定分享按钮 ID、
+库返回与状态驱动面板；保留连续圆角、二维码语义和按压反馈，未新增外观分支、返回处理器、
+高度动画或界面文案。二维码的黑白属于内容色。来源转场、按钮组、刷新、HDR 不涉及本次改动。
+
+**自动检查**：在 `50cdc7762` 加本次修改的独立工作树中，
+`:app:compileDebugKotlin`、`:app:testDebugUnitTest` 和 `git diff --check` 通过。
+完整 app JVM 测试共 202 个类、1373 个用例，1364 个通过、9 个跳过，0 个失败或错误。
+其中赞助相关 21 项全部通过；新增 3 项 Robolectric 渲染用例覆盖真实列表触摸、
+设置搜索背景、导航适配、侧推完成、标签切换、二维码面板与返回，以及离线、
+玻璃材质、窄屏大字号/深色；新增 2 项资源用例解码实际打包二维码和导出的 PNG，
+逐字核对微信、支付宝原收款链接。未操作设备、未组装 APK。
+
 ## 6. 聊天与悬浮输入栏
 
 - [ ] **H1 三态**：默认 / 键盘弹出 / 列表滚到底——输入栏不被遮挡、不跳动。

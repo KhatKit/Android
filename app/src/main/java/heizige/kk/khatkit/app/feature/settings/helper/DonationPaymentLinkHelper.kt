@@ -22,7 +22,6 @@ internal object DonationPaymentLinkHelper {
         return try {
             val canvas = Canvas(bitmap)
             canvas.drawColor(Color.WHITE)
-            drawable.setTint(Color.BLACK)
             drawable.setBounds(0, 0, bitmap.width, bitmap.height)
             drawable.draw(canvas)
             val pixels = IntArray(bitmap.width * bitmap.height)

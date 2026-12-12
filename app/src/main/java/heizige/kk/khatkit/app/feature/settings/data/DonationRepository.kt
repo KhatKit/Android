@@ -20,27 +20,38 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 @Singleton
-class DonationRepository @Inject constructor(
-    @ApplicationContext context: Context,
-    private val provider: KhatKitToolProvider,
+class DonationRepository internal constructor(
+    private val configuredBaseUrl: () -> String,
+    private val source: DonationDataSource,
 ) {
-    private val cache = context.getSharedPreferences("khatkit_sponsors", Context.MODE_PRIVATE)
-    private val source = DonationDataSource(
-        readCache = { cache.getString(it, null) },
-        writeCache = { key, value -> cache.edit().putString(key, value).apply() },
-        fetch = { url ->
-            val response = client.get(url)
-            check(response.status.isSuccess()) { "Sponsor endpoint returned HTTP "+response.status.value }
-            response.bodyAsText().also { require(it.length <= 1_048_576) }
-        },
+    @Inject
+    constructor(
+        @ApplicationContext context: Context,
+        provider: KhatKitToolProvider,
+    ) : this(
+        configuredBaseUrl = { provider.hubBaseUrl },
+        source = createDataSource(context),
     )
 
-    internal fun baseUrl(): String = provider.hubBaseUrl.trim().trimEnd('/')
+    internal fun baseUrl(): String = configuredBaseUrl().trim().trimEnd('/')
     internal suspend fun cached(base: String): DonationSnapshot? = withContext(Dispatchers.IO) { source.cached(base) }
     internal suspend fun refresh(base: String): DonationSnapshot = withContext(Dispatchers.IO) { source.refresh(base) }
     internal suspend fun supporters(base: String, offset: Int): DonationSupporterPage = withContext(Dispatchers.IO) { source.supporters(base, offset) }
 
     private companion object {
+        fun createDataSource(context: Context): DonationDataSource {
+            val cache = context.getSharedPreferences("khatkit_sponsors", Context.MODE_PRIVATE)
+            return DonationDataSource(
+                readCache = { cache.getString(it, null) },
+                writeCache = { key, value -> cache.edit().putString(key, value).apply() },
+                fetch = { url ->
+                    val response = client.get(url)
+                    check(response.status.isSuccess()) { "Sponsor endpoint returned HTTP " + response.status.value }
+                    response.bodyAsText().also { require(it.length <= 1_048_576) }
+                },
+            )
+        }
+
         val client by lazy {
             HttpClient(CIO) {
                 expectSuccess = false
