@@ -12,4 +12,7 @@ fun rememberKkIcon(
     name: String,
     style: MochiIconStyle = LocalMochiIconStyle.current,
 ): ImageVector =
-    checkNotNull(rememberMochiLucideIcon(name, style)) { "Unknown Mochi icon: $name" }
+    rememberMochiLucideIcon(name, style)
+        ?: checkNotNull(
+            rememberMochiLucideIcon("circle-question-mark", style),
+        ) { "Mochi fallback icon is unavailable" }

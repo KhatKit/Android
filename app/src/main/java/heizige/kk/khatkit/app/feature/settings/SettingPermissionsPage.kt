@@ -52,7 +52,11 @@ fun SettingPermissionsPage() {
             contentPadding = PaddingValues(
                 start = 16.dp, end = 16.dp,
                 top = innerPadding.calculateTopPadding(),
-                bottom = MochiTabScaffoldDefaults.contentBottomPadding(),
+                // 取脚手架与导航安全区的较大值，避免末行落在底部浮层下。
+                bottom = maxOf(
+                    innerPadding.calculateBottomPadding(),
+                    MochiTabScaffoldDefaults.contentBottomPadding(),
+                ),
             ),
             verticalArrangement = Arrangement.spacedBy(MochiListDefaults.SectionSpacing),
             flingBehavior = MochiScrollDefaults.flingBehavior(),

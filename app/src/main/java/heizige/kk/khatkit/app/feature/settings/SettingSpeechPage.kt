@@ -53,6 +53,7 @@ import heizige.kk.khatkit.app.core.ui.icons.utility.add
 import heizige.kk.khatkit.app.core.ui.icons.utility.delete
 import heizige.kk.khatkit.app.core.ui.icons.utility.edit
 import heizige.kk.khatkit.app.core.ui.icons.media.mic
+import heizige.kk.khatkit.app.core.ui.icons.media.playArrow
 import heizige.kk.khatkit.app.core.ui.icons.navigation.moreVert
 import heizige.kk.khatkit.app.core.ui.icons.media.stopCircle
 import heizige.kk.khatkit.app.core.ui.icons.media.volumeUp
@@ -597,7 +598,11 @@ private fun TTSProviderItem(
             is TTSProviderSetting.Volcengine -> stringResource(R.string.setting_speech_vendor_volcengine)
         },
         leading = {
-            AutoAIIcon(name = name, modifier = Modifier.size(MochiListDefaults.LeadingSize))
+            if (provider is TTSProviderSetting.SystemTTS) {
+                Icon(volumeUp, contentDescription = null)
+            } else {
+                AutoAIIcon(name = name, modifier = Modifier.size(MochiListDefaults.LeadingSize))
+            }
         },
         checked = isSelected,
         trailing = {
@@ -620,7 +625,7 @@ private fun TTSProviderItem(
                         size = 32.dp,
                     ) {
                         Icon(
-                            imageVector = if (isSpeaking) stopCircle else volumeUp,
+                            imageVector = if (isSpeaking) stopCircle else playArrow,
                             contentDescription = if (isSpeaking) stringResource(R.string.stop) else stringResource(R.string.test_tts),
                             tint = if (isSpeaking) MochiTheme.colorScheme.error else MochiTheme.colorScheme.primary,
                             modifier = Modifier.size(20.dp),

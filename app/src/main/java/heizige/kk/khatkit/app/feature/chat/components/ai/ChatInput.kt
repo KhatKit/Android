@@ -113,8 +113,8 @@ import heizige.kk.khatkit.app.feature.chat.data.VoiceSessionState
 import kotlin.uuid.Uuid
 import heizige.kk.khatkit.app.core.ui.icons.utility.verifiedUser
 import heizige.kk.khatkit.app.core.ui.icons.media.videocam
-import heizige.kk.khatkit.app.core.ui.icons.settings.tune
 import heizige.kk.khatkit.app.core.ui.icons.utility.add
+import heizige.kk.khatkit.app.core.ui.icons.navigation.moreVert
 import heizige.kk.khatkit.app.core.ui.icons.navigation.arrowUpward
 import heizige.kk.khatkit.app.core.ui.icons.automation.bolt
 import heizige.kk.khatkit.app.core.ui.icons.navigation.close
@@ -349,7 +349,7 @@ fun ChatInput(
                     onStartVoiceMode?.let { start ->
                         add(PanelTile(videocam, stringResource(R.string.chat_input_voice_mode), PanelTone.Primary) { trayExpanded = false; start() })
                     }
-                    add(PanelTile(tune, stringResource(R.string.chat_input_context), PanelTone.Tertiary) { trayExpanded = false; onMoreClick() })
+                    add(PanelTile(moreVert, stringResource(R.string.more_options), PanelTone.Tertiary) { trayExpanded = false; onMoreClick() })
                     add(PanelTile(verifiedUser, stringResource(R.string.chat_input_permissions), PanelTone.Secondary) { permissionSheetVisible = true })
                     if (!state.isEmpty()) {
                         add(PanelTile(arrowUpward, stringResource(R.string.chat_input_send_without_reply), PanelTone.Primary) { trayExpanded = false; sendMessageWithoutAnswer() })

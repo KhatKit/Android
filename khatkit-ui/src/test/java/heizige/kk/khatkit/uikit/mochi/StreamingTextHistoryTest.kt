@@ -2,6 +2,7 @@ package heizige.kk.khatkit.uikit.mochi
 
 import androidx.compose.runtime.saveable.SaverScope
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -69,7 +70,9 @@ class StreamingTextHistoryTest {
         val restored = requireNotNull(StreamingTextHistory.StateSaver.restore(requireNotNull(saved)))
 
         assertNull(restored.appendRange("body", "长回复".repeat(100_000), animate = true))
+        assertFalse(restored.canStartFlyIn("body"))
         restored.record("body", "当前正文")
+        assertFalse(restored.canStartFlyIn("body"))
         assertTrue(restored.appendRange("body", "当前正文新字", animate = true) != null)
     }
 }

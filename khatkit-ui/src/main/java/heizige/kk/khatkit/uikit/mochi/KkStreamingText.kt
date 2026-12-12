@@ -2,6 +2,7 @@ package heizige.kk.khatkit.uikit.mochi
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -28,17 +29,21 @@ import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import ui.feice.mochi.anim.MochiSprings
+import ui.feice.mochi.effect.content.MochiFlyInText
 import ui.feice.mochi.effect.content.mochiBlur
 import ui.feice.mochi.effect.content.mochiBlurAlpha
 import java.text.BreakIterator
@@ -81,6 +86,8 @@ class StreamingTextHistory internal constructor(
 
     internal fun previous(key: String): String? = displayed[key]
 
+    internal fun canStartFlyIn(key: String): Boolean = key !in restoredKeys && displayed[key].isNullOrEmpty()
+
     internal fun record(key: String, text: String) {
         displayed[key] = text
         restoredKeys.remove(key)
@@ -112,6 +119,60 @@ fun KkStreamingText(
     modifier: Modifier = Modifier,
     history: StreamingTextHistory = rememberStreamingTextHistory(),
     textKey: String = "",
+) {
+    var canUseMochiFlyIn by remember(history, textKey) {
+        mutableStateOf(history.canStartFlyIn(textKey))
+    }
+    val effectsEnabled = LocalKkEffectsEnabled.current && !rememberKkReduceMotion()
+    val plainText = text.spanStyles.isEmpty() &&
+        text.paragraphStyles.isEmpty() &&
+        (text.isEmpty() || text.getLinkAnnotations(0, text.length).isEmpty()) &&
+        text.text.none { it in "*_~`[]#>" }
+
+    if (text.isEmpty() || !animateNewText || !effectsEnabled || !canUseMochiFlyIn || !plainText) {
+        if (text.isNotEmpty() && canUseMochiFlyIn) {
+            SideEffect { canUseMochiFlyIn = false }
+        }
+        KkStreamingTextFallback(text, style, color, animateNewText, modifier, history, textKey)
+        return
+    }
+
+    // MochiFlyInText is intentionally a single visual line. Use it only while the full
+    // streamed snapshot fits; wrapped Markdown, links and restored history keep the rich renderer.
+    val measurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+    BoxWithConstraints(modifier = modifier) {
+        val boundedWidth = maxWidth != Dp.Infinity
+        val maxWidthPx = if (boundedWidth) with(density) { maxWidth.roundToPx() } else 0
+        val fitsOneLine = boundedWidth && maxWidthPx > 0 && remember(text, style, color, maxWidthPx) {
+            val result = measurer.measure(
+                text = text,
+                style = style.copy(color = color),
+                constraints = Constraints(maxWidth = maxWidthPx),
+                maxLines = 1,
+                softWrap = false,
+            )
+            result.lineCount == 1 && !result.hasVisualOverflow
+        }
+        if (fitsOneLine) {
+            SideEffect { history.record(textKey, text.text) }
+            MochiFlyInText(text = text.text, color = color, style = style)
+        } else {
+            SideEffect { canUseMochiFlyIn = false }
+            KkStreamingTextFallback(text, style, color, animateNewText, Modifier, history, textKey)
+        }
+    }
+}
+
+@Composable
+private fun KkStreamingTextFallback(
+    text: AnnotatedString,
+    style: TextStyle,
+    color: Color,
+    animateNewText: Boolean,
+    modifier: Modifier,
+    history: StreamingTextHistory,
+    textKey: String,
 ) {
     val effectsEnabled = LocalKkEffectsEnabled.current && !rememberKkReduceMotion()
     val scope = rememberCoroutineScope()
