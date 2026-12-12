@@ -23,6 +23,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import heizige.kk.khatkit.app.R
 import heizige.kk.khatkit.app.core.data.datastore.Settings
+import heizige.kk.khatkit.app.core.data.datastore.findModelById
 import heizige.kk.khatkit.app.core.data.datastore.findModelProviderName
 import heizige.kk.khatkit.app.core.data.model.Assistant
 import heizige.kk.khatkit.app.core.ui.components.ui.RoleAvatar
@@ -41,7 +42,7 @@ import ui.feice.mochi.navigation.mochiNavSource
 import ui.feice.mochi.theme.MochiDefaults
 import ui.feice.mochi.theme.MochiTheme
 
-/** A role is an identity card, with its portrait and responsibilities taking priority. */
+/** A role is an identity card: portrait first, then duties and the model powering it. */
 @Composable
 internal fun AssistantRoleNameplate(
     assistant: Assistant,
@@ -57,6 +58,9 @@ internal fun AssistantRoleNameplate(
     val interaction = remember { MutableInteractionSource() }
     val name = assistant.name.ifBlank { stringResource(R.string.assistant_page_default_assistant) }
     val badges = roleNameplateBadges(assistant, settings, memoryCount, isCurrent)
+    // 模型信息行：角色各自绑模型，列表上看不到模型就得逐个点进去确认。
+    val resolvedModelId = assistant.chatModelId ?: settings.chatModelId
+    val modelName = settings.findModelById(resolvedModelId)?.displayName?.takeIf { it.isNotBlank() }
 
     MochiListCard(
         modifier = modifier
@@ -117,6 +121,25 @@ internal fun AssistantRoleNameplate(
                                 maxLines = 2,
                                 overflow = TextOverflow.Ellipsis,
                             )
+                        }
+                        if (modelName != null) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            ) {
+                                MochiLucideIcon(
+                                    name = "cpu",
+                                    size = 12.dp,
+                                    tint = MochiTheme.colorScheme.onSurfaceVariant,
+                                )
+                                MochiBlurText(
+                                    text = modelName,
+                                    style = MochiTheme.textStyles.footnote,
+                                    color = MochiTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
                         }
                     }
                     Column(Modifier.align(Alignment.Top)) { actions() }
