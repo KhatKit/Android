@@ -378,9 +378,11 @@ internal fun AddProviderSheet(sheetState: MochiSheetState, onDismiss: () -> Unit
                 }
             }
 
+        val engineListState = rememberLazyListState()
         // 搜索框按字号自然增高，唯一的结果列表使用正文剩余高度。
         val engineList: @Composable (Modifier, PaddingValues) -> Unit = { listModifier, padding ->
             LazyColumn(
+                state = engineListState,
                 modifier = listModifier.fillMaxWidth(),
                 contentPadding = padding,
                 flingBehavior = MochiScrollDefaults.flingBehavior(),
@@ -412,6 +414,7 @@ internal fun AddProviderSheet(sheetState: MochiSheetState, onDismiss: () -> Unit
 
         KkSearchBarLayout(
             modifier = Modifier.fillMaxWidth().fillMaxHeight(),
+            scrollFraction = ui.feice.mochi.navigation.MochiScrollEdgeDefaults.progress(engineListState),
             searchBar = {
                 KkSearchBar(
                     query = searchQuery,

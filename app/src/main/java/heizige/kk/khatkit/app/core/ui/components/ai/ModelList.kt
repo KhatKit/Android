@@ -637,6 +637,7 @@ private fun ColumnScope.ModelList(
     val focusManager = LocalFocusManager.current
     KkSearchBarLayout(
         modifier = Modifier.weight(1f).fillMaxWidth(),
+        scrollFraction = ui.feice.mochi.navigation.MochiScrollEdgeDefaults.progress(lazyListState),
         searchBar = {
             KkSearchBar(
                 query = searchKeywords,

@@ -126,6 +126,7 @@ fun EmojiPicker(
                 KkSearchBarLayout(
                     modifier = Modifier.weight(1f).fillMaxWidth(),
                     background = MochiTheme.colorScheme.surface,
+                    scrollFraction = ui.feice.mochi.navigation.MochiScrollEdgeDefaults.progress(lazyListState),
                     searchBar = {
                         if (showSearch) {
                             KkSearchBar(

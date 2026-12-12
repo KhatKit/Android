@@ -456,7 +456,7 @@ commit/cancel 由系统阈值判定：业务只在 `onBackCompleted` 里 pop，�
 
 - 坐标：`io.github.feice11:mochi-compose`（基础）/ `mochi-ios`（iOS 外观 + 液态玻璃材质）/
   `mochi-nothing`（Nothing 外观）/ `mochi-icons`（Lucide / Ionicons）。
-- 版本唯一来源：`gradle/libs.versions.toml` 的 `mochi = "0.4.0-khatkit.12"`。
+- 版本唯一来源：`gradle/libs.versions.toml` 的 `mochi = "0.4.0-khatkit.13"`。
   `:khatkit-ui` 用 `api(libs.mochi.compose)` 向上暴露；`:app` 再引 ios / nothing / icons。
 - 后缀 `-khatkit.N` = 上游 pin commit（`.github/scripts/build-mochi.sh` 里 `revision=ab16d1a2b…`）
   + 本仓补丁。构建流程：`build-mochi.sh` 按 toml 版本号 fetch 该 commit → 跑
@@ -468,6 +468,10 @@ commit/cancel 由系统阈值判定：业务只在 `onBackCompleted` 里 pop，�
   overscroll / Sheet 可视视口、颜色选择器内容槽、共享页过渡入口、导航栏收起停靠、
   推理等级滑块、Composer 的 TextFieldState / 长按语音兼容槽，以及搜索栏焦点 / 禁用状态与
   搜索浮层本地化、公开 G2 绘图原语及独立四角 / 百分比圆角重载。补丁先全量核对锚点再写入。
+- Sheet 统一复用 demo `BlurFxPage` 的背景毛玻璃与 `SheetHeaderEdgeBlurElement` 渐变模糊，
+  接在 `MochiSheet` 底座以保留独立导航、预测性返回、键盘和有限视口；普通 Sheet、库内选择器、
+  卡片宿主和媒体筛选一并生效。搜索结果通过 `KkSearchBarLayout(scrollFraction = …)` 传真实滚动状态，
+  不在搜索栏外另嵌套滚动容器。无模糊能力时使用上游遮罩降级。
 - 库侧环境要求：compileSdk 36+、Kotlin 2.3+。换机器/CI **必须先跑** `build-mochi.sh`，
   否则依赖解析直接失败。
 

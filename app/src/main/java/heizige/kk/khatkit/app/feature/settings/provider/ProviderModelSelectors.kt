@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButtonDefaults
@@ -97,6 +98,7 @@ internal fun ModelPicker(
             scrollable = false,
         ) { _ ->
             var filterText by remember { mutableStateOf("") }
+            val modelListState = rememberLazyListState()
             val filterKeywords = filterText.split(" ").filter { it.isNotBlank() }
             val filteredModels = models.fastFilter {
                 if (filterKeywords.isEmpty()) {
@@ -147,6 +149,7 @@ internal fun ModelPicker(
 
                 KkSearchBarLayout(
                     modifier = Modifier.fillMaxWidth().weight(1f),
+                    scrollFraction = ui.feice.mochi.navigation.MochiScrollEdgeDefaults.progress(modelListState),
                     searchBar = {
                         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             Text(
@@ -164,6 +167,7 @@ internal fun ModelPicker(
                     },
                 ) { padding ->
                 LazyColumn(
+                    state = modelListState,
                     modifier = Modifier.fillMaxWidth().fillMaxHeight(),
                     contentPadding = PaddingValues(
                         top = padding.calculateTopPadding() + 8.dp,

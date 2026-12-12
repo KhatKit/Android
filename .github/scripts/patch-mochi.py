@@ -1139,6 +1139,113 @@ public fun MochiRoundedRectangle(percent: Int): ContinuousRoundedRectangle =
     ContinuousRoundedRectangle(percent, MochiContinuity)""",
 )
 
+component(
+    "blur-sheets",
+    purpose="Use the BlurFx demo backdrop and header blur for every sheet, including searchable and nested sheets.",
+    callers=["app/core/ui/components/ui/PrimaryBottomSheet.kt", "khatkit-ui/uikit/mochi/MochiSheets.kt"],
+    verification="Compile app and run JVM tests; manually check half/full detents, search IME, nested back and blur fallback.",
+    remove_when="Upstream state-driven blur sheets support navigation, bounded custom bodies, IME and predictive back.",
+)
+patch(
+    "../navigation/MochiNavHost.kt",
+    "windowGlass && surface == null && LocalGlassSources.current.window == null && MochiTheme.materials.anyGlass",
+    # Recording is still demand-driven. A solid theme needs a source too when a
+    # blur sheet is open; windowGlass=false continues to protect live WebViews.
+    "windowGlass && surface == null && LocalGlassSources.current.window == null",
+)
+patch(
+    "MochiSheet.kt",
+    "import ui.feice.mochi.effect.glass.glassOn\n",
+    "import ui.feice.mochi.effect.glass.glassOn\n"
+    "import ui.feice.mochi.effect.glass.mochiBackdropBlur\n",
+)
+patch(
+    "MochiSheet.kt",
+    "val needsBackdrop = glassOn(GlassRole.Sheet)",
+    "val needsBackdrop = MochiGraphics.blur || glassOn(GlassRole.Sheet)",
+)
+patch(
+    "MochiSheet.kt",
+    """        val scrim = MochiDefaults.scrim()
+        Box(""",
+    """        val blurColors = MochiBlurSheetDefaults.colors()
+        val blurSource = LocalGlassSources.current.overlay?.layer
+        val canBlurBackdrop = android.os.Build.VERSION.SDK_INT >= 31 && MochiGraphics.blur && blurSource != null
+        Box(""",
+)
+patch(
+    "MochiSheet.kt",
+    """            // 和对话框、长按预览同一个遮罩色；半屏时浅一些，拉到全屏才到满
+            Spacer(
+                Modifier
+                    .fillMaxSize()
+                    .drawBehind {
+                        val a = 0.7f * state.presence + 0.3f * state.largeness
+                        if (a > 0f) drawRect(scrim, alpha = a.coerceAtMost(1f))
+                    },
+            )""",
+    """            // Same backdrop blur, saturation and height response as BlurFxPage.
+            // Keep this outside the source recording so the sheet never samples itself.
+            if (canBlurBackdrop) {
+                Spacer(
+                    Modifier.fillMaxSize()
+                        .graphicsLayer {
+                            alpha = (state.presence * (0.48f + 0.52f * state.largeness)).coerceIn(0f, 1f)
+                        }
+                        .mochiBackdropBlur(
+                            backdrop = blurSource,
+                            sigma = MochiBlurSheetDefaults.MaxBackdropBlurRadius,
+                            saturation = 1.25f,
+                        ),
+                )
+            }
+            Spacer(
+                Modifier.fillMaxSize().drawBehind {
+                    val a = (state.presence * (0.48f + 0.52f * state.largeness)).coerceIn(0f, 1f)
+                    val tint = if (canBlurBackdrop) blurColors.frostedScrimColor else blurColors.fallbackScrimColor
+                    if (a > 0f) drawRect(tint, alpha = a)
+                },
+            )""",
+)
+patch(
+    "MochiSheet.kt",
+    ".mochiScrollEdgeBlur(linePx = { headerPx.intValue.toFloat() }, progress = progress)",
+    """.mochiBlurSheetHeader(
+                    headerHeightPx = { headerPx.intValue.toFloat() },
+                    expandFraction = {
+                        if (metrics?.hasFloatingDetent == true && metrics.floatInsetPx > 0f) {
+                            (1f - metrics.currentGap() / metrics.floatInsetPx).coerceIn(0f, 1f)
+                        } else 1f
+                    },
+                    scrollFraction = progress,
+                )""",
+)
+patch(
+    "BlurSheetHeaderEdgeBlur.kt",
+    "internal data class SheetHeaderEdgeBlurElement(",
+    """/** BlurFx sheet header band, also usable above caller-owned lazy lists and search results. */
+public fun Modifier.mochiBlurSheetHeader(
+    headerHeightPx: () -> Float,
+    expandFraction: () -> Float = { 1f },
+    scrollFraction: () -> Float,
+    maxSigma: Dp = MochiBlurSheetDefaults.MaxHeaderBlurSigma,
+    fallbackColor: Color,
+): Modifier = this then SheetHeaderEdgeBlurElement(
+    headerHeightPx, expandFraction, scrollFraction, maxSigma, fallbackColor,
+)
+
+internal data class SheetHeaderEdgeBlurElement(""",
+)
+# Resolve the fallback in the themed caller; the draw node itself is non-composable.
+patch(
+    "MochiSheet.kt",
+    """                    scrollFraction = progress,
+                )""",
+    """                    scrollFraction = progress,
+                    fallbackColor = edgeColor,
+                )""",
+)
+
 # No source is touched until every registered patch has checked exactly one anchor.
 if any(not group["anchors"] for group in groups.values()):
     raise SystemExit("component registry contains a group without patches")
