@@ -1,5 +1,6 @@
 package heizige.kk.khatkit.app.core.data.ai.tools
 
+import com.google.re2j.Pattern
 import heizige.kk.khatkit.ai.core.InputSchema
 import heizige.kk.khatkit.ai.core.Tool
 import heizige.kk.khatkit.ai.ui.UIMessagePart
@@ -31,7 +32,6 @@ import java.nio.charset.CodingErrorAction
 import java.nio.file.FileSystems
 import java.nio.file.Files
 import java.nio.file.LinkOption
-import java.nio.file.Path
 import java.nio.file.StandardOpenOption
 import java.security.MessageDigest
 import kotlin.coroutines.CoroutineContext
@@ -174,11 +174,14 @@ fun createWorkspaceReadTools(
         name = "workspace_search",
         description = "Search UTF-8 text inside /workspace with bounded file traversal and literal text matching. " +
             "Does not follow symlinks or execute shell commands. Optional glob filters paths relative to the search directory. " +
-            "offset counts matching lines, not bytes; follow next_offset. scan_limit_reached means results are partial.",
+            "offset counts matching lines. Prefer scan_cursor with unchanged arguments including offset. " +
+            "Use next_offset only for fresh matching-line pagination. Never infer absence unless complete is true.",
         parameters = {
             InputSchema.Obj(
                 properties = buildJsonObject {
-                    put("query", stringProperty("Literal text to find, 1 to 256 characters"))
+                    put("query", stringProperty("Search text, 1 to 256 characters"))
+                    put("regex", buildJsonObject { put("type", "boolean"); put("description", "Use RE2 regex, default false") })
+                    put("scan_cursor", stringProperty("Single-use continuation from the previous result"))
                     put("path", stringProperty("Absolute /workspace path or path relative to current directory; default current directory"))
                     put("glob", stringProperty("Optional file glob such as **/*.kt or *.py, relative to path"))
                     put("ignore_case", buildJsonObject { put("type", "boolean"); put("description", "Ignore letter case, default false") })
@@ -201,29 +204,15 @@ fun createWorkspaceReadTools(
                     query = query,
                     glob = params.readString("glob"),
                     ignoreCase = params.readString("ignore_case")?.toBooleanStrictOrNull() ?: false,
+                    regex = params.readString("regex")?.toBooleanStrictOrNull() ?: false,
+                    scanCursor = params.readString("scan_cursor"),
+                    displayRoot = path,
                     offset = params.optionalLong("offset", 0, 0, MAX_SEARCH_OFFSET).toInt(),
                     limit = params.optionalLong("limit", 50, 1, MAX_PAGE_LIMIT.toLong()).toInt(),
                     coroutineContext = currentCoroutineContext(),
                 )
             }
-            listOf(UIMessagePart.Text(buildJsonObject {
-                put("path", path)
-                put("matches", buildJsonArray {
-                    page.matches.forEach { match ->
-                        add(buildJsonObject {
-                            put("path", if (file.isFile) path else "$path/${match.path}".replace("//", "/"))
-                            put("line", match.line)
-                            put("text", match.text)
-                            put("line_truncated", match.truncated)
-                        })
-                    }
-                })
-                put("has_more", page.hasMore)
-                page.nextOffset?.let { put("next_offset", it) }
-                put("scan_limit_reached", page.scanLimitReached)
-                put("scanned_files", page.scannedFiles)
-                put("unreadable_files", page.unreadableFiles)
-            }.toString()))
+            listOf(UIMessagePart.Text(page.toToolJson(path, file.isFile).toString()))
         },
     ),
 )
@@ -395,6 +384,34 @@ internal fun listWorkspaceFiles(
 }
 
 internal data class WorkspaceTextMatch(val path: String, val line: Int, val text: String, val truncated: Boolean)
+
+private fun WorkspaceTextMatch.toJson(root: String, single: Boolean) = buildJsonObject {
+    put("path", if (single) root else "${root.trimEnd('/')}/$path")
+    put("line", line)
+    put("text", text)
+    put("line_truncated", truncated)
+}
+
+internal fun WorkspaceSearchPage.toToolJson(path: String, single: Boolean) = buildJsonObject {
+    put("path", path)
+    put("complete", complete)
+    put("stop_reason", stopReason)
+    scanCursor?.let { put("scan_cursor", it) }
+    if (!complete) put("warning", when {
+        scanCursor != null -> "Partial search. Continue with scan_cursor and unchanged arguments. Do not infer absence."
+        stopReason == "restart_required" -> "Cursor invalid or tree changed. Restart without scan_cursor. Do not infer absence."
+        else -> "Skipped content. Narrow your search or read specific paths. Do not infer absence."
+    })
+    put("has_more", hasMore)
+    nextOffset?.let { put("next_offset", it) }
+    put("scan_limit_reached", scanLimitReached)
+    put("scanned_files", scannedFiles)
+    put("scanned_bytes", scannedBytes)
+    put("unreadable_files", unreadableFiles)
+    put("skipped_summary", buildJsonObject { skipped.forEach { (reason, count) -> put(reason, count) } })
+    put("matches", buildJsonArray { matches.forEach { add(it.toJson(path, single)) } })
+}
+
 internal data class WorkspaceSearchPage(
     val matches: List<WorkspaceTextMatch>,
     val hasMore: Boolean,
@@ -402,6 +419,11 @@ internal data class WorkspaceSearchPage(
     val scanLimitReached: Boolean,
     val scannedFiles: Int,
     val unreadableFiles: Int,
+    val scanCursor: String? = null,
+    val complete: Boolean = !scanLimitReached && !hasMore && unreadableFiles == 0,
+    val stopReason: String = "finished",
+    val scannedBytes: Long = 0,
+    val skipped: Map<String, Int> = emptyMap(),
 )
 
 internal fun searchWorkspaceFiles(
@@ -412,6 +434,9 @@ internal fun searchWorkspaceFiles(
     offset: Int,
     limit: Int,
     coroutineContext: CoroutineContext,
+    scanCursor: String? = null,
+    regex: Boolean = false,
+    displayRoot: String = "/workspace",
 ): WorkspaceSearchPage {
     require(query.isNotEmpty() && query.length <= MAX_SEARCH_QUERY_CHARS && '\n' !in query && '\u0000' !in query) {
         "query must be 1 to 256 characters of single-line literal text"
@@ -424,14 +449,20 @@ internal fun searchWorkspaceFiles(
     val shortMatcher = glob?.takeIf { it.startsWith("**/") }
         ?.let { FileSystems.getDefault().getPathMatcher("glob:${it.removePrefix("**/")}") }
     val rootPath = root.canonicalFile.toPath()
-    val pending = ArrayDeque<Path>()
-    pending.add(rootPath)
+    val key = SearchScope(rootPath, query, glob, ignoreCase, offset, regex)
+    val state = if (scanCursor == null) WorkspaceSearchState(key) else
+        WorkspaceSearchManager.resume(scanCursor, key, coroutineContext)
+            ?: return WorkspaceSearchPage(emptyList(), false, null, true, 0, 0, stopReason = "restart_required")
+    val pending = state.pending
+    val pattern = if (regex) Pattern.compile(query, if (ignoreCase) Pattern.CASE_INSENSITIVE else 0) else null
+    val single = root.isFile
+    var outputRemaining = 30 * 1024 - kotlinx.serialization.json.JsonPrimitive(displayRoot).toString().length
     val matches = mutableListOf<WorkspaceTextMatch>()
     var entries = 0
     var scannedFiles = 0
     var unreadableFiles = 0
     var scannedBytes = 0L
-    var matchedLines = 0
+    var matchedLines = state.matchedLines
     var partial = false
     var hasMore = false
     search@ while (pending.isNotEmpty()) {
@@ -448,34 +479,27 @@ internal fun searchWorkspaceFiles(
                 unreadableFiles++
                 continue
             }
+            state.observe(path)
         } catch (_: IOException) {
             unreadableFiles++
             continue
         }
-        if (Files.isDirectory(path, LinkOption.NOFOLLOW_LINKS)) {
+        val directory = Files.isDirectory(path, LinkOption.NOFOLLOW_LINKS)
+        if (state.ignored(path, directory)) continue
+        if (directory) {
             if (path != rootPath && path.fileName.toString() in setOf(".git", "node_modules", ".gradle", "build")) continue
             try {
-                val children = mutableListOf<Path>()
-                Files.newDirectoryStream(path).use { stream ->
-                    val iterator = stream.iterator()
-                    while (iterator.hasNext()) {
-                        coroutineContext.ensureActive()
-                        if (children.size + entries + pending.size >= MAX_SEARCH_SCANNED_ENTRIES) {
-                            partial = true
-                            break
-                        }
-                        children.add(iterator.next())
-                    }
+                if (!state.enqueueChildren(path, MAX_SEARCH_SCANNED_ENTRIES - entries, coroutineContext)) {
+                    return WorkspaceSearchPage(emptyList(), false, null, true, scannedFiles, unreadableFiles,
+                        stopReason = "restart_required", scannedBytes = scannedBytes)
                 }
-                children.sortByDescending { it.fileName.toString() }
-                children.forEach(pending::addLast)
             } catch (_: java.io.IOException) {
                 unreadableFiles++
             }
             continue
         }
         if (!Files.isRegularFile(path, LinkOption.NOFOLLOW_LINKS)) continue
-        val relative = if (root.isFile) path.fileName else rootPath.relativize(path)
+        val relative = if (single) path.fileName else rootPath.relativize(path)
         if (matcher != null && !matcher.matches(relative) && shortMatcher?.matches(relative) != true) continue
         val length = try {
             Files.size(path)
@@ -483,9 +507,14 @@ internal fun searchWorkspaceFiles(
             unreadableFiles++
             continue
         }
-        if (length > MAX_SEARCH_SCANNED_BYTES - scannedBytes) {
-            partial = true
+        if (length > MAX_SEARCH_SCANNED_BYTES) {
+            state.skip("oversized")
             continue
+        }
+        if (length > MAX_SEARCH_SCANNED_BYTES - scannedBytes) {
+            pending.addLast(path)
+            partial = true
+            break
         }
         scannedFiles++
         try {
@@ -495,17 +524,51 @@ internal fun searchWorkspaceFiles(
             val visible = StringBuilder()
             val textMatcher = LiteralLineMatcher(query, ignoreCase)
             var lineMatched = false
+            val startLine = state.resumeLine
+            state.resumeLine = 1
+            fun finishLine() {
+                if (lineNumber < startLine) return
+                if (pattern != null) {
+                    if (lineLength > visible.length) {
+                        state.skip("regex_line_too_long")
+                        return
+                    }
+                    if (!pattern.matcher(visible.toString().trimEnd('\r')).find()) return
+                } else if (!lineMatched) return
+                if (matchedLines >= offset) {
+                    var match = WorkspaceTextMatch(relative.toString().replace(File.separatorChar, '/'),
+                        lineNumber, visible.toString().trimEnd('\r'), lineLength > visible.length)
+                    var cost = match.toJson(displayRoot, single).toString().length + 1
+                    if (matches.isEmpty() && cost > outputRemaining) {
+                        match = match.copy(text = "", truncated = true)
+                        cost = match.toJson(displayRoot, single).toString().length + 1
+                        if (cost > outputRemaining) {
+                            state.skip("path_too_long")
+                            return
+                        }
+                    }
+                    if (matches.size == limit || cost > outputRemaining) {
+                        state.resumeLine = lineNumber
+                        pending.addLast(path)
+                        hasMore = true
+                        return
+                    }
+                    outputRemaining -= cost
+                    matches.add(match)
+                }
+                matchedLines++
+            }
             val input = object : FilterInputStream(Files.newInputStream(path, StandardOpenOption.READ, LinkOption.NOFOLLOW_LINKS)) {
                 override fun read(): Int {
                     coroutineContext.ensureActive()
-                    if (scannedBytes >= MAX_SEARCH_SCANNED_BYTES) throw SearchScanComplete()
+                    if (scannedBytes >= MAX_SEARCH_SCANNED_BYTES) return -1
                     return super.read().also { if (it >= 0) scannedBytes++ }
                 }
 
                 override fun read(bytes: ByteArray, off: Int, len: Int): Int {
                     coroutineContext.ensureActive()
                     val remaining = MAX_SEARCH_SCANNED_BYTES - scannedBytes
-                    if (remaining <= 0) throw SearchScanComplete()
+                    if (remaining <= 0) return -1
                     val read = `in`.read(bytes, off, minOf(len.toLong(), remaining).toInt())
                     if (read > 0) scannedBytes += read
                     return read
@@ -528,15 +591,8 @@ internal fun searchWorkspaceFiles(
                             break
                         }
                         if (char == '\n') {
-                            if (lineMatched) {
-                                if (matchedLines++ >= offset) {
-                                    matches.add(WorkspaceTextMatch(relative.toString().replace(File.separatorChar, '/'), lineNumber, visible.toString().trimEnd('\r'), lineLength > visible.length))
-                                    if (matches.size > limit) {
-                                        hasMore = true
-                                        break
-                                    }
-                                }
-                            }
+                            finishLine()
+                            if (hasMore) break
                             lineNumber++
                             lineLength = 0
                             visible.setLength(0)
@@ -545,30 +601,33 @@ internal fun searchWorkspaceFiles(
                         } else {
                             lineLength++
                             if (visible.length < MAX_SEARCH_LINE_CHARS) visible.append(char)
-                            if (!lineMatched) {
+                            if (pattern == null && !lineMatched) {
                                 lineMatched = textMatcher.accept(char)
                             }
                         }
                     }
                     if (hasMore || binary) break
                 }
-                if (!binary && !hasMore && lineLength > 0 && lineMatched && matchedLines++ >= offset) {
-                    matches.add(WorkspaceTextMatch(relative.toString().replace(File.separatorChar, '/'), lineNumber, visible.toString(), lineLength > visible.length))
-                    if (matches.size > limit) hasMore = true
-                }
+                if (!binary && !hasMore && lineLength > 0) finishLine()
             }
-        } catch (_: SearchScanComplete) {
-            partial = true
-            break@search
         } catch (_: IOException) {
             unreadableFiles++
         }
         if (hasMore) break@search
     }
-    return WorkspaceSearchPage(matches.take(limit), hasMore, if (hasMore) offset + limit else null, partial, scannedFiles, unreadableFiles)
+    state.matchedLines = matchedLines
+    if (unreadableFiles > 0) state.skipped.merge("unreadable", unreadableFiles, Int::plus)
+    val cursor = if (pending.isNotEmpty()) WorkspaceSearchManager.save(state) else null
+    val incomplete = partial || state.skipped.isNotEmpty()
+    return WorkspaceSearchPage(matches, cursor != null,
+        matchedLines.takeIf { hasMore && it <= MAX_SEARCH_OFFSET }, incomplete, scannedFiles, unreadableFiles,
+        scanCursor = cursor, stopReason = when {
+            hasMore -> "match_limit"
+            cursor != null -> "scan_budget"
+            incomplete -> "skipped"
+            else -> "finished"
+        }, scannedBytes = scannedBytes, skipped = state.skipped.toMap())
 }
-
-private class SearchScanComplete : IOException()
 
 /** Linear-time literal matching keeps a long single-line file from multiplying the scan budget. */
 private class LiteralLineMatcher(query: String, private val ignoreCase: Boolean) {

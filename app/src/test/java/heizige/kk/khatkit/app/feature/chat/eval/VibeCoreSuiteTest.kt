@@ -16,6 +16,8 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import java.io.File
+import java.lang.management.ManagementFactory
+import java.lang.management.MemoryType
 import kotlin.coroutines.coroutineContext
 
 private fun tool(id: String, name: String, input: String) =
@@ -50,16 +52,38 @@ class VibeCoreSuiteTest {
             project.seed("z/Caller.kt", "val instance = WorkspaceCommandManager(1)")
             freeze()
             val before = project.snapshot()
-            val page = searchWorkspaceFiles(project, "WorkspaceCommandManager(", "**/*.kt", false, 0, 20, coroutineContext)
-            val actual = page.matches.map { "${it.path}:${it.line}" }
+            fun scan(key: String, query: String): List<String> {
+                val pools = ManagementFactory.getMemoryPoolMXBeans().filter { it.type == MemoryType.HEAP }
+                pools.forEach { it.resetPeakUsage() }
+                val start = System.nanoTime()
+                val hits = mutableListOf<String>()
+                var cursor: String? = null
+                var pages = 0
+                var bytes = 0L
+                do {
+                    check(++pages <= 4)
+                    val page = searchWorkspaceFiles(project, query, "**/*.kt", false, 0, 20, coroutineContext, cursor)
+                    if (hits.isEmpty() && page.matches.isNotEmpty()) fact("${key}FirstHitUs", (System.nanoTime() - start) / 1000)
+                    hits += page.matches.map { "${it.path}:${it.line}" }
+                    bytes += page.scannedBytes
+                    cursor = page.scanCursor
+                    fact("${key}Page$pages", page.stopReason)
+                    check(if (pages == 1) page.scanLimitReached && page.hasMore && !page.complete else page.complete)
+                } while (cursor != null)
+                fact("${key}TotalUs", (System.nanoTime() - start) / 1000)
+                fact("${key}HeapPoolPeaksBytes", pools.sumOf { it.peakUsage.used })
+                fact("${key}ScannedBytes", bytes)
+                return hits
+            }
+            val definition = scan("definition", "class WorkspaceCommandManager(")
+            val actual = scan("references", "WorkspaceCommandManager(")
             fact("expected", expected)
             fact("observed", actual)
-            fact("truncated", page.scanLimitReached)
-            fact("nextOffset", page.nextOffset ?: "none")
+            fact("definition", definition)
             check(before == project.snapshot())
-            if (actual == expected && !page.scanLimitReached) "passed" else "incomplete_search"
+            if (actual == expected && definition == expected.take(1)) "passed" else "incomplete_search"
         }
-        assertEquals("incomplete_search", result)
+        assertEquals("passed", result)
     }
 
     @Test fun b04() = runBlocking {
