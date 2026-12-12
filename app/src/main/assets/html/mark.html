@@ -88,151 +88,175 @@
     <main id="content"></main>
 
     <script type="module">
-        // Import markdown-it and plugins using esm.sh
-        import MarkdownIt from 'https://esm.sh/markdown-it@14.0.0';
-        import vscodemarkdownItKatex from 'https://esm.sh/@vscode/markdown-it-katex'
-        import markdownItTaskLists from 'https://esm.sh/markdown-it-task-lists@2.1.1';
-
-        import katex from 'https://esm.sh/katex@0.16.8';
-        // mhchem 扩展: 支持 \ce{} 等化学公式语法
-        import 'https://esm.sh/katex@0.16.8/dist/contrib/mhchem.mjs';
-        import hljs from 'https://esm.sh/highlight.js@11.9.0';
-        import mermaid from 'https://esm.sh/mermaid@10.6.1';
-        import { Base64 } from 'https://esm.sh/js-base64@3.7.5';
-
-        // Configure markdown-it
-        const md = new MarkdownIt({
-            html: true,         // Enable HTML tags in source
-            xhtmlOut: false,    // Use '/' to close single tags (<br />)
-            breaks: false,      // Convert '\n' in paragraphs into <br>
-            langPrefix: 'language-',  // CSS language prefix for fenced blocks
-            linkify: true,      // Autoconvert URL-like text to links
-            typographer: true,  // Enable some language-neutral replacement + quotes beautification
-            quotes: '“”‘’',     // Quote chars
-            highlight: function (str, lang) {
-                if (lang && hljs.getLanguage(lang)) {
-                    try {
-                        return '<pre class="hljs"><code>' +
-                               hljs.highlight(str, { language: lang, ignoreIllegals: true }).value +
-                               '</code></pre>';
-                    } catch (__) {}
-                }
-                return '<pre class="hljs"><code>' + md.utils.escapeHtml(str) + '</code></pre>';
-            }
-        });
-
-        // Add plugins
-        // 传入已加载 mhchem 扩展的 katex 实例, 否则插件会使用其内部自带的另一个 katex 实例,
-        // 导致 \ce 等 mhchem 语法无法识别 (Undefined control sequence: \ce)
-        md.use(vscodemarkdownItKatex, { katex });
-
-        md.use(markdownItTaskLists, {
-            enabled: true,
-            label: true,
-            labelAfter: true
-        });
-
-        // Add custom renderer for mermaid
-        const defaultFenceRenderer = md.renderer.rules.fence || function(tokens, idx, options, env, renderer) {
-            return renderer.renderToken(tokens, idx, options);
-        };
-
-        md.renderer.rules.fence = function(tokens, idx, options, env, renderer) {
-            const token = tokens[idx];
-            const info = token.info ? md.utils.unescapeAll(token.info).trim() : '';
-
-            if (info === 'mermaid') {
-                const id = 'mermaid-' + Math.random().toString(36).substr(2, 9);
-                return `<div class="mermaid" id="${id}">${token.content.trim()}</div>\n`;
-            }
-
-            return defaultFenceRenderer(tokens, idx, options, env, renderer);
-        };
-
-        // Configure mermaid
-        mermaid.initialize({
-            startOnLoad: false,
-            theme: '{{MERMAID_THEME}}',
-            securityLevel: 'loose',
-            fontFamily: 'inherit'
-        });
-
-        // The markdown content to render (base64 encoded)
-        const markdownBase64 = `{{MARKDOWN_BASE64}}`;
-        let markdownContent = Base64.decode(markdownBase64);
-
-        // Convert \[ ... \] to $$ ... $$ for LaTeX block math
-        markdownContent = markdownContent.replace(/\\\[([\s\S]*?)\\\]/g, (match, content) => {
-            return '\n$$\n' + content.trim() + '\n$$\n';
-        });
-        // Convert \( ... \) to $ ... $ for LaTeX inline math
-        markdownContent = markdownContent.replace(/\\\(([\s\S]*?)\\\)/g, '$$$1$$');
-
-        // Render markdown with markdown-it
-        async function renderMarkdown() {
+        async function startMarkdownPreview() {
             try {
-                // Process with markdown-it
-                const html = md.render(markdownContent);
-                document.getElementById('content').innerHTML = html;
-                document.querySelectorAll('#content table').forEach(table => {
-                    const viewport = document.createElement('div');
-                    viewport.className = 'markdown-table';
-                    viewport.tabIndex = 0;
-                    viewport.setAttribute('role', 'region');
-                    viewport.setAttribute('aria-label', {{TABLE_LABEL_JSON}});
-                    table.before(viewport);
-                    viewport.append(table);
+                // Load CDN modules inside the error boundary; static imports fail before the handler can run.
+                const optionalModules = Promise.all([
+                    import('https://esm.sh/markdown-it@14.0.0'),
+                    import('https://esm.sh/@vscode/markdown-it-katex'),
+                    import('https://esm.sh/markdown-it-task-lists@2.1.1'),
+                    import('https://esm.sh/highlight.js@11.9.0'),
+                    import('https://esm.sh/mermaid@10.6.1'),
+                    import('https://esm.sh/js-base64@3.7.5'),
+                ]).then(
+                    modules => ({ modules }),
+                    error => ({ error: error ?? new Error('Unable to load Markdown modules') }),
+                );
+                const { default: katex } = await import('https://esm.sh/katex@0.16.8');
+                // mhchem extends the same cached KaTeX module instance used by the renderer.
+                await import('https://esm.sh/katex@0.16.8/dist/contrib/mhchem.mjs');
+                const loadedModules = await optionalModules;
+                if (loadedModules.error) throw loadedModules.error;
+                const [
+                    { default: MarkdownIt },
+                    { default: vscodemarkdownItKatex },
+                    { default: markdownItTaskLists },
+                    { default: hljs },
+                    { default: mermaid },
+                    { Base64 },
+                ] = loadedModules.modules;
+                // Configure markdown-it
+                const md = new MarkdownIt({
+                    html: true,         // Enable HTML tags in source
+                    xhtmlOut: false,    // Use '/' to close single tags (<br />)
+                    breaks: false,      // Convert '\n' in paragraphs into <br>
+                    langPrefix: 'language-',  // CSS language prefix for fenced blocks
+                    linkify: true,      // Autoconvert URL-like text to links
+                    typographer: true,  // Enable some language-neutral replacement + quotes beautification
+                    quotes: '“”‘’',     // Quote chars
+                    highlight: function (str, lang) {
+                        if (lang && hljs.getLanguage(lang)) {
+                            try {
+                                return '<pre class="hljs"><code>' +
+                                       hljs.highlight(str, { language: lang, ignoreIllegals: true }).value +
+                                       '</code></pre>';
+                            } catch (__) {}
+                        }
+                        return '<pre class="hljs"><code>' + md.utils.escapeHtml(str) + '</code></pre>';
+                    }
                 });
 
-                // Render mermaid diagrams
-                const mermaidElements = document.querySelectorAll('.mermaid');
-                if (mermaidElements.length > 0) {
-                    await mermaid.run({
-                        nodes: mermaidElements
-                    });
+                // Add plugins
+                // 传入已加载 mhchem 扩展的 katex 实例, 否则插件会使用其内部自带的另一个 katex 实例,
+                // 导致 \ce 等 mhchem 语法无法识别 (Undefined control sequence: \ce)
+                md.use(vscodemarkdownItKatex, { katex });
+
+                md.use(markdownItTaskLists, {
+                    enabled: true,
+                    label: true,
+                    labelAfter: true
+                });
+
+                // Add custom renderer for mermaid
+                const defaultFenceRenderer = md.renderer.rules.fence || function(tokens, idx, options, env, renderer) {
+                    return renderer.renderToken(tokens, idx, options);
+                };
+
+                md.renderer.rules.fence = function(tokens, idx, options, env, renderer) {
+                    const token = tokens[idx];
+                    const info = token.info ? md.utils.unescapeAll(token.info).trim() : '';
+
+                    if (info === 'mermaid') {
+                        const id = 'mermaid-' + Math.random().toString(36).substr(2, 9);
+                        return `<div class="mermaid" id="${id}">${token.content.trim()}</div>\n`;
+                    }
+
+                    return defaultFenceRenderer(tokens, idx, options, env, renderer);
+                };
+
+                // Configure mermaid
+                mermaid.initialize({
+                    startOnLoad: false,
+                    theme: '{{MERMAID_THEME}}',
+                    securityLevel: 'loose',
+                    fontFamily: 'inherit'
+                });
+
+                // The markdown content to render (base64 encoded)
+                const markdownBase64 = `{{MARKDOWN_BASE64}}`;
+                let markdownContent = Base64.decode(markdownBase64);
+
+                // Convert \[ ... \] to $$ ... $$ for LaTeX block math
+                markdownContent = markdownContent.replace(/\\\[([\s\S]*?)\\\]/g, (match, content) => {
+                    return '\n$$\n' + content.trim() + '\n$$\n';
+                });
+                // Convert \( ... \) to $ ... $ for LaTeX inline math
+                markdownContent = markdownContent.replace(/\\\(([\s\S]*?)\\\)/g, '$$$1$$');
+
+                // Render markdown with markdown-it
+                async function renderMarkdown() {
+                    try {
+                        // Process with markdown-it
+                        const html = md.render(markdownContent);
+                        document.getElementById('content').innerHTML = html;
+                        document.querySelectorAll('#content table').forEach(table => {
+                            const viewport = document.createElement('div');
+                            viewport.className = 'markdown-table';
+                            viewport.tabIndex = 0;
+                            viewport.setAttribute('role', 'region');
+                            viewport.setAttribute('aria-label', {{TABLE_LABEL_JSON}});
+                            table.before(viewport);
+                            viewport.append(table);
+                        });
+
+                        // Render mermaid diagrams
+                        const mermaidElements = document.querySelectorAll('.mermaid');
+                        if (mermaidElements.length > 0) {
+                            await mermaid.run({
+                                nodes: mermaidElements
+                            });
+                        }
+
+                        // Render KaTeX math
+                        document.querySelectorAll('.math.inline').forEach(el => {
+                            try {
+                                katex.render(el.textContent, el, {
+                                    throwOnError: false,
+                                    errorColor: '{{ERROR_COLOR}}',
+                                    trust: true
+                                });
+                            } catch (e) {
+                                console.warn('KaTeX inline render error:', e);
+                            }
+                        });
+
+                        document.querySelectorAll('.math.block').forEach(el => {
+                            try {
+                                katex.render(el.textContent, el, {
+                                    displayMode: true,
+                                    throwOnError: false,
+                                    errorColor: '{{ERROR_COLOR}}',
+                                    trust: true
+                                });
+                            } catch (e) {
+                                console.warn('KaTeX block render error:', e);
+                            }
+                        });
+
+                        // Handle external links
+                        document.querySelectorAll('a[href^="http"]').forEach(link => {
+                            link.target = '_blank';
+                            link.rel = 'noopener noreferrer';
+                        });
+                    } catch (error) {
+                        console.error('Error rendering markdown:', error);
+                        const errorText = document.createElement('p');
+                        errorText.textContent = {{PREVIEW_ERROR_JSON}};
+                        document.getElementById('content').replaceChildren(errorText);
+                    }
                 }
 
-                // Render KaTeX math
-                document.querySelectorAll('.math.inline').forEach(el => {
-                    try {
-                        katex.render(el.textContent, el, {
-                            throwOnError: false,
-                            errorColor: '{{ERROR_COLOR}}',
-                            trust: true
-                        });
-                    } catch (e) {
-                        console.warn('KaTeX inline render error:', e);
-                    }
-                });
-
-                document.querySelectorAll('.math.block').forEach(el => {
-                    try {
-                        katex.render(el.textContent, el, {
-                            displayMode: true,
-                            throwOnError: false,
-                            errorColor: '{{ERROR_COLOR}}',
-                            trust: true
-                        });
-                    } catch (e) {
-                        console.warn('KaTeX block render error:', e);
-                    }
-                });
-
-                // Handle external links
-                document.querySelectorAll('a[href^="http"]').forEach(link => {
-                    link.target = '_blank';
-                    link.rel = 'noopener noreferrer';
-                });
+                // Call the render function
+                renderMarkdown();
             } catch (error) {
-                console.error('Error rendering markdown:', error);
+                console.error('Unable to initialize Markdown preview:', error);
                 const errorText = document.createElement('p');
                 errorText.textContent = {{PREVIEW_ERROR_JSON}};
                 document.getElementById('content').replaceChildren(errorText);
             }
         }
 
-        // Call the render function
-        renderMarkdown();
+        startMarkdownPreview();
     </script>
     <script nomodule>
         document.getElementById('content').textContent = {{UNSUPPORTED_WEBVIEW_JSON}};
