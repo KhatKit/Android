@@ -3,7 +3,6 @@ package heizige.kk.khatkit.app.core.ui.components.ui
 import heizige.kk.khatkit.uikit.mochi.MochiTextButton
 import heizige.kk.khatkit.uikit.mochi.MochiIconButton
 import heizige.kk.khatkit.uikit.mochi.KkSurface
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
@@ -38,6 +37,10 @@ import heizige.kk.khatkit.app.core.ui.icons.chat.forward
 import heizige.kk.khatkit.app.core.ui.icons.media.pause
 import heizige.kk.khatkit.app.core.ui.icons.media.playArrow
 import heizige.kk.khatkit.uikit.mochi.MochiIconButtonVariant
+import heizige.kk.khatkit.uikit.mochi.kkAnimateContentSize
+import heizige.kk.khatkit.uikit.mochi.KkExpandedContent
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
 
 @Composable
 fun TTSController() {
@@ -76,7 +79,7 @@ fun TTSController() {
             shadowElevation = 4.dp,
         ) {
             Row(
-                modifier = Modifier.padding(4.dp),
+                modifier = Modifier.padding(4.dp).kkAnimateContentSize(),
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -96,14 +99,15 @@ fun TTSController() {
                     )
                 }
 
-                AnimatedVisibility(expand) {
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        SpeedButton(playbackState, ttsState)
-
-                        FastForwardButton(ttsState = ttsState)
+                if (expand) {
+                    KkExpandedContent {
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            SpeedButton(playbackState, ttsState)
+                            FastForwardButton(ttsState = ttsState)
+                        }
                     }
                 }
 

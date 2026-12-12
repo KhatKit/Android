@@ -10,6 +10,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.snap
 import ui.feice.mochi.effect.content.mochiAnimateHeight
+import ui.feice.mochi.effect.content.MochiBlurVisibility
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.material3.MaterialTheme
@@ -45,6 +46,9 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -746,13 +750,27 @@ fun MochiExpandableOptionItem(
                 contentPadding = rowContentPadding,
             )
             if (contentVisible) {
-                Box(modifier = Modifier.padding(contentPadding)) {
+                KkExpandedContent(modifier = Modifier.padding(contentPadding)) {
                     expandedContent?.invoke()
                     content?.invoke()
                 }
             }
         }
     }
+}
+
+/**
+ * Visual-only entry for conditionally composed expansion content. Layout immediately measures
+ * the final content; the surrounding Mochi height owner alone animates its height.
+ */
+@Composable
+fun KkExpandedContent(
+    modifier: Modifier = Modifier,
+    content: @Composable () -> Unit,
+) {
+    var appeared by remember { mutableStateOf(false) }
+    androidx.compose.runtime.LaunchedEffect(Unit) { appeared = true }
+    MochiBlurVisibility(visible = appeared, modifier = modifier) { content() }
 }
 
 /** 状态标签（Info/Success/Warning/Error）。 */

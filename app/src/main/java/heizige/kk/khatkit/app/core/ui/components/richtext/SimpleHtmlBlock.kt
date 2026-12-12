@@ -1,7 +1,6 @@
 package heizige.kk.khatkit.app.core.ui.components.richtext
 
 import ui.feice.mochi.theme.MochiTheme
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -35,6 +34,8 @@ import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
+import heizige.kk.khatkit.uikit.mochi.kkAnimateContentSize
+import heizige.kk.khatkit.uikit.mochi.KkExpandedContent
 import androidx.core.graphics.toColorInt
 import heizige.kk.khatkit.app.core.ui.components.table.DataTable
 import org.jsoup.Jsoup
@@ -237,7 +238,7 @@ private fun RenderDetails(
     }
     val summaryText = summaryElement?.text() ?: "Details"
 
-    Column(modifier = Modifier.padding(vertical = 4.dp)) {
+    Column(modifier = Modifier.padding(vertical = 4.dp).kkAnimateContentSize()) {
         // Summary (clickable header)
         Row(
             modifier = Modifier
@@ -269,17 +270,15 @@ private fun RenderDetails(
         }
 
         // Details content (animated visibility)
-        AnimatedVisibility(visible = isExpanded) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(start = 16.dp, top = 4.dp)
-            ) {
+        if (isExpanded) {
+            KkExpandedContent {
+              Column(Modifier.fillMaxWidth().padding(start = 16.dp, top = 4.dp)) {
                 detailsElement.children().forEach { child ->
                     if (child.tagName().lowercase() != "summary") {
                         RenderNode(child, onLinkClick)
                     }
                 }
+              }
             }
         }
     }

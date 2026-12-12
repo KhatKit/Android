@@ -3,13 +3,8 @@ package heizige.kk.khatkit.app.core.ui.components.theme
 import ui.feice.mochi.anim.MochiSprings
 import androidx.compose.animation.core.snap
 import heizige.kk.khatkit.uikit.mochi.rememberKkReduceMotion
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -62,6 +57,7 @@ import ui.feice.mochi.list.MochiListRow
 import ui.feice.mochi.list.MochiListSection
 import ui.feice.mochi.picker.MochiColorPickerSheet
 import ui.feice.mochi.picker.MochiSeedPalette
+import ui.feice.mochi.effect.content.MochiBlurVisibility
 
 @Composable
 fun MorphThemeModeSelector(
@@ -117,13 +113,11 @@ fun MorphThemeModeSelector(
                     verticalArrangement = Arrangement.Bottom,
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    AnimatedVisibility(
+                    MochiBlurVisibility(
+                        visible = !isSelected,
                         modifier = Modifier
                             .fillMaxWidth()
                             .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.26f)),
-                        visible = !isSelected,
-                        enter = expandVertically() + fadeIn(),
-                        exit = shrinkVertically() + fadeOut(),
                     ) {
                         Text(
                             text = when (mode) {

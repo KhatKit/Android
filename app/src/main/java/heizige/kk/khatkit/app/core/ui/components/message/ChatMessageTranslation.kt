@@ -3,12 +3,8 @@ package heizige.kk.khatkit.app.core.ui.components.message
 import heizige.kk.khatkit.uikit.mochi.MochiIconButton
 import heizige.kk.khatkit.uikit.mochi.KkCard
 import heizige.kk.khatkit.uikit.mochi.KkLoadingSkeleton
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -42,6 +38,7 @@ import heizige.kk.khatkit.uikit.mochi.MochiHorizontalDivider
 import ui.feice.mochi.basic.MochiSheet
 import ui.feice.mochi.basic.MochiSheetState
 import heizige.kk.khatkit.uikit.mochi.kkAnimateContentSize
+import heizige.kk.khatkit.uikit.mochi.KkExpandedContent
 import heizige.kk.khatkit.uikit.mochi.KkSheetHeader
 import heizige.kk.khatkit.uikit.mochi.KkSheetScaffold
 import ui.feice.mochi.list.MochiListRow
@@ -178,20 +175,17 @@ fun CollapsibleTranslationText(
         }
 
         // Translation content (collapsible)
-        AnimatedVisibility(
-            visible = !isCollapsed,
-            enter = expandVertically() + fadeIn(),
-            exit = shrinkVertically() + fadeOut()
-        ) {
-            KkCard(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = 8.dp),
-                colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.3f)
-                ),
-                shape = MaterialTheme.shapes.medium
-            ) {
+        Column(Modifier.fillMaxWidth().kkAnimateContentSize()) {
+            if (!isCollapsed) {
+                KkCard(
+                    modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                    colors = CardDefaults.cardColors(
+                        containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.3f)
+                    ),
+                    shape = MaterialTheme.shapes.medium,
+                    animateHeight = false,
+                ) {
+                    KkExpandedContent {
                 // Check if it's loading state
                 val isTranslating = content == stringResource(R.string.translating)
 
@@ -202,10 +196,10 @@ fun CollapsibleTranslationText(
                     MarkdownBlock(
                         content = content,
                         onClickCitation = onClickCitation,
-                        modifier = Modifier
-                            .padding(12.dp)
-                            .kkAnimateContentSize()
+                            modifier = Modifier.padding(12.dp)
                     )
+                }
+                    }
                 }
             }
         }

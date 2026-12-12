@@ -8,7 +8,6 @@ import android.net.Uri
 import androidx.activity.compose.ManagedActivityResultLauncher
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -150,7 +149,8 @@ private fun HighlightCodeBlockContent(
     Column(
         modifier = modifier
             .clip(MochiTheme.shapes.medium)
-            .background(MaterialTheme.colorScheme.surfaceContainer),
+            .background(MaterialTheme.colorScheme.surfaceContainer)
+            .kkAnimateContentSize(),
     ) {
         Box(
             modifier = Modifier
@@ -354,7 +354,6 @@ private fun CodeBlockDefault(
             CodeHighlightText(
                 code = displayCode,
                 language = language,
-                modifier = Modifier.kkAnimateContentSize(),
                 fontSize = textStyle.fontSize,
                 lineHeight = textStyle.lineHeight,
                 colors = colorPalette,
