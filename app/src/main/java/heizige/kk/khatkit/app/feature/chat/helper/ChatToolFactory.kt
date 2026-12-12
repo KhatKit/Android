@@ -232,7 +232,10 @@ class ChatToolFactory(
                 addAll(createConversationTools(conversationRepository, assistant.id))
             }
         }
-        addAll(createWorkspaceToolsIfReady(assistant.workspaceId?.toString(), workspaceCwd, codingRunId))
+        addAll(createWorkspaceToolsIfReady(
+            assistant.workspaceId?.toString(), workspaceCwd, codingRunId,
+            workspaceRepository, filesManager, codingChangeRepository,
+        ))
         if (codingRunId != null && codingRunRepository != null && codingChangeRepository != null) {
             addAll(createCodingTaskTools(codingRunId, codingRunRepository, codingChangeRepository, workspaceRepository))
             addAll(createCodingRecoveryTools(codingRunId, codingRunRepository, codingChangeRepository, workspaceRepository))
@@ -276,19 +279,24 @@ class ChatToolFactory(
         }
     }
 
-    private suspend fun createWorkspaceToolsIfReady(workspaceId: String?, cwd: String?, runId: String?): List<Tool> {
-        if (workspaceId.isNullOrBlank()) return emptyList()
-        val workspace = workspaceRepository.getById(workspaceId) ?: return emptyList()
-        if (workspace.shellStatus != WorkspaceShellStatus.READY.name) {
-            Log.d(
-                TAG,
-                "createWorkspaceToolsIfReady: skip workspace tools, workspace=$workspaceId, status=${workspace.shellStatus}"
-            )
-            return emptyList()
-        }
-        return createWorkspaceTools(
-            workspaceId, workspaceRepository, filesManager, cwd,
-            runId = runId, changeRepository = codingChangeRepository,
-        )
+}
+
+internal suspend fun createWorkspaceToolsIfReady(
+    workspaceId: String?,
+    cwd: String?,
+    runId: String?,
+    workspaceRepository: WorkspaceRepository,
+    filesManager: FilesManager,
+    codingChangeRepository: CodingChangeRepository?,
+): List<Tool> {
+    if (workspaceId.isNullOrBlank()) return emptyList()
+    val workspace = workspaceRepository.getById(workspaceId) ?: return emptyList()
+    if (workspace.shellStatus != WorkspaceShellStatus.READY.name) {
+        Log.d(TAG, "createWorkspaceToolsIfReady: skip workspace tools, workspace=$workspaceId, status=${workspace.shellStatus}")
+        return emptyList()
     }
+    return createWorkspaceTools(
+        workspaceId, workspaceRepository, filesManager, cwd,
+        runId = runId, changeRepository = codingChangeRepository,
+    )
 }
