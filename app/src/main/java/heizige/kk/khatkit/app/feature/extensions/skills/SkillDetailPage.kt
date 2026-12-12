@@ -5,11 +5,7 @@ import heizige.kk.khatkit.uikit.mochi.Md3OutlinedTextFieldWithSlots
 import heizige.kk.khatkit.uikit.mochi.MochiTextButton
 import heizige.kk.khatkit.uikit.mochi.MochiIconButton
 import heizige.kk.khatkit.uikit.mochi.KkSurface
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
+import ui.feice.mochi.effect.content.MochiBlurVisibility
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -94,10 +90,8 @@ fun SkillDetailPage(skillName: String) {
         title = skillName,
         scrollEdgeProgress = MochiScrollEdgeDefaults.progress(scrollState),
         floatingActionButton = {
-            AnimatedVisibility(
+            MochiBlurVisibility(
                 visible = fabVisible && !readOnly,
-                enter = fadeIn() + scaleIn(),
-                exit = fadeOut() + scaleOut(),
             ) {
                 KkFloatingActionButton(onClick = { showAddDialog = true }) {
                     Icon(add, contentDescription = null)

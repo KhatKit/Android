@@ -12,7 +12,7 @@ import heizige.kk.khatkit.uikit.mochi.Md3OutlinedTextFieldWithSlots
 import heizige.kk.khatkit.uikit.mochi.MochiButton
 import android.content.ClipData
 import ui.feice.mochi.effect.content.MochiBlurVisibility
-import androidx.compose.animation.Crossfade
+import ui.feice.mochi.effect.content.MochiBlurCrossfade
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -158,7 +158,7 @@ fun TranslatorPage(vm: TranslatorViewModel = hiltViewModel()) {
             }
 
             // 翻译进度条
-            Crossfade(translating) { isTranslating ->
+            MochiBlurCrossfade(translating) { isTranslating ->
                 if (isTranslating) {
                     KkProgressIndicator(
                     type = KkProgressIndicatorType.Linear,
@@ -173,7 +173,7 @@ fun TranslatorPage(vm: TranslatorViewModel = hiltViewModel()) {
             }
 
             // 翻译结果
-            if (translating && translatedText.isBlank()) {
+            MochiBlurVisibility(visible = translating && translatedText.isBlank()) {
                 KkLoadingSkeleton(Modifier.fillMaxWidth().padding(8.dp), rows = 2, avatar = false)
             }
             SelectionContainer {

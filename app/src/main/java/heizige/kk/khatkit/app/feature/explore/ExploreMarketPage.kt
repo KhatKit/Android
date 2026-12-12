@@ -5,8 +5,7 @@ import ui.feice.mochi.shape.MochiRoundedRectangle
 import ui.feice.mochi.theme.MochiDefaults
 import ui.feice.mochi.theme.MochiTheme
 import android.icu.text.CompactDecimalFormat
-import androidx.compose.animation.Crossfade
-import androidx.compose.animation.core.tween
+import ui.feice.mochi.effect.content.MochiBlurCrossfade
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -541,11 +540,9 @@ fun ExploreMarketPage() {
             // 只在 MD3Exp 出现，且出现条件 [showFeatured] 在 LazyColumn 之前算过（chip 栏位号依赖它）。
             if (showFeatured) {
                 item(key = "featured") {
-                    // 骨架 → 真实轮播：同一个位号上交叉淡入淡出，别让整屏最重的这块硬切。
-                    Crossfade(
+                    // 骨架与真实轮播复用 Mochi 的内容替换动效。
+                    MochiBlurCrossfade(
                         targetState = featuredPending,
-                        animationSpec = tween(durationMillis = 320),
-                        label = "featured_swap",
                     ) { pending ->
                     if (pending) {
                         FeaturedCarouselSkeleton()

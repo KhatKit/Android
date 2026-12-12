@@ -2,6 +2,7 @@ package heizige.kk.khatkit.uikit.mochi
 
 import ui.feice.mochi.anim.MochiSprings
 import androidx.compose.animation.AnimatedVisibility
+import ui.feice.mochi.effect.content.MochiBlurVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
@@ -371,11 +372,9 @@ private fun MochiRefreshIndicator(
     isRefreshing: Boolean,
     modifier: Modifier = Modifier,
 ) {
-    androidx.compose.animation.AnimatedVisibility(
+    MochiBlurVisibility(
         visible = isRefreshing,
         modifier = modifier.padding(top = 10.dp),
-        enter = androidx.compose.animation.fadeIn(),
-        exit = androidx.compose.animation.fadeOut(),
     ) {
         Box(
             modifier = Modifier
