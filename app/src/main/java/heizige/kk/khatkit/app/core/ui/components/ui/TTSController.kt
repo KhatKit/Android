@@ -1,19 +1,11 @@
 package heizige.kk.khatkit.app.core.ui.components.ui
 
-import heizige.kk.khatkit.uikit.mochi.MochiTextButton
-import heizige.kk.khatkit.uikit.mochi.MochiIconButton
-import heizige.kk.khatkit.uikit.mochi.KkSurface
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.FilledTonalIconButton
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButtonDefaults
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
-import heizige.kk.khatkit.uikit.mochi.KkProgressIndicator
+import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -23,99 +15,90 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+import androidx.compose.material3.Text
 import heizige.kk.khatkit.uikit.mochi.Toast
+import heizige.kk.khatkit.uikit.mochi.kkAnimateContentSize
 import heizige.kk.khatkit.app.core.ui.context.LocalTTSState
 import heizige.kk.khatkit.app.core.ui.hooks.CustomTtsState
 import heizige.kk.khatkit.tts.model.PlaybackState
 import heizige.kk.khatkit.tts.model.PlaybackStatus
-import heizige.kk.khatkit.app.core.ui.icons.navigation.arrowBack
-import heizige.kk.khatkit.app.core.ui.icons.navigation.arrowForward
-import heizige.kk.khatkit.app.core.ui.icons.navigation.close
-import heizige.kk.khatkit.app.core.ui.icons.chat.forward
-import heizige.kk.khatkit.app.core.ui.icons.media.pause
-import heizige.kk.khatkit.app.core.ui.icons.media.playArrow
-import heizige.kk.khatkit.uikit.mochi.MochiIconButtonVariant
-import heizige.kk.khatkit.uikit.mochi.kkAnimateContentSize
+import ui.feice.mochi.basic.MochiButtonStyle
+import ui.feice.mochi.basic.MochiIconButton
+import ui.feice.mochi.basic.MochiButton
+import ui.feice.mochi.basic.MochiButtonDefaults
+import ui.feice.mochi.basic.MochiProgressRing
+import ui.feice.mochi.icons.MochiLucideIcon
+import ui.feice.mochi.shape.MochiCapsule
+import ui.feice.mochi.theme.MochiDefaults
+import ui.feice.mochi.theme.MochiTheme
 
 @Composable
 fun TTSController() {
     val ttsState = LocalTTSState.current
-
-
     val isSpeaking by ttsState.isSpeaking.collectAsState()
     var isVisible by remember { mutableStateOf(false) }
 
     LaunchedEffect(ttsState) {
         ttsState.error.collect { error ->
-            if (error != null) {
-                Toast.show(message = error, isError = true)
-            }
+            if (error != null) Toast.show(message = error, isError = true)
         }
     }
-
     LaunchedEffect(isSpeaking) {
-        if (isSpeaking) {
-            // 如果开启，显示悬浮窗
-            isVisible = true
-        }
+        if (isSpeaking) isVisible = true
     }
 
-    FloatingWindow(
-        tag = "tts_controller",
-        visibility = isVisible
-    ) {
+    FloatingWindow(tag = "tts_controller", visibility = isVisible) {
         val playbackState by ttsState.playbackState.collectAsState()
         var expand by remember { mutableStateOf(false) }
-        KkSurface(
-            shape = CircleShape,
-            color = MaterialTheme.colorScheme.surface,
-            tonalElevation = 4.dp,
-            modifier = Modifier.padding(8.dp),
-            shadowElevation = 4.dp,
+
+        // Mochi 胶囊浮层：groupedContainer 底 + CapsuleShape + 8dp 外边距（同心）
+        Box(
+            modifier = Modifier
+                .padding(8.dp)
+                .background(MochiDefaults.groupedContainer(), MochiCapsule),
         ) {
             Row(
-                modifier = Modifier.padding(4.dp).kkAnimateContentSize(),
+                modifier = Modifier
+                    .padding(horizontal = 6.dp, vertical = 6.dp)
+                    .kkAnimateContentSize(),
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                PlayPauseButton(playbackState = playbackState, ttsState = ttsState)
+                // 播放/暂停：Filled 配色 + 进度环覆盖（位置/chunk 合并成均值）
+                TtsPlayPauseButton(playbackState = playbackState, ttsState = ttsState)
 
+                // 停止
                 MochiIconButton(
-                    variant = MochiIconButtonVariant.Tonal,
                     onClick = {
                         ttsState.stop()
                         isVisible = false
                     },
-                    shapes = IconButtonDefaults.shapes(),
+                    style = MochiButtonStyle.Tonal,
                 ) {
-                    Icon(
-                        imageVector = close,
-                        contentDescription = null,
-                    )
+                    MochiLucideIcon("square", size = 18.dp)
                 }
 
+                // 展开后出现：倍速 + 快进
                 if (expand) {
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
-                        verticalAlignment = Alignment.CenterVertically,
+                    TtsSpeedButton(playbackState = playbackState, ttsState = ttsState)
+                    MochiIconButton(
+                        onClick = { ttsState.fastForward(5000) },
+                        style = MochiButtonStyle.Tonal,
                     ) {
-                        SpeedButton(playbackState, ttsState)
-                        FastForwardButton(ttsState = ttsState)
+                        MochiLucideIcon("fast-forward", size = 18.dp)
                     }
                 }
 
+                // 展开收起
                 MochiIconButton(
-                    variant = MochiIconButtonVariant.Tonal,
-                    onClick = {
-                        expand = !expand
-                    },
-                    shapes = IconButtonDefaults.shapes(),
+                    onClick = { expand = !expand },
+                    style = MochiButtonStyle.Text,
                 ) {
-                    Icon(
-                        imageVector = if (expand) arrowBack else arrowForward,
-                        contentDescription = null,
+                    MochiLucideIcon(
+                        name = if (expand) "chevron-left" else "chevron-right",
+                        size = 18.dp,
+                        tint = MochiTheme.colorScheme.onSurfaceVariant,
                     )
                 }
             }
@@ -124,110 +107,69 @@ fun TTSController() {
 }
 
 @Composable
-private fun FastForwardButton(ttsState: CustomTtsState) {
-    MochiIconButton(
-        variant = MochiIconButtonVariant.Tonal,
-        onClick = {
-            ttsState.fastForward(5000)
-        },
-        shapes = IconButtonDefaults.shapes(),
-    ) {
-        Icon(
-            imageVector = forward,
-            contentDescription = null,
-        )
+private fun TtsPlayPauseButton(playbackState: PlaybackState, ttsState: CustomTtsState) {
+    val isPlaying = playbackState.status == PlaybackStatus.Playing
+    val hasProgress = playbackState.status == PlaybackStatus.Playing ||
+        playbackState.status == PlaybackStatus.Paused ||
+        playbackState.status == PlaybackStatus.Buffering
+
+    // 进度：位置进度与 chunk 进度取平均，避免两圈竞争视觉焦点
+    val progress: Float? = if (hasProgress && playbackState.durationMs > 0 && playbackState.totalChunks > 0) {
+        val positionProgress = (playbackState.positionMs.toFloat() / playbackState.durationMs).coerceIn(0f, 1f)
+        val chunkProgress = (playbackState.currentChunkIndex.toFloat() / playbackState.totalChunks).coerceIn(0f, 1f)
+        (positionProgress + chunkProgress) / 2f
+    } else if (hasProgress) {
+        null // 不确定进度：转圈
+    } else {
+        null
     }
-}
 
-@Composable
-private fun PlayPauseButton(
-    playbackState: PlaybackState,
-    ttsState: CustomTtsState
-) {
     MochiIconButton(
-        variant = MochiIconButtonVariant.Tonal,
         onClick = {
-            when (playbackState.status) {
-                PlaybackStatus.Playing -> {
-                    ttsState.pause()
-                }
-
-                else -> {
-                    ttsState.resume()
-                }
-            }
+            if (isPlaying) ttsState.pause() else ttsState.resume()
         },
-        colors = IconButtonDefaults.filledTonalIconButtonColors(
-            containerColor = MaterialTheme.colorScheme.tertiaryContainer,
-            contentColor = MaterialTheme.colorScheme.onTertiaryContainer
-        ),
-        shapes = IconButtonDefaults.shapes(),
+        style = MochiButtonStyle.Filled,
     ) {
-        Icon(
-            imageVector = if (playbackState.status == PlaybackStatus.Playing) pause else playArrow,
-            contentDescription = null,
-        )
-        if (playbackState.status == PlaybackStatus.Playing || playbackState.status == PlaybackStatus.Buffering || playbackState.status == PlaybackStatus.Paused) {
-            KkProgressIndicator(
-                progress = {
-                    if (playbackState.status == PlaybackStatus.Playing) {
-                        playbackState.positionMs.toFloat() / playbackState.durationMs
-                    } else {
-                        0f
-                    }
-                },
-                color = MaterialTheme.colorScheme.tertiary,
+        // 进度环套在图标外层
+        if (hasProgress) {
+            MochiProgressRing(
+                progress = progress,
+                modifier = Modifier.size(MochiButtonDefaults.IconSize),
                 strokeWidth = 2.dp,
-                trackColor = Color.Transparent
-            )
-            KkProgressIndicator(
-                progress = {
-                    if (playbackState.status == PlaybackStatus.Playing) {
-                        playbackState.currentChunkIndex.toFloat() / playbackState.totalChunks
-                    } else {
-                        0f
-                    }
-                },
-                color = MaterialTheme.colorScheme.tertiary,
-                modifier = Modifier.padding(2.dp),
-                strokeWidth = 2.dp,
-                trackColor = Color.Transparent
-            )
+                color = MochiTheme.colorScheme.onPrimary.copy(alpha = 0.5f),
+                trackColor = MochiTheme.colorScheme.onPrimary.copy(alpha = 0.15f),
+            ) {
+                MochiLucideIcon(
+                    name = if (isPlaying) "pause" else "play",
+                    size = 18.dp,
+                )
+            }
+        } else {
+            MochiLucideIcon(name = if (isPlaying) "pause" else "play", size = 18.dp)
         }
     }
 }
 
 @Composable
-private fun SpeedButton(
-    playbackState: PlaybackState,
-    ttsState: CustomTtsState
-) {
-    MochiTextButton(
-        onClick = {
-            when (playbackState.speed) {
-                0.8f -> {
-                    ttsState.setSpeed(1.0f)
-                }
-
-                1.0f -> {
-                    ttsState.setSpeed(1.2f)
-                }
-
-                1.2f -> {
-                    ttsState.setSpeed(1.5f)
-                }
-
-                1.5f -> {
-                    ttsState.setSpeed(0.8f)
-                }
-
-                else -> {
-                    ttsState.setSpeed(1.0f)
-                }
-            }
-        },
-        shapes = ButtonDefaults.shapes(),
+private fun TtsSpeedButton(playbackState: PlaybackState, ttsState: CustomTtsState) {
+    val nextSpeed = when (playbackState.speed) {
+        0.8f -> 1.0f
+        1.0f -> 1.2f
+        1.2f -> 1.5f
+        else -> 0.8f
+    }
+    MochiButton(
+        onClick = { ttsState.setSpeed(nextSpeed) },
+        style = MochiButtonStyle.Tonal,
     ) {
-        Text(text = "x${"%.1f".format(playbackState.speed)}")
+        MochiLucideIcon("gauge", size = 14.dp, tint = MochiTheme.colorScheme.onSurface)
+        // speed 是运行时数字，不是用户可见文案，不进 R.string
+        Text(
+            text = "${"%.1f".format(playbackState.speed)}×",
+            style = MochiTheme.textStyles.footnote,
+            color = MochiTheme.colorScheme.onSurface,
+            modifier = Modifier.padding(start = 4.dp),
+        )
     }
 }
+
