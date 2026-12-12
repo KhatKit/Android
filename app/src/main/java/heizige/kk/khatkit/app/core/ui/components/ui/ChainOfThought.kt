@@ -2,7 +2,6 @@ package heizige.kk.khatkit.app.core.ui.components.ui
 
 import ui.feice.mochi.theme.MochiTheme
 import heizige.kk.khatkit.uikit.mochi.KkCard
-import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -28,9 +27,14 @@ import heizige.kk.khatkit.uikit.mochi.MochiExpandableOptionItem
 import androidx.compose.material3.LocalContentColor
 import heizige.kk.khatkit.uikit.mochi.MochiOptionItem
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.snapshots.SnapshotStateMap
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -91,9 +95,18 @@ fun <T> ChainOfThought(
      * 聊天页在「整条消息一张卡」的形态里传四周 12dp，让展开内容保持等距内缩。
      */
     expandedContentPadding: PaddingValues = ExpandedContentPadding,
+    /** Only counts content in currently composed steps, including reasoning previews. */
+    onContentVisibilityChange: (Boolean) -> Unit = {},
     content: @Composable ChainOfThoughtScope.(T) -> Unit
 ) {
     var expanded by remember { mutableStateOf(false) }
+    val visibleContent = remember { mutableStateMapOf<Any, Boolean>() }
+    val hasVisibleContent = visibleContent.values.any { it }
+    val visibilityCallback by rememberUpdatedState(onContentVisibilityChange)
+    SideEffect { onContentVisibilityChange(hasVisibleContent) }
+    DisposableEffect(Unit) {
+        onDispose { visibilityCallback(false) }
+    }
     // 已经被外层消息卡包住时（行底块透明），这里不再自造另一套圆角：
     // 内层容器直接跟随外层消息卡的大圆角（26dp），把它里面所有行/折叠条的底色都裁成同一个弧。
     val sharedCard = optionRowBackground == Color.Transparent
@@ -235,6 +248,7 @@ fun <T> ChainOfThought(
                             optionRowPadding = optionRowPadding,
                             optionRowBackground = optionRowBackground,
                             expandedContentPadding = expandedContentPadding,
+                            visibleContent = visibleContent,
                         )
                     }
                     scope.content(step)
@@ -375,7 +389,17 @@ private class ChainOfThoughtScopeImpl(
     private val optionRowBackground: Color = Color.Unspecified,
     /** 展开内容边距，见 [ChainOfThought.expandedContentPadding] */
     private val expandedContentPadding: PaddingValues = ExpandedContentPadding,
+    private val visibleContent: SnapshotStateMap<Any, Boolean>,
 ) : ChainOfThoughtScope {
+    @Composable
+    private fun TrackContentVisibility(visible: Boolean) {
+        val id = remember { Any() }
+        SideEffect { visibleContent[id] = visible }
+        DisposableEffect(Unit) {
+            onDispose { visibleContent.remove(id) }
+        }
+    }
+
     @Composable
     override fun ChainOfThoughtStep(
         icon: @Composable (() -> Unit)?,
@@ -561,6 +585,7 @@ private class ChainOfThoughtScopeImpl(
         /** 底块颜色：共享卡片里传透明，让整条链透出同一层背景 */
         rowBackground: Color = Color.Unspecified,
     ) {
+        TrackContentVisibility(contentVisible && content != null)
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -632,6 +657,7 @@ private class ChainOfThoughtScopeImpl(
         content: @Composable (() -> Unit)?
     ) {
         val hasContent = content != null
+        TrackContentVisibility(contentVisible && hasContent)
         val shouldFillMaxWidth = !collapsedAdaptiveWidth || contentVisible
 
         Column(

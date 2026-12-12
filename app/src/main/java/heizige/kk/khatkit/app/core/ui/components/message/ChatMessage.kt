@@ -3,6 +3,7 @@ package heizige.kk.khatkit.app.core.ui.components.message
 import heizige.kk.khatkit.uikit.mochi.MochiTextButton
 import heizige.kk.khatkit.uikit.mochi.rememberKkHaptics
 import heizige.kk.khatkit.uikit.mochi.KkSurface
+import heizige.kk.khatkit.uikit.mochi.MochiHorizontalDivider
 import ui.feice.mochi.effect.content.MochiBlurVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -33,6 +34,7 @@ import androidx.compose.runtime.key
 import heizige.kk.khatkit.app.core.ui.components.charts.ChartCard
 import heizige.kk.khatkit.app.core.ui.components.charts.ChartSpec
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import heizige.kk.khatkit.uikit.mochi.StreamingTextHistory
@@ -494,9 +496,43 @@ private fun MessagePartsBlock(
 
     // Render parts in original order (group thinking/tool as chain-of-thought)
     val groupedParts = remember(parts) { parts.groupMessageParts() }
+    val visibleThinkingContent = remember { mutableStateMapOf<Int, Boolean>() }
+    // One boundary per assistant message; collapsed headers alone do not separate body content.
+    val dividerBefore = if (role == MessageRole.ASSISTANT) {
+        groupedParts.indices.firstOrNull { index ->
+            val thinking = groupedParts.getOrNull(index - 1) as? MessagePartBlock.ThinkingBlock
+            thinking?.steps?.isNotEmpty() == true && visibleThinkingContent[index - 1] == true &&
+                when (val block = groupedParts[index]) {
+                    is MessagePartBlock.MediaBlock -> block.parts.isNotEmpty()
+                    is MessagePartBlock.ContentBlock -> when (val part = block.part) {
+                        is UIMessagePart.Text -> part.text.replaceRegexes(
+                            assistant = assistant,
+                            scope = AssistantAffectScope.ASSISTANT,
+                            visual = true,
+                        ).isNotBlank()
+                        is UIMessagePart.Audio, is UIMessagePart.Document -> true
+                        is UIMessagePart.Tool -> part.toolName == GENERATIVE_UI_TOOL_NAME
+                        else -> false
+                    }
+                    else -> false
+                }
+        }
+    } else null
     // 思考链 / 工具链 / 正文各段之间统一留 8dp：原来在「整条消息一张卡」的形态里它们是贴着的
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-    groupedParts.fastForEach { block ->
+    groupedParts.fastForEachIndexed { blockIndex, block ->
+        if (blockIndex == dividerBefore) {
+            MochiHorizontalDivider(
+                modifier = Modifier.padding(
+                    horizontal = when {
+                        insideAssistantCard -> 16.dp
+                        settings.displaySetting.showAssistantBubble -> 14.dp // ChatBubblePadding.
+                        else -> 0.dp
+                    },
+                ),
+                thickness = 1.dp,
+            )
+        }
         when (block) {
             is MessagePartBlock.ChartBlock -> key(block.index) {
                 val spec = remember(block.tool.input) { ChartSpec.fromJson(block.tool.inputAsJson()) }
@@ -508,6 +544,7 @@ private fun MessagePartsBlock(
                     // 行自己的底块变透明（optionRowBackground），只靠时间线和行距分层。
                     ChainOfThought(
                         steps = block.steps,
+                        onContentVisibilityChange = { visibleThinkingContent[blockIndex] = it },
                         // 共享卡里展开内容四周等距，首个思考项与卡片边缘也共用同一内缩。
                         expandedContentPadding = if (insideAssistantCard) {
                             PaddingValues(12.dp)
