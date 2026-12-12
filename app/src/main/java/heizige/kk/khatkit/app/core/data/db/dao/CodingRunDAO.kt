@@ -18,6 +18,9 @@ data class CodingRunWithTools(
 
 @Dao
 interface CodingRunDAO {
+    @Query("SELECT * FROM coding_runs WHERE verification_report IS NOT NULL AND id > :after ORDER BY id LIMIT 32")
+    suspend fun verificationPage(after: String): List<CodingRunEntity>
+
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insertRun(run: CodingRunEntity): Long
 
@@ -53,6 +56,9 @@ interface CodingRunDAO {
         """
     )
     suspend fun updatePlan(id: String, plan: String, now: Long): Int
+
+    @Query("UPDATE coding_runs SET verification_report = :report WHERE id = :id AND verification_report IS :previous")
+    suspend fun updateVerification(id: String, previous: String?, report: String): Int
 
     @Query(
         """

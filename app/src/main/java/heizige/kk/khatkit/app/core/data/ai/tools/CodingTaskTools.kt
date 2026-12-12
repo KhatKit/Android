@@ -11,6 +11,8 @@ import heizige.kk.khatkit.app.feature.chat.data.CodingFileChange
 import heizige.kk.khatkit.app.feature.chat.data.CodingPlanStep
 import heizige.kk.khatkit.app.feature.chat.data.CodingRunRepository
 import heizige.kk.khatkit.app.feature.chat.data.CodingStepStatus
+import heizige.kk.khatkit.app.feature.chat.data.codingRunContinuationPrompt
+import heizige.kk.khatkit.app.feature.chat.helper.withVerificationSnapshot
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonArray
@@ -73,12 +75,26 @@ fun createCodingTaskTools(
         parameters = { InputSchema.Obj(buildJsonObject {}) },
         parallelSafe = true,
         execute = {
-            val run = requireNotNull(runs.get(runId)) { "Coding task is missing" }
-            val sessions = workspaces.listCommands(run.binding.workspaceId, runId)
+            val queued = requireNotNull(runs.get(runId)) { "Coding task is missing" }
+            val (run, sessions) = workspaces.withVerificationSnapshot(runs, queued) { latest ->
+                latest to workspaces.listCommands(latest.binding.workspaceId, runId)
+            }
+            val verification = run.verification
             taskText(buildJsonObject {
                 put("run_id", runId)
+                put("verification_status", verification.status.name.lowercase())
+                put("checks", buildJsonArray {
+                    verification.checks.forEach { check ->
+                        add(buildJsonObject {
+                            put("command", check.command)
+                            put("kind", check.kind.name.lowercase())
+                            put("required", check.required)
+                            put("origin", check.origin)
+                        })
+                    }
+                })
                 put("status", run.status.wireName)
-                put("facts", runs.continuationPrompt(runId))
+                put("facts", codingRunContinuationPrompt(run))
                 put("command_sessions", buildJsonArray {
                     sessions.takeLast(50).forEach { add(it.commandJson()) }
                 })

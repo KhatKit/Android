@@ -47,7 +47,6 @@ import heizige.kk.khatkit.ai.ui.ToolApprovalState
 import heizige.kk.khatkit.ai.ui.UIMessage
 import heizige.kk.khatkit.ai.ui.UIMessagePart
 import heizige.kk.khatkit.ai.ui.canResumeToolExecution
-import heizige.kk.khatkit.ai.ui.finishPendingTools
 import heizige.kk.khatkit.ai.ui.isEmptyInputMessage
 import heizige.kk.khatkit.common.android.Logging
 import heizige.kk.khatkit.app.AppScope
@@ -381,9 +380,7 @@ class ChatManager(
         // SYNC-F4（上游 281c9525a）：取消只来自「停止」（那时已自行 pause）或删除会话，
         // 这里再 pause 会盖掉用户停止后立刻发送时恢复出来的队列；真正的失败仍要暂停队列。
         if (cause != null && cause !is kotlinx.coroutines.CancellationException) session.messageQueue.pause()
-        if (session.state.value.currentMessages.any { message ->
-                message.parts.any { it is UIMessagePart.Tool && it.isPending }
-            }) {
+        if (session.state.value.hasActivePendingTools()) {
             session.messageQueue.failReplyWaiters(context.getString(R.string.chat_page_voice_tool_approval))
         }
         appScope.launch { dispatchNextQueuedMessage(session.id) }
@@ -521,9 +518,7 @@ class ChatManager(
         val session = sessionManager.get(conversationId) ?: return
         val idle = synchronized(session) {
             if (session.messageQueue.promote(messageId) == null) return
-            if (session.getJob() != null || session.state.value.currentMessages.any { message ->
-                    message.parts.any { it is UIMessagePart.Tool && it.isPending }
-                }) return@synchronized false
+            if (session.getJob() != null || session.state.value.hasActivePendingTools()) return@synchronized false
             session.messageQueue.resume()
             dispatchNextQueuedMessage(conversationId)
             true
@@ -560,9 +555,7 @@ class ChatManager(
             check(!session.messageQueue.state.value.paused || session.messageQueue.state.value.messages.isEmpty()) {
                 context.getString(R.string.chat_page_voice_resume_queue)
             }
-            check(session.state.value.currentMessages.none { message ->
-                message.parts.any { it is UIMessagePart.Tool && it.isPending }
-            }) { context.getString(R.string.chat_page_voice_tools_before_resume) }
+            check(!session.state.value.hasActivePendingTools()) { context.getString(R.string.chat_page_voice_tools_before_resume) }
             if (session.messageQueue.state.value.messages.isEmpty()) session.messageQueue.resume()
             session.messageQueue.enqueue(listOf(UIMessagePart.Text(text)), reply = reply)
             dispatchNextQueuedMessage(conversationId)
@@ -574,9 +567,7 @@ class ChatManager(
         val session = sessionManager.get(conversationId) ?: return null
         synchronized(session) {
             // A pending tool approval is still part of the current turn.
-            if (session.getJob() != null || session.state.value.currentMessages.any { message ->
-                    message.parts.any { it is UIMessagePart.Tool && it.isPending }
-                }) return null
+            if (session.getJob() != null || session.state.value.hasActivePendingTools()) return null
             val next = session.messageQueue.takeNext() ?: return null
             session.submittingMessage = next
             return sendQueuedMessage(session, next)
@@ -623,9 +614,10 @@ class ChatManager(
                 }
 
                 queued.reply?.completeWith(runCatching {
-                    val messages = session.state.value.currentMessages
+                    val conversation = session.state.value
+                    val messages = conversation.currentMessages
                     check(!session.messageQueue.state.value.paused) { context.getString(R.string.chat_page_voice_generation_failed) }
-                    check(messages.none { message -> message.parts.any { it is UIMessagePart.Tool && it.isPending } }) {
+                    check(!conversation.hasActivePendingTools()) {
                         context.getString(R.string.chat_page_voice_tool_approval)
                     }
                     val previousIds = currentConversation.currentMessages.map { it.id }.toSet()
@@ -738,15 +730,16 @@ class ChatManager(
         approved: Boolean,
         reason: String = "",
         answer: String? = null,
+        sourceMessage: Uuid? = null,
+        sourceBranch: Uuid? = null,
     ) = synchronized(sessionManager.getOrCreate(conversationId)) {
         val session = sessionManager.getOrCreate(conversationId)
         val previousJob = session.getJob()
 
-        val hasOtherPendingTools = session.state.value.messageNodes.any { node ->
-            node.currentMessage.parts.any { part ->
-                part is UIMessagePart.Tool && part.isPending && part.toolCallId != toolCallId
-            }
-        }
+        val snapshot = session.state.value
+        val target = snapshot.pendingApproval(toolCallId, sourceMessage, sourceBranch) ?: return@synchronized
+        val hasOtherPendingTools = snapshot.messageNodes.last().currentMessage.getTools()
+            .any { it.isPending && it.toolCallId != toolCallId }
 
         val job = launchGenerationJob(
             conversationId = conversationId,
@@ -756,43 +749,18 @@ class ChatManager(
                 afterPreviousGeneration(previousJob) {
                     val conversation = session.state.value
                     requireActiveRoleConversation(conversation)
-                    // Ignore double taps and stale approvals for completed or inactive tools.
-                    if (conversation.currentMessages.none { message ->
-                            message.getTools().any { it.toolCallId == toolCallId && it.isPending }
-                        }) return@afterPreviousGeneration
                     val newApprovalState = when {
                         answer != null -> ToolApprovalState.Answered(answer)
                         approved -> ToolApprovalState.Approved
                         else -> ToolApprovalState.Denied(reason)
                     }
 
-                    // Update the tool approval state
-                    val updatedNodes = conversation.messageNodes.map { node ->
-                        node.copy(
-                            messages = node.messages.map { msg ->
-                                msg.copy(
-                                    parts = msg.parts.map { part ->
-                                        when {
-                                            part is UIMessagePart.Tool && part.toolCallId == toolCallId -> {
-                                                part.copy(approvalState = newApprovalState)
-                                            }
-
-                                            else -> part
-                                        }
-                                    }
-                                )
-                            }
-                        )
-                    }
-                    val updatedConversation = conversation.copy(messageNodes = updatedNodes)
+                    val updatedConversation = conversation.resolveApproval(target, newApprovalState)
+                        ?: return@afterPreviousGeneration
                     saveConversation(conversationId, updatedConversation)
 
                     // Check if there are still pending tools
-                    val hasPendingTools = updatedNodes.any { node ->
-                        node.currentMessage.parts.any { part ->
-                            part is UIMessagePart.Tool && part.isPending
-                        }
-                    }
+                    val hasPendingTools = updatedConversation.messageNodes.last().currentMessage.getTools().any { it.isPending }
 
                     // Only continue generation when all pending tools are handled
                     if (!hasPendingTools) {
@@ -924,6 +892,13 @@ class ChatManager(
             val generationMessages = conversation.currentMessages.let {
                 if (messageRange != null) it.subList(messageRange.start, messageRange.endInclusive + 1) else it
             }
+            if (groupConfig == null) {
+                val lastUser = generationMessages.indexOfLast { it.role == MessageRole.USER }
+                val branch = generationMessages.getOrNull(lastUser)?.id
+                require(generationMessages.drop(lastUser + 1).all {
+                    it.getTools().isEmpty() || conversation.ownsTools(it, branch)
+                }) { "Tool history belongs to another user variant" }
+            }
             if (groupConfig == null && codingRunManager != null) {
                 val branch = generationMessages.lastOrNull { it.role == MessageRole.USER }?.id?.toString()
                 val previous = branch?.let {
@@ -954,7 +929,7 @@ class ChatManager(
             }
             val run = codingRun
             if (run != null && codingRunManager != null) {
-                codingRunManager.reconcileSavedResults(run.id, generationMessages.flatMap { it.getTools() })
+                codingRunManager.reconcileSavedResults(run.id, generationMessages.savedToolsForBranch(run.binding.branchId))
             }
 
             // Tool construction and memory retrieval are independent IO-heavy stages. Start them
@@ -1414,7 +1389,12 @@ class ChatManager(
         var messagesNodes = conversation.messageNodes
 
         // 移除无效 tool (未执行的 Tool)
+        var branch: Uuid? = null
         messagesNodes = messagesNodes.mapIndexed { _, node ->
+            if (node.role == MessageRole.USER) branch = node.currentMessage.id
+            if (conversation.groupConfig == null && !conversation.ownsTools(node.currentMessage, branch)) {
+                return@mapIndexed node
+            }
             // Check for Tool type with non-executed tools
             val hasPendingTools = node.currentMessage.getTools().any { !it.isExecuted }
 
@@ -1471,21 +1451,8 @@ class ChatManager(
 
     private suspend fun finishInterruptedPendingTools(conversationId: Uuid) {
         val currentConversation = getConversationFlow(conversationId).value
-        val lastNode = currentConversation.messageNodes.lastOrNull() ?: return
-        val lastMessage = lastNode.currentMessage
-        val updatedMessage = lastMessage.finishPendingTools(::cancelToolByUser)
-        if (updatedMessage == lastMessage) {
-            return
-        }
-
-        val updatedConversation = currentConversation.copy(
-            messageNodes = currentConversation.messageNodes.dropLast(1) + lastNode.copy(
-                messages = lastNode.messages.map { message ->
-                    if (message.id == lastMessage.id) updatedMessage else message
-                }
-            )
-        )
-        saveConversation(conversationId, updatedConversation)
+        val updated = currentConversation.finishActiveTools(::cancelToolByUser)
+        if (updated !== currentConversation) saveConversation(conversationId, updated)
     }
 
     // ---- 生成标题 ----
@@ -2695,7 +2662,7 @@ class ChatManager(
                         CodingRunManager.cwd(conversation.workspaceCwd) == run.binding.cwd) {
                         "Coding task belongs to a different assistant, workspace or project directory"
                     }
-                    require(conversation.currentMessages.none { message -> message.getTools().any { it.isPending } }) {
+                    require(!conversation.hasActivePendingTools()) {
                         "Answer the pending tool approval before resuming"
                     }
                     handleMessageComplete(conversationId)

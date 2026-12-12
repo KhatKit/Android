@@ -110,16 +110,18 @@ class WorkspaceCommandManager(
         val record = ownedRecord(ownerId, sessionId)
         return synchronized(record.lock) {
             val terminal = !record.collecting || record.session.truncated
-            val stdout = readChunk(File(record.directory, STDOUT_FILE), stdoutOffset, maxBytes, terminal)
-            val stderr = readChunk(File(record.directory, STDERR_FILE), stderrOffset, maxBytes, terminal)
+            val out = File(record.directory, STDOUT_FILE)
+            val err = File(record.directory, STDERR_FILE)
+            val stdout = readChunk(out, stdoutOffset, maxBytes, terminal)
+            val stderr = readChunk(err, stderrOffset, maxBytes, terminal)
             WorkspaceCommandRead(
                 session = record.session,
                 stdout = stdout.first,
                 stderr = stderr.first,
                 nextStdoutOffset = stdout.second,
                 nextStderrOffset = stderr.second,
-                hasMore = stdout.second < File(record.directory, STDOUT_FILE).length() ||
-                    stderr.second < File(record.directory, STDERR_FILE).length(),
+                hasMore = stdout.second < out.length() || stderr.second < err.length(),
+                logsAvailable = out.isFile && err.isFile && out.canRead() && err.canRead(),
             )
         }
     }

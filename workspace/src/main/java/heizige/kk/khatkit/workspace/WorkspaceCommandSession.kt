@@ -35,4 +35,5 @@ data class WorkspaceCommandRead(
     val nextStdoutOffset: Long,
     val nextStderrOffset: Long,
     val hasMore: Boolean,
+    val logsAvailable: Boolean = false,
 )

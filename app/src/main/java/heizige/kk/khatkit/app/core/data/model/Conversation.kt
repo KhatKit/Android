@@ -76,7 +76,16 @@ data class Conversation(
     fun updateCurrentMessages(messages: List<UIMessage>): Conversation {
         val newNodes = this.messageNodes.toMutableList()
 
-        messages.forEachIndexed { index, message ->
+        var branch: Uuid? = null
+        messages.forEachIndexed { index, incoming ->
+            if (incoming.role == MessageRole.USER) branch = incoming.id
+            val message = if (incoming.role == MessageRole.ASSISTANT && incoming.getTools().isNotEmpty()) {
+                // A streamed update may omit host metadata. Never re-parent an existing tool.
+                val existing = newNodes.getOrNull(index)?.messages?.firstOrNull { it.id == incoming.id }
+                val owner = existing?.toolBranchId ?: incoming.toolBranchId
+                    ?: branch.takeIf { existing == null || existing.getTools().isEmpty() }
+                incoming.copy(toolBranchId = owner)
+            } else incoming
             val node = newNodes
                 .getOrElse(index) { message.toMessageNode() }
 

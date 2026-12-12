@@ -11,6 +11,13 @@ import heizige.kk.khatkit.app.feature.chat.data.CodingRunStatus
 import heizige.kk.khatkit.app.feature.chat.data.CodingStepStatus
 import heizige.kk.khatkit.app.feature.chat.data.CodingToolEvidence
 import heizige.kk.khatkit.app.feature.chat.data.CodingToolState
+import heizige.kk.khatkit.app.feature.chat.data.CodingVerification
+import heizige.kk.khatkit.app.feature.chat.data.CodingVerificationStatus
+import heizige.kk.khatkit.app.feature.chat.data.VerificationTarget
+import heizige.kk.khatkit.app.feature.chat.data.VerificationAttempt
+import heizige.kk.khatkit.app.feature.chat.helper.latestForVerification
+import heizige.kk.khatkit.app.feature.chat.data.VerificationCheck
+import heizige.kk.khatkit.app.feature.chat.data.VerificationKind
 import heizige.kk.khatkit.app.feature.chat.data.codingRunContinuationPrompt
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -29,6 +36,45 @@ import org.junit.Test
  */
 class CodingRunRepositoryTest {
     private val binding = CodingRunBinding("conversation", "user-message", "assistant", "workspace")
+
+    @Test
+    fun `queued snapshot uses the failed retry even when the inputs did not change`() = runBlocking {
+        val runs = CodingRunRepository(FakeCodingRunDAO())
+        val check = VerificationCheck("moon check", VerificationKind.COMPILE, "user")
+        val target = VerificationTarget(binding.workspaceId, binding.cwd, "rev", "files", "moon")
+        val id = runs.start(binding, "fix", verification = CodingVerification(listOf(check))).id
+        val first = VerificationAttempt(id, "first", check.command, target, 1, CodingVerificationStatus.PASSED, 0,
+            finishedAt = 2, logPath = "command_sessions/first")
+        runs.updateVerification(id) { it.copy(current = target, attempts = listOf(first)) }
+        val queued = requireNotNull(runs.get(id))
+        assertEquals(CodingVerificationStatus.PASSED, queued.verification.status)
+        val failed = first.copy(sessionId = "retry", startedAt = 3, finishedAt = 4, exitCode = 1,
+            status = CodingVerificationStatus.FAILED, logPath = "command_sessions/retry")
+        runs.updateVerification(id) { it.copy(attempts = it.attempts + failed) }
+        assertEquals(CodingVerificationStatus.FAILED, runs.latestForVerification(queued).verification.status)
+    }
+
+    @Test
+    fun `verification survives reopen and refuses checklist loss or unreadable data`() = runBlocking {
+        val dao = FakeCodingRunDAO()
+        val runs = CodingRunRepository(dao)
+        val report = CodingVerification(listOf(VerificationCheck("moon test", VerificationKind.TEST, "user")))
+        val run = runs.start(binding, "test", verification = report)
+        assertEquals(listOf("moon test"), run.verificationCriteria)
+        runs.updateVerification(run.id) { it.copy(blocked = true) }
+        assertEquals(report.copy(blocked = true), CodingRunRepository(dao).get(run.id)!!.verification)
+        expectFailure { runs.updateVerification(run.id) { CodingVerification() } }
+        val saved = dao.get(run.id)!!.run.verificationReport
+        assertEquals(1, dao.updateVerification(run.id, saved, "broken"))
+        expectFailure { runs.updateVerification(run.id) { report } }
+        val reopened = CodingRunRepository(dao)
+        val other = binding.copy(branchId = "new")
+        expectFailure { reopened.start(other, "next", verification = report) }
+        assertEquals(null, dao.forBranch(other.conversationId, other.branchId))
+        assertEquals("broken", dao.get(run.id)!!.run.verificationReport)
+        assertEquals(1, dao.updateVerification(run.id, "broken", requireNotNull(saved)))
+        assertEquals(other, CodingRunRepository(dao).start(other, "next", verification = report).binding)
+    }
 
     @Test
     fun `regeneration keeps one branch ledger and preserves its original binding`() = runBlocking {
@@ -183,6 +229,9 @@ class CodingRunRepositoryTest {
 }
 
 private class FakeCodingRunDAO : CodingRunDAO {
+    override suspend fun verificationPage(after: String) = runs.values
+        .filter { it.id > after && it.verificationReport != null }.sortedBy { it.id }.take(32)
+
     private val runs = linkedMapOf<String, CodingRunEntity>()
     private val tools = linkedMapOf<Pair<String, String>, CodingRunToolEntity>()
 
@@ -211,6 +260,12 @@ private class FakeCodingRunDAO : CodingRunDAO {
     override suspend fun updatePlan(id: String, plan: String, now: Long): Int {
         val run = runs[id]?.takeUnless { it.status == "completed" } ?: return 0
         runs[id] = run.copy(planJson = plan, updatedAt = maxOf(run.updatedAt + 1, now))
+        return 1
+    }
+
+    override suspend fun updateVerification(id: String, previous: String?, report: String): Int {
+        val row = runs[id]?.takeIf { it.verificationReport == previous } ?: return 0
+        runs[id] = row.copy(verificationReport = report)
         return 1
     }
 

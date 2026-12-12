@@ -113,6 +113,7 @@ import heizige.kk.khatkit.uikit.mochi.MochiIconButtonVariant
 import heizige.kk.khatkit.app.feature.chat.data.GroupSpeakerIdentity
 import heizige.kk.khatkit.app.feature.chat.helper.GroupSpeakerResolver
 import heizige.kk.khatkit.app.feature.chat.data.isArchivedGroupConversation
+import heizige.kk.khatkit.app.feature.chat.helper.ownsTools
 import heizige.kk.khatkit.app.RouteActivity
 
 
@@ -162,8 +163,8 @@ fun ChatList(
     onTranslate: ((UIMessage, java.util.Locale) -> Unit)? = null,
     onClearTranslation: (UIMessage) -> Unit = {},
     onJumpToMessage: (Int) -> Unit = {},
-    onToolApproval: ((toolCallId: String, approved: Boolean, reason: String) -> Unit)? = null,
-    onToolAnswer: ((toolCallId: String, answer: String) -> Unit)? = null,
+    onToolApproval: ((toolCallId: String, approved: Boolean, reason: String, messageId: Uuid, branchId: Uuid?) -> Unit)? = null,
+    onToolAnswer: ((toolCallId: String, answer: String, messageId: Uuid, branchId: Uuid?) -> Unit)? = null,
     /**
      * 旧群聊按类型归档，即使配置缺失也不能修改消息。
      */
@@ -360,8 +361,8 @@ private fun ChatListNormal(
     onUpdateMessage: (MessageNode) -> Unit,
     onTranslate: ((UIMessage, java.util.Locale) -> Unit)?,
     onClearTranslation: (UIMessage) -> Unit,
-    onToolApproval: ((toolCallId: String, approved: Boolean, reason: String) -> Unit)? = null,
-    onToolAnswer: ((toolCallId: String, answer: String) -> Unit)? = null,
+    onToolApproval: ((toolCallId: String, approved: Boolean, reason: String, messageId: Uuid, branchId: Uuid?) -> Unit)? = null,
+    onToolAnswer: ((toolCallId: String, answer: String, messageId: Uuid, branchId: Uuid?) -> Unit)? = null,
     groupChat: Boolean = false,
 ) {
     val scope = rememberCoroutineScope()
@@ -435,6 +436,13 @@ private fun ChatListNormal(
     }
     val groupConfig = conversation.groupConfig
     val lastMessageIndex = conversation.messageNodes.lastIndex
+    // 末条助手消息的 sourceMessage/sourceBranch：branch = 当前会话里最后一条用户消息的 id。
+    // 只用于向上传递给 ChatPage → vm.handleToolApproval/handleToolAnswer，
+    // 与 pendingApproval() 里的口径保持一致（currentMessages.lastOrNull { USER }?.id）。
+    val lastUserBranchId = remember(conversation.messageNodes) {
+        conversation.messageNodes.map { it.currentMessage }
+            .lastOrNull { it.role == MessageRole.USER }?.id
+    }
     val initialMessageIds = remember(conversation.id) {
         conversation.messageNodes.mapTo(mutableSetOf()) { it.id }
     }
@@ -591,8 +599,22 @@ private fun ChatListNormal(
                                 },
                                 onTranslate = onTranslate.takeUnless { groupChat },
                                 onClearTranslation = { if (!groupChat) onClearTranslation(it) },
-                                onToolApproval = onToolApproval.takeUnless { groupChat },
-                                onToolAnswer = onToolAnswer.takeUnless { groupChat },
+                                onToolApproval = if (!groupChat && index == lastMessageIndex && currentMessage.role == MessageRole.ASSISTANT
+                                    && conversation.ownsTools(currentMessage, lastUserBranchId)) {
+                                    onToolApproval?.let { cb ->
+                                        { toolCallId: String, approved: Boolean, reason: String ->
+                                            cb(toolCallId, approved, reason, currentMessage.id, lastUserBranchId)
+                                        }
+                                    }
+                                } else null,
+                                onToolAnswer = if (!groupChat && index == lastMessageIndex && currentMessage.role == MessageRole.ASSISTANT
+                                    && conversation.ownsTools(currentMessage, lastUserBranchId)) {
+                                    onToolAnswer?.let { cb ->
+                                        { toolCallId: String, answer: String ->
+                                            cb(toolCallId, answer, currentMessage.id, lastUserBranchId)
+                                        }
+                                    }
+                                } else null,
                                 lastMessage = index == lastMessageIndex,
                             )
                         }

@@ -686,11 +686,11 @@ internal fun ChatScaffold(
                         chatListState.requestScrollToItem(index)
                     }
                 },
-                onToolApproval = { toolCallId, approved, reason ->
-                    vm.handleToolApproval(toolCallId, approved, reason)
+                onToolApproval = { toolCallId, approved, reason, messageId, branchId ->
+                    vm.handleToolApproval(toolCallId, approved, reason, sourceMessage = messageId, sourceBranch = branchId)
                 },
-                onToolAnswer = { toolCallId, answer ->
-                    vm.handleToolAnswer(toolCallId, answer)
+                onToolAnswer = { toolCallId, answer, messageId, branchId ->
+                    vm.handleToolAnswer(toolCallId, answer, sourceMessage = messageId, sourceBranch = branchId)
                 },
                 )
                 }

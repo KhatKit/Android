@@ -17,6 +17,23 @@ class WorkspaceCommandManagerTest {
     @get:Rule val temporary = TemporaryFolder()
 
     @Test
+    fun emptyStreamsAreAvailableUntilEitherLogIsLost() {
+        val root = temporary.newFolder()
+        WorkspaceCommandManager("project", root, HostShellRunner()).use { manager ->
+            for (file in listOf("stdout.log", "stderr.log")) {
+                val id = manager.start("run", context("true")).id
+                await { manager.read("run", id).session.state == WorkspaceCommandState.EXITED }
+                val result = manager.read("run", id)
+                assertEquals("", result.stdout)
+                assertEquals("", result.stderr)
+                assertTrue(result.logsAvailable)
+                assertTrue(root.resolve(id).resolve(file).delete())
+                assertFalse(manager.read("run", id).logsAvailable)
+            }
+        }
+    }
+
+    @Test
     fun logsAreReadableBeforeExitAndCursorsDoNotRepeatUnicode() {
         val rootDir = temporary.newFolder()
         WorkspaceCommandManager("project", rootDir, HostShellRunner()).use { manager ->

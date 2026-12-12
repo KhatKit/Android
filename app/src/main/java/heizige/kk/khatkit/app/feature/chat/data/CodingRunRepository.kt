@@ -8,6 +8,9 @@ import heizige.kk.khatkit.app.core.data.db.entity.CodingRunToolEntity
 import heizige.kk.khatkit.app.core.util.JsonInstant
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.serialization.json.Json
 import java.util.UUID
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -22,16 +25,54 @@ class CodingRunRepository internal constructor(
     @Inject
     constructor(database: AppDatabase) : this(database.codingRunDao())
 
+    private val verificationGate = Mutex()
+    private var checkedReports = false
+    @Volatile private var unreadableReport = false
+
+    private fun CodingRunEntity.decodeReport(): CodingVerification {
+        val report = try {
+            Json.decodeFromString<CodingVerification>(requireNotNull(verificationReport))
+        } catch (failure: IllegalArgumentException) {
+            unreadableReport = true
+            throw failure
+        }
+        if (!report.consistent || report.attempts.any { it.runId != id } ||
+            (report.attempts.mapNotNull { it.target } + listOfNotNull(report.current)).any {
+                it.workspace != workspaceId || it.cwd != cwd
+            }) {
+            unreadableReport = true
+            throw IllegalArgumentException("Invalid verification report")
+        }
+        return report
+    }
+
+    // Validate restored rows before the first new-format write, even on a different branch.
+    private suspend fun requireWritableReports() = verificationGate.withLock {
+        check(!unreadableReport) { "Unreadable verification report" }
+        if (!checkedReports) {
+            var after = ""
+            while (true) {
+                val page = dao.verificationPage(after)
+                if (page.isEmpty()) break
+                page.forEach { it.decodeReport() }
+                after = page.last().id
+            }
+            checkedReports = true
+        }
+    }
+
     suspend fun start(
         binding: CodingRunBinding,
         goal: String,
         constraints: List<String> = emptyList(),
         verificationCriteria: List<String> = emptyList(),
         repositoryState: String? = null,
+        verification: CodingVerification = CodingVerification(),
     ): CodingRun {
         require(goal.isNotBlank() && goal.length <= MAX_GOAL_CHARS) { "Coding task goal is empty or too large" }
         validateNotes(constraints)
-        validateNotes(verificationCriteria)
+        val criteria = verificationCriteria.ifEmpty { verification.checks.map { it.command } }
+        validateNotes(criteria)
         require((repositoryState?.length ?: 0) <= MAX_REPOSITORY_STATE_CHARS) { "Repository state is too large" }
         val now = clock()
         val run = CodingRunEntity(
@@ -45,12 +86,15 @@ class CodingRunRepository internal constructor(
             goal = goal,
             status = CodingRunStatus.RUNNING.wireName,
             constraintsJson = JsonInstant.encodeToString(constraints),
-            verificationJson = JsonInstant.encodeToString(verificationCriteria),
+            verificationJson = JsonInstant.encodeToString(criteria),
+            verificationReport = Json.encodeToString(verification),
             repositoryState = repositoryState,
             createdAt = now,
             updatedAt = now,
         )
         // The unique branch index prevents regeneration/retries from silently creating a new ledger.
+        requireWritableReports()
+        run.decodeReport()
         dao.insertRun(run)
         return requireNotNull(latestForBranch(binding.conversationId, binding.branchId)).also {
             it.requireMatchingBinding(binding)
@@ -58,6 +102,23 @@ class CodingRunRepository internal constructor(
     }
 
     suspend fun get(id: String): CodingRun? = dao.get(id)?.toModel()
+
+    internal suspend fun updateVerification(id: String, transform: (CodingVerification) -> CodingVerification) {
+        requireWritableReports()
+        repeat(3) {
+            val row = requireNotNull(dao.get(id))
+            val previous = row.run.verificationReport ?: return // Legacy tasks have no frozen checklist.
+            val report = row.run.decodeReport()
+            val next = transform(report)
+            check(next.consistent) { "Invalid verification update" }
+            require(next.checks == report.checks) { "Verification criteria are immutable" }
+            if (next == report) return
+            val encoded = Json.encodeToString(next)
+            row.run.copy(verificationReport = encoded).decodeReport()
+            if (dao.updateVerification(id, previous, encoded) == 1) return
+        }
+        error("Verification changed concurrently")
+    }
 
     suspend fun latestForBranch(conversationId: String, branchId: String): CodingRun? =
         dao.forBranch(conversationId, branchId)?.toModel()
@@ -207,6 +268,13 @@ class CodingRunRepository internal constructor(
         plan = JsonInstant.decodeFromString<List<CodingPlanStep>>(run.planJson),
         constraints = JsonInstant.decodeFromString<List<String>>(run.constraintsJson),
         verificationCriteria = JsonInstant.decodeFromString<List<String>>(run.verificationJson),
+        verification = run.verificationReport?.let {
+            try {
+                run.decodeReport()
+            } catch (_: IllegalArgumentException) {
+                CodingVerification(blocked = true)
+            }
+        } ?: CodingVerification(),
         repositoryState = run.repositoryState,
         tools = tools.sortedWith(compareBy<CodingRunToolEntity> { it.createdAt }.thenBy { it.toolCallId }).map {
             CodingToolEvidence(

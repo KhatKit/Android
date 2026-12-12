@@ -7,6 +7,7 @@ import heizige.kk.khatkit.ai.ui.UIMessagePart
 import heizige.kk.khatkit.ai.ui.toMetadata
 import heizige.kk.khatkit.app.core.data.ai.transformers.WorkspaceInstructions
 import heizige.kk.khatkit.app.core.data.ai.transformers.loadWorkspaceInstructions
+import heizige.kk.khatkit.app.feature.chat.data.CodingRunRepository
 import heizige.kk.khatkit.app.core.data.ai.transformers.normalizeWorkspaceDirectory
 import heizige.kk.khatkit.app.core.data.ai.transformers.normalizeWorkspacePath
 import heizige.kk.khatkit.app.core.data.files.FilesManager
@@ -48,6 +49,7 @@ suspend fun createWorkspaceTools(
     cwd: String? = null,
     runId: String? = null,
     changeRepository: CodingChangeRepository? = null,
+    runs: CodingRunRepository? = null,
 ): List<Tool> {
     if (workspaceId.isNullOrBlank()) return emptyList()
     val approvalOverrides = workspaceRepository.getById(workspaceId)?.toolApprovalOverrides().orEmpty()
@@ -59,7 +61,7 @@ suspend fun createWorkspaceTools(
         add(createEditFileTool(workspaceId, ::needsApproval, workspaceRepository, workingDirectory, runId, changeRepository))
         add(createShellTool(workspaceId, ::needsApproval, workspaceRepository, workingDirectory))
         if (!runId.isNullOrBlank()) {
-            addAll(createWorkspaceCommandTools(workspaceId, runId, workspaceRepository, workingDirectory, ::needsApproval))
+            addAll(createWorkspaceCommandTools(workspaceId, runId, workspaceRepository, workingDirectory, ::needsApproval, runs))
         }
     }
 }

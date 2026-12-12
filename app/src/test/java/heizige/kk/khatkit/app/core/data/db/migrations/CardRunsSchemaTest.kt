@@ -64,8 +64,8 @@ class CardRunsSchemaTest {
         assertTrue(factory.contains("Migration_35_36"))
         // 40 adds a nullable conversation source without replacing earlier task migrations.
         assertTrue(
-            "AppDatabase 必须注册当前 schema 40",
-            File("src/main/java/heizige/kk/khatkit/app/core/data/db/AppDatabase.kt").readText().contains("version = 40"),
+            "AppDatabase 必须注册当前 schema 41",
+            File("src/main/java/heizige/kk/khatkit/app/core/data/db/AppDatabase.kt").readText().contains("version = 41"),
         )
     }
 

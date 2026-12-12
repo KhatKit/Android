@@ -39,14 +39,19 @@ class WorkspaceRepository(
 ) {
     private val mutationLocks = ConcurrentHashMap<String, Mutex>()
 
+    internal suspend fun <T> withCommandSnapshot(id: String, block: suspend (busy: Boolean) -> T): T =
+        mutationLocks.getOrPut(id) { Mutex() }.withLock {
+            val workspace = getById(id) ?: error("Workspace not found: $id")
+            block(manager.hasRunningCommands(workspace.root))
+        }
+
     /**
      * Commands can change any project file. Serialize them with controlled edits across chats,
      * and refuse edits while a detached command is still running.
      */
     suspend fun <T> withProjectMutation(id: String, block: suspend () -> T): T =
-        mutationLocks.getOrPut(id) { Mutex() }.withLock {
-            val workspace = getById(id) ?: error("Workspace not found: $id")
-            check(!manager.hasRunningCommands(workspace.root)) {
+        withCommandSnapshot(id) { busy ->
+            check(!busy) {
                 "workspace_busy: read or stop running commands before modifying this project"
             }
             block()
@@ -390,11 +395,34 @@ class WorkspaceRepository(
         command: String,
         cwd: String = "",
         timeoutMillis: Long = 600_000,
+        afterStart: suspend (WorkspaceCommandSession) -> Unit = {},
+        beforeStart: suspend () -> Unit = {},
     ): WorkspaceCommandSession = withProjectMutation(id) {
         val workspace = getById(id) ?: error("Workspace not found: $id")
+        beforeStart()
         runInterruptible(Dispatchers.IO) {
             manager.startCommand(
                 workspace.root, ownerId, command, cwd, timeoutMillis,
+                shellCompatibilityMode = workspace.shellCompatibilityMode,
+            )
+        }.also { afterStart(it) }
+    }
+
+    /** Called inside the same project lock as the input scan. Never executes project scripts. */
+    internal suspend fun verificationEnvironment(id: String, cwd: String): WorkspaceCommandResult {
+        val workspace = requireNotNull(getById(id))
+        return runInterruptible(Dispatchers.IO) {
+            manager.executeCommand(
+                workspace.root,
+                """
+                    export GIT_OPTIONAL_LOCKS=0
+                    git rev-parse HEAD 2>/dev/null || echo no-head
+                    uname -m
+                    if command -v moon >/dev/null 2>&1; then moon version --all || exit 1; fi
+                    if command -v node >/dev/null 2>&1; then node --version || exit 1; fi
+                    if command -v java >/dev/null 2>&1; then java -version 2>&1 || exit 1; fi
+                """.trimIndent(),
+                cwd.removePrefix("/workspace").trimStart('/'), 10_000,
                 shellCompatibilityMode = workspace.shellCompatibilityMode,
             )
         }

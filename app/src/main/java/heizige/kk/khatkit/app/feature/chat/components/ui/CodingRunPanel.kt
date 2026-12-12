@@ -3,6 +3,7 @@ package heizige.kk.khatkit.app.feature.chat.components.ui
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
@@ -21,7 +22,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import heizige.kk.khatkit.ai.ui.UIMessagePart
 import heizige.kk.khatkit.app.R
 import heizige.kk.khatkit.app.feature.chat.ChatViewModel
 import heizige.kk.khatkit.app.feature.chat.data.CodingChangeState
@@ -31,6 +31,14 @@ import heizige.kk.khatkit.app.feature.chat.data.CodingRunStatus
 import heizige.kk.khatkit.app.feature.chat.data.CodingStepStatus
 import heizige.kk.khatkit.app.feature.chat.data.CodingToolEvidence
 import heizige.kk.khatkit.app.feature.chat.data.CodingToolState
+import heizige.kk.khatkit.app.feature.chat.data.CodingVerification
+import heizige.kk.khatkit.app.feature.chat.data.CodingVerificationStatus
+import heizige.kk.khatkit.app.feature.chat.data.VerificationAttempt
+import heizige.kk.khatkit.app.feature.chat.data.VerificationCheck
+import heizige.kk.khatkit.app.feature.chat.data.VerificationKind
+import heizige.kk.khatkit.app.feature.chat.data.VerificationTarget
+import heizige.kk.khatkit.app.feature.chat.helper.hasActivePendingTools
+import heizige.kk.khatkit.app.feature.chat.helper.selectsCodingTask
 import heizige.kk.khatkit.workspace.WorkspaceCommandRead
 import heizige.kk.khatkit.workspace.WorkspaceCommandSession
 import heizige.kk.khatkit.workspace.WorkspaceCommandState
@@ -78,7 +86,8 @@ data class CodingChangePreview(
 @Composable
 fun CodingRunPanel(vm: ChatViewModel, generating: Boolean, modifier: Modifier = Modifier) {
     val run by vm.codingRun.collectAsStateWithLifecycle()
-    val selected = run ?: return
+    val conversation by vm.conversation.collectAsStateWithLifecycle()
+    val selected = run?.takeIf { conversation.selectsCodingTask(it.binding) } ?: return
     key(selected.id) {
         val sheet = rememberMochiSheetState()
         val details by vm.codingDetails.collectAsStateWithLifecycle()
@@ -87,7 +96,7 @@ fun CodingRunPanel(vm: ChatViewModel, generating: Boolean, modifier: Modifier = 
         val busy by vm.codingBusy.collectAsStateWithLifecycle()
         val error by vm.codingError.collectAsStateWithLifecycle()
         val conversation by vm.conversation.collectAsStateWithLifecycle()
-        val hasPendingTools = conversation.currentMessages.any { message -> message.parts.any { it is UIMessagePart.Tool && it.isPending } }
+        val hasPendingTools = conversation.hasActivePendingTools()
         LaunchedEffect(sheet.isVisible, selected.updatedAt) { if (sheet.isVisible) vm.refreshCodingDetails(selected) }
         val completed = selected.plan.count { it.status == CodingStepStatus.COMPLETED || it.status == CodingStepStatus.SKIPPED }
         val currentStep = selected.plan.firstOrNull { it.status == CodingStepStatus.RUNNING }
@@ -99,7 +108,12 @@ fun CodingRunPanel(vm: ChatViewModel, generating: Boolean, modifier: Modifier = 
                     if (selected.plan.isNotEmpty()) {
                         stringResource(R.string.chat_coding_plan_progress, completed, selected.plan.size)
                     } else null,
-                status = { MochiListStatusChip(text = codingStatusText(selected.status)) },
+                status = {
+                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        MochiListStatusChip(text = codingStatusText(selected.status))
+                        MochiListStatusChip(text = codingVerificationStatusText(selected.verification.status))
+                    }
+                },
                 leading = { MochiIonicon("code-slash-outline") },
                 leadingStyle = MochiListLeadingStyle.Symbol,
                 onClick = { sheet.show() },
@@ -123,7 +137,7 @@ fun CodingRunPanel(vm: ChatViewModel, generating: Boolean, modifier: Modifier = 
                     canResume = selected.status.canResume && !generating && !hasPendingTools,
                     canRevert = !selected.status.isInFlight && !generating && !busy,
                     onResume = { vm.resumeCodingRun(selected) },
-                    onStop = vm::stopGeneration,
+                    onStop = { vm.stopCodingRun(selected) },
                     onRefresh = { vm.refreshCodingDetails(selected) },
                     onReadLog = { sessionId, next -> vm.readCodingCommandLog(selected, sessionId, next) },
                     onRevert = { change -> vm.revertCodingChange(selected, change) },
@@ -158,6 +172,7 @@ private fun CodingRunDetailsContent(
     val commandsTitle = stringResource(R.string.chat_coding_commands)
     val changesTitle = stringResource(R.string.chat_coding_changes)
     val changesFooter = stringResource(R.string.chat_coding_changes_footer)
+    val verificationTitle = stringResource(R.string.chat_coding_verification_section)
     val evidence =
         run.tools.filter {
             it.exitCode != null ||
@@ -166,6 +181,8 @@ private fun CodingRunDetailsContent(
                 it.state == CodingToolState.STARTED ||
                 it.state == CodingToolState.UNKNOWN
         }
+    val verificationChecks = run.verification.checks
+    val verificationStatus = run.verification.status
     LazyColumn(modifier = Modifier.fillMaxSize(), flingBehavior = MochiScrollDefaults.flingBehavior()) {
         mochiListSection(key = "scope") {
             row("goal") {
@@ -227,6 +244,40 @@ private fun CodingRunDetailsContent(
                         },
                     )
                 }
+        }
+        mochiListSection(key = "verification", header = verificationTitle) {
+            if (verificationChecks.isEmpty()) {
+                row("empty") {
+                    MochiListRow(
+                        title = stringResource(R.string.chat_coding_no_verification),
+                        status = { MochiListStatusChip(text = codingVerificationStatusText(verificationStatus)) },
+                    )
+                }
+            } else {
+                row("summary") {
+                    MochiListRow(
+                        title = stringResource(R.string.chat_coding_verification_section),
+                        subtitle = codingVerificationProgressText(run.verification),
+                        status = { MochiListStatusChip(text = codingVerificationStatusText(verificationStatus)) },
+                    )
+                }
+                rows(verificationChecks, key = { it.command }) { check ->
+                    val attempt = run.verification.attempts.lastOrNull { it.command == check.command }
+                    val checkStatus = run.verification.statusFor(check.command)
+                    MochiListRow(
+                        title = when (check.kind) {
+                            VerificationKind.MANUAL -> stringResource(R.string.chat_coding_verification_kind_manual)
+                            VerificationKind.INTERACTION -> stringResource(R.string.chat_coding_verification_kind_interaction)
+                            else -> check.command
+                        },
+                        subtitle = codingVerificationSubtitle(check, attempt, run.verification.current),
+                        status = { MochiListStatusChip(text = codingVerificationStatusText(checkStatus)) },
+                        trailing = if (checkStatus == CodingVerificationStatus.PASSED) ({
+                            MochiIonicon("checkmark-circle-outline", size = 20.dp)
+                        }) else null,
+                    )
+                }
+            }
         }
         mochiListSection(key = "commands", header = commandsTitle) {
             row("refresh") {
@@ -470,3 +521,49 @@ private fun codingReasonText(reason: String): String = stringResource(when (reas
     "finished" -> R.string.chat_coding_reason_finished
     else -> R.string.chat_coding_reason_review
 })
+
+@Composable
+private fun codingVerificationStatusText(status: CodingVerificationStatus): String = stringResource(when (status) {
+    CodingVerificationStatus.NOT_RUN -> R.string.chat_coding_verification_not_run
+    CodingVerificationStatus.RUNNING -> R.string.chat_coding_verification_running
+    CodingVerificationStatus.PASSED -> R.string.chat_coding_verification_passed
+    CodingVerificationStatus.FAILED -> R.string.chat_coding_verification_failed
+    CodingVerificationStatus.PARTIAL -> R.string.chat_coding_verification_partial
+    CodingVerificationStatus.BLOCKED -> R.string.chat_coding_verification_blocked
+})
+
+@Composable
+private fun codingVerificationProgressText(verification: CodingVerification): String {
+    val requiredChecks = verification.checks.filter { it.required }
+    val requiredCount = requiredChecks.size
+    if (requiredCount == 0) return stringResource(R.string.chat_coding_verification_not_run)
+    val passedCount = requiredChecks.count { verification.statusFor(it.command) == CodingVerificationStatus.PASSED }
+    return stringResource(R.string.chat_coding_verification_progress, passedCount, requiredCount)
+}
+
+@Composable
+private fun codingVerificationSubtitle(
+    check: VerificationCheck,
+    attempt: VerificationAttempt?,
+    current: VerificationTarget?,
+): String {
+    val parts = mutableListOf<String>()
+    if (check.required) {
+        parts.add(stringResource(R.string.chat_coding_verification_required))
+    } else {
+        parts.add(stringResource(R.string.chat_coding_verification_optional))
+    }
+    attempt?.let {
+        it.exitCode?.let { code -> parts.add(stringResource(R.string.chat_coding_verification_exit_code, code)) }
+        it.assertions?.let { assertions -> parts.add(stringResource(R.string.chat_coding_verification_assertions, assertions)) }
+        if (it.logPath != null) {
+            parts.add(stringResource(R.string.chat_coding_verification_log_path, it.logPath))
+        } else if (it.status != CodingVerificationStatus.RUNNING) {
+            parts.add(stringResource(R.string.chat_coding_verification_no_log))
+        }
+        if (it.target == null || current == null || it.target != current) {
+            parts.add(stringResource(R.string.chat_coding_verification_target_expired))
+        }
+    }
+    return parts.joinToString(" • ")
+}

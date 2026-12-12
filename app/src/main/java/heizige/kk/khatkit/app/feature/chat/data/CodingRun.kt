@@ -114,6 +114,7 @@ data class CodingRun(
     val updatedAt: Long,
     val endedAt: Long? = null,
     val reason: String? = null,
+    val verification: CodingVerification = CodingVerification(),
 ) {
     val hasUncertainExecution: Boolean
         get() = tools.any { it.state == CodingToolState.STARTED || it.state == CodingToolState.UNKNOWN }

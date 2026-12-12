@@ -17,7 +17,6 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
-import heizige.kk.khatkit.ai.ui.UIMessagePart
 import heizige.kk.khatkit.asr.ASRController
 import heizige.kk.khatkit.asr.ASRProviderSetting
 import heizige.kk.khatkit.asr.providers.DashScopeASRController
@@ -37,6 +36,7 @@ import heizige.kk.khatkit.app.core.util.removeBracketedContent
 import heizige.kk.khatkit.app.core.util.stripMarkdown
 import heizige.kk.khatkit.common.http.okhttp.OkHttpClient
 import heizige.kk.khatkit.app.core.di.rememberAppEntryPoint
+import heizige.kk.khatkit.app.feature.chat.helper.hasActivePendingTools
 
 /** Lives above adaptive drawer branches, so resizing does not recreate the voice session. */
 @Composable
@@ -72,9 +72,7 @@ fun rememberVoiceModeStarter(vm: ChatViewModel, settings: Settings): () -> Unit 
             asr.state.value.isRecording -> context.getString(R.string.chat_page_voice_finish_dictation)
             vm.messageQueue.value.paused && vm.messageQueue.value.messages.isNotEmpty() ->
                 context.getString(R.string.chat_page_voice_resume_queue)
-            vm.conversation.value.currentMessages.any { message ->
-                message.parts.any { it is UIMessagePart.Tool && it.isPending }
-            } -> context.getString(R.string.chat_page_voice_pending_tools)
+            vm.conversation.value.hasActivePendingTools() -> context.getString(R.string.chat_page_voice_pending_tools)
             else -> null
         }
         when {

@@ -30,6 +30,7 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import heizige.kk.khatkit.ai.provider.Model
@@ -66,6 +67,9 @@ import heizige.kk.khatkit.ai.core.MessageRole
 import heizige.kk.khatkit.app.core.data.repository.WorkspaceRepository
 import heizige.kk.khatkit.app.feature.chat.data.CodingRun
 import heizige.kk.khatkit.app.feature.chat.data.CodingRunRepository
+import heizige.kk.khatkit.app.feature.chat.helper.rechecked
+import heizige.kk.khatkit.app.feature.chat.helper.refreshVerification
+import heizige.kk.khatkit.app.feature.chat.helper.selectsCodingTask
 import heizige.kk.khatkit.app.feature.chat.data.CodingChangeRepository
 import heizige.kk.khatkit.app.feature.chat.data.CodingFileChange
 import heizige.kk.khatkit.app.feature.chat.components.ui.CodingRunDetails
@@ -113,8 +117,19 @@ class ChatViewModel @AssistedInject constructor(
         else current.currentMessages.lastOrNull { it.role == MessageRole.USER }?.id?.toString()
     }.distinctUntilChanged().flatMapLatest { branchId ->
         if (branchId == null) flowOf(null)
-        else codingRunRepository.observeForBranch(_conversationId.toString(), branchId)
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+        else codingRunRepository.observeForBranch(_conversationId.toString(), branchId).map { run ->
+            run?.let { workspaceRepository.rechecked(codingRunRepository, it) }
+        }.onStart { emit(null) }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000, replayExpirationMillis = 0), null)
+
+    private fun isSelected(run: CodingRun): Boolean =
+        conversation.value.selectsCodingTask(run.binding) && codingRun.value?.id == run.id
+
+    fun stopCodingRun(run: CodingRun) {
+        viewModelScope.launch {
+            if (isSelected(run)) chatService.stopGeneration(_conversationId)
+        }
+    }
 
     private val _codingDetails = MutableStateFlow(CodingRunDetails())
     val codingDetails = _codingDetails.asStateFlow()
@@ -128,9 +143,10 @@ class ChatViewModel @AssistedInject constructor(
     val codingError = _codingError.asStateFlow()
 
     fun refreshCodingDetails(run: CodingRun) = codingAction(run, R.string.chat_coding_details_failed) {
+        codingRunRepository.refreshVerification(run.id, workspaceRepository)
         val changes = codingChangeRepository.list(run.binding.workspaceId, run.id)
         val commands = workspaceRepository.listCommands(run.binding.workspaceId, run.id)
-        if (codingRun.value?.id == run.id) {
+        if (isSelected(run)) {
             _codingDetails.value = CodingRunDetails(
                 run.id, changes, commands,
                 _codingDetails.value.takeIf { it.runId == run.id }?.clearedCommandCount,
@@ -142,8 +158,9 @@ class ChatViewModel @AssistedInject constructor(
     fun clearFinishedCodingCommands(run: CodingRun) =
         codingAction(run, R.string.chat_coding_clear_logs_failed) {
             val count = workspaceRepository.clearFinishedCommands(run.binding.workspaceId)
+            codingRunRepository.refreshVerification(run.id, workspaceRepository)
             val commands = workspaceRepository.listCommands(run.binding.workspaceId, run.id)
-            if (codingRun.value?.id == run.id) {
+            if (isSelected(run)) {
                 val current = _codingDetails.value.takeIf { it.runId == run.id } ?: CodingRunDetails(run.id)
                 _codingDetails.value = current.copy(commands = commands, clearedCommandCount = count)
                 if (commands.none { it.id == _codingCommandLog.value?.session?.id }) {
@@ -161,7 +178,7 @@ class ChatViewModel @AssistedInject constructor(
                 stderrOffset = previous?.nextStderrOffset ?: 0,
                 maxBytes = 8 * 1024,
             )
-            if (codingRun.value?.id == run.id) {
+            if (isSelected(run)) {
                 // Bounded display window; the retained command log is never modified by viewing it.
                 _codingCommandLog.value = read.copy(
                     stdout = ((previous?.stdout ?: "") + read.stdout).codingLogWindow(),
@@ -174,9 +191,11 @@ class ChatViewModel @AssistedInject constructor(
         codingAction(run, R.string.chat_coding_revert_failed) {
             check(conversationJob.value?.isActive != true &&
                 codingRunRepository.get(run.id)?.status?.isInFlight == false)
+            if (!isSelected(run)) return@codingAction
             codingChangeRepository.revert(run.binding.workspaceId, run.id, change.id)
+            codingRunRepository.refreshVerification(run.id, workspaceRepository)
             val changes = codingChangeRepository.list(run.binding.workspaceId, run.id)
-            if (codingRun.value?.id == run.id) {
+            if (isSelected(run)) {
                 val current = _codingDetails.value.takeIf { it.runId == run.id } ?: CodingRunDetails(run.id)
                 _codingDetails.value = current.copy(changes = changes)
             }
@@ -193,7 +212,7 @@ class ChatViewModel @AssistedInject constructor(
                 generateUnifiedDiff(before, after, change.path)
             } else null
             val preview = diff?.lineSequence()?.take(121)?.toList().orEmpty()
-            if (codingRun.value?.id == run.id) {
+            if (isSelected(run)) {
                 _codingChangePreview.value = CodingChangePreview(
                     run.id, change.id, change.path,
                     diff = preview.take(120).joinToString("\n").take(16 * 1024),
@@ -213,7 +232,7 @@ class ChatViewModel @AssistedInject constructor(
 
     private fun codingAction(run: CodingRun, errorResource: Int, action: suspend () -> Unit) =
         viewModelScope.launch {
-            if (_codingBusy.value || codingRun.value?.id != run.id) return@launch
+            if (_codingBusy.value || !isSelected(run)) return@launch
             _codingBusy.value = true
             _codingError.value = null
             try {
@@ -221,7 +240,7 @@ class ChatViewModel @AssistedInject constructor(
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (_: Exception) {
-                if (codingRun.value?.id == run.id) _codingError.value = context.getString(errorResource)
+                if (isSelected(run)) _codingError.value = context.getString(errorResource)
             } finally {
                 _codingBusy.value = false
             }
@@ -550,18 +569,24 @@ class ChatViewModel @AssistedInject constructor(
     fun handleToolApproval(
         toolCallId: String,
         approved: Boolean,
-        reason: String = ""
+        reason: String = "",
+        sourceMessage: Uuid? = null,
+        sourceBranch: Uuid? = null,
     ) {
         analytics.logEvent("ai_tool_approval", null)
-        chatService.handleToolApproval(_conversationId, toolCallId, approved, reason)
+        chatService.handleToolApproval(_conversationId, toolCallId, approved, reason,
+            sourceMessage = sourceMessage, sourceBranch = sourceBranch)
     }
 
     fun handleToolAnswer(
         toolCallId: String,
         answer: String,
+        sourceMessage: Uuid? = null,
+        sourceBranch: Uuid? = null,
     ) {
         analytics.logEvent("ai_tool_answer", null)
-        chatService.handleToolApproval(_conversationId, toolCallId, approved = true, answer = answer)
+        chatService.handleToolApproval(_conversationId, toolCallId, approved = true, answer = answer,
+            sourceMessage = sourceMessage, sourceBranch = sourceBranch)
     }
 
     fun handleGenerativeUiAction(toolCallId: String, action: String, values: Map<String, Any?>) {

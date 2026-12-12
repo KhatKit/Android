@@ -28,6 +28,7 @@ data class CodingRunEntity(
     @ColumnInfo(name = "plan_json", defaultValue = "'[]'") val planJson: String = "[]",
     @ColumnInfo(name = "constraints_json", defaultValue = "'[]'") val constraintsJson: String = "[]",
     @ColumnInfo(name = "verification_json", defaultValue = "'[]'") val verificationJson: String = "[]",
+    @ColumnInfo(name = "verification_report") val verificationReport: String? = null,
     @ColumnInfo(name = "repository_state") val repositoryState: String? = null,
     @ColumnInfo(name = "created_at") val createdAt: Long,
     @ColumnInfo(name = "updated_at") val updatedAt: Long,

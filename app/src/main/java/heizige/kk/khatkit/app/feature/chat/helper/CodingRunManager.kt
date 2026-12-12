@@ -52,6 +52,7 @@ class CodingRunManager @Inject constructor(
             check(previous.status != CodingRunStatus.COMPLETED) {
                 "This coding task has already ended. Send a new message to start another task"
             }
+            repository.refreshVerification(previous.id, workspaces)
             return@withLock repository.resume(previous.id, binding)
         }
         val repositoryState = try {
@@ -74,7 +75,8 @@ class CodingRunManager @Inject constructor(
         } catch (_: Exception) {
             "repository_status_unavailable"
         }
-        repository.start(binding, goal.take(64 * 1024), repositoryState = repositoryState)
+        repository.start(binding, goal.take(64 * 1024), repositoryState = repositoryState,
+            verification = workspaces.initialVerification(binding, goal))
     }
 
     fun transformer(runId: String) = object : InputMessageTransformer {
@@ -156,6 +158,10 @@ class CodingRunManager @Inject constructor(
                 },
             ),
         )
+        if (tool.toolName in setOf("workspace_read_command", "workspace_stop_command", "workspace_write_file",
+                "workspace_edit_file", "workspace_shell", "coding_revert_change", "workspace_list_commands")) {
+            repository.refreshVerification(runId, workspaces)
+        }
     }
 
     suspend fun stopped(runId: String, reason: GenerationStopReason, waitingForUser: Boolean = false) {
@@ -184,6 +190,7 @@ class CodingRunManager @Inject constructor(
                 else -> reason.name.lowercase()
             })
         }
+        repository.refreshVerification(runId, workspaces)
     }
 
     suspend fun interrupt(runId: String, status: CodingRunStatus, reason: String) {
@@ -196,6 +203,7 @@ class CodingRunManager @Inject constructor(
             )
         }
         repository.setStatus(runId, status, reason)
+        repository.refreshVerification(runId, workspaces)
     }
 
     suspend fun deleteConversationHistory(

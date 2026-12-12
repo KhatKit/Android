@@ -72,7 +72,7 @@ import heizige.kk.khatkit.app.core.data.db.entity.FavoriteEntity
         CodingRunEntity::class,
         CodingRunToolEntity::class,
     ],
-    version = 40,
+    version = 41,
     autoMigrations = [
         AutoMigration(from = 1, to = 2),
         AutoMigration(from = 2, to = 3),

@@ -5,6 +5,9 @@ import heizige.kk.khatkit.ai.core.Tool
 import heizige.kk.khatkit.ai.ui.UIMessagePart
 import heizige.kk.khatkit.app.core.data.ai.transformers.normalizeWorkspacePath
 import heizige.kk.khatkit.app.core.data.repository.WorkspaceRepository
+import heizige.kk.khatkit.app.feature.chat.data.CodingRunRepository
+import heizige.kk.khatkit.app.feature.chat.data.VerificationTarget
+import heizige.kk.khatkit.app.feature.chat.helper.verificationTarget
 import heizige.kk.khatkit.workspace.WorkspaceCommandSession
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonArray
@@ -18,6 +21,7 @@ fun createWorkspaceCommandTools(
     repository: WorkspaceRepository,
     cwd: String = "/workspace",
     needsApproval: (String) -> Boolean = { WorkspaceToolDefaultApprovals[it] ?: false },
+    runs: CodingRunRepository? = null,
 ): List<Tool> = listOf(
     Tool(
         name = "workspace_start_command",
@@ -41,10 +45,24 @@ fun createWorkspaceCommandTools(
             val params = input.jsonObject
             val directory = normalizeWorkspacePath(params.string("cwd") ?: cwd, cwd)
                 .removePrefix("/workspace").trimStart('/')
+            val command = params.requiredString("command")
+            val run = runs?.get(runId)?.takeIf { task ->
+                task.binding.workspaceId == workspaceId && task.binding.cwd == normalizeWorkspacePath(params.string("cwd") ?: cwd, cwd) &&
+                    task.verification.checks.any { it.command == command }
+            }
+            var target: VerificationTarget? = null
             val session = repository.startCommand(
-                workspaceId, runId, params.requiredString("command"), directory,
+                workspaceId, runId, command, directory,
                 params.commandLong("timeout", 600, 1, 600) * 1_000,
-            )
+                afterStart = { started ->
+                    if (run != null) runs?.updateVerification(runId) { it.started(runId, started, target) }
+                },
+            ) {
+                if (run != null) {
+                    runs?.updateVerification(runId) { it.launching(command) }
+                    target = repository.verificationTarget(run)
+                }
+            }
             commandResult(session.commandJson())
         },
     ),
@@ -83,6 +101,7 @@ fun createWorkspaceCommandTools(
                 put("next_stdout_offset", result.nextStdoutOffset)
                 put("next_stderr_offset", result.nextStderrOffset)
                 put("has_more", result.hasMore)
+                put("logs_available", result.logsAvailable)
             })
         },
     ),

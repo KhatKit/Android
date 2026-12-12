@@ -234,7 +234,7 @@ class ChatToolFactory(
         }
         addAll(createWorkspaceToolsIfReady(
             assistant.workspaceId?.toString(), workspaceCwd, codingRunId,
-            workspaceRepository, filesManager, codingChangeRepository,
+            workspaceRepository, filesManager, codingChangeRepository, codingRunRepository,
         ))
         if (codingRunId != null && codingRunRepository != null && codingChangeRepository != null) {
             addAll(createCodingTaskTools(codingRunId, codingRunRepository, codingChangeRepository, workspaceRepository))
@@ -288,6 +288,7 @@ internal suspend fun createWorkspaceToolsIfReady(
     workspaceRepository: WorkspaceRepository,
     filesManager: FilesManager,
     codingChangeRepository: CodingChangeRepository?,
+    codingRunRepository: CodingRunRepository? = null,
 ): List<Tool> {
     if (workspaceId.isNullOrBlank()) return emptyList()
     val workspace = workspaceRepository.getById(workspaceId) ?: return emptyList()
@@ -297,6 +298,6 @@ internal suspend fun createWorkspaceToolsIfReady(
     }
     return createWorkspaceTools(
         workspaceId, workspaceRepository, filesManager, cwd,
-        runId = runId, changeRepository = codingChangeRepository,
+        runId = runId, changeRepository = codingChangeRepository, runs = codingRunRepository,
     )
 }
