@@ -18,6 +18,7 @@ import ui.feice.mochi.theme.MochiGlass
 import ui.feice.mochi.theme.MochiGlassStyle
 import ui.feice.mochi.theme.mochiGlassMaterials
 import ui.feice.mochi.theme.ColorSchemeMode
+import ui.feice.mochi.anim.LocalMochiReduceMotion
 import ui.feice.mochi.theme.DefaultKeyColor
 import ui.feice.mochi.theme.MochiMaterials
 import ui.feice.mochi.theme.MochiScrollEdge
@@ -295,6 +296,7 @@ fun KhatKitTheme(
             // FX1 总开关：Kk 层按压形变 / 触觉 / 高光都读它（见 uikit/mochi/LocalKkEffects.kt）
             LocalKkEffectsEnabled provides effectsEnabled,
             LocalKkReduceMotion provides reduceMotion,
+            LocalMochiReduceMotion provides (reduceMotion || !effectsEnabled),
             // 设置里「按钮样式」：栏按钮（返回键 / 顶栏图标按钮）玻璃 or 实心，读它
             LocalKkGlassButtons provides glassButtons,
             LocalKkNavigationBarMaterial provides mochiMaterials.bar,

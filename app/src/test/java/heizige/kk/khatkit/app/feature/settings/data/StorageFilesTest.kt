@@ -62,6 +62,39 @@ class StorageFilesTest {
         assertFalse(StorageFileType.DOCUMENTS.matches(file(mime = "image/png")))
     }
 
+    @Test
+    fun searchMatchesEveryTokenAcrossFileNameAndMimeWithoutChangingOrder() {
+        val files = listOf(
+            file(id = 1, mime = "image/png").copy(displayName = "Weekend PHOTO.PNG"),
+            file(id = 2, mime = "image/jpeg").copy(displayName = "Weekend photo.jpg"),
+            file(id = 3, mime = "application/pdf").copy(displayName = "Weekend notes.pdf"),
+        )
+        assertEquals(listOf(1L), searchStorageFiles(files, StorageFileType.ALL, "PHOTO png").map { it.id })
+        assertEquals(listOf(1L, 2L), searchStorageFiles(files, StorageFileType.ALL, "weekend image").map { it.id })
+        assertEquals(3, files.size)
+    }
+
+    @Test
+    fun searchCombinesTheActiveTypeFilterWithUnicodeWhitespace() {
+        val files = listOf(
+            file(id = 1).copy(displayName = "旅行 照片.png"),
+            file(id = 2, mime = "application/pdf").copy(displayName = "旅行 照片.pdf"),
+        )
+        assertEquals(
+            listOf(1L),
+            searchStorageFiles(files, StorageFileType.IMAGES, " \t旅行　照片\n").map { it.id },
+        )
+        assertEquals(emptyList<ManagedFileEntity>(), searchStorageFiles(files, StorageFileType.VIDEOS, "旅行"))
+    }
+
+    @Test
+    fun blankSearchReturnsTheSelectedTypeAndMissingSearchReturnsNoFiles() {
+        val files = listOf(file(id = 1), file(id = 2, mime = "audio/ogg"))
+        assertEquals(listOf(2L), searchStorageFiles(files, StorageFileType.AUDIO, "　 ").map { it.id })
+        assertEquals(files, searchStorageFiles(files, StorageFileType.ALL, ""))
+        assertEquals(emptyList<ManagedFileEntity>(), searchStorageFiles(files, StorageFileType.ALL, "not found"))
+    }
+
     private fun file(
         id: Long = 1,
         createdAt: Long = now,

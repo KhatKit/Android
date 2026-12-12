@@ -29,6 +29,21 @@ internal enum class CleanRange(val days: Int?) {
     ALL(null),
 }
 
+/** Search registered metadata only; every token must match the name or MIME type. */
+internal fun searchStorageFiles(
+    files: List<ManagedFileEntity>,
+    type: StorageFileType,
+    query: String,
+): List<ManagedFileEntity> {
+    val terms = query.trim().split(Regex("[\\s\\u3000]+")).filter(String::isNotBlank)
+    return files.filter { file ->
+        type.matches(file) && terms.all { term ->
+            file.displayName.contains(term, ignoreCase = true) ||
+                file.mimeType.contains(term, ignoreCase = true)
+        }
+    }
+}
+
 internal data class StorageCleanup(
     val cutoffMillis: Long?,
     val fileIds: List<Long>,
