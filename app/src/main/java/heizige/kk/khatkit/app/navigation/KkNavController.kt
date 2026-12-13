@@ -36,6 +36,8 @@ class KkNavController(private val navigator: MochiNavigator) {
     val current: Screen?
         get() = ScreenRoutes.screenOf(navigator.current)
 
+    internal val currentRoute: String get() = navigator.current
+
     /** 还能不能返回（栈里除根之外还有页）。 */
     val canPop: Boolean
         get() = navigator.canPop

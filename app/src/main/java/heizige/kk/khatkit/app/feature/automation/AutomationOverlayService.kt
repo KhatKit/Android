@@ -30,13 +30,15 @@ import androidx.compose.animation.scaleOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.material3.Surface
+import androidx.compose.foundation.background
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -71,7 +73,8 @@ import heizige.kk.khatkit.bridge.impl.AccessibilityBridgeHolder
 import heizige.kk.khatkit.bridge.impl.AccessibilityBridgeImpl
 import heizige.kk.khatkit.uikit.mochi.KkToastDefaults
 import heizige.kk.khatkit.uikit.mochi.rememberKkReduceMotion
-import ui.feice.mochi.basic.MochiToastDefaults
+import heizige.kk.khatkit.app.core.ui.components.ui.FeedbackSurface
+import ui.feice.mochi.icons.MochiIonicon
 import ui.feice.mochi.theme.MochiTheme
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -496,6 +499,7 @@ internal fun AutomationStatusBoard(
     onRemember: (String) -> Unit,
     onDismiss: () -> Unit,
     systemWindow: Boolean = false,
+    modifier: Modifier = Modifier,
 ) {
     val boardVisible = visible && !hidden && (status != null || approval != null)
 
@@ -512,6 +516,7 @@ internal fun AutomationStatusBoard(
     ) {
         if (status != null || approval != null) {
             AutomationToast(
+                modifier = modifier,
                 status = status,
                 approval = approval,
                 onApprove = onApprove,
@@ -569,7 +574,7 @@ private sealed interface BoardContent {
 }
 
 /**
- * 看板容器：应用内外共用 Mochi toast 的反色胶囊。
+ * 看板容器：应用内取样页面，独立系统窗口使用主题回退色。
  * 定位在宿主完成，点击区域只覆盖胶囊；长文案最多占屏幕短边的 85%。
  *
  * 内容由 [AnimatedContent] 承载：尺寸变化交给 [SizeTransform] 做容器动画，子内容
@@ -594,15 +599,18 @@ internal fun AutomationToast(
         else -> BoardContent.Status
     }
 
-    val colors = MochiToastDefaults.colors()
-    Surface(
-        color = colors.container,
-        contentColor = colors.content,
-        shape = MochiTheme.shapes.full,
+    val scheme = MochiTheme.colorScheme
+    val tone = when {
+        approval != null -> scheme.tertiary
+        finished -> scheme.primary
+        else -> scheme.secondary
+    }
+    FeedbackSurface(
+        accent = tone,
         modifier = modifier
             .widthIn(max = heizige.kk.khatkit.uikit.mochi.screenSizeMin * 0.85f)
             .heightIn(min = 48.dp)
-            .clickable(onClick = onDismiss),
+            .then(if (approval == null) Modifier.clickable(onClick = onDismiss) else Modifier),
     ) {
         AnimatedContent(
             targetState = content,
@@ -614,18 +622,37 @@ internal fun AutomationToast(
             label = "automationToastContent",
         ) { target ->
             Row(
-                modifier = if (target is BoardContent.Approval) Modifier.padding(start = 16.dp, end = 4.dp)
-                    else Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                modifier = Modifier.padding(
+                    start = 12.dp,
+                    end = if (target is BoardContent.Approval) 4.dp else 16.dp,
+                    top = 10.dp,
+                    bottom = 10.dp,
+                ),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.Center,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
+                Box(
+                    modifier = Modifier
+                        .size(32.dp)
+                        .background(tone.copy(alpha = 0.14f), MochiTheme.shapes.full),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    MochiIonicon(
+                        name = when (target) {
+                            BoardContent.Finished -> "checkmark-circle"
+                            is BoardContent.Approval -> "shield-checkmark"
+                            BoardContent.Status -> "ellipsis-horizontal-circle"
+                        },
+                        size = 20.dp,
+                        tint = tone,
+                    )
+                }
                 when (target) {
                     BoardContent.Finished -> {
-                        // 纯文本提示，不出现任何图标/按钮
                         Text(
                             text = stringResource(R.string.automation_task_finished),
                             style = KkToastDefaults.textStyle,
-                            textAlign = TextAlign.Center,
+                            color = scheme.onSurface,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
@@ -633,29 +660,41 @@ internal fun AutomationToast(
 
                     is BoardContent.Approval -> {
                         val remainingSeconds = rememberApprovalRemainingSeconds(target.request)
-                        AnimatedContent(
-                            targetState = target.request.title,
-                            transitionSpec = {
-                                (
-                                    fadeIn(tween(ANIMATION_MS)) +
-                                        scaleIn(tween(ANIMATION_MS), initialScale = 0.92f)
-                                    ) togetherWith (
-                                    fadeOut(tween(ANIMATION_MS)) +
-                                        scaleOut(tween(ANIMATION_MS), targetScale = 0.92f)
-                                    ) using SizeTransform(clip = false) { _, _ -> tween(ANIMATION_MS) }
-                            },
+                        androidx.compose.foundation.layout.Column(
                             modifier = Modifier.weight(1f, fill = false),
-                            contentAlignment = Alignment.CenterStart,
-                            label = "approvalTitle",
-                        ) { title ->
+                            verticalArrangement = Arrangement.spacedBy(2.dp),
+                        ) {
+                            AnimatedContent(
+                                targetState = target.request.title,
+                                transitionSpec = {
+                                    (
+                                        fadeIn(tween(ANIMATION_MS)) +
+                                            scaleIn(tween(ANIMATION_MS), initialScale = 0.96f)
+                                        ) togetherWith (
+                                        fadeOut(tween(ANIMATION_MS)) +
+                                            scaleOut(tween(ANIMATION_MS), targetScale = 0.96f)
+                                        ) using SizeTransform(clip = false) { _, _ -> tween(ANIMATION_MS) }
+                                },
+                                contentAlignment = Alignment.CenterStart,
+                                label = "approvalTitle",
+                            ) { title ->
+                                Text(
+                                    text = stringResource(R.string.automation_approval_countdown, title, remainingSeconds),
+                                    style = KkToastDefaults.textStyle,
+                                    color = scheme.onSurface,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
                             Text(
-                                text = stringResource(R.string.automation_approval_countdown, title, remainingSeconds),
-                                style = KkToastDefaults.textStyle,
+                                text = target.request.detail,
+                                style = MochiTheme.textStyles.footnote,
+                                color = scheme.onSurfaceVariant,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                             )
                         }
-                        Spacer(Modifier.width(8.dp))
+                        Spacer(Modifier.width(2.dp))
                         // Never leave an actionable menu attached to a request that is animating out.
                         if (target.request.id == approval?.id) {
                             val id = target.request.id
@@ -668,7 +707,7 @@ internal fun AutomationToast(
                         // 尺寸变化交给 SizeTransform（clip = false），避免窗口 relayout 抖动
                         AnimatedContent(
                             targetState = listOfNotNull(status?.label, status?.detail?.takeIf { it.isNotBlank() })
-                                .joinToString(" · "),
+                                .joinToString("\n"),
                             transitionSpec = {
                                 (
                                     fadeIn(tween(ANIMATION_MS)) +
@@ -684,6 +723,7 @@ internal fun AutomationToast(
                             Text(
                                 text = label,
                                 style = KkToastDefaults.textStyle,
+                                color = scheme.onSurface,
                                 textAlign = TextAlign.Center,
                                 maxLines = 3,
                                 overflow = TextOverflow.Ellipsis,

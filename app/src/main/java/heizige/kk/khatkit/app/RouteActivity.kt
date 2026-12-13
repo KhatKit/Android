@@ -29,6 +29,8 @@ import androidx.compose.material3.Text
 import heizige.kk.khatkit.uikit.mochi.KkProgressIndicator
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.mutableStateMapOf
@@ -41,6 +43,14 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.composed
+import heizige.kk.khatkit.uikit.mochi.KkToastHost
+import ui.feice.mochi.effect.glass.LocalMochiBackdrop
+import ui.feice.mochi.effect.glass.mochiBackdropSource
+import ui.feice.mochi.effect.glass.rememberMochiBackdrop
+import ui.feice.mochi.theme.MochiGraphics
+import ui.feice.mochi.theme.MochiGraphicsLevel
+import ui.feice.mochi.theme.MochiTheme
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.res.stringResource
@@ -258,7 +268,7 @@ class RouteActivity : ComponentActivity() {
         setContent {
             val startupSettings by settingsStore.settingsFlow.collectAsStateWithLifecycle()
             if (startupSettings.init) return@setContent
-            KhatKitTheme(syncStartupTheme = true) {
+            KhatKitTheme(syncStartupTheme = true, hostNotices = false) {
                 SideEffect { themeReady = true }
                 // P3a：Mochi 的 overscroll（拉伸/回弹）接管全 app 的滚动容器。
                 // 放在主题内、路由外 —— 所有页面共享同一份效果，不再各自 remember。
@@ -276,7 +286,6 @@ class RouteActivity : ComponentActivity() {
                 // core/ui/theme/Theme.kt 的 MochiTheme 提供，页面不再按风格分叉。
                 val appContent: @Composable () -> Unit = {
                     AppRoutes(showAnnouncements = !splashIntro.active)
-                    AutomationInAppHost()
                 }
                 SplashIntroHost(splashIntro) { appContent() }
                 }
@@ -429,9 +438,25 @@ class RouteActivity : ComponentActivity() {
                         screen = ScreenRoutes.screenOf(topRoute),
                         transitioning = mochiNavigator.isTransitioning,
                     )
+                    // 两个浮层都在导航树外。只在胶囊实际挂载期间录制背景，含按住暂停和退场动画。
+                    var noticeReaders by remember { mutableIntStateOf(0) }
+                    val noticeReader = remember {
+                        Modifier.composed {
+                            DisposableEffect(Unit) {
+                                noticeReaders++
+                                onDispose { noticeReaders-- }
+                            }
+                            Modifier
+                        }
+                    }
+                    val noticeBackdrop = if (windowGlass && MochiTheme.materials.sheetGlass != null &&
+                        MochiGraphics.level >= MochiGraphicsLevel.High
+                    ) {
+                        rememberMochiBackdrop()
+                    } else null
                     MochiNavHost(
                         navigator = mochiNavigator,
-                        modifier = Modifier.fillMaxSize(),
+                        modifier = Modifier.fillMaxSize().mochiBackdropSource(noticeBackdrop.takeIf { noticeReaders > 0 }),
                         windowGlass = windowGlass,
                         predictiveBack = settings.displaySetting.mochiPredictiveBack && !hasOverlay,
                     ) { route ->
@@ -565,6 +590,10 @@ class RouteActivity : ComponentActivity() {
                             is Screen.Stats -> StatsPage()
                         }
                         }
+                    }
+                    CompositionLocalProvider(LocalMochiBackdrop provides noticeBackdrop) {
+                        AutomationInAppHost(modifier = noticeReader)
+                        KkToastHost(modifier = noticeReader)
                     }
                     if (BuildConfig.DEBUG) {
                         Text(

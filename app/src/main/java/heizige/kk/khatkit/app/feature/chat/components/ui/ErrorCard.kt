@@ -31,10 +31,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawWithCache
-import androidx.compose.ui.geometry.toRect
 import androidx.compose.ui.graphics.TransformOrigin
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.ClipEntry
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.res.stringResource
@@ -52,6 +49,7 @@ import androidx.compose.ui.text.withLink
 import androidx.compose.ui.unit.dp
 import heizige.kk.khatkit.app.R
 import heizige.kk.khatkit.app.Screen
+import heizige.kk.khatkit.app.core.ui.components.ui.FeedbackSurface
 import heizige.kk.khatkit.app.core.ui.context.LocalNavController
 import heizige.kk.khatkit.app.feature.chat.data.ChatError
 import heizige.kk.khatkit.app.feature.chat.data.ChatErrorSolution
@@ -66,13 +64,8 @@ import ui.feice.mochi.basic.MochiButtonStyle
 import ui.feice.mochi.basic.MochiIconButton
 import ui.feice.mochi.basic.MochiToastColors
 import ui.feice.mochi.basic.MochiToastDefaults
-import ui.feice.mochi.effect.shadow.drawMochiShadow
 import ui.feice.mochi.icons.MochiIonicon
-import ui.feice.mochi.shape.MochiRoundedRectangle
 import ui.feice.mochi.theme.MochiTheme
-
-private val ErrorCardCornerRadius = 26.dp
-private val ErrorCardShape = MochiRoundedRectangle(ErrorCardCornerRadius)
 
 @Composable
 fun ErrorCardsDisplay(
@@ -101,7 +94,9 @@ fun ErrorCardsDisplay(
         val displayedErrors = if (visible) errors else lastErrors
         val scheme = MochiTheme.colorScheme
         val errorColors = MochiToastDefaults.colors(
-            container = lerp(scheme.surface, scheme.error, if (scheme.isDark) 0.34f else 0.22f),
+            container = scheme.errorContainer,
+            content = scheme.onSurface,
+            secondary = scheme.onSurfaceVariant,
         )
         Column(
             modifier = Modifier.widthIn(max = 440.dp),
@@ -149,18 +144,9 @@ private fun ErrorCard(
     active: Boolean,
     colors: MochiToastColors,
 ) {
-    val clipboard = LocalClipboard.current
-    val scope = rememberCoroutineScope()
     val scheme = MochiTheme.colorScheme
-    val shadow = MochiTheme.shadows.lifted
-    val message = error.error.message ?: "Unknown error"
+    val message = error.error.message ?: stringResource(R.string.update_card_unknown_error)
     val dismiss by rememberUpdatedState(onDismiss)
-    val actionBackground = colors.content.copy(alpha = 0.11f)
-    val actionColors = MochiButtonDefaults.colors(MochiButtonStyle.Tonal).copy(
-        container = actionBackground,
-        content = colors.content,
-        disabledContainer = actionBackground,
-    )
 
     LaunchedEffect(active) {
         if (active) {
@@ -169,16 +155,30 @@ private fun ErrorCard(
         }
     }
 
+    FeedbackSurface(accent = scheme.error, modifier = Modifier.fillMaxWidth()) {
+        ErrorCardContent(error, message, colors, active, onDismiss)
+    }
+}
+
+@Composable
+private fun ErrorCardContent(
+    error: ChatError,
+    message: String,
+    colors: MochiToastColors,
+    active: Boolean,
+    onDismiss: () -> Unit,
+) {
+    val clipboard = LocalClipboard.current
+    val scope = rememberCoroutineScope()
+    val scheme = MochiTheme.colorScheme
+    val actionBackground = colors.content.copy(alpha = 0.11f)
+    val actionColors = MochiButtonDefaults.colors(MochiButtonStyle.Tonal).copy(
+        container = actionBackground,
+        content = colors.content,
+        disabledContainer = actionBackground,
+    )
     Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .drawWithCache {
-                val resolvedShadow = shadow.resolve(this, scheme.isDark)
-                val cornerRadius = ErrorCardCornerRadius.toPx()
-                onDrawBehind { drawMochiShadow(size.toRect(), cornerRadius, resolvedShadow, scheme.shadow) }
-            }
-            .background(colors.container, ErrorCardShape)
-            .padding(start = 12.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
+        modifier = Modifier.padding(start = 12.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

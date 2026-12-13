@@ -11,6 +11,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.captureToImage
@@ -38,7 +39,7 @@ import heizige.kk.khatkit.app.core.data.automation.ApprovalCategory
 import androidx.test.platform.app.InstrumentationRegistry
 import heizige.kk.khatkit.app.feature.automation.helper.AutomationManager
 import heizige.kk.khatkit.uikit.KhatKitTheme
-import ui.feice.mochi.basic.MochiToastDefaults
+import ui.feice.mochi.theme.MochiTheme
 import ui.feice.mochi.basic.MochiDialog
 import ui.feice.mochi.basic.MochiDialogAction
 import kotlinx.collections.immutable.persistentListOf
@@ -75,7 +76,8 @@ class AutomationToastTest {
         var dismisses = 0
         compose.setContent {
             KhatKitTheme(darkTheme = dark) {
-                expected = MochiToastDefaults.colors().container
+                val colors = MochiTheme.colorScheme
+                expected = colors.secondary.copy(alpha = 0.10f).compositeOver(colors.surface)
                 AutomationToast(
                     status = AutomationStatus(label, activeSince = 0),
                     approval = null, onApprove = {}, onDeny = {}, onRemember = {},
@@ -86,7 +88,8 @@ class AutomationToastTest {
         val short = compose.onNodeWithTag("pill").fetchSemanticsNode().boundsInRoot
         val text = compose.onNodeWithText(label, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
         val density = InstrumentationRegistry.getInstrumentation().targetContext.resources.displayMetrics.density
-        assertEquals(32 * density, short.width - text.width, 3f)
+        // 12dp inset + 32dp status icon + 10dp gap + 16dp inset.
+        assertEquals(70 * density, short.width - text.width, 3f)
         assertTrue(short.height <= 52 * density)
         run {
             val pixels = compose.onNodeWithTag("pill").captureToImage().toPixelMap()
@@ -229,7 +232,8 @@ class AutomationToastTest {
         try {
             compose.setContent {
                 AutomationOverlayTheme {
-                    expected = MochiToastDefaults.colors().container
+                    val colors = MochiTheme.colorScheme
+                    expected = colors.secondary.copy(alpha = 0.10f).compositeOver(colors.surface)
                     Box(Modifier.fillMaxSize().background(Color.Black).testTag("page")
                         .clickable { backgroundTaps++ })
                 }

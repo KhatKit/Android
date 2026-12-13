@@ -71,7 +71,6 @@ import heizige.kk.khatkit.ai.provider.Model
 import ui.feice.mochi.theme.MochiTheme
 import heizige.kk.khatkit.app.core.data.model.GroupRole
 import androidx.compose.ui.util.fastCoerceAtLeast
-import androidx.compose.ui.zIndex
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -84,7 +83,6 @@ import heizige.kk.khatkit.app.core.data.datastore.Settings
 import heizige.kk.khatkit.app.core.data.datastore.getAssistantById
 import heizige.kk.khatkit.app.core.data.model.Conversation
 import heizige.kk.khatkit.app.core.data.model.MessageNode
-import heizige.kk.khatkit.app.feature.chat.data.ChatError
 import heizige.kk.khatkit.app.core.ui.components.message.ChatMessage
 import heizige.kk.khatkit.app.core.ui.components.message.ChatBubblePadding
 import heizige.kk.khatkit.app.core.ui.components.message.ChatBubbleShape
@@ -93,7 +91,6 @@ import heizige.kk.khatkit.app.core.ui.components.message.chatMessageTextStyle
 import heizige.kk.khatkit.app.core.ui.components.message.chatMessageBubbleColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.text.font.FontWeight
-import heizige.kk.khatkit.app.feature.chat.components.ui.ErrorCardsDisplay
 import heizige.kk.khatkit.app.feature.chat.components.ui.ListSelectableItem
 import heizige.kk.khatkit.app.core.ui.components.ui.RabbitLoadingIndicator
 import heizige.kk.khatkit.app.feature.chat.hooks.ImeLazyListAutoScroller
@@ -152,9 +149,6 @@ fun ChatList(
     previewSearchQuery: String = "",
     onPreviewSearchQueryChange: (String) -> Unit = {},
     settings: Settings,
-    errors: List<ChatError> = emptyList(),
-    onDismissError: (Uuid) -> Unit = {},
-    onClearAllErrors: () -> Unit = {},
     onRegenerate: (UIMessage) -> Unit = {},
     onEdit: (UIMessage) -> Unit = {},
     onForkMessage: (UIMessage) -> Unit = {},
@@ -191,9 +185,6 @@ fun ChatList(
                 loading = loading,
                 processingStatus = processingStatus,
                 settings = settings,
-                errors = errors,
-                onDismissError = onDismissError,
-                onClearAllErrors = onClearAllErrors,
                 onRegenerate = onRegenerate,
                 onEdit = onEdit,
                 onForkMessage = onForkMessage,
@@ -351,9 +342,6 @@ private fun ChatListNormal(
     loading: Boolean,
     processingStatus: String? = null,
     settings: Settings,
-    errors: List<ChatError>,
-    onDismissError: (Uuid) -> Unit,
-    onClearAllErrors: () -> Unit,
     onRegenerate: (UIMessage) -> Unit,
     onEdit: (UIMessage) -> Unit,
     onForkMessage: (UIMessage) -> Unit,
@@ -646,16 +634,6 @@ private fun ChatListNormal(
                 .fillMaxSize()
                 .padding(innerPadding),
         ) {
-            // 错误消息卡片
-            ErrorCardsDisplay(
-                errors = errors,
-                onDismissError = onDismissError,
-                onClearAllErrors = onClearAllErrors,
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .zIndex(5f)
-            )
-
             // 完成选择
             MochiBlurVisibility(
                 visible = selecting,

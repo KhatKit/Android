@@ -114,6 +114,7 @@ import heizige.kk.khatkit.app.core.data.model.Conversation
 import heizige.kk.khatkit.app.core.data.model.GroupChat
 import heizige.kk.khatkit.app.core.data.repository.WorkspaceRepository
 import heizige.kk.khatkit.app.feature.chat.data.ChatError
+import heizige.kk.khatkit.app.feature.chat.components.ui.ErrorCardsDisplay
 import heizige.kk.khatkit.app.feature.chat.components.ai.ChatAttachmentPickerActions
 import heizige.kk.khatkit.app.feature.chat.components.ai.ChatInput
 import heizige.kk.khatkit.app.core.ui.components.ai.AssistantPickerSheet
@@ -635,9 +636,6 @@ internal fun ChatScaffold(
                 previewSearchQuery = previewSearchQuery,
                 onPreviewSearchQueryChange = { previewSearchQuery = it },
                 settings = setting,
-                errors = errors,
-                onDismissError = onDismissError,
-                onClearAllErrors = onClearAllErrors,
                 onRegenerate = {
                     chatScrollAnchor.anchorTurnOf(conversation.messageNodes, it.id)
                     vm.regenerateAtMessage(it)
@@ -712,6 +710,18 @@ internal fun ChatScaffold(
                     listState = welcomeListState,
                     modifier = Modifier.fillMaxSize(),
                 )
+            }
+            // 错误条与输入栏共用正文采样，放在录制层外以免采到自身。
+            if (!previewMode) {
+                CompositionLocalProvider(LocalMochiBackdrop provides composerBackdrop) {
+                    Box(
+                        modifier = Modifier.fillMaxSize()
+                            .padding(top = innerPadding.calculateTopPadding(), bottom = inputBarHeight),
+                        contentAlignment = Alignment.BottomCenter,
+                    ) {
+                        ErrorCardsDisplay(errors, onDismissError, onClearAllErrors)
+                    }
+                }
             }
         }
 

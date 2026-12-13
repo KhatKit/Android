@@ -19,6 +19,7 @@ import java.util.concurrent.atomic.AtomicLong
 import ui.feice.mochi.basic.MochiToastHost
 import ui.feice.mochi.basic.rememberMochiToastState
 import ui.feice.mochi.icons.MochiIonicon
+import ui.feice.mochi.theme.MochiTheme
 
 /**
  * U4f1：替代 Khromia `Toast`。**调用点 API 保持 `Toast.show(...)` 不变**，只换 import。
@@ -157,7 +158,7 @@ object Toast {
     }
 }
 
-/** 挂在 app 根部（Theme.kt）：订阅 [Toast.queue] 并用 Mochi 胶囊渲染。 */
+/** 订阅 [Toast.queue] 并用 Mochi 胶囊渲染。 */
 @Composable
 fun KkToastHost(modifier: Modifier = Modifier) {
     val state = rememberMochiToastState()
@@ -178,8 +179,9 @@ fun KkToastHost(modifier: Modifier = Modifier) {
         val icon: (@Composable (Color) -> Unit)? = when {
             m.iconVector != null -> { tint -> Icon(m.iconVector, contentDescription = null, tint = tint) }
             m.iconPainter != null -> { tint -> Icon(m.iconPainter, contentDescription = null, tint = tint) }
-            m.isError -> { tint -> MochiIonicon("alert-circle", tint = tint) }
-            else -> null
+            m.isError -> { _ -> MochiIonicon("alert-circle", tint = MochiTheme.colorScheme.error) }
+            m.durationMillis == Toast.INFINITE_DURATION -> { tint -> MochiIonicon("time", tint = tint) }
+            else -> { tint -> MochiIonicon("information-circle", tint = tint) }
         }
         state.show(
             title = m.message,
@@ -191,5 +193,6 @@ fun KkToastHost(modifier: Modifier = Modifier) {
         // 定时提示立刻从队列消费掉，让位给下一条；进行中的提示留在队里，等句柄收起
         if (!persistentShown) Toast.dismiss(m.id)
     }
+    // 默认配色会随玻璃底色切换文字对比度。
     MochiToastHost(state = state, modifier = modifier)
 }

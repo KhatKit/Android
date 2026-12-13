@@ -108,8 +108,8 @@ class ChatViewModel @AssistedInject constructor(
     }
     private val _conversationId: Uuid = Uuid.parse(id)
     val conversation: StateFlow<Conversation> = chatService.getConversationFlow(_conversationId)
+    // 每次回到会话都从 Room 读取当前状态，避免先闪出缓存里已经结束的运行中任务。
     val cardRuns = cardRunDao.observeForConversation(id, 20)
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     /** A task from an unselected message branch must never supply controls to this page. */
     val codingRun: StateFlow<CodingRun?> = conversation.map { current ->

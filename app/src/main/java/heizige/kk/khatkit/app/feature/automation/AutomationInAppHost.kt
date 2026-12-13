@@ -13,6 +13,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCompositionContext
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
@@ -24,7 +25,7 @@ import kotlinx.coroutines.delay
 
 /** Live status/approval board; unlike a one-shot toast it can receive a new request while visible. */
 @Composable
-fun AutomationInAppHost() {
+fun AutomationInAppHost(modifier: Modifier = Modifier) {
     val status by AutomationManager.status.collectAsStateWithLifecycle()
     val approval by AutomationManager.pendingApproval.collectAsStateWithLifecycle()
     val hidden by AutomationManager.overlayHidden.collectAsStateWithLifecycle()
@@ -41,6 +42,7 @@ fun AutomationInAppHost() {
 
     InAppBoardLayer(approval?.id) {
         AutomationStatusBoard(
+            modifier = modifier,
             status = status, approval = approval, visible = true, hidden = hidden,
             onApprove = AutomationManager::approve, onDeny = AutomationManager::deny,
             onRemember = AutomationManager::approveAndRemember,
