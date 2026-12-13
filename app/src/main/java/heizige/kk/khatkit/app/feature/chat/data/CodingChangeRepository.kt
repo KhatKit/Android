@@ -75,6 +75,9 @@ class CodingChangeRepository @Inject constructor(
 ) {
     private val journalRoot = File(context.filesDir, "coding_changes")
     private val store = CodingChangeFileRepository(journalRoot)
+    internal val batches = CodingBatchRepository(store)
+    internal val projectMemory = ProjectMemoryRepository(File(context.filesDir, "coding_project_memory"))
+    internal fun recorded(run: CodingRun) = store.recorded(run.binding.workspaceId, run.id)
 
     /** Part of explicitly deleting its owning conversation; project files remain intact. */
     suspend fun deleteTaskHistory(runId: String) = withContext(Dispatchers.IO) {

@@ -249,6 +249,8 @@ class ChatToolFactory(
                 workspace = assistant.workspaceId?.let {
                     CardWorkspace(
                         it.toString(), workspaceCwd, codingRunId, workspaceRepository, codingChangeRepository,
+                        codingRunRepository, assistant.id.toString(), conversationId?.toString(),
+                        context::getString,
                     )
                 },
             ))

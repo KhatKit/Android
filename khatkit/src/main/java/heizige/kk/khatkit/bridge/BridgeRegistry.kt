@@ -233,7 +233,10 @@ class BridgeRegistry(
                     if (bridge is CardBindable) bridge.bindCard(manifest.name) else bridge
                 }
             } ?: return false
-            engine.define(name, scopedBridge(context, name, impl))
+            val scoped = if (name == "fs" && impl === projectFs && impl is ProjectOperations) {
+                ScopedProjectFsBridge(context, projectFs, impl, delegateUi?.let { ScopedUiBridge(context, it) })
+            } else scopedBridge(context, name, impl)
+            engine.define(name, scoped)
         }
         return true
     }
