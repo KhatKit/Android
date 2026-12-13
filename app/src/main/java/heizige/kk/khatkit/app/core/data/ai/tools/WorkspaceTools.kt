@@ -2,6 +2,7 @@ package heizige.kk.khatkit.app.core.data.ai.tools
 
 import heizige.kk.khatkit.ai.core.InputSchema
 import heizige.kk.khatkit.ai.core.Tool
+import heizige.kk.khatkit.ai.core.ToolReview
 import heizige.kk.khatkit.ai.ui.DiffMetadata
 import heizige.kk.khatkit.ai.ui.UIMessagePart
 import heizige.kk.khatkit.ai.ui.toMetadata
@@ -15,7 +16,10 @@ import heizige.kk.khatkit.app.core.data.repository.WorkspaceRepository
 import heizige.kk.khatkit.app.core.util.generateUnifiedDiff
 import heizige.kk.khatkit.app.feature.chat.data.CodingChangeRepository
 import heizige.kk.khatkit.workspace.WorkspaceManager
+import kotlinx.coroutines.CancellationException
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.JsonObjectBuilder
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
@@ -94,7 +98,8 @@ private fun createWriteFileTool(
             required = listOf("path", "text"),
         )
     },
-    needsApproval = { needsApproval("workspace_write_file") || !it.hasValidProjectPath(cwd) },
+    needsApproval = { needsApproval("workspace_write_file") || it.requiresFileApproval(cwd, runId) },
+    prepareReview = { reviewMoonBitChange(it, cwd, workspaceId, changes, edit = false) },
     execute = write@{ input ->
         val changeRepository = requireNotNull(changes) { "Coding task change recording is unavailable" }
         val owner = requireNotNull(runId) { "A coding task is required before writing files" }
@@ -152,7 +157,8 @@ private fun createEditFileTool(
             required = listOf("path", "old_text", "new_text"),
         )
     },
-    needsApproval = { needsApproval("workspace_edit_file") || !it.hasValidProjectPath(cwd) },
+    needsApproval = { needsApproval("workspace_edit_file") || it.requiresFileApproval(cwd, runId) },
+    prepareReview = { reviewMoonBitChange(it, cwd, workspaceId, changes, edit = true) },
     execute = edit@{ input ->
         val changeRepository = requireNotNull(changes) { "Coding task change recording is unavailable" }
         val owner = requireNotNull(runId) { "A coding task is required before editing files" }
@@ -252,8 +258,42 @@ private fun boundedEditDiff(before: String, after: String, path: String) =
         generateUnifiedDiff(before, after, path)?.let { DiffMetadata(diff = it).toMetadata() }
     } else null
 
-private fun kotlinx.serialization.json.JsonElement.hasValidProjectPath(cwd: String): Boolean =
-    runCatching { normalizeWorkspacePath(jsonObject.requiredString("path"), cwd) }.isSuccess
+private fun JsonElement.requiresFileApproval(cwd: String, runId: String?): Boolean {
+    val path = runCatching { normalizeWorkspacePath(jsonObject.requiredString("path"), cwd) }.getOrNull()
+        ?: return true
+    return !runId.isNullOrBlank() && path.isMoonBitTestFile()
+}
+
+private fun String.isMoonBitTestFile() = endsWith("_test.mbt") || endsWith("_wbtest.mbt")
+
+// MoonBit also accepts test blocks in ordinary source files. Prefer a prompt to silently
+// dropping a test, even if the token occurs in a comment or string.
+private val moonBitTestToken = Regex("""\btest\b""")
+
+private suspend fun reviewMoonBitChange(
+    input: JsonElement,
+    cwd: String,
+    workspaceId: String,
+    changes: CodingChangeRepository?,
+    edit: Boolean,
+): ToolReview {
+    val params = input as? JsonObject ?: return ToolReview(input, true)
+    val path = runCatching { normalizeWorkspacePath(params.requiredString("path"), cwd) }.getOrNull()
+        ?: return ToolReview(input, true)
+    if (!path.endsWith(".mbt")) return ToolReview(input, false)
+    val before = try {
+        requireNotNull(changes).snapshot(workspaceId, path)
+    } catch (cancelled: CancellationException) {
+        throw cancelled
+    } catch (_: Exception) {
+        return ToolReview(input, true)
+    }
+    // Never supply a missing hash for an overwrite. The model must have read that file.
+    val bound = if (edit && params.string("expected_sha256") == null) {
+        JsonObject(params + ("expected_sha256" to JsonPrimitive(before.sha256)))
+    } else params
+    return ToolReview(bound, path.isMoonBitTestFile() || moonBitTestToken.containsMatchIn(before.text))
+}
 
 private fun JsonObjectBuilder.putProjectPath() {
     put("path", workspaceStringProperty("Absolute path inside /workspace, or relative to the current project directory"))

@@ -2,11 +2,14 @@ package heizige.kk.khatkit.ai.core
 
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.Transient
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import heizige.kk.khatkit.ai.provider.Model
 import heizige.kk.khatkit.ai.ui.UIMessage
 import heizige.kk.khatkit.ai.ui.UIMessagePart
+
+data class ToolReview(val input: JsonElement, val requiresApproval: Boolean)
 
 @Serializable
 data class Tool(
@@ -17,6 +20,8 @@ data class Tool(
     val needsApproval: (JsonElement) -> Boolean = { false },
     /** Only explicitly read-only tools may share an execution batch. */
     val parallelSafe: Boolean = false,
+    /** Bind state-dependent approval to the exact input persisted before execution. */
+    @Transient val prepareReview: (suspend (JsonElement) -> ToolReview)? = null,
     val execute: suspend (JsonElement) -> List<UIMessagePart>
 )
 
