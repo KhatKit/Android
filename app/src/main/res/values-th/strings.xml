@@ -676,7 +676,9 @@
   <string name="setting_files_page_clean_confirmation">ไฟล์ทั้งหมดในหมวดหมู่นี้จะถูกลบอย่างถาวร การดำเนินการนี้ไม่สามารถย้อนกลับได้</string>
   <string name="setting_files_page_clean_content_description">ล้างไฟล์</string>
   <string name="setting_files_page_clean_failed_toast">ไม่สามารถล้างไฟล์บางรายการได้</string>
-  <string name="setting_files_page_clean_older_than_days">เก่ากว่า %1$d วัน</string>
+  <plurals name="setting_files_page_clean_older_than_days">
+    <item quantity="other">เก่ากว่า %1$d วัน</item>
+  </plurals>
   <string name="setting_display_page_enable_message_generation_haptic_effect_desc">เปิดใช้การตอบสนองแบบสั่นเมื่อกำลังสร้างข้อความ</string>
   <string name="setting_display_page_enable_message_generation_haptic_effect_title">เอฟเฟกต์การสั่นเมื่อสร้างข้อความ</string>
   <string name="setting_display_page_font_size_preview">ตอนตีสี่ ฉันเห็นดอกบีโกเนียยังตื่นอยู่ ฉันก็มักเป็นแบบนี้ — นอนตื่นอยู่คนเดียวในยามค่ำคืนอันเงียบสงบ แล้วคิดว่า ถ้ามีใครสักคนกำลังคิดถึงฉันในตอนนี้ คงจะวิเศษมาก</string>
@@ -1266,7 +1268,9 @@
   <string name="setting_update_reminder_paused_until">หยุดชั่วคราวจนถึง %1$s</string>
   <string name="setting_update_reminder_pause_title">หยุดการแจ้งเตือนการอัปเดตชั่วคราว</string>
   <string name="setting_update_reminder_pause_description">เลือกระยะเวลาที่จะหยุดการแจ้งเตือนการอัปเดตชั่วคราว การแจ้งเตือนจะกลับมาโดยอัตโนมัติ</string>
-  <string name="setting_update_reminder_pause_days">%1$d วัน</string>
+  <plurals name="setting_update_reminder_pause_days">
+    <item quantity="other">%1$d วัน</item>
+  </plurals>
   <string name="setting_update_reminder_resume_now">กลับมาแจ้งเตือนทันที</string>
   <string name="imggen_page_selected_count">เลือกแล้ว: %1$d</string>
   <string name="imggen_page_select_image">เลือกรูปภาพ</string>
