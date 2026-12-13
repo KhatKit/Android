@@ -1,8 +1,6 @@
 package heizige.kk.khatkit.app.core.ui.components.message
 
 import androidx.compose.animation.core.Animatable
-import androidx.compose.foundation.lazy.rememberLazyListState
-import ui.feice.mochi.effect.mask.mochiScrollFadeMask
 import ui.feice.mochi.effect.overscroll.MochiScrollDefaults
 import heizige.kk.khatkit.uikit.mochi.Md3OutlinedTextFieldWithSlots
 import heizige.kk.khatkit.uikit.mochi.MochiIconButton
@@ -15,18 +13,15 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.wrapContentWidth
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
-import heizige.kk.khatkit.app.core.ui.components.ui.PrimaryBottomSheet // 项目内转发，按风格分流：Miuix 走 MochiPrimaryBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
@@ -40,6 +35,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import heizige.kk.khatkit.uikit.mochi.KkSheetHeader
+import heizige.kk.khatkit.uikit.mochi.KkSheetScaffold
+import ui.feice.mochi.basic.MochiBarButton
+import ui.feice.mochi.basic.MochiSheet
+import ui.feice.mochi.basic.MochiSheetState
+import ui.feice.mochi.basic.rememberMochiSheetState
+import ui.feice.mochi.list.MochiListSection
+import ui.feice.mochi.list.MochiListDefaults
+import heizige.kk.khatkit.app.core.ui.components.richtext.HighlightCodeBlock
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -53,11 +57,11 @@ import heizige.kk.khatkit.ai.ui.UIMessagePart
 import heizige.kk.khatkit.app.R
 import heizige.kk.khatkit.app.core.ui.components.message.tools.ToolUIContext
 import heizige.kk.khatkit.app.core.ui.components.message.tools.ToolUIRegistry
-import heizige.kk.khatkit.app.core.ui.components.richtext.ZoomableAsyncImage
 import heizige.kk.khatkit.app.core.ui.components.ui.DotLoading
 import heizige.kk.khatkit.app.core.ui.components.ui.ToolWaveLoadingIcon
 import heizige.kk.khatkit.uikit.mochi.KkLoadingSkeleton
 import heizige.kk.khatkit.app.core.util.JsonInstant
+import heizige.kk.khatkit.app.core.util.JsonInstantPretty
 import ui.feice.mochi.basic.MochiDialog
 import ui.feice.mochi.basic.MochiDialogAction
 import ui.feice.mochi.basic.MochiDialogActionRole
@@ -76,22 +80,23 @@ internal const val ASK_USER_TOOL_NAME = "ask_user"
 @Composable
 fun ChatMessageServerToolStep(tool: UIMessagePart.ServerTool) {
     val loading = !tool.isFinished
-    var expanded by rememberSaveable(tool.toolCallId) { mutableStateOf(false) }
-    // 行类型切换时只保留动画进度，图标在各自的行内绘制。
     val activity = remember { Animatable(0f) }
     val toolIcon: @Composable () -> Unit = {
         ToolWaveLoadingIcon(loading = loading, icon = build, activity = activity)
     }
     val title = stringResource(R.string.chat_message_tool_call_generic, tool.toolName)
-    if (loading) {
-        ChatMessageDisclosure(
-            title = title,
-            expanded = expanded,
-            onExpandedChange = { expanded = it },
-            leading = toolIcon,
-        ) { KkLoadingSkeleton(rows = 2, avatar = false, card = false) }
-    } else {
-        MochiListRow(title = title, leading = toolIcon)
+    var showDetails by rememberSaveable(tool.toolCallId) { mutableStateOf(false) }
+    val sheetState = rememberMochiSheetState()
+
+    MochiListRow(title = title, leading = toolIcon, chevron = true, onClick = { showDetails = true })
+    ToolDetailsSheet(
+        state = sheetState,
+        visible = showDetails,
+        title = title,
+        onDismiss = { showDetails = false },
+        scrollable = false,
+    ) {
+        ServerToolPreview(tool)
     }
 }
 
@@ -150,99 +155,142 @@ fun ChatMessageToolStep(
         )
     }
 
-    var showResult by remember { mutableStateOf(false) }
+    var showDetails by rememberSaveable(tool.toolCallId) { mutableStateOf(false) }
     var showDenyDialog by remember { mutableStateOf(false) }
-    var expanded by rememberSaveable(tool.toolCallId) { mutableStateOf(true) }
+    val sheetState = rememberMochiSheetState()
     val isPending = tool.isPending
     val isDenied = tool.approvalState is ToolApprovalState.Denied
-    val images = remember(tool.output) { tool.output.filterIsInstance<UIMessagePart.Image>() }
 
-    // 摘要由注册的渲染器决定; 图片输出与拒绝原因为所有工具通用
-    val awaitingResult = loading && !isPending && !isDenied && context.content == null
-
-    ChatMessageDisclosure(
+    MochiListRow(
         title = renderer.title(context),
-        expanded = expanded,
-        onExpandedChange = { expanded = it },
         leading = {
             ToolWaveLoadingIcon(loading = loading && !isPending && !isDenied, icon = renderer.icon(context))
         },
-        value = rememberToolDuration(tool, loading)?.takeIf { it.inWholeMilliseconds >= 100 }
-            ?.toString(kotlin.time.DurationUnit.SECONDS, 1),
-        content = {
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                if (isPending && onToolApproval != null) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        MochiRealButton(
-                            onClick = { showDenyDialog = true },
-                            style = MochiRealButtonStyle.Tonal,
-                        ) { Text(stringResource(R.string.chat_message_tool_deny)) }
-                        MochiRealButton(
-                            onClick = { onToolApproval(tool.toolCallId, true, "") },
-                        ) { Text(stringResource(R.string.chat_message_tool_approve)) }
-                    }
-                }
-                renderer.Summary(context)
-                if (awaitingResult) {
-                    KkLoadingSkeleton(rows = 2, avatar = false, card = false)
-                }
-                if (images.isNotEmpty()) {
-                    val horizontalListState = rememberLazyListState()
-                    LazyRow(
-                        state = horizontalListState,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
-                        modifier = Modifier.wrapContentWidth().mochiScrollFadeMask(horizontalListState, vertical = false),
-                        flingBehavior = MochiScrollDefaults.flingBehavior(),
-                    ) {
-                        items(images) { image ->
-                            ZoomableAsyncImage(
-                                model = image.url,
-                                contentDescription = null,
-                                modifier = Modifier
-                                    .height(64.dp)
-                                    .wrapContentWidth(),
-                            )
-                        }
-                    }
-                }
-                if (isDenied) {
-                    val reason = (tool.approvalState as ToolApprovalState.Denied).reason
-                    Text(
-                        text = stringResource(R.string.chat_message_tool_denied) +
-                            if (reason.isNotBlank()) ": $reason" else "",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.error,
+        value = when {
+            isDenied -> (tool.approvalState as ToolApprovalState.Denied).reason
+                .ifBlank { stringResource(R.string.chat_message_tool_denied) }
+            else -> rememberToolDuration(tool, loading)?.takeIf { it.inWholeMilliseconds >= 100 }
+                ?.toString(kotlin.time.DurationUnit.SECONDS, 1)
+        },
+        chevron = true,
+        onClick = { showDetails = true },
+    )
+
+    ToolDetailsSheet(
+        state = sheetState,
+        visible = showDetails,
+        title = renderer.title(context),
+        onDismiss = { showDetails = false },
+        scrollable = false,
+        actions = if (isPending && onToolApproval != null) {
+            {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    MochiBarButton(
+                        text = stringResource(R.string.chat_message_tool_deny),
+                        onClick = { showDenyDialog = true },
+                        navId = "tool.deny",
+                    )
+                    MochiBarButton(
+                        text = stringResource(R.string.chat_message_tool_approve),
+                        onClick = {
+                            onToolApproval(tool.toolCallId, true, "")
+                            showDetails = false
+                        },
+                        navId = "tool.approve",
                     )
                 }
-                MochiRealButton(
-                    onClick = { showResult = true },
-                    style = MochiRealButtonStyle.Tonal,
-                ) { Text(stringResource(R.string.chat_message_tool_view_details)) }
             }
+        } else {
+            null
         },
-    )
+    ) {
+        renderer.Preview(context) { showDetails = false }
+    }
 
     if (showDenyDialog && onToolApproval != null) {
         ToolDenyReasonDialog(
             onDismiss = { showDenyDialog = false },
             onConfirm = { reason ->
                 showDenyDialog = false
+                showDetails = false
                 onToolApproval(tool.toolCallId, false, reason)
             }
         )
     }
+}
 
-    PrimaryBottomSheet(
-        visible = showResult,
-        title = renderer.title(context),
-        imageVector = build,
-        onDismiss = { showResult = false },
-        scrollable = false,
-    ) { dismiss ->
-        renderer.Preview(
-            context = context,
-            onDismissRequest = dismiss,
-        )
+@Composable
+private fun ToolDetailsSheet(
+    state: MochiSheetState,
+    visible: Boolean,
+    title: String,
+    onDismiss: () -> Unit,
+    scrollable: Boolean,
+    actions: (@Composable () -> Unit)? = null,
+    content: @Composable () -> Unit,
+) {
+    LaunchedEffect(visible) {
+        if (visible) state.show() else state.hide()
+    }
+    MochiSheet(state = state, onDismiss = onDismiss) {
+        KkSheetScaffold(
+            modifier = Modifier.weight(1f, fill = false),
+            header = {
+                KkSheetHeader(
+                    title = title,
+                    actions = actions,
+                    onDismiss = onDismiss,
+                )
+            },
+            scrollable = scrollable,
+            onDismiss = onDismiss,
+        ) {
+            content()
+        }
+    }
+}
+
+@Composable
+private fun ServerToolPreview(tool: UIMessagePart.ServerTool) {
+    val inputLabel = stringResource(R.string.chat_message_tool_call_label, tool.toolName)
+    val resultLabel = stringResource(R.string.chat_message_tool_call_result)
+    LazyColumn(
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(MochiListDefaults.RowPadding),
+        flingBehavior = MochiScrollDefaults.flingBehavior(),
+    ) {
+        tool.input?.let { input ->
+            item(key = "input") {
+                MochiListSection(header = inputLabel) {
+                    HighlightCodeBlock(
+                        code = JsonInstantPretty.encodeToString(input),
+                        language = "json",
+                    )
+                }
+            }
+        }
+        tool.output?.let { output ->
+            item(key = "output") {
+                MochiListSection(header = resultLabel) {
+                    HighlightCodeBlock(
+                        code = JsonInstantPretty.encodeToString(output),
+                        language = "json",
+                    )
+                }
+            }
+        }
+        if (tool.input == null && tool.output == null && !tool.isFinished) {
+            item(key = "loading") {
+                MochiListSection(header = resultLabel) {
+                    KkLoadingSkeleton(
+                        modifier = Modifier.padding(MochiListDefaults.RowPadding),
+                        rows = 2,
+                        avatar = false,
+                        card = false,
+                    )
+                }
+            }
+        }
     }
 }
 
@@ -294,7 +342,8 @@ private fun AskUserToolStep(
 
     val firstQuestion = questions.firstOrNull()?.question ?: "..."
 
-    var expanded by rememberSaveable(tool.toolCallId) { mutableStateOf(true) }
+    var showDetails by rememberSaveable(tool.toolCallId) { mutableStateOf(false) }
+    val sheetState = rememberMochiSheetState()
 
     fun answerPayload(skip: Boolean): String = buildJsonObject {
         if (skip) {
@@ -320,26 +369,35 @@ private fun AskUserToolStep(
         })
     }.toString()
 
-    ChatMessageDisclosure(
-        title = if (questions.size <= 1) firstQuestion else stringResource(
-            R.string.chat_message_tool_ask_questions,
-            questions.size,
-        ),
-        expanded = expanded,
-        onExpandedChange = { expanded = it },
-        leading = {
-            if (loading) {
-                DotLoading(size = 10.dp)
-            } else {
-                Icon(
-                    imageVector = questionAnswer,
-                    contentDescription = null,
-                    modifier = Modifier.size(20.dp),
-                    tint = LocalContentColor.current.copy(alpha = 0.7f)
-                )
-            }
-        },
-        content = {
+    val title = if (questions.size <= 1) firstQuestion else stringResource(
+        R.string.chat_message_tool_ask_questions,
+        questions.size,
+    )
+    val leading: @Composable () -> Unit = {
+        if (loading) {
+            DotLoading(size = 10.dp)
+        } else {
+            Icon(
+                imageVector = questionAnswer,
+                contentDescription = null,
+                modifier = Modifier.size(20.dp),
+                tint = LocalContentColor.current.copy(alpha = 0.7f)
+            )
+        }
+    }
+    MochiListRow(
+        title = title,
+        leading = leading,
+        chevron = true,
+        onClick = { showDetails = true },
+    )
+    ToolDetailsSheet(
+        state = sheetState,
+        visible = showDetails,
+        title = title,
+        onDismiss = { showDetails = false },
+        scrollable = true,
+    ) {
             // Mochi 表单形态：问题当分组标题，选项走 MochiChip，输入走 MochiTextField，
             // 提交是通栏 Filled 胶囊按钮（和设置页/示例 demo 的表单一致）
             Column(
@@ -453,8 +511,7 @@ private fun AskUserToolStep(
                     }
                 }
             }
-        },
-    )
+    }
 }
 
 private data class AskUserQuestion(
