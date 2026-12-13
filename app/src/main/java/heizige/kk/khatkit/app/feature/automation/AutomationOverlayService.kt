@@ -1,6 +1,7 @@
 package heizige.kk.khatkit.app.feature.automation
 
 import androidx.compose.ui.res.stringResource
+import android.app.Dialog
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -16,6 +17,8 @@ import android.os.PowerManager
 import android.provider.Settings
 import android.util.Log
 import android.view.Gravity
+import android.view.View
+import android.view.Window
 import android.view.WindowManager
 import android.view.WindowInsets
 import androidx.compose.animation.AnimatedContent
@@ -138,7 +141,7 @@ class AutomationOverlayService : Service(), LifecycleOwner, ViewModelStoreOwner,
     private var observeJob: Job? = null
     private var hiddenJob: Job? = null
     private var hideJob: Job? = null
-    private var overlayView: ComposeView? = null
+    private var overlayView: View? = null
     private var windowManager: WindowManager? = null
     private var overlayBridge: AccessibilityBridgeImpl? = null
     private val overlayVisible = mutableStateOf(false)
@@ -216,10 +219,15 @@ class AutomationOverlayService : Service(), LifecycleOwner, ViewModelStoreOwner,
         // 无障碍服务在线时走 TYPE_ACCESSIBILITY_OVERLAY：层级在状态栏/通知栏之上；
         // 否则回退到 TYPE_APPLICATION_OVERLAY（需要悬浮窗权限）。
         val bridge = AccessibilityBridgeHolder.current()
-        val view = ComposeView(this).apply {
+        // 局部模糊需要真正的 Window。只取 decor，仍由原来的 WindowManager 挂载，
+        // 保留无障碍服务的窗口 token 和虚拟显示路由检查。
+        val window = requireNotNull(Dialog(this, R.style.Theme_KhatKit_AutomationOverlay).window)
+        val view = window.decorView.apply {
             setViewTreeLifecycleOwner(this@AutomationOverlayService)
             setViewTreeViewModelStoreOwner(this@AutomationOverlayService)
             setViewTreeSavedStateRegistryOwner(this@AutomationOverlayService)
+        }
+        window.setContentView(ComposeView(this).apply {
             setContent {
                 AutomationOverlayTheme {
                     AutomationStatusBoard(
@@ -230,12 +238,12 @@ class AutomationOverlayService : Service(), LifecycleOwner, ViewModelStoreOwner,
                         onApprove = AutomationManager::approve,
                         onDeny = AutomationManager::deny,
                         onRemember = AutomationManager::approveAndRemember,
-                        systemWindow = true,
+                        systemWindow = window,
                         onDismiss = { AutomationManager.hideOverlayTemporarily() },
                     )
                 }
             }
-        }
+        })
         val params = WindowManager.LayoutParams(
             WindowManager.LayoutParams.WRAP_CONTENT,
             WindowManager.LayoutParams.WRAP_CONTENT,
@@ -248,6 +256,7 @@ class AutomationOverlayService : Service(), LifecycleOwner, ViewModelStoreOwner,
                 WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
                 WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
                 WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS or
+                WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED or
                 WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON,
             PixelFormat.TRANSLUCENT,
         ).apply {
@@ -267,10 +276,11 @@ class AutomationOverlayService : Service(), LifecycleOwner, ViewModelStoreOwner,
                     WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
             }
         }
+        window.attributes = params
         val attached = if (bridge != null) {
-            bridge.addOverlay(view, params)
+            bridge.addOverlay(view, window.attributes)
         } else {
-            runCatching { manager.addView(view, params) }.isSuccess
+            runCatching { manager.addView(view, window.attributes) }.isSuccess
         }
         if (!attached) {
             Log.e(TAG, "attach overlay failed (${if (bridge != null) "accessibility" else "application"})")
@@ -353,9 +363,9 @@ class AutomationOverlayService : Service(), LifecycleOwner, ViewModelStoreOwner,
                     hideJob?.cancel()
                     hideJob = null
                     if (overlayView != null) {
-                        // 空闲：保留最后一帧内容，先停留 IDLE_EXIT_DELAY_MS，再播退场动画并 detach
+                        // 审批结束后立即退场，避免残留可操作的过期请求。普通状态仍短暂停留。
                         hideJob = scope.launch {
-                            delay(IDLE_EXIT_DELAY_MS)
+                            if (overlayApproval.value == null) delay(IDLE_EXIT_DELAY_MS)
                             if (AutomationManager.status.value != null || AutomationManager.pendingApproval.value != null) {
                                 return@launch
                             }
@@ -498,7 +508,7 @@ internal fun AutomationStatusBoard(
     onDeny: (String) -> Unit,
     onRemember: (String) -> Unit,
     onDismiss: () -> Unit,
-    systemWindow: Boolean = false,
+    systemWindow: Window? = null,
     modifier: Modifier = Modifier,
 ) {
     val boardVisible = visible && !hidden && (status != null || approval != null)
@@ -524,6 +534,7 @@ internal fun AutomationStatusBoard(
                 onRemember = onRemember,
                 onDismiss = onDismiss,
                 systemWindow = systemWindow,
+                boardVisible = boardVisible,
             )
         }
     }
@@ -574,7 +585,7 @@ private sealed interface BoardContent {
 }
 
 /**
- * 看板容器：应用内取样页面，独立系统窗口使用主题回退色。
+ * 看板容器：应用内取样页面，应用外审批由系统模糊胶囊背后的窗口。
  * 定位在宿主完成，点击区域只覆盖胶囊；长文案最多占屏幕短边的 85%。
  *
  * 内容由 [AnimatedContent] 承载：尺寸变化交给 [SizeTransform] 做容器动画，子内容
@@ -590,7 +601,8 @@ internal fun AutomationToast(
     onRemember: (String) -> Unit,
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
-    systemWindow: Boolean = false,
+    systemWindow: Window? = null,
+    boardVisible: Boolean = true,
 ) {
     val finished = status?.finished == true && approval == null
     val content: BoardContent = when {
@@ -607,6 +619,7 @@ internal fun AutomationToast(
     }
     FeedbackSurface(
         accent = tone,
+        blurWindow = systemWindow?.takeIf { boardVisible && approval != null },
         modifier = modifier
             .widthIn(max = heizige.kk.khatkit.uikit.mochi.screenSizeMin * 0.85f)
             .heightIn(min = 48.dp)
@@ -695,11 +708,15 @@ internal fun AutomationToast(
                             )
                         }
                         Spacer(Modifier.width(2.dp))
-                        // Never leave an actionable menu attached to a request that is animating out.
-                        if (target.request.id == approval?.id) {
-                            val id = target.request.id
-                            ApprovalButtons(systemWindow, { onApprove(id) }, { onDeny(id) }, { onRemember(id) })
-                        }
+                        // 退场时保留按钮占位，关闭旧菜单并停止响应。
+                        val id = target.request.id
+                        ApprovalButtons(
+                            systemWindow = systemWindow != null,
+                            active = boardVisible && id == approval?.id,
+                            onApprove = { onApprove(id) },
+                            onDeny = { onDeny(id) },
+                            onRemember = { onRemember(id) },
+                        )
                     }
 
                     BoardContent.Status -> {

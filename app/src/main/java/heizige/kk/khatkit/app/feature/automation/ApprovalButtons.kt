@@ -2,15 +2,11 @@ package heizige.kk.khatkit.app.feature.automation
 
 import heizige.kk.khatkit.app.R
 import androidx.compose.ui.res.stringResource
-import androidx.compose.foundation.background
-import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.focusable
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -24,7 +20,6 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.onLongClick
@@ -32,8 +27,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import heizige.kk.khatkit.uikit.mochi.MochiMenuPopup
 import heizige.kk.khatkit.uikit.mochi.MochiMenuRow
-import heizige.kk.khatkit.uikit.mochi.kkPressState
-import heizige.kk.khatkit.uikit.mochi.rememberKkHaptics
 import kotlinx.collections.immutable.persistentListOf
 import ui.feice.mochi.basic.MochiButtonDefaults
 import ui.feice.mochi.basic.MochiButtonStyle
@@ -49,16 +42,23 @@ import ui.feice.mochi.theme.MochiTheme
 private val ButtonSize = 48.dp
 
 @Composable
-internal fun ApprovalButtons(systemWindow: Boolean, onApprove: () -> Unit, onDeny: () -> Unit, onRemember: () -> Unit) {
-    var expanded by remember { mutableStateOf(false) }
+internal fun ApprovalButtons(
+    systemWindow: Boolean,
+    active: Boolean,
+    onApprove: () -> Unit,
+    onDeny: () -> Unit,
+    onRemember: () -> Unit,
+) {
+    var expanded by remember(active) { mutableStateOf(false) }
     var answered by remember { mutableStateOf(false) }
+    val enabled = active && !answered
     val allowOnce = stringResource(R.string.approval_allow_once)
     val allowTenMinutes = stringResource(R.string.approval_allow_ten_minutes)
     val moreOptions = stringResource(R.string.approval_more_options)
     val denyLabel = stringResource(R.string.approval_deny)
     val allowLabel = stringResource(R.string.approval_allow)
     fun answer(action: () -> Unit) {
-        if (answered) return
+        if (!active || answered) return
         answered = true
         expanded = false
         action()
@@ -66,14 +66,15 @@ internal fun ApprovalButtons(systemWindow: Boolean, onApprove: () -> Unit, onDen
     val scheme = MochiTheme.colorScheme
     Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
         MochiIconButton(
-            onClick = { answer(onDeny) }, enabled = !answered, size = ButtonSize,
+            onClick = { answer(onDeny) }, enabled = enabled, size = ButtonSize,
             colors = MochiButtonDefaults.colors(MochiButtonStyle.Tonal).copy(container = scheme.errorContainer, content = scheme.onErrorContainer),
-            modifier = Modifier.approvalKeys(!answered, { answer(onDeny) }).semantics { contentDescription = denyLabel },
+            modifier = Modifier.approvalKeys(enabled, { answer(onDeny) }).semantics { contentDescription = denyLabel },
         ) { MochiIonicon("close", size = 20.dp, tint = scheme.onErrorContainer) }
 
-        if (!systemWindow) {
+        Box(contentAlignment = Alignment.Center) {
+            // 两个宿主共用触发按钮。系统窗口只包住胶囊，菜单需另开 Popup 才能超出窗口。
             MochiIconDropdown(
-                expanded = expanded, onExpandedChange = { expanded = it && !answered },
+                expanded = expanded && !systemWindow, onExpandedChange = { expanded = it && enabled },
                 items = persistentListOf(MochiItem(allowOnce), MochiItem(allowTenMinutes)),
                 onItemClick = { index ->
                     when (index) {
@@ -81,31 +82,20 @@ internal fun ApprovalButtons(systemWindow: Boolean, onApprove: () -> Unit, onDen
                         1 -> answer(onRemember)
                     }
                 },
-                onClick = { answer(onApprove) }, enabled = !answered, size = ButtonSize,
+                onClick = { answer(onApprove) }, enabled = enabled, size = ButtonSize,
                 behavior = MochiDropdownDefaults.iconBehavior().copy(trigger = MochiTrigger.LongPress),
                 colors = MochiDropdownDefaults.iconDropdownColors(scheme.primary, scheme.onPrimary),
-                modifier = Modifier.approvalKeys(!answered, { answer(onApprove) }, { expanded = true }).semantics {
+                modifier = Modifier.approvalKeys(enabled, { answer(onApprove) }, { expanded = true }).semantics {
                     contentDescription = allowLabel
                     onClick(label = allowOnce, action = null)
                     onLongClick(label = moreOptions, action = null)
                 },
             ) { MochiIonicon("checkmark", size = 20.dp, tint = scheme.onPrimary) }
-        } else {
-            // Native Mochi menus need a full Activity decor; a service window only wraps the pill.
-            val interaction = remember { MutableInteractionSource() }
-            val haptics = rememberKkHaptics()
-            Box(contentAlignment = Alignment.Center) {
-                Box(
-                    Modifier.size(ButtonSize).kkPressState(interaction).background(scheme.primary, MochiTheme.shapes.full)
-                        .semantics { contentDescription = allowLabel }
-                        .combinedClickable(
-                            interactionSource = interaction, indication = null, enabled = !answered, role = Role.Button,
-                            onLongClickLabel = moreOptions, onClickLabel = allowOnce, hapticFeedbackEnabled = false,
-                            onLongClick = { haptics.longPress(); expanded = true }, onClick = { answer(onApprove) },
-                        ),
-                    contentAlignment = Alignment.Center,
-                ) { MochiIonicon("checkmark", size = 20.dp, tint = scheme.onPrimary) }
-                MochiMenuPopup(expanded, { expanded = false }, modifier = Modifier.width(IntrinsicSize.Max)) {
+            if (systemWindow && active) {
+                MochiMenuPopup(
+                    expanded, { expanded = false }, modifier = Modifier.width(IntrinsicSize.Max),
+                    containerColor = scheme.surfaceContainerHighest,
+                ) {
                     MochiMenuRow(enabled = expanded, text = { Text(allowOnce) }, onClick = { answer(onApprove) })
                     MochiMenuRow(enabled = expanded, text = { Text(allowTenMinutes) }, onClick = { answer(onRemember) })
                 }

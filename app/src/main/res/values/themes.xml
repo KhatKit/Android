@@ -1,5 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources xmlns:tools="http://schemas.android.com/tools">
+  <!-- 悬浮看板只借用系统窗口的局部模糊，尺寸、内容和动效由 Compose 控制。 -->
+  <style name="Theme.KhatKit.AutomationOverlay" parent="android:Theme.Material.Dialog.NoActionBar">
+    <item name="android:windowIsTranslucent">true</item>
+    <item name="android:windowBackground">@android:color/transparent</item>
+    <item name="android:windowElevation">0dp</item>
+    <item name="android:windowAnimationStyle">@null</item>
+    <item name="android:backgroundDimEnabled">false</item>
+  </style>
+
   <!-- SZ-D：窗口主题改用系统 Theme.Material，不再继承 Material Components 的 Material3.DayNight，
        R8 可裁掉 MDC 的样式/属性资源；窗口背景沿用原 Material3 background 色。 -->
   <style name="Theme.KhatKit" parent="android:Theme.Material.Light.NoActionBar">
