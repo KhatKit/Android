@@ -1,26 +1,31 @@
 <div align="center">
   <img src="app/src/main/assets/icons/khatkit.svg" alt="KhatKit" width="100" />
   <h1>KhatKit</h1>
-  <p>基于 <a href="https://github.com/rikkahub/rikkahub">RikkaHub</a> 深度定制的原生 Android LLM 聊天客户端</p>
+  <p>基于 <a href="https://github.com/rikkahub/rikkahub">RikkaHub</a> 深度定制的原生 Android LLM 聊天客户端与卡片运行时宿主</p>
 </div>
 
 ## ✨ 主要能力
 
 - 🔄 **多服务商**：OpenAI / Google / Anthropic 及任意兼容端点，支持自定义服务商类型与默认模型绑定
-- 🧩 **卡片系统**：工具以「卡片」形式从 Hub 按需下载，AI 直接调用；引擎支持 **WASM（默认）/ Lua / JS / command**，见下文「卡片运行时」
-- 🛒 **扩展市场**：卡片 / 技能 / MCP / 提示词 / 工作流 / 依赖包 / 服务商插件七类条目统一检索、安装与评分，卡片源在 [KhatKit/Crads](https://github.com/KhatKit/Crads)
+- 🧩 **卡片系统**：从 Hub 按需检索、下载和运行工具卡片；默认使用 MoonBit → WASM，兼容 Lua、JavaScript 与 command 卡片，见下文「卡片运行时」
+- 🛒 **扩展市场**：统一检索卡片、技能、MCP、提示词、工作流、依赖包和服务商插件；卡片源码与产物由独立的 [KhatKitCards 仓库](https://github.com/KhatKit/Crads)维护
 - 🎨 **UI 栈**：Material 3 负责骨架、Mochi 提供色彩 / 字阶 / 圆角 token 与按压、回弹、液态玻璃等交互设施；旧的三套外观库（Kedge / Miuix / Khromia）已从依赖树删除
 - 👋 **首次启动引导**：危险权限（Root / Shizuku / 无障碍）、AI 服务商配置、主题与配色一气呵成
 - ♿ **无障碍自动化**：真实 `AccessibilityService`，支持查找节点、点击、输入、滚动与手势；可**录制人工操作直接存成卡片**，也支持触发器 + 可视化工作流编排
 - 📦 **工作区**：基于 proot 的 Linux 沙箱，可执行命令、读写文件，并作为 AI 工具暴露
 - 🖥️ 内置 Web API（`/api/**`）与 MCP 服务（`POST /mcp`，Claude Desktop / Cursor 等可直接调用本机卡片）、Markdown 渲染（代码高亮 / LaTeX / 表格 / Mermaid）
 - 🪾 消息分支、探索页、搜索（Exa / Tavily / Zhipu / Brave 等）、TTS / ASR、AI 翻译、图片生成、下载中心、用量统计、自定义请求头与请求体、快捷消息
-- ⬆️ **应用更新**：走 KodeHeadServer 的 KhatKit 独立更新通道（stable / beta / force_min）
+- ⬆️ **应用更新**：由 KodeHeapServer 的 KhatKit 独立更新通道提供（stable / beta / force_min），支持 ABI 分发与包名校验
 - 📝 **更新日志**：见 [CHANGELOG.md](CHANGELOG.md)
 
-> 本仓是 [RikkaHub](https://github.com/rikkahub/rikkahub) 的深度定制 fork：做过整树包名重构
-> （`me.rerere.rikkahub` → `heizige.kk.khatkit`），并持续合并上游提交。
-> 卡片、Hub 服务端与 UI 组件库分别在同级仓库 `Android/KhatKitCards`、`IDEA/Project/KodeHeapServer`、`Android/Project/Mochi`。
+> 本仓是 [RikkaHub](https://github.com/rikkahub/rikkahub) 的深度定制 fork：已将应用包名重构为
+> `heizige.kk.khatkit`，并持续合并上游提交。相关项目分工如下：
+>
+> | 项目 | 职责 |
+> | --- | --- |
+> | [KhatKitCards](https://github.com/KhatKit/Crads) | 独立卡片源码与发布产物仓库；MoonBit 卡片编译为 WASM，由客户端运行 |
+> | [KodeHeapServer](https://github.com/KhatKit/KServer) | Ktor Hub 后端；KhatKit 产品模块提供扩展市场、工具授权、公告与应用更新接口 |
+> | [Mochi Compose](https://github.com/feice11/mochi-compose) | 客户端 UI 组件与设计 token；KhatKit 使用带本地补丁的 `-khatkit` 版本 |
 
 ## 版本约定
 
@@ -33,7 +38,7 @@ KhatKit 尚未正式发布，当前为第 1 个测试版：`versionName = 1.0.0-
 
 ## ⬆️ 应用更新
 
-客户端在启动时请求 Hub 上的更新接口，版本号为 Android `versionCode`：
+客户端启动时向 KodeHeapServer 的 KhatKit 专属更新接口查询版本，比较 Android `versionCode`：
 
 ```http
 GET https://heizige.top/api/khatkit/app/update?currentVersionCode=1&currentVersion=1&channel=beta
@@ -80,43 +85,20 @@ GET https://heizige.top/api/khatkit/app/update?currentVersionCode=1&currentVersi
 3. **一旦填写**，必须与服务目标设备上**实际安装的包名逐字一致**；填错不会报错，只会对该客户端静默不下发。
 4. **推荐顺序**：**先把设备换成 release 包，再开始绑定 `applicationId`** —— 这样两侧包名天然一致，顺带拿到 release 包更小的体积（见 [docs/apk-size-reduction.md](docs/apk-size-reduction.md)）。
 
-发布新版本（管理端需 admin / developer JWT）：
+更新通道支持 `stable`、`beta` 与 `force_min`。服务端可按 ABI 选择 APK，并在发布记录设置
+`applicationId` 后限制同包名客户端获取更新。上传发布会解析 APK 的包名与 `versionCode`；
+管理端需要 admin / developer JWT。当前发布入口为，默认按 release 包名校验：
 
 ```bash
-# 1. 上传 APK，返回 downloadUrl（每个 ABI 各传一次）
-curl -X POST https://heizige.top/admin/khatkit/releases/upload \
+# 上传并发布 APK；服务端从 APK 读取包名和 versionCode
+curl -X POST 'https://heizige.top/admin/khatkit/app/releases/publish?channel=beta&description=更新说明' \
   -H "Authorization: Bearer <JWT>" \
-  -F "file=@app-arm64-v8a-release.apk"
-
-# 2. 发布到通道（version 必须是递增的 Android versionCode）
-#    downloadUrls 可选：key 只能是 arm64-v8a / armeabi-v7a / x86 / x86_64 / universal，非法 key 返回 400
-#    applicationId 可选：**留空 = 不做包名绑定**（按 ABI 分发照常生效，推荐先用这个）
-#      ⚠️ JSON 里写不了注释，所以这里就是唯一的提醒：填写前**必须**先确认自己设备上
-#         实际安装的包名（debug 包 = heizige.kk.khatkit.debug，release = heizige.kk.khatkit）。
-#         填错不报错，而是该客户端**静默收不到更新** —— 详见上面的「发布前自检」。
-curl -X PUT https://heizige.top/admin/khatkit/versions/beta \
-  -H "Authorization: Bearer <JWT>" \
-  -H "Content-Type: application/json" \
-  -d '{
-        "version": "2",
-        "downloadUrl": "/media/khatkit-app-updates/KhatKit-2-universal.apk",
-        "downloadUrls": {
-          "arm64-v8a": "/media/khatkit-app-updates/KhatKit-2-arm64-v8a.apk",
-          "universal": "/media/khatkit-app-updates/KhatKit-2-universal.apk"
-        },
-        "applicationId": "",
-        "description": "更新说明"
-      }'
+  -F "file=@KhatKit-release.apk"
 ```
 
-| 发布字段 | 必填 | 说明 |
-| --- | --- | --- |
-| `downloadUrls` | 否 | 按 ABI 的产物地址表，key ∈ `arm64-v8a` / `armeabi-v7a` / `x86` / `x86_64` / `universal`；出现非法 key 时整次发布返回 400 并点明是哪个 key |
-| `applicationId` | 否 | 该产物所属包名；非空时**只对**该包名的客户端下发，**留空则不做包名绑定**（推荐先用留空）。⚠️ 填错不报错，而是该客户端静默收不到更新 —— 填之前先看上面的「发布前自检」 |
-
-| 响应字段 | 说明 |
-| --- | --- |
-| `packageMismatch` | 发布产物包名与本机包名不符 ⇒ `true`，同时 `hasUpdate=false`、`downloadUrl=""`；老客户端会忽略该字段。⚠️ 客户端当前**不展示**这个字段 ⇒ 从用户视角看就是「没有更新」，排查时请直接看这里的响应体 |
+发布 debug 包时增加 `package=heizige.kk.khatkit.debug`；正式包使用默认值
+`heizige.kk.khatkit`。管理端也可在 KhatKit 更新页面发布。ABI 产物选择及包名限制以
+[KodeHeapServer 后端模块与产品边界文档](https://github.com/KhatKit/KServer/blob/main/docs/backend-modules.md)为准。
 
 ## 🧱 模块结构
 
@@ -125,7 +107,7 @@ Gradle 模块全部在 `settings.gradle.kts` 的 `include(...)` 里；`app/featu
 
 | 模块 | 说明 |
 | --- | --- |
-| `app` | 主应用：`feature/` 27 个功能包 + `core/{data,network,ui,util,di}`；`applicationId = heizige.kk.khatkit`，minSdk 26 / targetSdk 37，仅 `arm64-v8a` + `x86_64` |
+| `app` | 主应用：`feature/` 30 个源码功能包 + `core/{data,network,ui,util,di}`；`applicationId = heizige.kk.khatkit`，minSdk 26 / targetSdk 37，仅 `arm64-v8a` + `x86_64` |
 | `ai` | 服务商抽象层（OpenAI / Google / Claude / 兼容端点），`UIMessage` 等平台无关消息模型 |
 | `khatkit` | 卡片运行时：引擎分发（`EngineKind` = LUA / JS / WASM / COMMAND）、bridge 注册与实现、Hub 客户端、卡片包安装、触发器、录制 |
 | ☁ `khatkit-core` | APK 内置的 JS / WASM 核心（JNI）：`rquickjs`(QuickJS) + `docscard-runtime-wasm`，不含 Lua |
@@ -151,20 +133,22 @@ Gradle 模块全部在 `settings.gradle.kts` 的 `include(...)` 里；`app/featu
 - **限额**：Lua/JS 引擎内存 64 MiB、默认 120 秒计算预算（等用户交互的时间不计）；WASM 用 fuel 限额；包体积上限 8 MiB、解压 32 MiB
 - 细节见 [docs/card-runtime.md](docs/card-runtime.md)、[docs/card-runtime-wasm.md](docs/card-runtime-wasm.md)、[docs/lua-card-development.md](docs/lua-card-development.md)
 
-源码仓在 **KhatKit/Crads**（`Android/KhatKitCards`），与本仓分开维护、独立发版。
+卡片源码与发布包在独立的 [KhatKitCards 仓库](https://github.com/KhatKit/Crads)维护；卡片包按市场发布，与 Android 客户端分开构建和更新。
 
 ## 🔨 构建
 
-- **JDK 21** + Android SDK（compileSdk 37）+ Gradle 9.7.1（wrapper 自带）
-- 改卡片 native 侧还需要 **NDK 28.2.13676358** 与 Rust：`khatkit-core/build-android.sh` 交叉编译 arm64-v8a / x86_64 并把 `libkhatkit_core.so` 拷进 `khatkit/src/main/jniLibs/`（仓库里已有构建好的 .so，只改 Kotlin 不用重编）
-- UI 依赖 `io.github.feice11:mochi-compose` / `mochi-ios` / `mochi-icons` 的 `*-khatkit` 版本（上游 Maven Central 没有这些 API）。本地要先克隆 `feice11/mochi-compose`、跑 `.github/scripts/patch-mochi.py` 再用 `publishToMavenLocal -PVERSION_NAME=<libs.versions.toml 里的 mochi 版本>` 发布；CI（`build-apk.yml` / `daily-build.yml`）在构建前自动完成这一步
+- **JDK 21** + Android SDK（compileSdk 37）+ Gradle wrapper
+- 本地按仓库约定只编译和运行 JVM 单测；Debug / Release APK 通过 GitHub Actions 的 **Build APK** workflow 生成
+- UI 使用 Mochi 的 `-khatkit` 补丁版本；新机器或依赖未准备时，先运行 [Mochi 构建脚本](.github/scripts/build-mochi.sh)，CI 的 APK workflow 会自动准备
+- 仅修改卡片 native 运行时才需要 **NDK 28.2.13676358** 与 Rust，通过 `khatkit-core/build-android.sh` 构建 JNI 库
 
 ```bash
-./gradlew assembleDebug                    # 构建 Debug APK
-./gradlew test                             # 全部模块 JVM 单元测试
-./gradlew lint                             # Android Lint
-./gradlew :khatkit:testDebugUnitTest       # 卡片运行时（含 bridge 文档一致性校验）
+./gradlew :app:compileDebugKotlin          # 编译 app，不生成 APK
+./gradlew :app:testDebugUnitTest           # app JVM 单元测试
 ```
+
+构建 APK：推送所需提交后，在 GitHub Actions 运行 **Build APK** workflow，选择 `debug` 或
+`release` 并下载对应 artifact。本地不要运行 `assembleDebug` / `assembleRelease`。
 
 ## 🙏 致谢
 
