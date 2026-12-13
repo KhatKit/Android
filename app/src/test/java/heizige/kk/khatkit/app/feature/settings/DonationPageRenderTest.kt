@@ -1,6 +1,7 @@
 package heizige.kk.khatkit.app.feature.settings
 
 import android.app.Application
+import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.ui.test.assertIsDisplayed
@@ -89,15 +90,18 @@ class DonationPageRenderTest {
                 systemBarAppearance = false,
             ) {
                 ProvideMochiOverscroll {
-                    navigator = rememberMochiNavigator(ScreenRoutes.routeOf(Screen.Setting))
+                    navigator = rememberMochiNavigator("test-chat")
                     val kkNav = remember { KkNavController(navigator) }
                     val legacyNav = remember { Navigator(TestNavStack(kkNav)) }
                     CompositionLocalProvider(
                         LocalNavController provides legacyNav,
                         LocalKkNavBarStyle provides KkNavBarStyle(NavBarLabelStyle.SELECTED),
                     ) {
+                        SharedTransitionLayout {
                         MochiNavHost(navigator) { route ->
-                            if (ScreenRoutes.screenOf(route) == Screen.Setting) {
+                            if (route == "test-chat") {
+                                MochiLazyCompactTitleScaffold(title = "会话") {}
+                            } else if (ScreenRoutes.screenOf(route) == Screen.Setting) {
                                 // Include the settings row's pointer handler, search backdrop and navigation adapter.
                                 KkSearchHost("", {}, placeholder = "搜索", searchResults = {}) { _, _ ->
                                     MochiLazyCompactTitleScaffold(title = "设置", navigationIcon = { BackButton() }) {
@@ -116,13 +120,19 @@ class DonationPageRenderTest {
                                 SettingDonatePage(remember { DonationViewModel(context, SavedStateHandle(), repository) })
                             }
                         }
+                        }
                     }
                 }
             }
         }
+        compose.runOnIdle { navigator.push(ScreenRoutes.routeOf(Screen.Setting)) }
+        compose.waitForIdle()
         compose.onNodeWithText("赞助入口").performTouchInput { click() }
         compose.waitForIdle()
         compose.runOnIdle { assertFalse(navigator.isTransitioning) }
+        // No scroll, tab change or second tap may be needed to place the first page.
+        compose.onNodeWithContentDescription("赞助").assertIsDisplayed()
+        if (!dark) compose.onNodeWithContentDescription("微信支付赞助二维码").assertIsDisplayed()
         compose.onNodeWithContentDescription("微信支付赞助二维码").performScrollTo().assertIsDisplayed()
         compose.onNodeWithContentDescription("鸣谢榜").performClick()
         if (!offline) compose.onNodeWithText("暂无公开的赞助记录").performScrollTo().assertIsDisplayed()
