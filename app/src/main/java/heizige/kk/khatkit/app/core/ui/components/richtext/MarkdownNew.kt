@@ -934,7 +934,8 @@ private fun AnnotatedString.Builder.appendHtmlInlineElement(
                 fontFamily = JetbrainsMono,
                 fontFeatureSettings = "'calt' 0, 'liga' 0, 'clig' 0",
                 fontSize = 0.9.em,
-                color = colorScheme.primary,
+                color = colorScheme.onSurface,
+                background = colorScheme.surfaceContainerHigh,
             ).merge(cssStyle ?: SpanStyle())
         ) {
             append(' ')
