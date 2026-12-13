@@ -84,7 +84,6 @@ import heizige.kk.khatkit.uikit.mochi.KkMotionSpecs
 import heizige.kk.khatkit.uikit.mochi.rememberKkReduceMotion
 import ui.feice.mochi.effect.content.mochiAnimateHeight
 import ui.feice.mochi.list.MochiListDefaults
-import ui.feice.mochi.list.MochiListDisclosure
 import ui.feice.mochi.list.MochiListRow
 import ui.feice.mochi.icons.MochiLucideIcon
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -489,8 +488,7 @@ private fun MessagePartsBlock(
                 }
         }
     } else null
-    // Emit rows directly into MochiListCard, as the About demo does. The card owns
-    // separators, press highlights, corner insets and the only height animation.
+    // Disclosure slots own their height so later blocks follow them during expansion.
     groupedParts.fastForEachIndexed { blockIndex, block ->
         if (!insideAssistantCard && blockIndex == dividerBefore) {
             MochiHorizontalDivider(
@@ -655,8 +653,9 @@ private fun MessagePartsBlock(
     if (annotations.isNotEmpty()) {
         val citations: @Composable () -> Unit = {
             var expanded by rememberSaveable { mutableStateOf(false) }
-            MochiListDisclosure(
+            ChatMessageDisclosure(
                 title = stringResource(R.string.citations_count, annotations.size),
+                insetContent = false,
                 expanded = expanded,
                 onExpandedChange = { expanded = it },
                 leading = { MochiLucideIcon("link", size = MochiListDefaults.LeadingSize) },

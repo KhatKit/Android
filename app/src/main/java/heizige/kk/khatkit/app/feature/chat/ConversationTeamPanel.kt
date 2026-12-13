@@ -2,8 +2,6 @@ package heizige.kk.khatkit.app.feature.chat
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -11,10 +9,10 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
 import heizige.kk.khatkit.app.R
 import heizige.kk.khatkit.app.core.data.datastore.ConversationTeam
-import heizige.kk.khatkit.app.core.ui.components.ui.CardGroup
+import ui.feice.mochi.list.MochiListRow
+import ui.feice.mochi.list.MochiListSection
 import heizige.kk.khatkit.uikit.mochi.Md3OutlinedTextField
 import kotlinx.collections.immutable.persistentListOf
 import ui.feice.mochi.basic.MochiDialog
@@ -31,32 +29,29 @@ internal fun ConversationTeamPanel(
     save: (Uuid, String, String, Boolean) -> Unit,
 ) {
     var selected by rememberSaveable { mutableStateOf<String?>(null) }
-    CardGroup(
-        modifier = Modifier.padding(horizontal = 8.dp, vertical = 8.dp),
-        title = { Text(stringResource(R.string.conversation_team)) },
-    ) {
-        item(
-            headlineContent = { Text(stringResource(R.string.team_manager)) },
-            supportingContent = { Text(stringResource(R.string.team_manager_detail)) },
-            trailingContent = {
+    MochiListSection(header = stringResource(R.string.conversation_team)) {
+        MochiListRow(
+            title = stringResource(R.string.team_manager),
+            subtitle = stringResource(R.string.team_manager_detail),
+            trailing = {
                 MochiSwitch(checked = actor in team.managers, onCheckedChange = { enabled ->
                     update { it.copy(managers = if (enabled) it.managers + actor else it.managers - actor) }
                 })
             },
         )
-        item(
-            headlineContent = { Text(stringResource(R.string.team_delegate)) },
-            supportingContent = { Text(stringResource(R.string.team_delegate_detail)) },
-            trailingContent = {
+        MochiListRow(
+            title = stringResource(R.string.team_delegate),
+            subtitle = stringResource(R.string.team_delegate_detail),
+            trailing = {
                 MochiSwitch(checked = actor in team.delegates, onCheckedChange = { enabled ->
                     update { it.copy(delegates = if (enabled) it.delegates + actor else it.delegates - actor) }
                 })
             },
         )
         team.temporaryRoles.forEach { role ->
-            item(
-                headlineContent = { Text(role.name) },
-                supportingContent = { Text(stringResource(R.string.team_temporary_label, role.description)) },
+            MochiListRow(
+                title = role.name,
+                subtitle = stringResource(R.string.team_temporary_label, role.description),
                 onClick = { selected = role.id.toString() },
                 chevron = true,
             )

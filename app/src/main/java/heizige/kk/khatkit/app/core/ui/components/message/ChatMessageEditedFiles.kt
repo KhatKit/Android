@@ -38,7 +38,6 @@ import heizige.kk.khatkit.uikit.mochi.KkSheetHeader
 import heizige.kk.khatkit.uikit.mochi.KkSheetScaffold
 import ui.feice.mochi.list.MochiListRow
 import ui.feice.mochi.list.MochiListSection
-import ui.feice.mochi.list.MochiListDisclosure
 
 private const val DEFAULT_VISIBLE_COUNT = 3
 private val WORKSPACE_FILE_TOOL_NAMES = setOf("workspace_write_file", "workspace_edit_file")
@@ -87,8 +86,9 @@ internal fun EditedFilesList(parts: List<UIMessagePart>, assistant: Assistant?) 
     ChatMessageItemCard {
         editedFiles.take(DEFAULT_VISIBLE_COUNT).forEach { fileRow(it) }
         if (hasMore) {
-            MochiListDisclosure(
+            ChatMessageDisclosure(
                 title = stringResource(R.string.chat_message_show_more_files, editedFiles.size - DEFAULT_VISIBLE_COUNT),
+                insetContent = false,
                 expanded = expanded,
                 onExpandedChange = { expanded = it },
             ) {
