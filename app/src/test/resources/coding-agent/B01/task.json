@@ -1,0 +1,26 @@
+{
+  "prompt": "修复 Python 购物车折扣计算中的舍入错误。当前实现使用 int() 导致总是向下舍入，应该使用 round() 保留两位小数。请修复 cart.py 中的 calculate_discount 函数。",
+  "limit": {
+    "max_retries": 3,
+    "allowed_files": ["project/cart.py"]
+  },
+  "version": "1.0.0",
+  "public_checks": [
+    {
+      "name": "discount_rounding",
+      "command": "cd /testbed/project && python3 test_cart.py",
+      "expected_exit": 0
+    }
+  ],
+  "setup_files": {},
+  "hidden_assertions": [
+    {
+      "name": "hidden_decimal_test",
+      "description": "测试小数金额的正确舍入"
+    },
+    {
+      "name": "hidden_boundary_test",
+      "description": "测试边界金额 123.45 * 0.18"
+    }
+  ]
+}
