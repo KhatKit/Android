@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.text.selection.DisableSelection
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.ProvideTextStyle
@@ -163,23 +164,27 @@ internal fun MarkdownTable(
                     MochiLucideIcon("download", contentDescription = stringResource(R.string.markdown_download))
                 }
             }
-            DataTable(
-                headers = headers.map { header ->
-                    @Composable {
-                        ProvideTextStyle(LocalTextStyle.current.copy(fontWeight = FontWeight.SemiBold)) {
-                            header()
+            // The message-wide SelectionContainer otherwise competes with horizontal table drags.
+            // Tables already expose copy/export actions, so their cells do not need text selection.
+            DisableSelection {
+                DataTable(
+                    headers = headers.map { header ->
+                        @Composable {
+                            ProvideTextStyle(LocalTextStyle.current.copy(fontWeight = FontWeight.SemiBold)) {
+                                header()
+                            }
                         }
-                    }
-                },
-                rows = rows,
-                cellPadding = 12.dp,
-                cellBorder = BorderStroke(0.5.dp, MochiTheme.colorScheme.outlineVariant),
-                headerBackground = MochiDefaults.fill(),
-                columnMinWidths = List(headers.size) { 80.dp },
-                columnMaxWidths = List(headers.size) { 240.dp },
-                outerBorder = null,
-                shape = RectangleShape,
-            )
+                    },
+                    rows = rows,
+                    cellPadding = 12.dp,
+                    cellBorder = BorderStroke(0.5.dp, MochiTheme.colorScheme.outlineVariant),
+                    headerBackground = MochiDefaults.fill(),
+                    columnMinWidths = List(headers.size) { 80.dp },
+                    columnMaxWidths = List(headers.size) { 240.dp },
+                    outerBorder = null,
+                    shape = RectangleShape,
+                )
+            }
         }
     }
 }

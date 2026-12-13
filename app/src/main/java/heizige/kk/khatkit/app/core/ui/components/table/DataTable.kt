@@ -79,10 +79,10 @@ fun DataTable(
                 .mochiScrollFadeMask(hScroll, vertical = false)
                 .horizontalScroll(
                     hScroll,
-                    // Wide tables need precise column positioning; the faster Mochi decay
-                    // keeps a short swipe from carrying the table past the intended column.
+                    // Table inspection needs precise positioning; keep only a very short
+                    // release glide so the content settles near the finger's final position.
                     flingBehavior = MochiScrollDefaults.flingBehavior(
-                        decelerationRate = MochiScrollDefaults.DecelerationFast,
+                        decelerationRate = 0.9f,
                     ),
                 ),
         ) {
