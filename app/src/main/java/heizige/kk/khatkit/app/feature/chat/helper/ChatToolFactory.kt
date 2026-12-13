@@ -232,10 +232,11 @@ class ChatToolFactory(
                 addAll(createConversationTools(conversationRepository, assistant.id))
             }
         }
-        addAll(createWorkspaceToolsIfReady(assistant.workspaceId?.toString(), workspaceCwd, codingRunId))
+        addAll(createProjectTools(
+            assistant.workspaceId?.toString(), workspaceCwd, codingRunId,
+            workspaceRepository, filesManager, codingRunRepository, codingChangeRepository,
+        ))
         if (codingRunId != null && codingRunRepository != null && codingChangeRepository != null) {
-            addAll(createCodingTaskTools(codingRunId, codingRunRepository, codingChangeRepository, workspaceRepository))
-            addAll(createCodingRecoveryTools(codingRunId, codingRunRepository, codingChangeRepository, workspaceRepository))
             codingSubagentManager?.let { add(it.tool(codingRunId, settings, assistant, model)) }
         }
         khatKitToolProvider?.let { provider ->
@@ -276,19 +277,27 @@ class ChatToolFactory(
         }
     }
 
-    private suspend fun createWorkspaceToolsIfReady(workspaceId: String?, cwd: String?, runId: String?): List<Tool> {
-        if (workspaceId.isNullOrBlank()) return emptyList()
-        val workspace = workspaceRepository.getById(workspaceId) ?: return emptyList()
-        if (workspace.shellStatus != WorkspaceShellStatus.READY.name) {
-            Log.d(
-                TAG,
-                "createWorkspaceToolsIfReady: skip workspace tools, workspace=$workspaceId, status=${workspace.shellStatus}"
-            )
-            return emptyList()
+    internal companion object {
+        /** Project-only callers never need access to account, memory, external or device tools. */
+        suspend fun createProjectTools(
+            workspaceId: String?,
+            cwd: String?,
+            runId: String?,
+            workspaceRepository: WorkspaceRepository,
+            filesManager: FilesManager,
+            runs: CodingRunRepository?,
+            changes: CodingChangeRepository?,
+        ): List<Tool> = buildList {
+            val workspace = workspaceId?.takeIf { it.isNotBlank() }?.let { workspaceRepository.getById(it) }
+            if (workspace?.shellStatus == WorkspaceShellStatus.READY.name) {
+                addAll(createWorkspaceTools(workspaceId, workspaceRepository, filesManager, cwd, runId, changes))
+            } else if (workspace != null) {
+                Log.d(TAG, "Skipping workspace tools, workspace=$workspaceId, status=${workspace.shellStatus}")
+            }
+            if (runId != null && runs != null && changes != null) {
+                addAll(createCodingTaskTools(runId, runs, changes, workspaceRepository))
+                addAll(createCodingRecoveryTools(runId, runs, changes, workspaceRepository))
+            }
         }
-        return createWorkspaceTools(
-            workspaceId, workspaceRepository, filesManager, cwd,
-            runId = runId, changeRepository = codingChangeRepository,
-        )
     }
 }

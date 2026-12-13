@@ -256,6 +256,26 @@ internal fun forkMessageNodes(
     node.copy(id = Uuid.random(), messages = messages, modelSnapshots = snapshots)
 }
 
+/** Shared order for a single chat. Group perspective precedes this and task facts follow it. */
+internal fun chatInputTransformers(
+    placeholders: PlaceholderTransformer,
+    ocr: OcrTransformer,
+    template: TemplateTransformer,
+    workspace: WorkspaceRepository,
+) = listOf(
+    TavernMacroTransformer, TimeReminderTransformer, PromptInjectionTransformer,
+    placeholders, DocumentAsPromptTransformer, ocr, template, WorkspaceReminderTransformer(workspace),
+)
+
+internal fun chatOutputTransformers(images: Base64ImageToLocalFileTransformer) =
+    listOf(ThinkTagTransformer, images, RegexOutputTransformer)
+
+internal fun toolApprovalResponse(approved: Boolean, reason: String, answer: String? = null) = when {
+    answer != null -> ToolApprovalState.Answered(answer)
+    approved -> ToolApprovalState.Approved
+    else -> ToolApprovalState.Denied(reason)
+}
+
 class ChatManager(
     private val context: Application,
     private val appScope: AppScope,
@@ -321,23 +341,10 @@ class ChatManager(
      */
     private val groupRunsInFlight = ConcurrentHashMap<Uuid, InFlightGroupRun>()
 
-    private val inputTransformers = listOf(
-        TavernMacroTransformer,
-        TimeReminderTransformer,
-        PromptInjectionTransformer,
-        placeholderTransformer,
-        DocumentAsPromptTransformer,
-        ocrTransformer,
+    private val inputTransformers = chatInputTransformers(
+        placeholderTransformer, ocrTransformer, templateTransformer, workspaceRepository,
     )
-
-    private val outputTransformers = listOf(
-        ThinkTagTransformer,
-        base64ImageToLocalFileTransformer,
-        RegexOutputTransformer,
-    )
-
-    // workspace 系统提示注入 (依赖 workspaceRepository, 故在类内构造)
-    private val workspaceReminderTransformer = WorkspaceReminderTransformer(workspaceRepository)
+    private val outputTransformers = chatOutputTransformers(base64ImageToLocalFileTransformer)
 
     private val sessionManager = ConversationSessionManager(
         scope = appScope,
@@ -760,11 +767,7 @@ class ChatManager(
                     if (conversation.currentMessages.none { message ->
                             message.getTools().any { it.toolCallId == toolCallId && it.isPending }
                         }) return@afterPreviousGeneration
-                    val newApprovalState = when {
-                        answer != null -> ToolApprovalState.Answered(answer)
-                        approved -> ToolApprovalState.Approved
-                        else -> ToolApprovalState.Denied(reason)
-                    }
+                    val newApprovalState = toolApprovalResponse(approved, reason, answer)
 
                     // Update the tool approval state
                     val updatedNodes = conversation.messageNodes.map { node ->
@@ -1064,8 +1067,6 @@ class ChatManager(
                         )
                     }
                     addAll(inputTransformers)
-                    add(templateTransformer)
-                    add(workspaceReminderTransformer)
                     if (run != null && codingRunManager != null) {
                         add(codingRunManager.transformer(run.id))
                     }

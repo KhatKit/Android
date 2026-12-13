@@ -78,6 +78,7 @@ class GenerationLoop(
     private val providerManager: ProviderManager,
     private val usageRecorder: UsageRecorder,
     private val json: Json,
+    private val clock: Clock = Clock.System,
 ) {
     fun generateText(
         settings: Settings,
@@ -100,6 +101,7 @@ class GenerationLoop(
         onToolFinished: suspend (UIMessagePart.Tool) -> Unit = {},
         onStopped: suspend (GenerationStopReason) -> Unit = {},
         onContextOverflow: (suspend (List<UIMessage>) -> List<UIMessage>)? = null,
+        onStepStarted: () -> Unit = {},
         onCheckpoint: suspend (List<UIMessage>) -> Unit = {},
     ): Flow<GenerationChunk> = flow {
         val provider = model.findProvider(settings.providers) ?: error("Provider not found")
@@ -111,6 +113,8 @@ class GenerationLoop(
         var overflowCompressed = false
 
         stepLoop@ for (stepIndex in 0 until maxSteps) {
+            // Include resumed tool batches so callers can carry one budget across approval pauses.
+            onStepStarted()
             Log.i(TAG, "streamText: start step #$stepIndex (${model.id})")
 
             // Check if we have tool calls ready to continue after user interaction.
@@ -228,7 +232,7 @@ class GenerationLoop(
                     settings = settings
                 )
                 messages = messages.slice(0 until messages.lastIndex) + messages.last().copy(
-                    finishedAt = Clock.System.now()
+                    finishedAt = clock.now()
                         .toLocalDateTime(TimeZone.currentSystemDefault())
                 )
                 emit(GenerationChunk.Messages(messages))
@@ -338,7 +342,7 @@ class GenerationLoop(
                                     )
                                 }
                                 // Auto or Approved - execute the tool.
-                                val toolStartedAt = Clock.System.now()
+                                val toolStartedAt = clock.now()
                                 runCatching {
                                     val toolDef = tools.find { toolDef -> toolDef.name == tool.toolName }
                                         ?: error("Tool ${tool.toolName} not found")
@@ -357,7 +361,7 @@ class GenerationLoop(
                                     tool.copy(
                                         output = result,
                                         startedAt = toolStartedAt,
-                                        finishedAt = Clock.System.now(),
+                                        finishedAt = clock.now(),
                                     )
                                 }.getOrElse {
                                     // 取消必须向上传播，否则停止生成会被误报为工具执行错误
@@ -379,7 +383,7 @@ class GenerationLoop(
                                             )
                                         ),
                                         startedAt = toolStartedAt,
-                                        finishedAt = Clock.System.now(),
+                                        finishedAt = clock.now(),
                                     )
                                 }
                             }
