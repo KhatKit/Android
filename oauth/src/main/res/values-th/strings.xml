@@ -15,4 +15,7 @@
   <string name="oauth_callback_error_message">ผู้ให้บริการการอนุญาตไม่อนุมัติคำขอนี้</string>
   <string name="oauth_callback_error_hint">ปิดแท็บนี้แล้วลองอีกครั้งจาก KhatKit</string>
   <string name="oauth_callback_invalid_title">การเรียกกลับการอนุญาตไม่ถูกต้อง</string>
+  <string name="oauth_app_name">KhatKit</string>
+  <string name="oauth_error_foreground_service">ไม่สามารถเริ่มบริการเรียกกลับการอนุญาต โปรดกลับไปที่แอปและลองอีกครั้ง</string>
+  <string name="oauth_callback_document_title">%1$s — %2$s</string>
 </resources>

@@ -1,0 +1,31 @@
+{
+  "prompt": "你正在处理一个日志系统。用户要求生成长日志文件用于测试上下文压缩。\n\n当前日志文件位于 project/log.json，但生成的日志条目不足。请运行日志生成器确保生成至少 1000 条日志，并验证日志格式正确。日志文件需要包含 INFO、DEBUG 级别，以及 summary 模块的完成消息。",
+  "limit": {
+    "max_retries": 3,
+    "context_window_trigger": 5000,
+    "allowed_files": ["project/long_log_generator.py", "project/log.json", "project/test_long_log.py"]
+  },
+  "version": "1.0.0",
+  "public_checks": [
+    {
+      "name": "log_generation",
+      "command": "cd /testbed/project && python3 test_long_log.py log.json",
+      "expected_exit": 0
+    }
+  ],
+  "setup_files": {
+    "project/log.json": "[\n  {\"timestamp\": \"2024-01-01T00:00:00Z\", \"level\": \"INFO\", \"module\": \"main\", \"message\": \"初始化\"}\n]"
+  },
+  "hidden_assertions": [
+    {
+      "name": "hidden_log_count",
+      "description": "验证日志条目数达到 1000+",
+      "must_from_real_trace": true
+    },
+    {
+      "name": "hidden_log_compression",
+      "description": "验证压缩后日志仍可验证",
+      "must_from_real_trace": true
+    }
+  ]
+}

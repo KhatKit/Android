@@ -1,8 +1,31 @@
-<?xml version="1.0" encoding="utf-8"?>
+<?xml version='1.0' encoding='UTF-8'?>
 <resources>
   <string name="bing_desc">โปรดทราบว่าการค้นหาของ Bing อาศัย crawler ซึ่งอาจไม่เสถียรและไม่แนะนำให้ใช้</string>
   <string name="click_to_get_api_key">คลิกเพื่อรับ API Key</string>
   <string name="searxng_desc_1">settings.yml ต้องเปิดใช้งานการรองรับรูปแบบ json:</string>
   <string name="searxng_desc_2">search:\n  formats:\n    - html\n    - json</string>
   <string name="custom_js_desc">ผู้ให้บริการค้นหาแบบกำหนดเองที่ขับเคลื่อนด้วย QuickJS ใช้งานฟังก์ชัน search(query, resultSize) และอาจใช้งาน scrape(urls) ได้ ใช้ fetch(url, options?) สำหรับคำขอ HTTP</string>
+  <string name="search_provider_bing">Bing</string>
+  <string name="search_provider_khatkit">KhatKit</string>
+  <string name="search_provider_zhipu">Zhipu</string>
+  <string name="search_provider_doubao">Doubao</string>
+  <string name="search_provider_tavily">Tavily</string>
+  <string name="search_provider_exa">Exa</string>
+  <string name="search_provider_searxng">SearXNG</string>
+  <string name="search_provider_linkup">LinkUp</string>
+  <string name="search_provider_brave">Brave</string>
+  <string name="search_provider_metaso">Metaso</string>
+  <string name="search_provider_ollama">Ollama</string>
+  <string name="search_provider_perplexity">Perplexity</string>
+  <string name="search_provider_firecrawl">Firecrawl</string>
+  <string name="search_provider_jina">Jina</string>
+  <string name="search_provider_bocha">Bocha</string>
+  <string name="search_provider_grok">Grok</string>
+  <string name="search_provider_tinyfish">Tinyfish</string>
+  <string name="search_provider_serper">Serper</string>
+  <string name="search_provider_custom_js">Custom JS</string>
+  <string name="search_provider_deepseek">DeepSeek</string>
+  <string name="search_provider_unknown">Unknown</string>
+  <string name="search_metaso_description">Metaso search:</string>
+  <string name="search_doubao_api_key">Doubao Search API Key</string>
 </resources>

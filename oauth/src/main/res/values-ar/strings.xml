@@ -15,4 +15,7 @@
   <string name="oauth_notification_channel_name">تفويض OAuth</string>
   <string name="oauth_notification_text">في انتظار رد اتصال تفويض المتصفح…</string>
   <string name="oauth_notification_title">جارٍ تفويض OAuth</string>
+  <string name="oauth_app_name">KhatKit</string>
+  <string name="oauth_error_foreground_service">لا يمكن بدء خدمة استدعاء التفويض، يرجى العودة إلى التطبيق وإعادة المحاولة.</string>
+  <string name="oauth_callback_document_title">%1$s — %2$s</string>
 </resources>

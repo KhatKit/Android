@@ -232,13 +232,11 @@ class ChatToolFactory(
                 addAll(createConversationTools(conversationRepository, assistant.id))
             }
         }
-        addAll(createWorkspaceToolsIfReady(
+        addAll(createProjectTools(
             assistant.workspaceId?.toString(), workspaceCwd, codingRunId,
-            workspaceRepository, filesManager, codingChangeRepository, codingRunRepository,
+            workspaceRepository, filesManager, codingRunRepository, codingChangeRepository,
         ))
         if (codingRunId != null && codingRunRepository != null && codingChangeRepository != null) {
-            addAll(createCodingTaskTools(codingRunId, codingRunRepository, codingChangeRepository, workspaceRepository))
-            addAll(createCodingRecoveryTools(codingRunId, codingRunRepository, codingChangeRepository, workspaceRepository))
             codingSubagentManager?.let { add(it.tool(codingRunId, settings, assistant, model)) }
         }
         khatKitToolProvider?.let { provider ->
@@ -279,6 +277,26 @@ class ChatToolFactory(
         }
     }
 
+    internal companion object {
+        /** Project-only callers never need access to account, memory, external or device tools. */
+        suspend fun createProjectTools(
+            workspaceId: String?,
+            cwd: String?,
+            runId: String?,
+            workspaceRepository: WorkspaceRepository,
+            filesManager: FilesManager,
+            runs: CodingRunRepository?,
+            changes: CodingChangeRepository?,
+        ): List<Tool> = buildList {
+            addAll(createWorkspaceToolsIfReady(
+                workspaceId, cwd, runId, workspaceRepository, filesManager, changes, runs,
+            ))
+            if (runId != null && runs != null && changes != null) {
+                addAll(createCodingTaskTools(runId, runs, changes, workspaceRepository))
+                addAll(createCodingRecoveryTools(runId, runs, changes, workspaceRepository))
+            }
+        }
+    }
 }
 
 internal suspend fun createWorkspaceToolsIfReady(

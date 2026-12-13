@@ -15,5 +15,8 @@
   <string name="oauth_callback_handled_title">認可処理済み</string>
   <string name="oauth_callback_handled_message">この認可コールバックは既に処理されています。</string>
   <string name="oauth_callback_handled_hint">このタブは安全に閉じて、KhatKitに戻ることができます。</string>
+  <string name="oauth_app_name">KhatKit</string>
+  <string name="oauth_error_foreground_service">認証コールバックサービスを開始できません。アプリに戻って再試行してください。</string>
+  <string name="oauth_callback_document_title">%1$s — %2$s</string>
 </resources>
 
