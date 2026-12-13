@@ -4,15 +4,15 @@ import android.content.ClipData
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.ProvideTextStyle
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
@@ -28,16 +28,20 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import ui.feice.mochi.theme.MochiTextStyles
 import androidx.compose.ui.unit.dp
 import heizige.kk.khatkit.app.R
 import heizige.kk.khatkit.uikit.mochi.LocalKkContentSizeOwner
+import heizige.kk.khatkit.uikit.mochi.MochiHorizontalDivider
 import heizige.kk.khatkit.uikit.mochi.rememberKkReduceMotion
 import heizige.kk.khatkit.app.core.ui.components.table.DataTable
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import ui.feice.mochi.basic.MochiButtonStyle
+import ui.feice.mochi.basic.MochiButtonDefaults
 import ui.feice.mochi.basic.MochiIconButton
+import ui.feice.mochi.effect.content.MochiBlurText
 import ui.feice.mochi.icons.MochiLucideIcon
 import ui.feice.mochi.list.MochiListCard
 import ui.feice.mochi.list.MochiListDefaults
@@ -74,6 +78,26 @@ internal fun MarkdownCard(modifier: Modifier = Modifier, content: @Composable ()
     ) {
         CompositionLocalProvider(LocalKkContentSizeOwner provides true, content = content)
     }
+}
+
+@Composable
+internal fun MarkdownToolbar(label: String, actions: @Composable RowScope.() -> Unit) {
+    Row(
+        modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)
+            .padding(start = MochiListDefaults.RowPadding, end = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        MochiBlurText(
+            text = label,
+            style = MochiTheme.textStyles.footnote.copy(fontWeight = FontWeight.SemiBold),
+            color = MochiTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.weight(1f),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        actions()
+    }
+    MochiHorizontalDivider(Modifier.padding(horizontal = MochiListDefaults.RowPadding))
 }
 
 /** Both Markdown parsers use the same quote surface and keep the author's text upright. */
@@ -119,19 +143,7 @@ internal fun MarkdownTable(
     val shape = MochiRoundedRectangle(MochiListDefaults.SectionCorner)
     MarkdownCard(modifier = modifier.padding(vertical = 8.dp).clip(shape)) {
         Column {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = MochiListDefaults.RowPadding, vertical = 8.dp),
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    text = stringResource(R.string.markdown_table),
-                    style = MochiTheme.textStyles.footnote,
-                    color = MochiTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.weight(1f),
-                )
+            MarkdownToolbar(stringResource(R.string.markdown_table)) {
                 MochiIconButton(
                     onClick = {
                         scope.launch {
@@ -139,12 +151,14 @@ internal fun MarkdownTable(
                         }
                     },
                     style = MochiButtonStyle.Text,
+                    size = MochiButtonDefaults.BarItemSize,
                 ) {
                     MochiLucideIcon("copy", contentDescription = stringResource(R.string.markdown_copy))
                 }
                 MochiIconButton(
                     onClick = { saveDocument.launch("table_${System.currentTimeMillis()}.csv") },
                     style = MochiButtonStyle.Text,
+                    size = MochiButtonDefaults.BarItemSize,
                 ) {
                     MochiLucideIcon("download", contentDescription = stringResource(R.string.markdown_download))
                 }

@@ -35,10 +35,12 @@ import ui.feice.mochi.effect.content.MochiBlurText
 import ui.feice.mochi.icons.MochiIonicon
 import ui.feice.mochi.icons.MochiLucideIcon
 import ui.feice.mochi.list.MochiListCard
+import ui.feice.mochi.list.MochiListDefaults
 import ui.feice.mochi.list.MochiListRow
+import ui.feice.mochi.list.MochiListSection
 import ui.feice.mochi.list.MochiListStatusChip
 import ui.feice.mochi.navigation.MochiBackButton
-import ui.feice.mochi.navigation.MochiLazyLargeTitleScaffold
+import ui.feice.mochi.navigation.MochiLazyCompactTitleScaffold
 import ui.feice.mochi.theme.MochiTheme
 
 /**
@@ -59,19 +61,20 @@ fun AssistantDetailPage(id: String) {
     val title = assistant.name.ifBlank {
         stringResource(R.string.assistant_page_default_assistant)
     }
+    val modelId = assistant.chatModelId ?: settings.chatModelId
     val providerName = providers
-        .firstOrNull { provider -> provider.models.any { it.id == assistant.chatModelId } }
+        .firstOrNull { provider -> provider.models.any { it.id == modelId } }
         ?.name
     // 模型信息行与角色卡同一套取数口径：优先角色自身绑定，回落全局默认模型。
     val modelName = settings
-        .findModelById(assistant.chatModelId ?: settings.chatModelId)
+        .findModelById(modelId)
         ?.displayName?.takeIf { it.isNotBlank() }
     val resolvedTags = assistant.tags.mapNotNull { tagId ->
         settings.assistantTags.find { it.id == tagId }
     }
 
-    MochiLazyLargeTitleScaffold(
-        title = title,
+    MochiLazyCompactTitleScaffold(
+        title = stringResource(R.string.chat_role_panel_role_settings),
         navigationIcon = {
             MochiBackButton(onClick = { navController.popBackStack() })
         },
@@ -101,7 +104,7 @@ fun AssistantDetailPage(id: String) {
         }
 
         item(key = "assistant_settings") {
-            MochiListCard {
+            MochiListSection(header = stringResource(R.string.chat_role_panel_section_role)) {
                 AssistantDetailEntry(
                     icon = "settings-outline",
                     title = stringResource(R.string.assistant_page_tab_basic),
@@ -115,22 +118,20 @@ fun AssistantDetailPage(id: String) {
                     onClick = { navController.navigate(Screen.AssistantPrompt(id)) },
                 )
                 AssistantDetailEntry(
-                    icon = "extension-puzzle-outline",
-                    title = stringResource(R.string.assistant_page_tab_extensions),
-                    subtitle = stringResource(R.string.assistant_detail_extensions_desc),
-                    onClick = { navController.navigate(Screen.AssistantInjections(id)) },
-                )
-                AssistantDetailEntry(
                     icon = "bulb-outline",
                     title = stringResource(R.string.assistant_page_tab_memory),
                     subtitle = stringResource(R.string.assistant_detail_memory_desc),
                     onClick = { navController.navigate(Screen.AssistantMemory(id)) },
                 )
+            }
+        }
+        item(key = "capabilities") {
+            MochiListSection(header = stringResource(R.string.assistant_capabilities)) {
                 AssistantDetailEntry(
-                    icon = "code-slash-outline",
-                    title = stringResource(R.string.assistant_page_tab_request),
-                    subtitle = stringResource(R.string.assistant_detail_request_desc),
-                    onClick = { navController.navigate(Screen.AssistantRequest(id)) },
+                    icon = "extension-puzzle-outline",
+                    title = stringResource(R.string.assistant_page_tab_extensions),
+                    subtitle = stringResource(R.string.assistant_detail_extensions_desc),
+                    onClick = { navController.navigate(Screen.AssistantInjections(id)) },
                 )
                 AssistantDetailEntry(
                     icon = "server-outline",
@@ -143,6 +144,12 @@ fun AssistantDetailPage(id: String) {
                     title = stringResource(R.string.assistant_page_tab_local_tools),
                     subtitle = stringResource(R.string.assistant_detail_local_tools_desc),
                     onClick = { navController.navigate(Screen.AssistantLocalTool(id)) },
+                )
+                AssistantDetailEntry(
+                    icon = "code-slash-outline",
+                    title = stringResource(R.string.assistant_page_tab_request),
+                    subtitle = stringResource(R.string.assistant_detail_request_desc),
+                    onClick = { navController.navigate(Screen.AssistantRequest(id)) },
                 )
             }
         }
@@ -171,18 +178,19 @@ private fun AssistantDetailEntry(
 }
 
 @Composable
-private fun AssistantProfileCard(
+internal fun AssistantProfileCard(
     assistant: Assistant,
     providerName: String?,
     modelName: String?,
     title: String,
-    tags: List<Tag>,
+    tags: List<Tag> = emptyList(),
+    description: String = assistant.description,
 ) {
     MochiListCard {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 20.dp),
+                .padding(MochiListDefaults.RowPadding),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
@@ -207,9 +215,9 @@ private fun AssistantProfileCard(
                 overflow = TextOverflow.Ellipsis,
                 contentAlignment = Alignment.Center,
             )
-            if (assistant.description.isNotBlank()) {
+            if (description.isNotBlank()) {
                 MochiBlurText(
-                    text = assistant.description,
+                    text = description,
                     modifier = Modifier.fillMaxWidth(),
                     style = MochiTheme.textStyles.subhead.copy(
                         textAlign = TextAlign.Center,

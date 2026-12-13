@@ -1,23 +1,29 @@
 package heizige.kk.khatkit.app.core.ui.components.message
 
 import android.app.Application
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.unit.dp
 import heizige.kk.khatkit.ai.ui.ServerToolStatus
 import heizige.kk.khatkit.ai.ui.UIMessagePart
 import heizige.kk.khatkit.app.R
 import org.junit.Rule
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
-import ui.feice.mochi.list.MochiListCard
 import ui.feice.mochi.theme.MochiTheme
 import ui.feice.mochi.theme.lightColorScheme
 
@@ -40,10 +46,36 @@ class ChatMessageThinkingBlockTest {
         compose.setContent {
             MochiTheme(colors = lightColorScheme(), systemBarAppearance = false) {
                 CompositionLocalProvider(LocalAssistantCard provides true) {
-                    MochiListCard { content() }
+                    ChatMessageItemCard(container = Color.White, content = content)
                 }
             }
         }
+    }
+
+    @Test
+    fun `expanding and collapsing an item moves the next row progressively`() {
+        val expanded = mutableStateOf(false)
+        setCard {
+            ChatMessageDisclosure("step", expanded.value, { expanded.value = it }) {
+                Spacer(Modifier.height(100.dp))
+            }
+            Text("answer")
+        }
+        fun answerTop() = compose.onNodeWithText("answer").fetchSemanticsNode().boundsInRoot.top
+        val start = answerTop()
+        compose.mainClock.autoAdvance = false
+        compose.onNodeWithText("step").performClick()
+        compose.mainClock.advanceTimeBy(96)
+        val opening = answerTop()
+        compose.mainClock.advanceTimeBy(800)
+        val end = answerTop()
+        assertTrue("opening: $start < $opening < $end", opening > start && opening < end)
+        compose.onNodeWithText("step").performClick()
+        compose.mainClock.advanceTimeBy(96)
+        val closing = answerTop()
+        assertTrue("closing: $start < $closing < $end", closing > start && closing < end)
+        compose.mainClock.autoAdvance = true
+        assertTrue(answerTop() == start)
     }
 
     @Test

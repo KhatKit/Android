@@ -1,25 +1,24 @@
 package heizige.kk.khatkit.app.core.ui.components.message.tools
 
-import ui.feice.mochi.theme.MochiTheme
 import ui.feice.mochi.effect.overscroll.MochiScrollDefaults
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.util.fastForEach
+import ui.feice.mochi.list.MochiListCard
+import ui.feice.mochi.list.MochiListDefaults
+import ui.feice.mochi.list.MochiListSection
+import ui.feice.mochi.list.MochiListSectionHeader
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.contentOrNull
 import heizige.kk.khatkit.ai.ui.UIMessagePart
@@ -27,7 +26,6 @@ import heizige.kk.khatkit.common.http.jsonObjectOrNull
 import heizige.kk.khatkit.app.R
 import heizige.kk.khatkit.app.core.ui.components.richtext.HighlightCodeBlock
 import heizige.kk.khatkit.app.core.ui.components.richtext.ZoomableAsyncImage
-import heizige.kk.khatkit.app.core.ui.components.ui.FormItem
 import heizige.kk.khatkit.app.core.util.JsonInstant
 import heizige.kk.khatkit.app.core.util.JsonInstantPretty
 import heizige.kk.khatkit.app.core.util.jsonPrimitiveOrNull
@@ -129,69 +127,64 @@ fun DefaultToolPreview(
     context: ToolUIContext,
     headerActions: (@Composable () -> Unit)? = null,
 ) {
-    Column(
-        modifier = Modifier
-            .fillMaxHeight()
-            .verticalScroll(rememberScrollState(), flingBehavior = MochiScrollDefaults.flingBehavior()),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+    val output = remember(context.tool.output) {
+        context.tool.output.filter { it is UIMessagePart.Text || it is UIMessagePart.Image }
+    }
+    val resultLabel = stringResource(R.string.chat_message_tool_call_result)
+    LazyColumn(
+        modifier = Modifier.fillMaxWidth(),
+        contentPadding = PaddingValues(bottom = MochiListDefaults.RowPadding),
+        verticalArrangement = Arrangement.spacedBy(MochiListDefaults.RowPadding),
+        flingBehavior = MochiScrollDefaults.flingBehavior(),
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                text = stringResource(R.string.chat_message_tool_call_title),
-                style = MaterialTheme.typography.headlineMedium,
-                textAlign = TextAlign.Center
-            )
-            headerActions?.invoke()
-        }
-        FormItem(
-            label = {
-                Text(stringResource(R.string.chat_message_tool_call_label, context.tool.toolName))
+        item(key = "arguments") {
+            Column {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    MochiListSectionHeader(
+                        text = stringResource(R.string.chat_message_tool_call_label, context.tool.toolName),
+                        modifier = Modifier.weight(1f),
+                    )
+                    headerActions?.invoke()
+                }
+                HighlightCodeBlock(
+                    code = remember(context.arguments) { JsonInstantPretty.encodeToString(context.arguments) },
+                    language = "json",
+                )
             }
-        ) {
-            HighlightCodeBlock(
-                code = JsonInstantPretty.encodeToString(context.arguments),
-                language = "json",
-                style = TextStyle(fontSize = MochiTheme.textStyles.labelSmall.fontSize, lineHeight = MochiTheme.textStyles.labelSmall.lineHeight)
-            )
         }
         if (context.loading && context.tool.output.isEmpty() && !context.tool.isPending) {
-            FormItem(
-                label = { Text(stringResource(R.string.chat_message_tool_call_result)) },
-            ) {
-                KkLoadingSkeleton(rows = 3, avatar = false, card = false)
-            }
-        } else if (context.tool.output.isNotEmpty()) {
-            FormItem(
-                label = {
-                    Text(stringResource(R.string.chat_message_tool_call_result))
+            item(key = "loading") {
+                MochiListSection(header = resultLabel) {
+                    KkLoadingSkeleton(
+                        modifier = Modifier.padding(MochiListDefaults.RowPadding),
+                        rows = 3, avatar = false, card = false,
+                    )
                 }
-            ) {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    context.tool.output.fastForEach { part ->
-                        when (part) {
-                            is UIMessagePart.Text -> HighlightCodeBlock(
-                                code = runCatching {
-                                    JsonInstantPretty.encodeToString(
-                                        JsonInstant.parseToJsonElement(part.text)
-                                    )
-                                }.getOrElse { part.text },
-                                language = "json",
-                                style = TextStyle(fontSize = MochiTheme.textStyles.labelSmall.fontSize, lineHeight = MochiTheme.textStyles.labelSmall.lineHeight)
-                            )
-
-                            is UIMessagePart.Image -> ZoomableAsyncImage(
-                                model = part.url,
-                                contentDescription = null,
-                                modifier = Modifier.fillMaxWidth(),
-                            )
-
-                            else -> {}
+            }
+        }
+        itemsIndexed(output, key = { index, _ -> "result-$index" }) { index, part ->
+            Column {
+                if (index == 0) MochiListSectionHeader(resultLabel)
+                when (part) {
+                    is UIMessagePart.Text -> {
+                        val json = remember(part.text) {
+                            runCatching {
+                                JsonInstantPretty.encodeToString(JsonInstant.parseToJsonElement(part.text))
+                            }.getOrNull()
                         }
+                        HighlightCodeBlock(
+                            code = json ?: part.text,
+                            language = if (json == null) "text" else "json",
+                        )
                     }
+                    is UIMessagePart.Image -> MochiListCard {
+                        ZoomableAsyncImage(
+                            model = part.url,
+                            contentDescription = null,
+                            modifier = Modifier.fillMaxWidth().padding(MochiListDefaults.RowPadding),
+                        )
+                    }
+                    else -> Unit
                 }
             }
         }
