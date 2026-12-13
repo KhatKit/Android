@@ -14,12 +14,16 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.JsonObject
 
 private const val MAX_BYTES = 256 * 1024
-private val directoryTools = setOf("vibe_code_search", "vibe_file_list")
+private val listingTools = setOf("vibe_file_list", "vibe_project_map", "vibe_find_files")
+private val fileReaders = setOf(
+    "vibe_file_read", "vibe_read_lines", "vibe_code_outline", "vibe_code_context",
+    "vibe_edit_preview", "vibe_build_diagnostics",
+)
 private val editTools = setOf("vibe_file_write", "vibe_file_replace")
 
 internal fun CardManifest.usesCardWorkspace() =
     "fs:workspace" in capabilities && "/workspace" in permissions.fsRead &&
-        (name in directoryTools || name in editTools || name == "vibe_file_read")
+        (name in listingTools || name in editTools || name in fileReaders || name == "vibe_code_search")
 
 internal data class PreparedProject(val fs: ProjectCardFs? = null, val review: UIMessagePart.Text? = null)
 
@@ -41,7 +45,7 @@ class CardWorkspace(
         val target = repository.resolveProjectPath(id, path)
         val overrides = requireNotNull(repository.getById(id)).toolApprovalOverrides()
         val access = when (name) {
-            "vibe_file_list" -> listOf("workspace_list_files")
+            in listingTools -> listOf("workspace_list_files")
             "vibe_code_search" -> listOf("workspace_list_files", "workspace_read_file", "workspace_search")
             else -> listOf("workspace_read_file")
         }
@@ -133,7 +137,7 @@ internal class ProjectCardFs(
 
     override fun list(path: String, recursive: Boolean, limit: Int): List<Map<String, Any?>> {
         val root = file(path)
-        require(name in directoryTools && root == target && root.isDirectory)
+        require((name in listingTools || name == "vibe_code_search") && root == target && root.isDirectory)
         return root.walkTopDown().maxDepth(if (recursive) 64 else 1)
             .onEnter {
                 it.canonicalFile == it && !Files.isSymbolicLink(it.toPath()) &&
@@ -149,7 +153,7 @@ internal class ProjectCardFs(
 
     override fun read(path: String): String {
         val file = file(path)
-        require(name != "vibe_file_list" && file.isFile && file.length() <= MAX_BYTES)
+        require(name !in listingTools && file.isFile && file.length() <= MAX_BYTES)
         val bytes = file.inputStream().use { stream ->
             val buffer = ByteArray(file.length().toInt().coerceIn(0, MAX_BYTES) + 1)
             var size = 0

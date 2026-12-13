@@ -17,6 +17,29 @@ class ProjectCardFsTest {
     @get:Rule val temp = TemporaryFolder()
     private val cwd = "/workspace/src"
 
+    @Test fun projectDiscoveryOnlyListsMetadata() {
+        val root = temp.newFolder("src").canonicalFile
+        root.resolve("main.mbt").writeText("fn main() {}")
+        for (name in listOf("vibe_project_map", "vibe_find_files")) {
+            val fs = ProjectCardFs(name, cwd, root, cwd)
+            assertEquals("$cwd/main.mbt", fs.list(".", true, 100).single()["path"])
+            assertThrows(IllegalArgumentException::class.java) { fs.read("main.mbt") }
+        }
+    }
+
+    @Test fun analysisCardsOnlyReadTheSelectedFile() {
+        val file = temp.newFile().canonicalFile
+        file.writeText("sample")
+        for (name in listOf("vibe_read_lines", "vibe_code_outline", "vibe_code_context",
+            "vibe_edit_preview", "vibe_build_diagnostics")) {
+            val fs = ProjectCardFs(name, "$cwd/a", file, cwd)
+            assertEquals("sample", fs.read("a"))
+            assertThrows(IllegalStateException::class.java) { fs.read("other") }
+            assertThrows(IllegalArgumentException::class.java) { fs.write("a", "new", false) }
+            assertThrows(IllegalArgumentException::class.java) { fs.list("a", true, 10) }
+        }
+    }
+
     @Test fun searchOnlyReadsListedFilesAndSkipsLinks() {
         val root = temp.newFolder("src").canonicalFile
         root.resolve("a").writeText("中文")
