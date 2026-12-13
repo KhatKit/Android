@@ -115,6 +115,16 @@ class CodingRunManager @Inject constructor(
         }
     }
 
+    suspend fun repairStopped(runId: String, next: UIMessagePart.Tool?): Boolean {
+        val run = requireNotNull(repository.get(runId))
+        if (run.verification.repairBlock != null) return true
+        if (next == null || next.toolName in inspectionTools) return false
+        if (run.hasUncertainExecution) return true
+        repository.refreshVerification(runId, workspaces)
+        val verified = requireNotNull(repository.get(runId))
+        return verified.hasUncertainExecution || verified.verification.blocksMutation()
+    }
+
     suspend fun claim(runId: String, tool: UIMessagePart.Tool): Boolean =
         repository.recordToolStarted(runId, tool.toolCallId, tool.toolName)
 
@@ -178,20 +188,27 @@ class CodingRunManager @Inject constructor(
                 },
             ),
         )
-        if (tool.toolName in setOf("workspace_read_command", "workspace_stop_command", "workspace_write_file",
+        if (tool.toolName in setOf("workspace_start_command", "workspace_read_command", "workspace_stop_command", "workspace_write_file",
                 "workspace_edit_file", "workspace_shell", "coding_revert_change", "workspace_list_commands")) {
             repository.refreshVerification(runId, workspaces)
         }
     }
 
-    suspend fun stopped(runId: String, reason: GenerationStopReason, waitingForUser: Boolean = false) {
-        val run = repository.get(runId) ?: return
+    suspend fun stopped(
+        runId: String,
+        reason: GenerationStopReason,
+        waitingForUser: Boolean = false,
+    ): CodingRunStatus? {
+        repository.refreshVerification(runId, workspaces)
+        val run = repository.get(runId) ?: return null
         val status = when (reason) {
             GenerationStopReason.WAITING_APPROVAL ->
                 if (waitingForUser) CodingRunStatus.WAITING_USER else CodingRunStatus.WAITING_APPROVAL
-            GenerationStopReason.STEP_LIMIT, GenerationStopReason.APPROVAL_DENIED -> CodingRunStatus.PAUSED
+            GenerationStopReason.STEP_LIMIT, GenerationStopReason.APPROVAL_DENIED,
+            GenerationStopReason.REPAIR_PAUSED -> CodingRunStatus.PAUSED
             GenerationStopReason.FINISHED -> when {
                 run.hasUncertainExecution -> CodingRunStatus.INTERRUPTED
+                run.verification.blocksCompletion() -> CodingRunStatus.PAUSED
                 run.plan.any { it.status !in setOf(CodingStepStatus.COMPLETED, CodingStepStatus.SKIPPED) } ->
                     CodingRunStatus.PAUSED
                 else -> CodingRunStatus.COMPLETED
@@ -199,18 +216,22 @@ class CodingRunManager @Inject constructor(
         }
         val running = workspaces.listCommands(run.binding.workspaceId, run.id)
             .any { it.state.name == "RUNNING" }
-        if (running && reason != GenerationStopReason.WAITING_APPROVAL) {
+        if (running && reason != GenerationStopReason.WAITING_APPROVAL && reason != GenerationStopReason.REPAIR_PAUSED) {
             workspaces.stopCommands(run.binding.workspaceId, run.id)
+            repository.refreshVerification(runId, workspaces)
             repository.setStatus(runId, CodingRunStatus.PAUSED, "commands_stopped_before_finish")
+            return CodingRunStatus.PAUSED
         } else {
             repository.setStatus(runId, status, when {
                 run.hasUncertainExecution -> "execution_outcome_unknown"
+                reason == GenerationStopReason.REPAIR_PAUSED || reason == GenerationStopReason.FINISHED &&
+                    run.verification.blocksCompletion() -> run.verification.repairBlock ?: "verification_incomplete"
                 status == CodingRunStatus.PAUSED && reason == GenerationStopReason.FINISHED -> "plan_incomplete"
                 reason == GenerationStopReason.STEP_LIMIT -> "step_limit"
                 else -> reason.name.lowercase()
             })
         }
-        repository.refreshVerification(runId, workspaces)
+        return status
     }
 
     suspend fun interrupt(runId: String, status: CodingRunStatus, reason: String) {
@@ -239,6 +260,10 @@ class CodingRunManager @Inject constructor(
     }
 
     companion object {
+        private val inspectionTools = setOf(
+            "workspace_read_command", "workspace_list_commands", "workspace_stop_command",
+            "workspace_read_file", "workspace_list_files", "workspace_search", "coding_reconcile_execution",
+        )
         fun cwd(value: String?): String = normalizeWorkspaceDirectory(value)
     }
 }

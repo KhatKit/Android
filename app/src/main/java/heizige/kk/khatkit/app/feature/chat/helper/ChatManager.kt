@@ -55,7 +55,6 @@ import heizige.kk.khatkit.app.core.data.ai.GenerationChunk
 import heizige.kk.khatkit.app.core.data.ai.ModelTaskType
 import heizige.kk.khatkit.app.core.data.ai.TaskRoutes
 import heizige.kk.khatkit.app.core.data.ai.GenerationLoop
-import heizige.kk.khatkit.app.core.data.ai.GenerationStopReason
 import heizige.kk.khatkit.app.core.data.ai.cancelDeniedBatch
 import heizige.kk.khatkit.app.core.data.ai.hasPartialCodingBatch
 import heizige.kk.khatkit.app.core.data.ai.TranslationHandler
@@ -1081,6 +1080,9 @@ class ChatManager(
                 outputTransformers = outputTransformers,
                 tools = createdTools,
                 codingTask = run != null,
+                repairStopped = {
+                    run != null && requireNotNull(codingRunManager).repairStopped(run.id, it)
+                },
                 onAutoCompress = if (step == null) {
                     { currentMessages ->
                         autoCompressMessagesIfNeeded(conversationId, currentMessages, model)
@@ -1122,15 +1124,15 @@ class ChatManager(
                 },
                 onStopped = { reason ->
                     if (run != null && codingRunManager != null) {
-                        if (reason == GenerationStopReason.APPROVAL_DENIED) {
-                            session.messageQueue.pause()
-                        }
                         val waitingForUser = (undeliveredCheckpoint.get()
                             ?: getConversationFlow(conversationId).value.currentMessages)
                             .lastOrNull()?.getTools()?.any {
                                 it.isPending && (it.toolName.contains("ask_user") || it.toolName.contains("question"))
                             } == true
-                        codingRunManager.stopped(run.id, reason, waitingForUser)
+                        val finalStatus = codingRunManager.stopped(run.id, reason, waitingForUser)
+                        if (finalStatus == CodingRunStatus.PAUSED || finalStatus == CodingRunStatus.INTERRUPTED) {
+                            session.messageQueue.pause()
+                        }
                     }
                 },
                 onContextOverflow = if (run != null && settings.enableAutoCompress) {

@@ -5,17 +5,32 @@ import androidx.room.Room
 import heizige.kk.khatkit.ai.ui.ToolApprovalState
 import heizige.kk.khatkit.ai.ui.UIMessage
 import heizige.kk.khatkit.ai.ui.UIMessagePart
+import heizige.kk.khatkit.app.AppScope
+import heizige.kk.khatkit.app.core.data.ai.GenerationStopReason
 import heizige.kk.khatkit.app.core.data.ai.cancelDeniedBatch
 import heizige.kk.khatkit.app.core.data.ai.hasPartialCodingBatch
 import heizige.kk.khatkit.app.core.data.db.AppDatabase
+import heizige.kk.khatkit.app.core.data.datastore.SettingsRepository
+import heizige.kk.khatkit.app.core.data.db.entity.WorkspaceEntity
+import heizige.kk.khatkit.app.core.data.repository.WorkspaceRepository
 import heizige.kk.khatkit.app.core.data.model.Conversation
 import heizige.kk.khatkit.app.core.data.model.toMessageNode
 import heizige.kk.khatkit.app.feature.chat.data.CodingRunBinding
 import heizige.kk.khatkit.app.feature.chat.data.CodingRunRepository
 import heizige.kk.khatkit.app.feature.chat.data.CodingRunStatus
+import heizige.kk.khatkit.app.feature.chat.data.CodingVerification
+import heizige.kk.khatkit.app.feature.chat.data.VerificationCheck
+import heizige.kk.khatkit.app.feature.chat.data.VerificationKind
+import heizige.kk.khatkit.app.feature.chat.data.VerificationTarget
 import heizige.kk.khatkit.app.feature.chat.eval.Replay
 import heizige.kk.khatkit.app.feature.chat.eval.runIn
+import heizige.kk.khatkit.workspace.RootfsInstaller
+import heizige.kk.khatkit.workspace.WorkspaceCommandSession
+import heizige.kk.khatkit.workspace.WorkspaceCommandState
+import heizige.kk.khatkit.workspace.WorkspaceManager
+import io.pebbletemplates.pebble.PebbleEngine
 import kotlin.uuid.Uuid
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
@@ -39,6 +54,68 @@ class CodingApprovalTest {
     private val edit = UIMessagePart.Tool("change", "workspace_edit_file",
         """{"path":"cart.mbt","old_text":"amount = 1","new_text":"amount = 2"}""")
     private val read = UIMessagePart.Tool("read", "workspace_read_file", """{"path":"/workspace/cart.mbt"}""")
+
+    @Test fun lostCommandAfterReopenBlocksBothWritesAndCompletion() = runBlocking {
+        val context = RuntimeEnvironment.getApplication()
+        val name = "lost-command-${Uuid.random()}.db"
+        fun open() = Room.databaseBuilder(context, AppDatabase::class.java, name).build()
+        val workspace = Uuid.random().toString()
+        val project = temp.newFolder()
+        val binding = CodingRunBinding("conversation", "branch", "assistant", workspace)
+        val checks = CodingVerification(listOf(VerificationCheck("moon check", VerificationKind.COMPILE, "user")))
+        val db = open()
+        val ids = try {
+            db.workspaceDao().upsert(WorkspaceEntity(workspace, "Cart", workspace, project.absolutePath, "READY", 0, 0))
+            val runs = CodingRunRepository(db)
+            listOf("write", "finish", "launch").map { branch ->
+                val run = runs.start(binding.copy(branchId = branch), "fix", verification = checks)
+                val session = WorkspaceCommandSession("lost-$branch", workspace, run.id, "moon check", "",
+                    WorkspaceCommandState.RUNNING, startedAt = 1)
+                runs.updateVerification(run.id) {
+                    if (branch == "launch") it.launching("moon check")
+                    else it.started(run.id, session, VerificationTarget(workspace, "/workspace", "rev", "inputs", "moon"))
+                }
+                run.id
+            }
+        } finally { db.close() }
+        val reopened = open()
+        val scope = AppScope()
+        try {
+            val manager = WorkspaceManager(temp.newFolder())
+            manager.bindWorkspaceDirectory(workspace, project.absolutePath)
+            manager.ensureWorkspace(workspace)
+            val settings = SettingsRepository(context, scope) { PebbleEngine.Builder().build() }
+            val workspaces = WorkspaceRepository(reopened.workspaceDao(), manager, RootfsInstaller(manager), settings)
+            val runs = CodingRunRepository(reopened)
+            val coordinator = CodingRunManager(scope, runs, workspaces)
+            assertTrue(coordinator.repairStopped(ids[0], edit))
+            assertTrue(coordinator.repairStopped(ids[2], edit))
+            assertEquals(CodingRunStatus.PAUSED, coordinator.stopped(ids[1], GenerationStopReason.FINISHED))
+            val stopped = requireNotNull(runs.get(ids[1]))
+            assertEquals(CodingRunStatus.PAUSED, stopped.status)
+            assertEquals("repair_evidence_missing", stopped.reason)
+            assertEquals(0, stopped.verification.repair.rounds)
+        } finally {
+            scope.cancel()
+            reopened.close()
+            context.deleteDatabase(name)
+        }
+    }
+
+    @Test fun repairStopPreventsRemainingWriteAndAnotherRequest() = runBlocking {
+        val project = temp.newFolder()
+        val file = project.resolve("cart.mbt").apply { writeText("let amount = 1\n") }
+        var stopped = false
+        val calls = mutableListOf<String>()
+        val replay = Replay("fix", "batch", 5, { true }) { step, _ ->
+            check(step == 0)
+            UIMessage.assistant("").copy(parts = listOf(read, edit))
+        }
+        assertEquals("REPAIR_PAUSED", replay.runIn(project, "stop", repairStopped = { stopped },
+            onCall = { calls.add(it.toolCallId) }, onResult = { stopped = true }) {})
+        assertEquals(listOf("read"), calls)
+        assertEquals("let amount = 1\n", file.readText())
+    }
 
     @Test fun firstDenialCancelsStillPendingSibling() = runBlocking {
         val decisions = mutableListOf<String>()

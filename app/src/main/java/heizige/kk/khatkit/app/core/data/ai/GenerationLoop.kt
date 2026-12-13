@@ -71,7 +71,7 @@ sealed interface GenerationChunk {
     ) : GenerationChunk
 }
 
-enum class GenerationStopReason { FINISHED, WAITING_APPROVAL, STEP_LIMIT, APPROVAL_DENIED }
+enum class GenerationStopReason { FINISHED, WAITING_APPROVAL, STEP_LIMIT, APPROVAL_DENIED, REPAIR_PAUSED }
 
 internal fun UIMessage.cancelDeniedBatch(): UIMessage {
     require(getTools().any { !it.isExecuted && it.approvalState is ToolApprovalState.Denied })
@@ -121,6 +121,7 @@ class GenerationLoop(
         onStopped: suspend (GenerationStopReason) -> Unit = {},
         onContextOverflow: (suspend (List<UIMessage>) -> List<UIMessage>)? = null,
         codingTask: Boolean = false,
+        repairStopped: suspend (UIMessagePart.Tool?) -> Boolean = { false },
         onCheckpoint: suspend (List<UIMessage>) -> Unit = {},
     ): Flow<GenerationChunk> = flow {
         val provider = model.findProvider(settings.providers) ?: error("Provider not found")
@@ -132,6 +133,10 @@ class GenerationLoop(
         var overflowCompressed = false
 
         stepLoop@ for (stepIndex in 0 until maxSteps) {
+            if (codingTask && repairStopped(null)) {
+                onStopped(GenerationStopReason.REPAIR_PAUSED)
+                break
+            }
             Log.i(TAG, "streamText: start step #$stepIndex (${model.id})")
 
             // Check if we have tool calls ready to continue after user interaction.
@@ -294,12 +299,17 @@ class GenerationLoop(
 
             // Persist the exact call IDs/arguments before claiming or running any effect.
             onCheckpoint(messages)
+            var batchPaused = false
             val executedTools = executeToolsInOrder(
                 items = toolsToProcess,
                 parallelSafe = { call ->
-                    tools.find { it.name == call.toolName }?.parallelSafe == true
+                    !codingTask && tools.find { it.name == call.toolName }?.parallelSafe == true
                 },
                 execute = { tool ->
+                        if (batchPaused || codingTask && repairStopped(tool)) {
+                            batchPaused = true
+                            return@executeToolsInOrder null
+                        }
                         val executed = when (tool.approvalState) {
                             is ToolApprovalState.Denied -> {
                                 // Tool was denied by user.
@@ -411,6 +421,10 @@ class GenerationLoop(
                 },
             ).filterNotNull()
 
+            if (batchPaused || codingTask && repairStopped(null)) {
+                onStopped(GenerationStopReason.REPAIR_PAUSED)
+                break
+            }
             if (executedTools.isEmpty()) {
                 onStopped(GenerationStopReason.WAITING_APPROVAL)
                 break

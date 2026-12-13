@@ -72,6 +72,7 @@ internal suspend fun Replay.runIn(
     onCall: (UIMessagePart.Tool) -> Unit = {},
     onResult: (UIMessagePart.Tool) -> Unit = {},
     codingTask: Boolean = true,
+    repairStopped: suspend (UIMessagePart.Tool?) -> Boolean = { false },
     initialHistory: List<UIMessage> = listOf(UIMessage.user(task)),
     checkpoint: (List<UIMessage>) -> Unit = {},
     event: (String) -> Unit,
@@ -120,6 +121,7 @@ internal suspend fun Replay.runIn(
             loop.generateText(
                 settings, model, history,
                 codingTask = codingTask,
+                repairStopped = repairStopped,
                 inputTransformers = listOf(WorkspaceReminderTransformer(repository)),
                 assistant = assistant, tools = tools, maxSteps = remaining, workspaceCwd = "/workspace",
                 onCheckpoint = { history = it; checkpoint(it) },

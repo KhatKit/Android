@@ -50,7 +50,32 @@ data class CodingVerification(
     val current: VerificationTarget? = null,
     val blocked: Boolean = false,
     val pendingLaunches: Set<String> = emptySet(),
+    val repair: CodingRepair = CodingRepair(),
 ) {
+    fun blocksMutation(): Boolean = repairBlock != null ||
+        attempts.any { it.status == CodingVerificationStatus.RUNNING }
+
+    fun blocksCompletion(): Boolean = blocksMutation() || repair.pending != null ||
+        checks.any { it.required && it.kind in commandKinds && statusFor(it.command) != CodingVerificationStatus.PASSED }
+
+    /** Missing session data and lost logs must survive a process restart as a closed gate. */
+    val repairBlock: String? get() {
+        repair.stopReason?.let { return it }
+        if (pendingLaunches.isNotEmpty()) return "repair_launch_unknown"
+        if (attempts.isEmpty()) return null
+        if (!consistent || blocked) return "repair_evidence_missing"
+        val latest = attempts.associateBy { it.command }
+        for (check in checks.filter { it.required }) {
+            val attempt = latest[check.command] ?: continue
+            if (attempt.status == CodingVerificationStatus.RUNNING) continue
+            if (attempt.status == CodingVerificationStatus.BLOCKED || attempt.logPath.isNullOrBlank() ||
+                attempt.target == null || attempt.finishedAt == null || attempt.exitCode == null) {
+                return "repair_evidence_missing"
+            }
+        }
+        return null
+    }
+
     val consistent: Boolean get() {
         val commands = checks.map { it.command }.toSet()
         return commands.size == checks.size && commands.containsAll(pendingLaunches) &&
@@ -132,7 +157,11 @@ data class CodingVerification(
             status = status, exitCode = session.exitCode, assertions = assertions, finishedAt = session.finishedAt,
             logPath = if (read.logsAvailable) "command_sessions/${session.id}" else null,
         )
-        return copy(current = target, attempts = attempts.map { if (it == attempt) updated else it })
+        val nextRepair = if (check.required && attempt.status == CodingVerificationStatus.RUNNING &&
+            !blocked && consistent && attempts.lastOrNull { it.command == attempt.command } == attempt) {
+            repair.observe(updated, read, target)
+        } else repair
+        return copy(current = target, attempts = attempts.map { if (it == attempt) updated else it }, repair = nextRepair)
     }
 }
 
