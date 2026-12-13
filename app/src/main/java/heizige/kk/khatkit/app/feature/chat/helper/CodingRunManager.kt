@@ -1,12 +1,15 @@
 package heizige.kk.khatkit.app.feature.chat.helper
 
 import heizige.kk.khatkit.ai.ui.ToolApprovalState
+import heizige.kk.khatkit.ai.ui.UIMessage
 import heizige.kk.khatkit.ai.ui.UIMessagePart
 import heizige.kk.khatkit.app.AppScope
 import heizige.kk.khatkit.app.core.data.ai.GenerationStopReason
+import heizige.kk.khatkit.app.core.data.ai.cancelDeniedBatch
 import heizige.kk.khatkit.app.core.data.ai.transformers.InputMessageTransformer
 import heizige.kk.khatkit.app.core.data.ai.transformers.TransformerContext
 import heizige.kk.khatkit.app.core.data.ai.transformers.normalizeWorkspaceDirectory
+import heizige.kk.khatkit.app.core.data.model.Conversation
 import heizige.kk.khatkit.app.core.data.repository.WorkspaceRepository
 import heizige.kk.khatkit.app.core.util.JsonInstant
 import heizige.kk.khatkit.app.feature.chat.data.CodingRun
@@ -115,12 +118,27 @@ class CodingRunManager @Inject constructor(
     suspend fun claim(runId: String, tool: UIMessagePart.Tool): Boolean =
         repository.recordToolStarted(runId, tool.toolCallId, tool.toolName)
 
+    suspend fun cancelBatch(runId: String, message: UIMessage) {
+        recovery.await()
+        repository.pauseDeniedBatch(runId, message.deniedBatchEvidence())
+        val run = requireNotNull(repository.get(runId))
+        workspaces.stopCommands(run.binding.workspaceId, runId)
+    }
+
     suspend fun reconcileSavedResults(runId: String, tools: List<UIMessagePart.Tool>) {
         val run = repository.get(runId) ?: return
         val uncertainIds = run.tools.filter {
             it.state == CodingToolState.STARTED || it.state == CodingToolState.UNKNOWN
         }.mapTo(hashSetOf()) { it.toolCallId }
-        tools.filter { it.toolCallId in uncertainIds && it.isExecuted }.forEach { record(runId, it) }
+        val existing = run.tools.associateBy { it.toolCallId }
+        for (tool in tools.filter { it.isExecuted }) {
+            val previous = existing[tool.toolCallId]
+            if (tool.savedCancellation() != null) {
+                if (previous == null || previous.state == CodingToolState.NOT_STARTED && previous.finishedAt == null) {
+                    repository.recordToolResult(runId, requireNotNull(tool.savedCancellation()))
+                }
+            } else if (tool.toolCallId in uncertainIds) record(runId, tool)
+        }
     }
 
     suspend fun record(runId: String, tool: UIMessagePart.Tool) {
@@ -133,6 +151,7 @@ class CodingRunManager @Inject constructor(
             names.firstNotNullOfOrNull { session?.value(it) ?: payload.value(it) }
         val exitCode = value("exitCode", "exit_code")?.toIntOrNull()
         val denied = tool.approvalState is ToolApprovalState.Denied
+        val cancelled = payload.value("error") == "batch_cancelled" && payload.value("not_started") == "true"
         val failed = payload.containsKey("error") || exitCode?.let { it != 0 } == true ||
             value("timedOut", "timed_out") == "true" ||
             value("state") in setOf("failed", "timed_out", "cancelled", "interrupted", "start_failed")
@@ -141,7 +160,7 @@ class CodingRunManager @Inject constructor(
             CodingToolEvidence(
                 toolCallId = tool.toolCallId,
                 name = tool.toolName,
-                state = if (denied) CodingToolState.NOT_STARTED else CodingToolState.COMPLETED,
+                state = if (denied || cancelled) CodingToolState.NOT_STARTED else CodingToolState.COMPLETED,
                 sessionId = value("sessionId", "session_id", "id")?.takeIf {
                     session != null || tool.toolName.contains("command")
                 },
@@ -152,6 +171,7 @@ class CodingRunManager @Inject constructor(
                 failed = failed || denied,
                 errorCode = when {
                     denied -> "approval_denied"
+                    cancelled -> "batch_cancelled"
                     payload.containsKey("error") -> "tool_error"
                     failed -> "command_failed"
                     else -> null
@@ -169,7 +189,7 @@ class CodingRunManager @Inject constructor(
         val status = when (reason) {
             GenerationStopReason.WAITING_APPROVAL ->
                 if (waitingForUser) CodingRunStatus.WAITING_USER else CodingRunStatus.WAITING_APPROVAL
-            GenerationStopReason.STEP_LIMIT -> CodingRunStatus.PAUSED
+            GenerationStopReason.STEP_LIMIT, GenerationStopReason.APPROVAL_DENIED -> CodingRunStatus.PAUSED
             GenerationStopReason.FINISHED -> when {
                 run.hasUncertainExecution -> CodingRunStatus.INTERRUPTED
                 run.plan.any { it.status !in setOf(CodingStepStatus.COMPLETED, CodingStepStatus.SKIPPED) } ->
@@ -221,6 +241,57 @@ class CodingRunManager @Inject constructor(
     companion object {
         fun cwd(value: String?): String = normalizeWorkspaceDirectory(value)
     }
+}
+
+/** A crash can leave the transcript one save behind the atomic denial in Room. */
+internal fun Conversation.restoreDeniedBatch(run: CodingRun): Conversation {
+    if (run.status != CodingRunStatus.PAUSED || run.reason != "approval_denied" ||
+        !selectsCodingTask(run.binding) || CodingRunManager.cwd(workspaceCwd) != run.binding.cwd ||
+        !hasActivePendingTools()) return this
+    val node = messageNodes.last()
+    val message = node.currentMessage
+    val calls = message.getTools()
+    if (calls.any { it.toolCallId.isBlank() } || calls.distinctBy { it.toolCallId }.size != calls.size) return this
+    val ledger = run.tools.associateBy { it.toolCallId }
+    val denied = mutableSetOf<String>()
+    for (call in calls.filterNot { it.isExecuted }) {
+        val record = ledger[call.toolCallId] ?: return this
+        if (record.name != call.toolName || record.state != CodingToolState.NOT_STARTED ||
+            record.finishedAt == null || !record.failed) return this
+        when (record.errorCode) {
+            "approval_denied" -> denied.add(call.toolCallId)
+            "batch_cancelled" -> if (call.approvalState is ToolApprovalState.Denied) return this
+            else -> return this
+        }
+    }
+    if (denied.isEmpty()) return this
+    val stopped = message.copy(parts = message.parts.map { part ->
+        if (part is UIMessagePart.Tool && part.toolCallId in denied && part.approvalState !is ToolApprovalState.Denied)
+            part.copy(approvalState = ToolApprovalState.Denied()) else part
+    }).cancelDeniedBatch()
+    val messages = node.messages.toMutableList().apply { set(node.selectIndex, stopped) }
+    return copy(messageNodes = messageNodes.dropLast(1) + node.copy(messages = messages))
+}
+
+internal fun CodingRun.ownsPartialBatch(message: UIMessage): Boolean =
+    message.toolBranchId?.toString() == binding.branchId && status != CodingRunStatus.COMPLETED &&
+        message.getTools().filter { it.isExecuted }.all { call ->
+            tools.any { it.toolCallId == call.toolCallId && it.name == call.toolName &&
+                it.state == CodingToolState.COMPLETED }
+        }
+
+internal fun UIMessage.deniedBatchEvidence(): List<CodingToolEvidence> =
+    getTools().filterNot { it.isExecuted }.map { tool ->
+        CodingToolEvidence(tool.toolCallId, tool.toolName, CodingToolState.NOT_STARTED, failed = true,
+            errorCode = if (tool.approvalState is ToolApprovalState.Denied) "approval_denied" else "batch_cancelled")
+    }
+
+internal fun UIMessagePart.Tool.savedCancellation(): CodingToolEvidence? {
+    val text = (output.singleOrNull() as? UIMessagePart.Text)?.text ?: return null
+    val result = runCatching { JsonInstant.parseToJsonElement(text) as? JsonObject }.getOrNull() ?: return null
+    val code = if (approvalState is ToolApprovalState.Denied) "approval_denied" else "batch_cancelled"
+    if (result.value("not_started") != "true" || result.value("error") != code) return null
+    return CodingToolEvidence(toolCallId, toolName, CodingToolState.NOT_STARTED, failed = true, errorCode = code)
 }
 
 private fun JsonObject.value(name: String): String? =

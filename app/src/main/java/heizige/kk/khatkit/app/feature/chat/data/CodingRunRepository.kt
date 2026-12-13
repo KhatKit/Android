@@ -1,5 +1,6 @@
 package heizige.kk.khatkit.app.feature.chat.data
 
+import androidx.room.withTransaction
 import heizige.kk.khatkit.app.core.data.db.AppDatabase
 import heizige.kk.khatkit.app.core.data.db.dao.CodingRunDAO
 import heizige.kk.khatkit.app.core.data.db.dao.CodingRunWithTools
@@ -21,9 +22,25 @@ class CodingRunRepository internal constructor(
     private val dao: CodingRunDAO,
     private val clock: () -> Long = System::currentTimeMillis,
     private val newId: () -> String = { UUID.randomUUID().toString() },
+    private val database: AppDatabase? = null,
 ) {
     @Inject
-    constructor(database: AppDatabase) : this(database.codingRunDao())
+    constructor(database: AppDatabase) : this(database.codingRunDao(), database = database)
+
+    internal suspend fun pauseDeniedBatch(id: String, calls: List<CodingToolEvidence>) {
+        require(calls.any { it.errorCode == "approval_denied" })
+        require(calls.distinctBy { it.toolCallId }.size == calls.size)
+        requireNotNull(database).withTransaction {
+            for (call in calls) {
+                require(call.state == CodingToolState.NOT_STARTED && call.failed)
+                val old = dao.tool(id, call.toolCallId)
+                check(old == null || old.state == CodingToolState.NOT_STARTED.wireName &&
+                    (old.finishedAt == null || old.errorCode == call.errorCode))
+                recordToolResult(id, call)
+            }
+            setStatus(id, CodingRunStatus.PAUSED, "approval_denied")
+        }
+    }
 
     private val verificationGate = Mutex()
     private var checkedReports = false

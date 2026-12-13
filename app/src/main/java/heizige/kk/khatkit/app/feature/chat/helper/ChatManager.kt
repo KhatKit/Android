@@ -55,6 +55,9 @@ import heizige.kk.khatkit.app.core.data.ai.GenerationChunk
 import heizige.kk.khatkit.app.core.data.ai.ModelTaskType
 import heizige.kk.khatkit.app.core.data.ai.TaskRoutes
 import heizige.kk.khatkit.app.core.data.ai.GenerationLoop
+import heizige.kk.khatkit.app.core.data.ai.GenerationStopReason
+import heizige.kk.khatkit.app.core.data.ai.cancelDeniedBatch
+import heizige.kk.khatkit.app.core.data.ai.hasPartialCodingBatch
 import heizige.kk.khatkit.app.core.data.ai.TranslationHandler
 import heizige.kk.khatkit.app.core.data.ai.mcp.McpManager
 import heizige.kk.khatkit.app.feature.chat.helper.ChatToolFactory
@@ -432,10 +435,22 @@ class ChatManager(
 
     // ---- 初始化对话 ----
 
+    private suspend fun loadConversation(id: Uuid): Conversation? {
+        val saved = conversationRepo.getConversationById(id) ?: return null
+        if (codingRunManager == null || saved.groupConfig != null || !saved.hasActivePendingTools()) return saved
+        val branch = saved.currentMessages.lastOrNull { it.role == MessageRole.USER }?.id ?: return saved
+        val run = codingRunManager.repository.latestForBranch(id.toString(), branch.toString()) ?: return saved
+        val assistant = settingsStore.settingsFlowRaw.first().getAssistantById(saved.assistantId)
+        if (assistant?.workspaceId?.toString() != run.binding.workspaceId) return saved
+        val restored = saved.restoreDeniedBatch(run)
+        if (restored !== saved) conversationRepo.updateConversation(restored)
+        return restored
+    }
+
     suspend fun initializeConversation(conversationId: Uuid) {
         sessionManager.withSession(conversationId) { session ->
             session.initialize {
-                conversationRepo.getConversationById(conversationId) ?: run {
+                loadConversation(conversationId) ?: run {
                     // 新建对话, 并添加预设消息
                     val currentSettings = settingsStore.settingsFlowRaw.first()
                     val assistant = currentSettings.getCurrentAssistant()
@@ -757,6 +772,24 @@ class ChatManager(
 
                     val updatedConversation = conversation.resolveApproval(target, newApprovalState)
                         ?: return@afterPreviousGeneration
+                    if (newApprovalState is ToolApprovalState.Denied && conversation.groupConfig == null &&
+                        target.branch != null && codingRunManager != null) {
+                        val run = codingRunManager.repository.latestForBranch(conversationId.toString(), target.branch.toString())
+                        if (run != null) {
+                            check(conversation.selectsCodingTask(run.binding))
+                            session.messageQueue.pause()
+                            val message = updatedConversation.messageNodes.last().currentMessage
+                            val stopped = message.cancelDeniedBatch()
+                            codingRunManager.cancelBatch(run.id, message)
+                            if (session.state.value == conversation) {
+                                saveConversation(conversationId, updatedConversation.updateCurrentMessages(
+                                    updatedConversation.currentMessages.dropLast(1) + stopped
+                                ))
+                            }
+                            _generationDoneFlow.emit(conversationId)
+                            return@afterPreviousGeneration
+                        }
+                    }
                     saveConversation(conversationId, updatedConversation)
 
                     // Check if there are still pending tools
@@ -1047,6 +1080,7 @@ class ChatManager(
                 },
                 outputTransformers = outputTransformers,
                 tools = createdTools,
+                codingTask = run != null,
                 onAutoCompress = if (step == null) {
                     { currentMessages ->
                         autoCompressMessagesIfNeeded(conversationId, currentMessages, model)
@@ -1088,6 +1122,9 @@ class ChatManager(
                 },
                 onStopped = { reason ->
                     if (run != null && codingRunManager != null) {
+                        if (reason == GenerationStopReason.APPROVAL_DENIED) {
+                            session.messageQueue.pause()
+                        }
                         val waitingForUser = (undeliveredCheckpoint.get()
                             ?: getConversationFlow(conversationId).value.currentMessages)
                             .lastOrNull()?.getTools()?.any {
@@ -1384,9 +1421,15 @@ class ChatManager(
 
     // ---- 检查无效消息 ----
 
-    private fun checkInvalidMessages(conversationId: Uuid) {
+    private suspend fun checkInvalidMessages(conversationId: Uuid) {
         val conversation = getConversationFlow(conversationId).value
         var messagesNodes = conversation.messageNodes
+        val tail = messagesNodes.lastOrNull()?.currentMessage
+        val partial = if (tail?.toolBranchId != null && tail.hasPartialCodingBatch() && conversation.groupConfig == null) {
+            codingRunManager?.repository?.latestForBranch(conversationId.toString(), tail.toolBranchId.toString())
+                ?.takeIf { conversation.selectsCodingTask(it.binding) && it.ownsPartialBatch(tail) }
+        } else null
+        check(getConversationFlow(conversationId).value == conversation) { "Conversation changed during recovery" }
 
         // 移除无效 tool (未执行的 Tool)
         var branch: Uuid? = null
@@ -1399,6 +1442,7 @@ class ChatManager(
             val hasPendingTools = node.currentMessage.getTools().any { !it.isExecuted }
 
             if (hasPendingTools) {
+                if (partial != null && node.currentMessage.id == tail?.id) return@mapIndexed node
                 // Keep messages that are ready to resume, such as approved/denied/answered tools.
                 val hasResumableTool = node.currentMessage.getTools().any {
                     !it.isExecuted && it.approvalState.canResumeToolExecution()
@@ -1716,7 +1760,7 @@ class ChatManager(
     ) {
         sessionManager.withSession(conversationId) { session ->
             session.initialize {
-                conversationRepo.getConversationById(conversationId)
+                loadConversation(conversationId)
                     ?: throw NotFoundException("Conversation not found")
             }
             session.updateMetadata(update, persist)
@@ -2662,7 +2706,13 @@ class ChatManager(
                         CodingRunManager.cwd(conversation.workspaceCwd) == run.binding.cwd) {
                         "Coding task belongs to a different assistant, workspace or project directory"
                     }
-                    require(!conversation.hasActivePendingTools()) {
+                    val restored = conversation.restoreDeniedBatch(run)
+                    if (restored !== conversation) {
+                        session.messageQueue.pause()
+                        check(session.state.value == conversation) { "Coding task branch changed during recovery" }
+                        saveConversation(conversationId, restored)
+                    }
+                    require(!restored.hasActivePendingTools()) {
                         "Answer the pending tool approval before resuming"
                     }
                     handleMessageComplete(conversationId)

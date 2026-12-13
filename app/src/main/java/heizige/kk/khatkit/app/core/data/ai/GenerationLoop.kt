@@ -71,7 +71,27 @@ sealed interface GenerationChunk {
     ) : GenerationChunk
 }
 
-enum class GenerationStopReason { FINISHED, WAITING_APPROVAL, STEP_LIMIT }
+enum class GenerationStopReason { FINISHED, WAITING_APPROVAL, STEP_LIMIT, APPROVAL_DENIED }
+
+internal fun UIMessage.cancelDeniedBatch(): UIMessage {
+    require(getTools().any { !it.isExecuted && it.approvalState is ToolApprovalState.Denied })
+    return copy(parts = parts.map { part ->
+        if (part !is UIMessagePart.Tool || part.isExecuted) return@map part
+        val denied = part.approvalState as? ToolApprovalState.Denied
+        part.copy(output = listOf(UIMessagePart.Text(buildJsonObject {
+            put("error", JsonPrimitive(if (denied == null) "batch_cancelled" else "approval_denied"))
+            denied?.let { put("reason", JsonPrimitive(it.reason)) }
+            put("not_started", JsonPrimitive(true))
+        }.toString())))
+    })
+}
+
+internal fun UIMessage.hasPartialCodingBatch(): Boolean {
+    val calls = getTools()
+    return role == MessageRole.ASSISTANT && finishedAt != null &&
+        calls.any { it.isExecuted } && calls.any { !it.isExecuted } &&
+        calls.all { it.toolCallId.isNotBlank() } && calls.distinctBy { it.toolCallId }.size == calls.size
+}
 
 class GenerationLoop(
     private val context: Context,
@@ -100,6 +120,7 @@ class GenerationLoop(
         onToolFinished: suspend (UIMessagePart.Tool) -> Unit = {},
         onStopped: suspend (GenerationStopReason) -> Unit = {},
         onContextOverflow: (suspend (List<UIMessage>) -> List<UIMessage>)? = null,
+        codingTask: Boolean = false,
         onCheckpoint: suspend (List<UIMessage>) -> Unit = {},
     ): Flow<GenerationChunk> = flow {
         val provider = model.findProvider(settings.providers) ?: error("Provider not found")
@@ -114,14 +135,26 @@ class GenerationLoop(
             Log.i(TAG, "streamText: start step #$stepIndex (${model.id})")
 
             // Check if we have tool calls ready to continue after user interaction.
-            val pendingTools = messages.lastOrNull()?.getTools()?.filter {
-                it.canResumeExecution
-            } ?: emptyList()
-
-            val toolsToProcess: List<UIMessagePart.Tool>
+            val previousCalls = messages.lastOrNull()?.getTools().orEmpty()
+            if (codingTask && previousCalls.any { !it.isExecuted && it.approvalState is ToolApprovalState.Denied }) {
+                val stopped = messages.last().cancelDeniedBatch()
+                messages = messages.dropLast(1) + stopped
+                stopped.getTools().filterIndexed { index, _ -> !previousCalls[index].isExecuted }.forEach { onToolFinished(it) }
+                onCheckpoint(messages)
+                emit(GenerationChunk.Messages(messages))
+                onStopped(GenerationStopReason.APPROVAL_DENIED)
+                break
+            }
+            if (codingTask && previousCalls.any { it.isPending }) {
+                onCheckpoint(messages)
+                onStopped(GenerationStopReason.WAITING_APPROVAL)
+                break
+            }
 
             // Skip generation if we have approved/denied tool calls to handle
-            if (pendingTools.isEmpty()) {
+            val resuming = previousCalls.any { it.canResumeExecution } ||
+                (codingTask && messages.lastOrNull()?.hasPartialCodingBatch() == true)
+            if (!resuming) {
                 for ((chainIndex, candidate) in failoverChain.withIndex()) {
                     val (candidateProvider, candidateModel) = candidate
                     // 视觉模型仍保留原图 part，同时也需要可供本地图片工具使用的路径。
@@ -232,62 +265,31 @@ class GenerationLoop(
                         .toLocalDateTime(TimeZone.currentSystemDefault())
                 )
                 emit(GenerationChunk.Messages(messages))
+            }
 
-                val toolCalls = messages.last().getTools().filter { !it.isExecuted }
-                if (toolCalls.isEmpty()) {
-                    onCheckpoint(messages)
-                    onStopped(GenerationStopReason.FINISHED)
-                    break
+            // Approval pauses the entire batch. Recheck Auto calls against today's policy
+            // and keep reads on the correct side of each write, including after a restart.
+            val lastMessage = messages.last()
+            val ordinaryResume = resuming && !codingTask
+            val updatedParts = if (ordinaryResume) lastMessage.parts else lastMessage.parts.map { part ->
+                if (part is UIMessagePart.Tool && !part.isExecuted && part.approvalState is ToolApprovalState.Auto &&
+                    tools.find { it.name == part.toolName }?.needsApproval(part.inputAsJson()) == true) {
+                    part.copy(approvalState = ToolApprovalState.Pending)
+                } else {
+                    part
                 }
-
-                // Check for tools that need approval
-                var hasPendingApproval = false
-                val updatedTools = toolCalls.map { tool ->
-                    val toolDef = tools.find { it.name == tool.toolName }
-                    when {
-                        // Tool needs approval and state is Auto -> set to Pending
-                        toolDef?.needsApproval(tool.inputAsJson()) == true &&
-                            tool.approvalState is ToolApprovalState.Auto -> {
-                            hasPendingApproval = true
-                            tool.copy(approvalState = ToolApprovalState.Pending)
-                        }
-                        // State is Pending -> keep waiting
-                        tool.approvalState is ToolApprovalState.Pending -> {
-                            hasPendingApproval = true
-                            tool
-                        }
-
-                        else -> tool
-                    }
-                }
-
-                // If any tools were updated to Pending, update the message and break
-                if (updatedTools != toolCalls) {
-                    val lastMessage = messages.last()
-                    val updatedParts = lastMessage.parts.map { part ->
-                        if (part is UIMessagePart.Tool) {
-                            updatedTools.find { it.toolCallId == part.toolCallId } ?: part
-                        } else {
-                            part
-                        }
-                    }
-                    messages = messages.dropLast(1) + lastMessage.copy(parts = updatedParts)
-                    emit(GenerationChunk.Messages(messages))
-                }
-
-                // If there are pending approvals, break and wait for user
-                if (hasPendingApproval) {
-                    Log.i(TAG, "generateText: waiting for tool approval")
-                    onCheckpoint(messages)
-                    onStopped(GenerationStopReason.WAITING_APPROVAL)
-                    break
-                }
-
-                toolsToProcess = updatedTools
-            } else {
-                // Resuming after user interaction - use the resumable tools directly.
-                Log.i(TAG, "generateText: resuming with ${pendingTools.size} resumable tools")
-                toolsToProcess = messages.last().getTools().filter { it.canResumeExecution }
+            }
+            if (updatedParts != lastMessage.parts) {
+                messages = messages.dropLast(1) + lastMessage.copy(parts = updatedParts)
+                emit(GenerationChunk.Messages(messages))
+            }
+            val toolsToProcess = messages.last().getTools().filter {
+                if (ordinaryResume) it.canResumeExecution else !it.isExecuted
+            }
+            if (toolsToProcess.isEmpty() || toolsToProcess.any { it.isPending }) {
+                onCheckpoint(messages)
+                onStopped(if (toolsToProcess.isEmpty()) GenerationStopReason.FINISHED else GenerationStopReason.WAITING_APPROVAL)
+                break
             }
 
             // Persist the exact call IDs/arguments before claiming or running any effect.

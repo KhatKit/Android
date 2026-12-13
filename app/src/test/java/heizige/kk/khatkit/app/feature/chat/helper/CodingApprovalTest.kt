@@ -1,0 +1,192 @@
+package heizige.kk.khatkit.app.feature.chat.helper
+
+import android.app.Application
+import androidx.room.Room
+import heizige.kk.khatkit.ai.ui.ToolApprovalState
+import heizige.kk.khatkit.ai.ui.UIMessage
+import heizige.kk.khatkit.ai.ui.UIMessagePart
+import heizige.kk.khatkit.app.core.data.ai.cancelDeniedBatch
+import heizige.kk.khatkit.app.core.data.ai.hasPartialCodingBatch
+import heizige.kk.khatkit.app.core.data.db.AppDatabase
+import heizige.kk.khatkit.app.core.data.model.Conversation
+import heizige.kk.khatkit.app.core.data.model.toMessageNode
+import heizige.kk.khatkit.app.feature.chat.data.CodingRunBinding
+import heizige.kk.khatkit.app.feature.chat.data.CodingRunRepository
+import heizige.kk.khatkit.app.feature.chat.data.CodingRunStatus
+import heizige.kk.khatkit.app.feature.chat.eval.Replay
+import heizige.kk.khatkit.app.feature.chat.eval.runIn
+import kotlin.uuid.Uuid
+import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config
+
+@RunWith(RobolectricTestRunner::class)
+@Config(application = Application::class, sdk = [35])
+class CodingApprovalTest {
+    @get:Rule val temp = TemporaryFolder()
+
+    private val edit = UIMessagePart.Tool("change", "workspace_edit_file",
+        """{"path":"cart.mbt","old_text":"amount = 1","new_text":"amount = 2"}""")
+    private val read = UIMessagePart.Tool("read", "workspace_read_file", """{"path":"/workspace/cart.mbt"}""")
+
+    @Test fun firstDenialCancelsStillPendingSibling() = runBlocking {
+        val decisions = mutableListOf<String>()
+        val results = mutableListOf<String?>()
+        val replay = Replay("fix", "batch", 5, { decisions.add(it.toolCallId); false }) { step, _ ->
+            check(step == 0)
+            UIMessage.assistant("").copy(parts = listOf(edit, edit.copy(toolCallId = "second"), read))
+        }
+        assertEquals("denied", replay.runIn(temp.newFolder(), "first-denial",
+            onCall = { error("unexpected effect") }, onResult = { results.add(it.savedCancellation()?.errorCode) }) {})
+        assertEquals(listOf("change"), decisions)
+        assertEquals(listOf("approval_denied", "batch_cancelled", "batch_cancelled"), results)
+    }
+
+    @Test fun denialAndCancellationRemainUnclaimableAfterRoomReopen() = runBlocking {
+        val context = RuntimeEnvironment.getApplication()
+        val name = "approval-${java.util.UUID.randomUUID()}.db"
+        fun open() = Room.databaseBuilder(context, AppDatabase::class.java, name).build()
+        val user = UIMessage.user("fix")
+        val pending = UIMessage.assistant("").copy(toolBranchId = user.id, parts = listOf(
+            edit.copy(approvalState = ToolApprovalState.Pending),
+            read.copy(approvalState = ToolApprovalState.Pending),
+        ))
+        val stale = Conversation(assistantId = Uuid.random(), messageNodes = listOf(user.toMessageNode(), pending.toMessageNode()))
+        val binding = CodingRunBinding(stale.id.toString(), user.id.toString(), stale.assistantId.toString(), "workspace")
+        val batch = pending.copy(parts = listOf(
+            edit.copy(approvalState = ToolApprovalState.Denied("stop")),
+            read.copy(approvalState = ToolApprovalState.Pending),
+        ))
+        val db = open()
+        val id = try {
+            val repository = CodingRunRepository(db)
+            val run = repository.start(binding, "fix")
+            repository.setStatus(run.id, CodingRunStatus.WAITING_APPROVAL)
+            repository.pauseDeniedBatch(run.id, batch.deniedBatchEvidence())
+            run.id
+        } finally { db.close() }
+        val reopened = open()
+        try {
+            val repository = CodingRunRepository(reopened)
+            val run = requireNotNull(repository.get(id))
+            assertEquals(CodingRunStatus.PAUSED, run.status)
+            assertEquals("approval_denied", run.reason)
+            assertEquals(mapOf("read" to "batch_cancelled", "change" to "approval_denied"),
+                run.tools.associate { it.toolCallId to it.errorCode })
+            assertTrue(stale.hasActivePendingTools())
+            val restored = stale.restoreDeniedBatch(run)
+            assertFalse(restored.hasActivePendingTools())
+            assertEquals(listOf("approval_denied", "batch_cancelled"),
+                restored.currentMessages.last().getTools().map { it.savedCancellation()?.errorCode })
+            assertEquals(restored, restored.restoreDeniedBatch(run))
+            assertEquals(stale, stale.restoreDeniedBatch(run.copy(binding = binding.copy(branchId = Uuid.random().toString()))))
+            assertEquals(stale, stale.restoreDeniedBatch(run.copy(tools = run.tools.map { it.copy(name = "other") })))
+            assertEquals(stale, stale.restoreDeniedBatch(run.copy(tools = run.tools.drop(1))))
+            assertEquals(stale, stale.restoreDeniedBatch(run.copy(tools = run.tools.map { it.copy(errorCode = "batch_cancelled") })))
+            repository.resume(id, binding)
+            batch.cancelDeniedBatch().getTools().forEach {
+                assertTrue(it.isExecuted)
+                assertFalse(repository.recordToolStarted(id, it.toolCallId, it.toolName))
+            }
+        } finally {
+            reopened.close()
+            context.deleteDatabase(name)
+        }
+    }
+
+    @Test fun ordinaryChatResumesOnlyExplicitDecisions() = runBlocking {
+        val approved = edit.copy(approvalState = ToolApprovalState.Approved)
+        val history = listOf(UIMessage.user("edit"), UIMessage.assistant("").copy(parts = listOf(approved, read)))
+        val project = temp.newFolder()
+        project.resolve("cart.mbt").writeText("let amount = 1\n")
+        val calls = mutableListOf<String>()
+        val replay = Replay("edit", "batch", 1, { false }) { _, _ -> error("unexpected generation") }
+        assertEquals("STEP_LIMIT", replay.runIn(project, "ordinary", codingTask = false,
+            initialHistory = history, onCall = { calls.add(it.toolCallId) }) {})
+        assertEquals(listOf("change"), calls)
+    }
+
+    @Test fun checkpointAfterWriteResumesOnlyTheRemainingRead() = runBlocking {
+        val project = temp.newFolder()
+        val file = project.resolve("cart.mbt").apply { writeText("let amount = 1\n") }
+        val calls = mutableListOf<String>()
+        val replay = Replay("edit", "batch", 4, { true }) { _, _ ->
+            UIMessage.assistant("").copy(parts = listOf(edit, read))
+        }
+        var snapshot = emptyList<UIMessage>()
+        val interrupted = IllegalStateException("checkpoint")
+        val failure = runCatching {
+            replay.runIn(project, "resume", onCall = { calls.add(it.toolCallId) }, checkpoint = {
+                if (it.last().hasPartialCodingBatch()) {
+                    snapshot = it
+                    throw interrupted
+                }
+            }) {}
+        }.exceptionOrNull()
+        assertTrue(failure is IllegalStateException)
+        assertEquals(interrupted.message, failure?.message)
+        assertTrue(snapshot.last().hasPartialCodingBatch())
+        assertEquals("let amount = 2\n", file.readText())
+        val resumed = replay.copy(respond = { _, _ -> UIMessage.assistant("done") })
+        assertEquals("FINISHED", resumed.runIn(project, "resume", initialHistory = snapshot,
+            onCall = { calls.add(it.toolCallId) }) {})
+        assertEquals(listOf("change", "read"), calls)
+    }
+
+    @Test fun denialPausesWholeCodingBatchBeforeAnyEffect() = runBlocking {
+        val project = temp.newFolder("project")
+        val source = project.resolve("cart.mbt").apply { writeText("let amount = 1\n") }
+        val events = mutableListOf<String>()
+        val calls = mutableListOf<String>()
+        var requests = 0
+        val replay = Replay("edit cart", "batch", 5, { it.toolCallId == "first" }) { _, _ ->
+            requests++
+            if (requests > 1) UIMessage.assistant("unexpected request") else UIMessage.assistant("").copy(
+                parts = listOf("first", "second").map { id ->
+                    UIMessagePart.Tool(id, "workspace_edit_file",
+                        """{"path":"cart.mbt","old_text":"amount = 1","new_text":"amount = 2"}""")
+                } + UIMessagePart.Tool("read", "workspace_read_file", """{"path":"/workspace/cart.mbt"}""")
+            )
+        }
+        assertEquals("denied", replay.runIn(project, "batch", onCall = { calls.add(it.toolCallId) }, event = events::add))
+        assertEquals(emptyList<String>(), calls)
+        assertEquals(1, requests)
+        assertEquals("APPROVAL_DENIED", events.last())
+        assertEquals("let amount = 1\n", source.readText())
+    }
+
+    @Test fun mixedApprovalResumesUnfinishedCallsInOrderOnce() = runBlocking {
+        val project = temp.newFolder("project")
+        val source = project.resolve("cart.mbt").apply { writeText("let amount = 1\n") }
+        val calls = mutableListOf<String>()
+        val approvals = mutableListOf<String>()
+        val replay = Replay("edit cart", "batch", 4, { approvals.add(it.toolCallId) }) { step, _ ->
+            if (step == 0) UIMessage.assistant("").copy(parts = listOf(
+                UIMessagePart.Tool("before", "workspace_read_file", """{"path":"/workspace/cart.mbt"}"""),
+                UIMessagePart.Tool("change", "workspace_edit_file",
+                    """{"path":"cart.mbt","old_text":"amount = 1","new_text":"amount = 2"}"""),
+                UIMessagePart.Tool("after", "workspace_read_file", """{"path":"/workspace/cart.mbt"}"""),
+            )) else UIMessage.assistant("done")
+        }
+        val outputs = mutableMapOf<String, String>()
+        assertEquals("FINISHED", replay.runIn(project, "batch", onCall = { calls.add(it.toolCallId) },
+            onResult = { outputs[it.toolCallId] = (it.output.single() as UIMessagePart.Text).text }) {})
+        assertEquals(listOf("change"), approvals)
+        assertEquals(listOf("before", "change", "after"), calls)
+        fun read(id: String) = Json.parseToJsonElement(outputs.getValue(id)).jsonObject["text"]?.jsonPrimitive?.content
+        assertEquals("let amount = 1\n", read("before"))
+        assertEquals("let amount = 2\n", read("after"))
+        assertEquals("let amount = 2\n", source.readText())
+    }
+}

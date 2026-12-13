@@ -71,6 +71,9 @@ internal suspend fun Replay.runIn(
     onTools: (Set<String>) -> Unit = {},
     onCall: (UIMessagePart.Tool) -> Unit = {},
     onResult: (UIMessagePart.Tool) -> Unit = {},
+    codingTask: Boolean = true,
+    initialHistory: List<UIMessage> = listOf(UIMessage.user(task)),
+    checkpoint: (List<UIMessage>) -> Unit = {},
     event: (String) -> Unit,
 ): String {
     val context = RuntimeEnvironment.getApplication()
@@ -107,7 +110,7 @@ internal suspend fun Replay.runIn(
         val providers = ProviderManager(OkHttpClient(), context).apply { registerProvider("openai", scripted) }
         val loop = GenerationLoop(context, providers, UsageRecorder(db.usageRecordDao()), JsonInstant)
         val allowedNames = tools.map { it.name }.toSet()
-        var history = listOf(UIMessage.user(task))
+        var history = initialHistory
         var remaining = budget
         var denied = false
         while (remaining > 0) {
@@ -116,9 +119,10 @@ internal suspend fun Replay.runIn(
             val resume = history.last().getTools().any { it.canResumeExecution }
             loop.generateText(
                 settings, model, history,
+                codingTask = codingTask,
                 inputTransformers = listOf(WorkspaceReminderTransformer(repository)),
                 assistant = assistant, tools = tools, maxSteps = remaining, workspaceCwd = "/workspace",
-                onCheckpoint = { history = it },
+                onCheckpoint = { history = it; checkpoint(it) },
                 onStopped = { stop = it },
                 onToolStarting = {
                     val allowed = it.toolName in allowedNames
@@ -143,7 +147,7 @@ internal suspend fun Replay.runIn(
             val last = history.last()
             check(last.getTools().any { it.approvalState == ToolApprovalState.Pending })
             history = history.dropLast(1) + last.copy(parts = last.parts.map {
-                if (it !is UIMessagePart.Tool || it.approvalState != ToolApprovalState.Pending) it
+                if (it !is UIMessagePart.Tool || !it.isPending || (codingTask && denied)) it
                 else if (approve(it)) {
                     event("approved")
                     it.copy(approvalState = ToolApprovalState.Approved)
@@ -153,7 +157,6 @@ internal suspend fun Replay.runIn(
                     it.copy(approvalState = ToolApprovalState.Denied())
                 }
             })
-            if (denied) remaining = remaining.coerceAtMost(1)
         }
         return "STEP_LIMIT"
     } finally {
