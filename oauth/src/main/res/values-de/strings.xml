@@ -15,4 +15,7 @@
   <string name="oauth_callback_error_message">Der Autorisierungsanbieter hat diese Anfrage nicht genehmigt.</string>
   <string name="oauth_callback_error_hint">Schließe diesen Tab und versuche es erneut von RikkaHub aus.</string>
   <string name="oauth_callback_invalid_title">Ungültiger Autorisierungs-Callback</string>
+  <string name="oauth_app_name">KhatKit</string>
+  <string name="oauth_error_foreground_service">Der Autorisierungs-Callback-Dienst kann nicht gestartet werden. Bitte kehren Sie zur App zurück und versuchen Sie es erneut.</string>
+  <string name="oauth_callback_document_title">%1$s — %2$s</string>
 </resources>
