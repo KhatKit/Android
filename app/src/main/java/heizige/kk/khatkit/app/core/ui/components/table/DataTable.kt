@@ -74,7 +74,18 @@ fun DataTable(
         // 捕获滚动视口的可用宽度，用于在内容较窄时把列宽拉伸铺满
         val viewportMaxWidth = constraints.maxWidth
 
-        Box(modifier = Modifier.mochiScrollFadeMask(hScroll, vertical = false).horizontalScroll(hScroll, flingBehavior = MochiScrollDefaults.flingBehavior())) {
+        Box(
+            modifier = Modifier
+                .mochiScrollFadeMask(hScroll, vertical = false)
+                .horizontalScroll(
+                    hScroll,
+                    // Wide tables need precise column positioning; the faster Mochi decay
+                    // keeps a short swipe from carrying the table past the intended column.
+                    flingBehavior = MochiScrollDefaults.flingBehavior(
+                        decelerationRate = MochiScrollDefaults.DecelerationFast,
+                    ),
+                ),
+        ) {
             SubcomposeLayout { constraints ->
             val columnCount = max(headers.size, rows.maxOfOrNull { it.size } ?: 0)
             val rowCount = rows.size
