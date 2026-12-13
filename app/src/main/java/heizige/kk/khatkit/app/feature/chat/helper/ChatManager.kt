@@ -1083,7 +1083,11 @@ class ChatManager(
                 repairStopped = {
                     run != null && requireNotNull(codingRunManager).repairStopped(run.id, it)
                 },
-                onAutoCompress = if (step == null) {
+                chargeRequest = if (run != null && codingRunManager != null) {
+                    { tokens, complete -> codingRunManager.repository.chargeRequest(run.id, tokens, complete) }
+                } else null,
+                // Compression and title generation issue separate, unmetered requests.
+                onAutoCompress = if (step == null && run?.verification?.repair?.budgeted != true) {
                     { currentMessages ->
                         autoCompressMessagesIfNeeded(conversationId, currentMessages, model)
                     }
@@ -1135,7 +1139,7 @@ class ChatManager(
                         }
                     }
                 },
-                onContextOverflow = if (run != null && settings.enableAutoCompress) {
+                onContextOverflow = if (run != null && !run.verification.repair.budgeted && settings.enableAutoCompress) {
                     { currentMessages ->
                         val candidate = getConversationFlow(conversationId).value.updateCurrentMessages(currentMessages)
                         session.processingStatus.value = context.getString(R.string.chat_page_compressing)
@@ -1167,7 +1171,8 @@ class ChatManager(
                 }
 
                 if (completionCause == null && step == null) {
-                    recordCompletedRoleTurn(updatedConversation, assistant)
+                    recordCompletedRoleTurn(updatedConversation, assistant,
+                        allowExtraction = run?.verification?.repair?.budgeted != true)
                 }
 
                 // 生成结束：取消 Live Update 通知，后台时发送完成通知
@@ -1247,6 +1252,7 @@ class ChatManager(
         }.onSuccess {
             val step = groupStep
             if (step == null) {
+                if (codingRun?.verification?.repair?.budgeted == true) return@onSuccess
                 var finalConversation = getConversationFlow(conversationId).value
                 autoCompressIfNeeded(conversationId, finalConversation, model)
                 finalConversation = getConversationFlow(conversationId).value
@@ -1381,6 +1387,7 @@ class ChatManager(
         conversation: Conversation,
         assistant: Assistant,
         groupRoleId: String? = null,
+        allowExtraction: Boolean = true,
     ) {
         if (!assistant.enableMemory) return
         val visible = if (groupRoleId != null) {
@@ -1399,7 +1406,7 @@ class ChatManager(
             if (error is CancellationException) throw error
             Logging.log(TAG, "Memory journal write failed: ${error.javaClass.simpleName}")
         }
-        if (!assistant.autoExtractMemory) return
+        if (!allowExtraction || !assistant.autoExtractMemory) return
         val spaceId = when {
             groupRoleId != null -> GroupChat.memorySpaceId(conversation.id.toString(), groupRoleId)
             assistant.useGlobalMemory && roleMemoryRepository == null -> MemoryRepository.GLOBAL_MEMORY_ID

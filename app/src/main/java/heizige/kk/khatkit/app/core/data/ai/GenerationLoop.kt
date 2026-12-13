@@ -4,6 +4,8 @@ import android.content.Context
 import android.util.Log
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
@@ -20,6 +22,7 @@ import kotlinx.serialization.json.buildJsonObject
 import heizige.kk.khatkit.ai.core.MessageRole
 import heizige.kk.khatkit.ai.core.TokenUsage
 import heizige.kk.khatkit.ai.core.Tool
+import heizige.kk.khatkit.ai.core.merge
 import heizige.kk.khatkit.ai.core.sum
 import heizige.kk.khatkit.ai.provider.Model
 import heizige.kk.khatkit.ai.provider.Provider
@@ -30,6 +33,7 @@ import heizige.kk.khatkit.ai.ui.UIMessage
 import heizige.kk.khatkit.ai.ui.UIMessagePart
 import heizige.kk.khatkit.ai.ui.ToolApprovalState
 import heizige.kk.khatkit.ai.ui.StreamChunkHandler
+import heizige.kk.khatkit.ai.ui.StreamChunk
 import heizige.kk.khatkit.ai.ui.handleTextGenerationResult
 import heizige.kk.khatkit.ai.ui.limitContext
 import heizige.kk.khatkit.app.R
@@ -63,6 +67,38 @@ private const val MAX_PROVIDER_NETWORK_RETRIES = 3
 private const val INITIAL_PROVIDER_RETRY_DELAY_MS = 1_000L
 
 private class StreamChunkHandlingException(cause: Throwable) : RuntimeException(cause)
+private class BudgetPaused : RuntimeException()
+private class AccountingFailure(cause: Throwable) : RuntimeException(cause)
+
+/** One instance per provider attempt. Usage frames are snapshots, independent of message history. */
+private class RequestUsage {
+    var snapshot: TokenUsage? = null
+        private set
+    fun observe(value: TokenUsage) {
+        val merged = snapshot.merge(value)
+        snapshot = merged.copy(totalTokens = maxOf(merged.totalTokens, value.totalTokens, snapshot?.totalTokens ?: 0))
+    }
+}
+
+private suspend fun <T> meteredRequest(
+    charge: (suspend (tokens: Long?, complete: Boolean) -> Boolean)?,
+    request: suspend RequestUsage.() -> T,
+): T {
+    val usage = RequestUsage()
+    if (charge == null) return usage.request()
+    val outcome = runCatching { usage.request() }
+    val tokens = usage.snapshot?.let {
+        maxOf(it.totalTokens.toLong(), it.promptTokens.toLong() + it.completionTokens).takeIf { n -> n > 0 }
+    }
+    val paused = try {
+        withContext(NonCancellable) { charge(tokens, outcome.isSuccess) }
+    } catch (error: Throwable) {
+        throw AccountingFailure(error)
+    }
+    currentCoroutineContext().ensureActive()
+    if (paused) throw BudgetPaused()
+    return outcome.getOrThrow()
+}
 
 @Serializable
 sealed interface GenerationChunk {
@@ -122,6 +158,7 @@ class GenerationLoop(
         onContextOverflow: (suspend (List<UIMessage>) -> List<UIMessage>)? = null,
         codingTask: Boolean = false,
         repairStopped: suspend (UIMessagePart.Tool?) -> Boolean = { false },
+        chargeRequest: (suspend (tokens: Long?, complete: Boolean) -> Boolean)? = null,
         onCheckpoint: suspend (List<UIMessage>) -> Unit = {},
     ): Flow<GenerationChunk> = flow {
         val provider = model.findProvider(settings.providers) ?: error("Provider not found")
@@ -168,6 +205,7 @@ class GenerationLoop(
                     )
                     try {
                         generateInternal(
+                            chargeRequest = if (codingTask) chargeRequest else null,
                             assistant = assistant,
                             settings = settings,
                             messages = messagesForCandidate,
@@ -210,6 +248,11 @@ class GenerationLoop(
                             workspaceCwd = workspaceCwd,
                         )
                         break
+                    } catch (_: BudgetPaused) {
+                        onStopped(GenerationStopReason.REPAIR_PAUSED)
+                        break@stepLoop
+                    } catch (error: AccountingFailure) {
+                        throw error.cause ?: error
                     } catch (error: CancellationException) {
                         throw error
                     } catch (error: Throwable) {
@@ -463,6 +506,7 @@ class GenerationLoop(
     }.flowOn(Dispatchers.IO)
 
     private suspend fun generateInternal(
+        chargeRequest: (suspend (tokens: Long?, complete: Boolean) -> Boolean)?,
         assistant: Assistant,
         settings: Settings,
         messages: List<UIMessage>,
@@ -580,35 +624,39 @@ class GenerationLoop(
                     val streamChunkHandler = StreamChunkHandler(model)
                     var attemptMessages = responseBaseMessages
                     try {
-                        providerImpl.streamText(
-                            providerSetting = provider,
-                            messages = internalMessages,
-                            params = params
-                        ).collect { chunk ->
-                            try {
-                                if (retryCount > 0) {
-                                    processingStatus.value = null
+                        val requestUsage = meteredRequest(chargeRequest) {
+                            providerImpl.streamText(
+                                providerSetting = provider,
+                                messages = internalMessages,
+                                params = params
+                            ).collect { chunk ->
+                                if (chunk is StreamChunk.Usage) observe(chunk.usage)
+                                try {
+                                    if (retryCount > 0) {
+                                        processingStatus.value = null
+                                    }
+                                    attemptMessages = streamChunkHandler.handle(attemptMessages, chunk)
+                                    onUpdateMessages(attemptMessages)
+                                } catch (error: CancellationException) {
+                                    throw error
+                                } catch (error: Throwable) {
+                                    // 下游消息转换或 UI 更新失败不属于网络故障，不能重放模型请求。
+                                    throw StreamChunkHandlingException(error)
                                 }
-                                attemptMessages = streamChunkHandler.handle(attemptMessages, chunk)
-                                onUpdateMessages(attemptMessages)
-                            } catch (error: CancellationException) {
-                                throw error
-                            } catch (error: Throwable) {
-                                // 下游消息转换或 UI 更新失败不属于网络故障，不能重放模型请求。
-                                throw StreamChunkHandlingException(error)
                             }
+                            snapshot
                         }
                         // 每步结束记录「末次请求 usage / 累计请求次数」：lastUsage 取末次不累加，
                         // usage 才是多步累计值（占用条看 lastUsage，统计行看 usage）
                         messages = attemptMessages.withStepStats(
                             stepBase = responseBaseMessages.lastOrNull(),
-                            stepUsage = attemptMessages.lastOrNull()?.usage,
+                            stepUsage = requestUsage,
                         )
                         onUpdateMessages(messages)
                         runCatching {
                             usageRecorder.record(
                                 source = UsageRecorder.SOURCE_CHAT,
-                                usage = attemptMessages.lastOrNull()?.usage,
+                                usage = requestUsage,
                                 providerId = provider.id.toString(),
                                 modelId = model.id.toString(),
                                 modelName = model.modelId,
@@ -634,11 +682,13 @@ class GenerationLoop(
                     processingStatus = processingStatus,
                     enabled = settings.networkSetting.enableAutoRetry,
                 ) {
-                    providerImpl.generateText(
-                        providerSetting = provider,
-                        messages = internalMessages,
-                        params = params,
-                    )
+                    meteredRequest(chargeRequest) {
+                        providerImpl.generateText(
+                            providerSetting = provider,
+                            messages = internalMessages,
+                            params = params,
+                        ).also { it.usage?.let(::observe) }
+                    }
                 }
                 // 与流式分支同一个坑：`handleTextGenerationResult` 在末尾消息与
                 // `incoming` 同为 ASSISTANT 时会**并进**末尾那条。群聊里末尾那条是上一位

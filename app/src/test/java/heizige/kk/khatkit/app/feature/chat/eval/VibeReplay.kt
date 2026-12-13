@@ -1,6 +1,7 @@
 package heizige.kk.khatkit.app.feature.chat.eval
 
 import androidx.room.Room
+import heizige.kk.khatkit.ai.ui.StreamChunk
 import heizige.kk.khatkit.ai.provider.Model
 import heizige.kk.khatkit.ai.provider.Provider
 import heizige.kk.khatkit.ai.provider.ProviderManager
@@ -33,6 +34,7 @@ import heizige.kk.khatkit.workspace.WorkspaceManager
 import io.pebbletemplates.pebble.PebbleEngine
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.flow.flow
 import heizige.kk.khatkit.common.http.okhttp.OkHttpClient
 import org.robolectric.RuntimeEnvironment
 import java.io.File
@@ -46,18 +48,29 @@ internal data class Replay(
     val respond: suspend (Int, List<UIMessage>) -> UIMessage,
 )
 
-internal class ScriptedProvider(val replay: Replay) : Provider<ProviderSetting.OpenAI> {
+internal class ScriptedProvider(val replay: Replay, val disconnectAfterUsage: Boolean = false) : Provider<ProviderSetting.OpenAI> {
     var requests = 0
     override suspend fun listModels(providerSetting: ProviderSetting.OpenAI) = providerSetting.models
     override suspend fun streamText(
         providerSetting: ProviderSetting.OpenAI, messages: List<UIMessage>, params: TextGenerationParams,
-    ): Nothing = error("Non-streaming fixture")
+    ) = flow {
+        val message = replay.respond(requests++, messages)
+        for (tool in message.getTools()) {
+            emit(StreamChunk.ToolCallStart(tool.toolCallId, tool.toolName))
+            emit(StreamChunk.ToolCallDelta(tool.toolCallId, inputDelta = tool.input))
+            emit(StreamChunk.ToolCallEnd(tool.toolCallId))
+        }
+        message.usage?.let { repeat(2) { _ -> emit(StreamChunk.Usage(it)) } }
+        if (disconnectAfterUsage) throw java.io.IOException("partial response")
+        emit(StreamChunk.Finish())
+    }
 
     override suspend fun generateText(
         providerSetting: ProviderSetting.OpenAI, messages: List<UIMessage>, params: TextGenerationParams,
     ): TextGenerationResult {
         val index = requests++
-        return TextGenerationResult("step-$index", replay.modelRef, replay.respond(index, messages))
+        val message = replay.respond(index, messages)
+        return TextGenerationResult("step-$index", replay.modelRef, message, usage = message.usage)
     }
 }
 
@@ -73,6 +86,10 @@ internal suspend fun Replay.runIn(
     onResult: (UIMessagePart.Tool) -> Unit = {},
     codingTask: Boolean = true,
     repairStopped: suspend (UIMessagePart.Tool?) -> Boolean = { false },
+    stream: Boolean = false,
+    autoRetry: Boolean = false,
+    disconnectAfterUsage: Boolean = false,
+    chargeRequest: suspend (Long?, Boolean) -> Boolean = { _, _ -> false },
     initialHistory: List<UIMessage> = listOf(UIMessage.user(task)),
     checkpoint: (List<UIMessage>) -> Unit = {},
     event: (String) -> Unit,
@@ -102,12 +119,12 @@ internal suspend fun Replay.runIn(
         } else available.filter { it.name == "workspace_edit_file" || it.name == "workspace_read_file" }
         check(tools.any { it.name == "workspace_read_file" })
         val model = Model(modelId = modelRef)
-        val assistant = Assistant(id = assistantId, workspaceId = id, streamOutput = false)
+        val assistant = Assistant(id = assistantId, workspaceId = id, streamOutput = stream)
         val settings = Settings(
             providers = listOf(ProviderSetting.OpenAI(models = listOf(model))),
-            assistants = listOf(assistant), networkSetting = NetworkSetting(enableAutoRetry = false),
+            assistants = listOf(assistant), networkSetting = NetworkSetting(enableAutoRetry = autoRetry),
         )
-        val scripted = ScriptedProvider(this)
+        val scripted = ScriptedProvider(this, disconnectAfterUsage)
         val providers = ProviderManager(OkHttpClient(), context).apply { registerProvider("openai", scripted) }
         val loop = GenerationLoop(context, providers, UsageRecorder(db.usageRecordDao()), JsonInstant)
         val allowedNames = tools.map { it.name }.toSet()
@@ -122,6 +139,7 @@ internal suspend fun Replay.runIn(
                 settings, model, history,
                 codingTask = codingTask,
                 repairStopped = repairStopped,
+                chargeRequest = chargeRequest,
                 inputTransformers = listOf(WorkspaceReminderTransformer(repository)),
                 assistant = assistant, tools = tools, maxSteps = remaining, workspaceCwd = "/workspace",
                 onCheckpoint = { history = it; checkpoint(it) },

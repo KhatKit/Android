@@ -120,6 +120,14 @@ class CodingRunRepository internal constructor(
 
     suspend fun get(id: String): CodingRun? = dao.get(id)?.toModel()
 
+    internal suspend fun chargeRequest(id: String, tokens: Long?, complete: Boolean): Boolean {
+        // Providers report tokens but no authoritative price for this request.
+        updateVerification(id) { report ->
+            report.copy(repair = report.repair.charge(tokens, micros = null, complete = complete))
+        }
+        return requireRun(id).verification.repairBlock != null
+    }
+
     internal suspend fun updateVerification(id: String, transform: (CodingVerification) -> CodingVerification) {
         requireWritableReports()
         repeat(3) {

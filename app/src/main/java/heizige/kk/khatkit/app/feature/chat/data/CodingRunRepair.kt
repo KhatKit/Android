@@ -27,17 +27,18 @@ data class CodingRepair(
     val costMicros: Long = 0,
     val stopReason: String? = null,
 ) {
-    fun charge(used: Long?, micros: Long?): CodingRepair {
+    val budgeted: Boolean get() = tokenLimit != null || costLimitMicros != null
+
+    fun charge(used: Long?, micros: Long?, complete: Boolean = true): CodingRepair {
         if (stopReason != null) return this
-        if ((tokenLimit != null && (used == null || used <= 0)) ||
-            (costLimitMicros != null && (micros == null || micros < 0))) {
-            return copy(stopReason = "repair_usage_unknown")
-        }
         val total = tokens + (used ?: 0L).coerceIn(0L, Long.MAX_VALUE - tokens)
         val cost = costMicros + (micros ?: 0L).coerceIn(0L, Long.MAX_VALUE - costMicros)
         return copy(tokens = total, costMicros = cost, stopReason = when {
             tokenLimit != null && total >= tokenLimit -> "repair_token_limit"
             costLimitMicros != null && cost >= costLimitMicros -> "repair_cost_limit"
+            budgeted && !complete -> "repair_usage_unknown"
+            tokenLimit != null && (used == null || used <= 0) -> "repair_usage_unknown"
+            costLimitMicros != null && (micros == null || micros < 0) -> "repair_usage_unknown"
             else -> null
         })
     }

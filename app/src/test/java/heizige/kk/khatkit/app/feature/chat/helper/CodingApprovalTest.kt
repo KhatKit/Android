@@ -2,6 +2,7 @@ package heizige.kk.khatkit.app.feature.chat.helper
 
 import android.app.Application
 import androidx.room.Room
+import heizige.kk.khatkit.ai.core.TokenUsage
 import heizige.kk.khatkit.ai.ui.ToolApprovalState
 import heizige.kk.khatkit.ai.ui.UIMessage
 import heizige.kk.khatkit.ai.ui.UIMessagePart
@@ -16,6 +17,7 @@ import heizige.kk.khatkit.app.core.data.repository.WorkspaceRepository
 import heizige.kk.khatkit.app.core.data.model.Conversation
 import heizige.kk.khatkit.app.core.data.model.toMessageNode
 import heizige.kk.khatkit.app.feature.chat.data.CodingRunBinding
+import heizige.kk.khatkit.app.feature.chat.data.CodingRepair
 import heizige.kk.khatkit.app.feature.chat.data.CodingRunRepository
 import heizige.kk.khatkit.app.feature.chat.data.CodingRunStatus
 import heizige.kk.khatkit.app.feature.chat.data.CodingVerification
@@ -98,6 +100,85 @@ class CodingApprovalTest {
         } finally {
             scope.cancel()
             reopened.close()
+            context.deleteDatabase(name)
+        }
+    }
+
+    @Test fun eachRequestIsBilledOnceBeforeApprovingOrExecutingItsTools() = runBlocking {
+        for (stream in listOf(false, true)) {
+            for (second in listOf(8L, null)) {
+                val project = temp.newFolder()
+                project.resolve("cart.mbt").writeText("let amount = 1\n")
+                val charges = mutableListOf<Long?>()
+                val effects = mutableListOf<String>()
+                val replay = Replay("fix", "budget", 4, { error("No approval expected") }) { index, _ ->
+                    check(index <= 1)
+                    UIMessage.assistant("").copy(parts = listOf(if (index == 0) read else edit),
+                        usage = if (index == 0) TokenUsage(promptTokens = 5, completionTokens = 2)
+                            else second?.let { TokenUsage(totalTokens = it.toInt()) })
+                }
+                val stop = replay.runIn(project, "budget", stream = stream,
+                    chargeRequest = { tokens, complete -> check(complete); charges.add(tokens); charges.size == 2 },
+                    onCall = { effects.add(it.toolName) }) {}
+                assertEquals("REPAIR_PAUSED", stop)
+                assertEquals(listOf(7L, second), charges)
+                assertEquals(listOf("workspace_read_file"), effects)
+            }
+        }
+    }
+
+    @Test fun disconnectedStreamKeepsPartialUsageWithoutRetry() = runBlocking {
+        var repair = CodingRepair(tokenLimit = 30)
+        var requests = 0
+        val replay = Replay("fix", "partial", 3, { error("approval") }) { _, _ ->
+            check(++requests == 1)
+            UIMessage.assistant("").copy(usage = TokenUsage(promptTokens = 7))
+        }
+        val stop = replay.runIn(temp.newFolder(), "partial", stream = true, autoRetry = true,
+            disconnectAfterUsage = true, chargeRequest = { tokens, complete ->
+                repair = repair.charge(tokens, null, complete)
+                repair.stopReason != null
+            }) {}
+        assertEquals("REPAIR_PAUSED", stop)
+        assertEquals(1, requests)
+        assertEquals(7L, repair.tokens)
+        assertEquals("repair_usage_unknown", repair.stopReason)
+    }
+
+    @Test fun usageSurvivesReopenAndMissingUsagePreventsRetry() = runBlocking {
+        val context = RuntimeEnvironment.getApplication()
+        val name = "budget-${Uuid.random()}.db"
+        fun open() = Room.databaseBuilder(context, AppDatabase::class.java, name).build()
+        val binding = CodingRunBinding("conversation", "branch", "assistant", "workspace")
+        suspend fun <T> withDatabase(block: suspend (AppDatabase) -> T): T {
+            val db = open()
+            return try { block(db) } finally { db.close() }
+        }
+        val id = withDatabase { db ->
+            val runs = CodingRunRepository(db)
+            val run = runs.start(binding, "fix", verification = CodingVerification(
+                checks = emptyList(), repair = CodingRepair(tokenLimit = 30)))
+            assertEquals(false, runs.chargeRequest(run.id, 17, complete = true))
+            run.id
+        }
+        try {
+            withDatabase { db ->
+                val runs = CodingRunRepository(db)
+                var requests = 0
+                val replay = Replay("fix", "retry", 3, { error("approval") }) { _, _ ->
+                    requests++
+                    throw java.io.IOException("offline")
+                }
+                assertEquals("REPAIR_PAUSED", replay.runIn(temp.newFolder(), id, autoRetry = true,
+                    chargeRequest = { tokens, complete -> runs.chargeRequest(id, tokens, complete) }) {})
+                assertEquals(1, requests)
+            }
+            withDatabase { db ->
+                val repair = requireNotNull(CodingRunRepository(db).get(id)).verification.repair
+                assertEquals(17L, repair.tokens)
+                assertEquals("repair_usage_unknown", repair.stopReason)
+            }
+        } finally {
             context.deleteDatabase(name)
         }
     }

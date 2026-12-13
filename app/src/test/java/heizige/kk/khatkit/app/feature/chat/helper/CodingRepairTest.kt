@@ -112,5 +112,7 @@ class CodingRepairTest {
         assertEquals("repair_cost_limit", policy.charge(40, 20).charge(20, 20).stopReason)
         assertEquals("repair_usage_unknown", policy.charge(null, 1).stopReason)
         assertEquals("repair_usage_unknown", policy.charge(1, null).stopReason)
+        assertEquals(17L, policy.charge(17, null).tokens)
+        assertEquals(12L, policy.charge(null, 12).costMicros)
     }
 }
