@@ -34,16 +34,48 @@ class AiCardCatalogueRepositoryTest {
         var requests = 0
         var refresh: kotlinx.coroutines.Job? = null
         val repository = AiCardCatalogueRepository(
-            installed = { listOf(card("local")) },
+            installed = { emptyList() },
             cachedCloud = { emptyList() },
             scheduleRefresh = { refresh = launch { requests++; hub.await() } },
         )
         val snapshot = withTimeout(500) { repository.snapshot(true, null) }
-        assertEquals(listOf("local"), snapshot.map { it.name })
+        assertTrue(snapshot.isEmpty())
         kotlinx.coroutines.yield()
         assertEquals(1, requests)
         assertFalse(refresh!!.isCompleted)
         refresh!!.cancel()
+    }
+
+    @Test fun localMatchSkipsRefreshAndNetworkEvenForTranslatedNames() = runBlocking {
+        val name = "vibe_file_read"
+        val original = card(name).let {
+            it.copy(manifest = it.manifest.copy(i18n = mapOf("zh" to mapOf("name" to "读取项目文件"))))
+        }
+        val repo = AiCardCatalogueRepository({ listOf(original) }, { listOf(remote(name)) }, { error("refresh") })
+        assertSame(original, repo.snapshot(true, null).single().card)
+        for (key in listOf("", "项目文件", "READ", name)) {
+            val hit = repo.search(key, key == name, 1, true, null, { true }) { error("network") }
+            assertSame(original, hit.single().card)
+        }
+    }
+
+    @Test fun cacheAndServerAreFallbacksWithFilteringBeforeLimit() = runBlocking {
+        val repo = AiCardCatalogueRepository(
+            { listOf(card("read_more"), card("manual", ai = false)) },
+            { listOf(remote("cached"), remote("manual")) }, {},
+        )
+        assertEquals("cached", repo.search("cache", false, 1, true, null, { true }) { error("network") }.single().name)
+        assertTrue(repo.search("manual", true, 1, true, null, { true }) { error("network") }.isEmpty())
+        assertTrue(repo.search("cached", true, 1, false, null, { true }) { error("network") }.isEmpty())
+        val result = repo.search("read", true, 1, true, null, { true }) { key ->
+            assertEquals("read", key)
+            listOf(remote("read_more"), remote("read"))
+        }
+        assertEquals("read", result.single().entry!!.name)
+        val filtered = repo.search("other", false, 1, true, setOf("vflow_x", "ok"), { it != "vflow_x" }) {
+            listOf(remote("hidden"), remote("vflow_x"), remote("ok"))
+        }
+        assertEquals("ok", filtered.single().name)
     }
 
     @Test fun eachAssistantHasItsOwnSelectionAndGenerationKeepsItsImplementation() {

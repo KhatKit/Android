@@ -600,6 +600,9 @@ class KhatKitToolProvider(
         uiMode: UiMode? = null,
         conversationId: kotlin.uuid.Uuid? = null,
     ): EngineResult {
+        if (card.manifest.usesCardWorkspace() && options.projectFs == null) {
+            return EngineResult.Err("WORKSPACE_REQUIRED", "WORKSPACE_REQUIRED")
+        }
         val userRun = trigger == "用户"
         if (userRun && !activeUserCards.add(card.manifest.name)) {
             return EngineResult.Err("CARD_ALREADY_RUNNING", "卡片正在运行：${card.manifest.name}")
@@ -1074,6 +1077,7 @@ class KhatKitToolProvider(
         conversationId: kotlin.uuid.Uuid? = null,
         cloudDiscovery: Boolean = true,
         enabledCards: Set<String>? = null,
+        workspace: CardWorkspace? = null,
     ): List<Tool> = withContext(Dispatchers.IO) {
         // 内置卡片先落地（已存在的跳过），保证随版本新增的示例卡片可见
         if (!builtinsInstalled) {
@@ -1090,8 +1094,10 @@ class KhatKitToolProvider(
                     (it.entry == null || HubFilters.byCapability(listOf(it.entry), available).isNotEmpty())
             }
             .take(TOOL_CANDIDATE_LIMIT)
-            .map { spec -> spec.toTool(conversationId) } +
-            (if (cloudDiscovery) listOf(cloudScriptsTool(conversationId, enabledCards)) else emptyList()) +
+            .map { spec -> spec.toTool(conversationId, workspace) } +
+            (if (cloudDiscovery || specs.isNotEmpty()) {
+                listOf(cloudScriptsTool(conversationId, enabledCards, cloudDiscovery, workspace))
+            } else emptyList()) +
             runFlowTool(specs.associateBy { it.name }, conversationId) +
             buildGenerativeUiTool(appContext)
         // 无障碍可用时挂宿主专用内置工具（overlay/screen_state/unlock）；
@@ -1140,17 +1146,18 @@ class KhatKitToolProvider(
         }
     }
 
-    /** 用到时才下载：没下过→下载一次；有新版→更新一次；否则直接读本地缓存。 */
+    /** 工具列表生成后也可能刚安装了卡片，下载前再次确认本地状态。 */
     private suspend fun resolveCard(spec: CardToolSpec): LoadedCard? = withContext(Dispatchers.IO) {
         // A local implementation was pinned while schemas were assembled. Never update it mid-run.
         spec.card?.let { return@withContext it }
         val entry = spec.entry ?: return@withContext null
+        cache.findInstalled(entry.name)?.let { return@withContext it }
         runCatching {
             packages.resolve(entry)
         }.getOrNull()
     }
 
-    private fun CardToolSpec.toTool(conversationId: kotlin.uuid.Uuid?): Tool {
+    private fun CardToolSpec.toTool(conversationId: kotlin.uuid.Uuid?, workspace: CardWorkspace?): Tool {
         // 审批已统一移到自动化悬浮看板（runCardWithStatus），这里不再走会话内审批
         return Tool(
             name = "khatkit__$name",
@@ -1159,7 +1166,7 @@ class KhatKitToolProvider(
             systemPrompt = { _, messages ->
                 attachedImageToolPrompt(messages)
             },
-            execute = { args ->
+            execute = execute@{ args ->
                 // 脚本据此区分 AI 已明确给出完整参数的调用与用户手动打开的配置页。
                 val raw = jsonToMap(args).toMutableMap().apply {
                     put("__khatkit_trigger", "AI")
@@ -1171,6 +1178,12 @@ class KhatKitToolProvider(
                 // 任何异常都收敛成 error 文本，不能让卡片问题打断整轮生成。
                 val result = try {
                     val card = resolveCard(this)
+                    val projectFs = if (card != null && card.manifest.usesCardWorkspace()) {
+                        if (workspace == null) return@execute flowErrorParts("WORKSPACE_REQUIRED")
+                        val prepared = workspace.prepare(card.manifest, args as JsonObject, requestedUi != UiMode.HEADLESS)
+                        prepared.review?.let { return@execute listOf(it) }
+                        prepared.fs
+                    } else null
                     when {
                         card == null ->
                             EngineResult.Err("CARD_UNAVAILABLE", "卡片未下载且 Hub 不可达：$name")
@@ -1183,6 +1196,16 @@ class KhatKitToolProvider(
                             // P0-6：Hub 索引里的 ui_schema 只作展示控件提示，缺参判断仍以 input_schema 为准
                             uiSchema = entry?.uiSchema,
                             uiMode = requestedUi,
+                            options = CardExecutionOptions(
+                                projectFs = projectFs,
+                                ui = projectFs?.confirmationUi(
+                                    uiHost,
+                                    appContext.getString(if (name == "vibe_file_replace") {
+                                        R.string.workspace_detail_tool_edit_file
+                                    } else R.string.workspace_detail_tool_write_file),
+                                    args as JsonObject,
+                                ),
+                            ),
                             conversationId = conversationId,
                         )
                     }
@@ -1214,19 +1237,22 @@ class KhatKitToolProvider(
     }
 
     /**
-     * 内置工具：搜索云端卡片脚本（Hub 卡片，非 vFlow）。
+     * 保留原工具名，已安装卡片优先，只有未命中才检索 Hub。
      *
      * 让模型先「找脚本」再运行：返回卡片名、说明、价格、依赖与安装状态；
      * 卡片候选超过 [TOOL_CANDIDATE_LIMIT] 时，仍可用 run 参数指定卡片名，
      * 自动安装（含 requires.dependencies 原生依赖）后运行。
      */
-    private fun cloudScriptsTool(conversationId: kotlin.uuid.Uuid?, enabledCards: Set<String>?): Tool = Tool(
+    private fun cloudScriptsTool(
+        conversationId: kotlin.uuid.Uuid?,
+        enabledCards: Set<String>?,
+        cloudDiscovery: Boolean,
+        workspace: CardWorkspace?,
+    ): Tool = Tool(
         name = "khatkit__search_cloud_cards",
-        description = "云端卡片脚本（非 vFlow）——可按需安装并运行；vFlow 是另一个 App，仅通过 vflow_* 卡片联动。" +
-            "用 query 搜索云端卡片（按名称/描述/标签/用途，如：翻译、抠图、下载、PDF、快递、网盘、视频、无障碍），" +
-            "返回卡片名、中文说明、价格（免费/按次）、所需 bridge 与原生依赖包、是否已安装。" +
-            "要运行云端卡片：优先直接调用 khatkit__<卡片名>；若工具列表里没有该卡片，把卡片名填到本工具的 run 参数" +
-            "（会自动从 Hub 安装，并先下载 requires.dependencies 原生依赖包再运行），参数用 args 传 JSON 字符串。" +
+        description = "用 query 按名称、描述或标签搜索本地已安装的卡片。" +
+            (if (cloudDiscovery) "本地未命中才查 Hub，指定运行时才下载安装。" else "云端发现已关闭。") +
+            "优先直接调用 khatkit__<卡片名>，未列出的卡片可用 run 传完整名称，args 传 JSON 字符串。" +
             "用户附图会以「[用户附带图片: <本机绝对路径>，类型/大小]」的文本形式出现在消息里；" +
             "处理图片时直接把该路径作为卡片参数（如 image_resize_crop / image_enhance / zenneko_*）传给工具，" +
             "不要反问用户要图片路径。vFlow 工作是可选联动：需用户在卡片市场手动运行 vflow_list_workflows " +
@@ -1236,11 +1262,11 @@ class KhatKitToolProvider(
                 properties = buildJsonObject {
                     put("query", buildJsonObject {
                         put("type", "string")
-                        put("description", "搜索关键词；留空返回全部云端卡片。")
+                        put("description", "搜索关键词，留空优先列出已安装卡片。")
                     })
                     put("run", buildJsonObject {
                         put("type", "string")
-                        put("description", "（可选）要安装并运行的云端卡片 name；填写后忽略 query，直接安装并运行该卡片。")
+                        put("description", "要运行的卡片 name，填写后忽略 query。")
                     })
                     put("args", buildJsonObject {
                         put("type", "string")
@@ -1252,94 +1278,80 @@ class KhatKitToolProvider(
         execute = { args ->
             val params = jsonToMap(args)
             val runName = params.str("run")?.trim().orEmpty()
+            val vflowReady = vflowConfigured()
+            var searchedHub = false
+            suspend fun search(query: String, exact: Boolean) = withContext(Dispatchers.IO) {
+                aiCatalogue.search(
+                    query, exact, CLOUD_SEARCH_LIMIT, cloudDiscovery, enabledCards,
+                    allowed = { !isVflowCard(it) || vflowReady },
+                ) { key ->
+                    searchedHub = true
+                    if (key.isEmpty()) remoteCards() else try {
+                        withTimeoutOrNull(INDEX_FETCH_TIMEOUT_MS) {
+                            hub().search(key, capabilities(), INDEX_FETCH_LIMIT).cards
+                        }.orEmpty()
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (_: Exception) {
+                        emptyList()
+                    }
+                }
+            }
             if (runName.isNotBlank()) {
                 if (enabledCards != null && runName !in enabledCards) {
                     listOf(UIMessagePart.Text("""{"error":"EXTENSION_NOT_ENABLED"}"""))
-                } else if (isVflowCard(runName) && !vflowConfigured()) {
+                } else if (isVflowCard(runName) && !vflowReady) {
                     listOf(UIMessagePart.Text("""{"error":"${VFLOW_NOT_CONFIGURED_HINT}"}"""))
                 } else {
-                    val entry = runCatching { searchCloudCards(runName, CLOUD_SEARCH_LIMIT) }
-                        .getOrDefault(emptyList())
-                        .firstOrNull { it.name == runName }
-                    if (entry == null) {
-                        listOf(
-                            UIMessagePart.Text(
-                                """{"error":"未找到云端卡片：${runName.escape()}（可用 khatkit__search_cloud_cards 搜索）"}"""
-                            )
-                        )
-                    } else {
-                        val card = resolveCard(CardToolSpec(name = entry.name, entry = entry, card = null))
-                        when {
-                            card == null -> listOf(
-                                UIMessagePart.Text(
-                                    """{"error":"云端卡片安装失败：${runName.escape()}（请检查网络与 Hub 地址）"}"""
-                                )
-                            )
-
-                            !card.manifest.supportsAi() -> listOf(
-                                UIMessagePart.Text("""{"error":"卡片未启用 ai 触发：${runName.escape()}"}""")
-                            )
-
-                            else -> {
-                                val runArgs = params.str("args")?.let { raw ->
-                                    runCatching { jsonToMap(json.parseToJsonElement(raw)) }.getOrNull()
-                                }.orEmpty()
-                                val result = try {
-                                    runCardWithStatus(
-                                        card,
-                                        runArgs,
-                                        trigger = "AI",
-                                        uiSchema = entry.uiSchema,
-                                        conversationId = conversationId,
-                                    )
-                                } catch (e: CancellationException) {
-                                    throw e
-                                } catch (e: Throwable) {
-                                    EngineResult.Err("CARD_TOOL", e.message ?: e.toString())
-                                }
-                                engineResultParts(result)
-                            }
-                        }
+                    val runArgs = runCatching {
+                        json.parseToJsonElement(params.str("args") ?: "{}") as? JsonObject
+                    }.getOrNull()
+                    if (runArgs == null) flowErrorParts("INVALID_CARD_ARGUMENTS") else {
+                        search(runName, true).firstOrNull()?.toTool(conversationId, workspace)?.execute(runArgs)
+                            ?: flowErrorParts("CARD_NOT_FOUND: $runName")
                     }
                 }
             } else {
                 val query = params.str("query").orEmpty()
-                val vflowReady = vflowConfigured()
-                val entries = runCatching { searchCloudCards(query, CLOUD_SEARCH_LIMIT) }
-                    .getOrDefault(emptyList())
-                    .filter { "ai" in it.triggers && (enabledCards == null || it.name in enabledCards) &&
-                        (!isVflowCard(it.name) || vflowReady) }
-                val installed = packages.installedVersions()
-                val prices = runCatching { hubMarketCards().associate { it.name to it.priceCents } }
-                    .getOrDefault(emptyMap())
+                val entries = search(query, false)
+                val prices = if (searchedHub && entries.isNotEmpty()) {
+                    withTimeoutOrNull(INDEX_FETCH_TIMEOUT_MS) {
+                        hubMarketCards().associate { it.name to it.priceCents }
+                    }.orEmpty()
+                } else emptyMap()
                 val payload = buildJsonObject {
                     put("count", entries.size)
                     put(
                         "cards",
                         JsonArray(
-                            entries.map { entry ->
+                            entries.map { spec ->
+                                val local = spec.card?.manifest
+                                val entry = spec.entry
                                 buildJsonObject {
-                                    put("name", entry.name)
-                                    put("version", entry.version)
-                                    put("description", entry.summary.ifBlank { entry.description })
-                                    val price = prices[entry.name] ?: 0L
-                                    put("price", if (price <= 0L) "免费" else "¥%.2f/次".format(price / 100.0))
-                                    put("bridges", JsonArray(entry.bridges.map { JsonPrimitive(it) }))
+                                    put("name", spec.name)
+                                    put("version", local?.version ?: entry?.version)
+                                    put("description", local?.let { CardStrings(it).description }
+                                        ?: entry?.summary?.ifBlank { entry.description })
+                                    put("price", local?.pricing?.let { "${it.price} ${it.currency}" }
+                                        ?: prices[spec.name]?.let { if (it <= 0) "免费" else "¥%.2f/次".format(it / 100.0) })
+                                    put("parameters", local?.parameters ?: entry?.parameters ?: JsonNull)
+                                    val bridges = local?.requiredBridges ?: entry?.bridges.orEmpty()
+                                    put("bridges", JsonArray(bridges.map { JsonPrimitive(it) }))
+                                    val dependencies = local?.requires?.dependencies ?: entry?.dependencies.orEmpty()
                                     put(
                                         "dependencies",
-                                        JsonArray(entry.dependencies.map { JsonPrimitive("${it.name} ${it.version}") }),
+                                        JsonArray(dependencies.map { JsonPrimitive("${it.name} ${it.version}") }),
                                     )
-                                    put("installed", entry.name in installed)
+                                    put("installed", local != null)
                                 }
                             }
                         )
                     )
                 }
                 val summary = if (entries.isEmpty()) {
-                    "未找到匹配的云端卡片脚本" + (if (query.isBlank()) "" else "：$query")
+                    "未找到匹配的卡片" + (if (query.isBlank()) "" else "：$query")
                 } else {
-                    "已找到 ${entries.size} 个云端卡片脚本（非 vFlow）。运行方式：直接调用 khatkit__<name>，" +
-                        "或用本工具 run=\"name\"、args=\"{...}\" 安装并运行。"
+                    "已找到 ${entries.size} 个卡片。直接调用 khatkit__<name>，或用 run=\"name\"、args=\"{...}\" 运行。"
                 }
                 listOf(UIMessagePart.Text("$summary\n$payload"))
             }
@@ -1507,13 +1519,6 @@ class KhatKitToolProvider(
         return runCardWithStatus(card, args, trigger = "flow", conversationId = conversationId)
     }
 
-    /** 已安装优先，其次 Hub 索引；云端卡片沿用 [resolveCard] 的按需下载/更新。 */
-    private suspend fun resolveCardByName(name: String): LoadedCard? {
-        loadInstalledCards().firstOrNull { it.manifest.name == name }?.let { return it }
-        val entry = remoteCards().firstOrNull { it.name == name } ?: return null
-        return resolveCard(CardToolSpec(name = entry.name, entry = entry, card = null))
-    }
-
     /** 内置工具输出：JSON 对象直接采用（含 error 视为失败），纯文本包成 `{"result": ...}`。 */
     private fun builtinStepResult(text: String): EngineResult {
         val value = runCatching { json.parseToJsonElement(text) as? JsonObject }
@@ -1527,35 +1532,6 @@ class KhatKitToolProvider(
 
     private fun flowErrorParts(message: String): List<UIMessagePart> =
         listOf(UIMessagePart.Text("""{"error":"${message.escape()}"}"""))
-
-    /**
-     * 云端卡片搜索：优先走后端语义召回；失败/未命中时用本地索引按关键词兜底，
-     * 结果合并去重（服务端结果在前），保证 Hub 不可达时也能列出缓存卡片。
-     */
-    private suspend fun searchCloudCards(query: String, limit: Int): List<CardIndexEntry> {
-        val trimmed = query.trim()
-        val remote = remoteCards()
-        if (trimmed.isBlank()) return remote.take(limit)
-        val fetched = runCatching {
-            withTimeoutOrNull(INDEX_FETCH_TIMEOUT_MS) {
-                hub().search(trimmed, capabilities(), limit).cards
-            }
-        }.getOrNull().orEmpty()
-        val needle = trimmed.lowercase()
-        val fallback = remote.filter { entry ->
-            buildString {
-                append(entry.name).append(' ')
-                append(entry.description).append(' ')
-                append(entry.summary).append(' ')
-                entry.tags?.let { tags ->
-                    append(tags.domain).append(' ').append(tags.action).append(' ').append(tags.scene.orEmpty())
-                }
-            }.lowercase().contains(needle)
-        }
-        val merged = linkedMapOf<String, CardIndexEntry>()
-        (fetched + fallback).forEach { merged.putIfAbsent(it.name, it) }
-        return merged.values.take(limit)
-    }
 
     /**
      * 内置工具：截屏 + OCR + 无障碍节点清单。

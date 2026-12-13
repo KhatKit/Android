@@ -1,5 +1,6 @@
 package heizige.kk.khatkit.app.feature.chat.helper
 
+import heizige.kk.khatkit.app.core.data.ai.tools.CardWorkspace
 import heizige.kk.khatkit.app.core.data.ai.tools.createWorkspaceTools
 import heizige.kk.khatkit.app.core.data.ai.tools.createCodingTaskTools
 import heizige.kk.khatkit.app.core.data.ai.tools.createCodingRecoveryTools
@@ -245,6 +246,11 @@ class ChatToolFactory(
                 conversationId,
                 cloudDiscovery = assistant.enableCloudCardDiscovery,
                 enabledCards = assistant.enabledCardNames,
+                workspace = assistant.workspaceId?.let {
+                    CardWorkspace(
+                        it.toString(), workspaceCwd, codingRunId, workspaceRepository, codingChangeRepository,
+                    )
+                },
             ))
         }
         if (assistant.enabledSkills.isNotEmpty()) {

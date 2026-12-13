@@ -142,6 +142,7 @@ class BridgeRegistry(
         requiredOverride: Set<String>? = null,
         interactionId: String? = null,
         cardCallChain: CardCallChain? = null,
+        projectFs: FsBridge? = null,
     ): Boolean {
         val required = requiredOverride ?: manifest.requiredBridges
         require(manifest.requiredBridges.containsAll(required))
@@ -167,7 +168,7 @@ class BridgeRegistry(
                 "card" -> cardCallHost?.bind(manifest, context, cardCallChain)
                 "tool" -> tool
                 "net" -> net
-                "fs" -> when (fs) {
+                "fs" -> projectFs ?: when (fs) {
                     is ScopedFsBridgeImpl -> ScopedFsBridgeImpl(
                         context = fs.context(),
                         cardName = manifest.name,

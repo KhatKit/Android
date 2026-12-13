@@ -19,17 +19,59 @@ internal class AiCardCatalogueRepository(
     private val scheduleRefresh: () -> Unit,
 ) {
     fun snapshot(cloudDiscovery: Boolean, enabledCards: Set<String>?): List<AiCardSpec> {
-        val local = installed().filter {
+        val installed = installed()
+        val local = installed.filter {
             it.manifest.supportsAi() && (enabledCards == null || it.manifest.name in enabledCards)
         }
         val cards = local.map { AiCardSpec(it.manifest.name, null, it) }
         if (!cloudDiscovery) return cards
-        val localNames = local.mapTo(hashSetOf()) { it.manifest.name }
+        val localNames = installed.mapTo(hashSetOf()) { it.manifest.name }
         val remote = cachedCloud().filter {
             "ai" in it.triggers && it.name !in localNames &&
                 (enabledCards == null || it.name in enabledCards)
         }.map { AiCardSpec(it.name, it, null) }
-        scheduleRefresh()
+        if (enabledCards?.any { it !in localNames } ?: cards.isEmpty()) scheduleRefresh()
         return cards + remote
+    }
+
+    /** A keyword hit never causes a download. Running a named card requires an exact match. */
+    suspend fun search(
+        query: String,
+        exact: Boolean,
+        limit: Int,
+        cloudDiscovery: Boolean,
+        enabledCards: Set<String>?,
+        allowed: (String) -> Boolean,
+        fetch: suspend (String) -> List<CardIndexEntry>,
+    ): List<AiCardSpec> {
+        val key = query.trim()
+        fun eligible(name: String) = (enabledCards == null || name in enabledCards) && allowed(name)
+        if (limit <= 0 || enabledCards?.isEmpty() == true || (exact && !eligible(key))) return emptyList()
+        val local = installed()
+        val found = local.asSequence().filter { card ->
+            val m = card.manifest
+            m.supportsAi() && eligible(m.name) && when {
+                exact -> m.name == key
+                else -> m.name.contains(key, true) || m.description.contains(key, true) ||
+                    m.i18n.values.any { translations ->
+                        translations["name"]?.contains(key, true) == true ||
+                            translations["description"]?.contains(key, true) == true
+                    } || m.tags?.let { "${it.domain} ${it.action} ${it.scene.orEmpty()}".contains(key, true) } == true
+            }
+        }.take(limit).map { AiCardSpec(it.manifest.name, null, it) }.toList()
+        if (found.isNotEmpty() || !cloudDiscovery) return found
+        val installedNames = local.mapTo(hashSetOf()) { it.manifest.name }
+        if (exact && key in installedNames) return emptyList()
+        fun candidates(entries: List<CardIndexEntry>, semantic: Boolean) = entries.asSequence().filter {
+            "ai" in it.triggers && eligible(it.name) && it.name !in installedNames && when {
+                exact -> it.name == key
+                semantic -> true
+                else -> it.name.contains(key, true) || it.description.contains(key, true) ||
+                    it.summary.contains(key, true) || it.tags?.let { tags ->
+                        "${tags.domain} ${tags.action} ${tags.scene.orEmpty()}".contains(key, true)
+                    } == true
+            }
+        }.distinctBy { it.name }.take(limit).map { AiCardSpec(it.name, it, null) }.toList()
+        return candidates(cachedCloud(), false).ifEmpty { candidates(fetch(key), true) }
     }
 }

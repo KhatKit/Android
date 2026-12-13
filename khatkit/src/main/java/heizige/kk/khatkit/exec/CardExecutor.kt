@@ -4,6 +4,7 @@ import heizige.kk.khatkit.localization.RuntimeText
 import heizige.kk.khatkit.bridge.BridgeRegistry
 import heizige.kk.khatkit.bridge.ApprovalGate
 import heizige.kk.khatkit.bridge.CardCallChain
+import heizige.kk.khatkit.bridge.FsBridge
 import heizige.kk.khatkit.bridge.UiBridge
 import heizige.kk.khatkit.card.CardManifest
 import heizige.kk.khatkit.engine.EngineFactory
@@ -49,6 +50,7 @@ data class CardExecutionOptions(
      */
     val approvalMode: CardApprovalMode = CardApprovalMode.DEFAULT,
     val cardCallChain: CardCallChain? = null,
+    val projectFs: FsBridge? = null,
 )
 
 enum class CardApprovalMode {
@@ -187,6 +189,7 @@ class CardExecutor(
                     locales = options.locales, deadlineAt = options.deadlineAt,
                     requiredOverride = card.bridgeSubset, interactionId = options.interactionId,
                     cardCallChain = options.cardCallChain,
+                    projectFs = options.projectFs,
                 )
             ) {
                 EngineResult.Err("BRIDGE_INJECT_FAILED", messageResolver(RuntimeText(RuntimeText.Code.RUNTIME_BRIDGE_INJECTION)))
