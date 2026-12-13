@@ -457,6 +457,39 @@ JVM 渲染不能确认设备 GPU、玻璃材质和真实手势表现；这些仍
 玻璃材质、窄屏大字号/深色；新增 2 项资源用例解码实际打包二维码和导出的 PNG，
 逐字核对微信、支付宝原收款链接。未操作设备、未组装 APK。
 
+### 5.5 赞助页进入后整页空白（2026-12-13，待手动验收）
+
+**现象（设备复现，一加 PKG110 / Android 16）**：设置 → 赞助，侧推完成后整页只剩页面底色，
+顶栏、正文和底部标签栏都不绘制；静置两分钟不恢复，轻点页面立即出现全部内容。
+此时 `uiautomator` 层级里只剩被侧推左移 30% 的下层设置页，赞助页没有语义节点。
+
+**根因**：Mochi `0.4.0-khatkit.14` 在 push 首帧把整窗录进离屏图层
+（`MochiNavHost(windowGlass = true)`）时，新页可能一直不重绘；赞助页是唯一带玻璃标签栏的推入页，
+进入时会新增底部 backdrop 取样，触发这条窗口录制路径。Mochi 自己的 demo
+（`example/.../DemoApp.kt`，commit `1850a6e`）用同一规避方式：push 期间 `windowGlass = false`，
+`isTransitioning` 结束后再恢复录制。
+
+**改动点**：
+
+- `app/src/main/java/heizige/kk/khatkit/app/navigation/WindowGlassExtensions.kt:16`：
+  新增 `mochiWindowGlassEnabled`：转场期间、以及 WebView 页面关闭整窗录制。
+- `app/src/main/java/heizige/kk/khatkit/app/RouteActivity.kt:424`：
+  `MochiNavHost` 改用该策略，转场停稳后恢复录制；玻璃按钮在转场中仍取样自己所在页。
+- `app/src/test/java/heizige/kk/khatkit/app/navigation/WindowGlassExtensionsTest.kt:1`：策略单测。
+
+**复现路径**：启动 → 设置 → 赞助；另测设置 → 关于 → 赞助作者；
+进入后返回，再进一次；玻璃开、关各试一次。
+
+**预期结果**：
+
+- [ ] 点入口后新页第一帧就完整出现（顶栏、正文、标签栏），不需要再点一下或滑动才触发。
+- [ ] 返回、预测性返回、快速连点入口都正常，返回只退一层。
+- [ ] 转场中的玻璃按钮不变纯色；转场结束后菜单、面板玻璃恢复。
+- [ ] 浅色/深色、Mochi/iOS/Nothing、窄屏两倍字号、减弱动效下重复上述检查。
+
+**边界**：本修改变更整窗录制时机，不改页面布局、文案与动效。
+JVM/Robolectric 渲染复现不了 HWUI 首帧空白，设备端仍需按上面步骤复验，不能把编译通过写成已验证。
+
 ## 6. 聊天与悬浮输入栏
 
 - [ ] **H1 三态**：默认 / 键盘弹出 / 列表滚到底——输入栏不被遮挡、不跳动。

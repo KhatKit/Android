@@ -52,6 +52,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation3.runtime.NavKey
 import heizige.kk.khatkit.app.navigation.KkDeepLinkRoutes
 import heizige.kk.khatkit.app.navigation.KkNavController
+import heizige.kk.khatkit.app.navigation.mochiWindowGlassEnabled
 import heizige.kk.khatkit.app.navigation.ReplaceableNavigationRoot
 import heizige.kk.khatkit.app.navigation.ScreenRoutes
 import heizige.kk.khatkit.app.navigation.StartupAction
@@ -421,10 +422,17 @@ class RouteActivity : ComponentActivity() {
                     // 只看栈顶页登记，避免仍在组合的下层页面拦截当前页返回。
                     val topRoute = mochiNavigator.current
                     val hasOverlay = PageBackInterceptor.hasHandlersFor(topRoute)
+                    // 侧推转场期间关掉整窗录制：Mochi 在 push 首帧录整窗时可能不重绘新页，
+                    // 赞助页（唯一带玻璃标签栏的推入页）会整页空白，轻点后才出现。
+                    // 停稳后恢复录制；WebView 始终不录。见 WindowGlassExtensions 与 docs/manual-verification.md §5.4。
+                    val windowGlass = mochiWindowGlassEnabled(
+                        screen = ScreenRoutes.screenOf(topRoute),
+                        transitioning = mochiNavigator.isTransitioning,
+                    )
                     MochiNavHost(
                         navigator = mochiNavigator,
                         modifier = Modifier.fillMaxSize(),
-                        windowGlass = ScreenRoutes.screenOf(topRoute) !is Screen.WebView,
+                        windowGlass = windowGlass,
                         predictiveBack = settings.displaySetting.mochiPredictiveBack && !hasOverlay,
                     ) { route ->
                         // 页内浮层登记在 PageBackGuard 中先消费；没有本页浮层时才交给 Mochi route 返回。
