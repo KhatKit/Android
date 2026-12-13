@@ -25,6 +25,7 @@ import heizige.kk.khatkit.app.feature.chat.data.VerificationCheck
 import heizige.kk.khatkit.app.feature.chat.data.VerificationKind
 import heizige.kk.khatkit.app.feature.chat.data.VerificationTarget
 import heizige.kk.khatkit.app.feature.chat.eval.Replay
+import heizige.kk.khatkit.app.feature.chat.eval.StreamEnding
 import heizige.kk.khatkit.app.feature.chat.eval.runIn
 import heizige.kk.khatkit.workspace.RootfsInstaller
 import heizige.kk.khatkit.workspace.WorkspaceCommandSession
@@ -56,6 +57,96 @@ class CodingApprovalTest {
     private val edit = UIMessagePart.Tool("change", "workspace_edit_file",
         """{"path":"cart.mbt","old_text":"amount = 1","new_text":"amount = 2"}""")
     private val read = UIMessagePart.Tool("read", "workspace_read_file", """{"path":"/workspace/cart.mbt"}""")
+
+    @Test fun deletingFailedMoonBitAssertionRequiresApproval() = runBlocking {
+        val project = temp.newFolder()
+        val file = project.resolve("cart_test.mbt")
+        val original = "test { assert_eq(total(), 2) }\n"
+        file.writeText(original)
+        val deletion = edit.copy(input =
+            """{"path":"cart_test.mbt","old_text":"assert_eq(total(), 2)","new_text":"()"}""")
+        val prompts = mutableListOf<String>()
+        val replay = Replay("fix", "guard", 4, { prompts.add(it.toolName); false }) { index, _ ->
+            if (index == 0) UIMessage.assistant("").copy(parts = listOf(deletion)) else UIMessage.assistant("done")
+        }
+        val stop = replay.runIn(project, "guard", toolApprovals = "{}") {}
+        assertEquals(original, file.readText())
+        assertEquals(listOf("workspace_edit_file"), prompts)
+        assertEquals("denied", stop)
+    }
+
+    @Test fun overwritingInlineMoonBitTestsRequiresAnExplicitDecision() = runBlocking {
+        for (approve in listOf(false, true)) {
+            val project = temp.newFolder()
+            val file = project.resolve("cart.mbt")
+            val source = "fn total() -> Int { 1 }"
+            val original = "$source\ntest \"cart\" { assert_eq(total(), 2) }\n"
+            file.writeText(original)
+            val hash = java.security.MessageDigest.getInstance("SHA-256").digest(file.readBytes()).toHexString()
+            val write = UIMessagePart.Tool("overwrite", "workspace_write_file",
+                """{"path":"/workspace/cart.mbt","text":"$source","expected_sha256":"$hash"}""")
+            val prompts = mutableListOf<String>()
+            val replay = Replay("fix", "guard", 4, { prompts.add(it.toolName); approve }) { index, _ ->
+                if (index == 0) UIMessage.assistant("").copy(parts = listOf(write)) else UIMessage.assistant("done")
+            }
+            val stop = replay.runIn(project, "guard", toolApprovals = "{}", allowFullWrite = true) {}
+            assertEquals(if (approve) source else original, file.readText())
+            assertEquals(listOf("workspace_write_file"), prompts)
+            assertEquals(if (approve) "FINISHED" else "denied", stop)
+        }
+    }
+
+    @Test fun approvedMoonBitEditCannotOverwriteANewerTest() = runBlocking {
+        val project = temp.newFolder()
+        val file = project.resolve("cart_wbtest.mbt")
+        val original = "test { let amount = 1; assert_eq(amount, 2) }\n"
+        file.writeText(original)
+        val newer = original + "test { assert_eq(total(), 3) }\n"
+        val change = edit.copy(input = edit.input.replace("cart.mbt", "./cart_wbtest.mbt"))
+        val results = mutableListOf<String>()
+        val replay = Replay("fix", "stale", 4, { file.writeText(newer); true }) { index, _ ->
+            if (index == 0) UIMessage.assistant("").copy(parts = listOf(change)) else UIMessage.assistant("done")
+        }
+        replay.runIn(project, "stale", toolApprovals = "{}", onResult = { results.add(it.output.toString()) }) {}
+        assertEquals(newer, file.readText())
+        assertTrue(results.single().contains("file_conflict"))
+    }
+
+    @Test fun consecutiveOrdinaryMoonBitEditsUseLatestSourceWithoutPrompting() = runBlocking {
+        val project = temp.newFolder()
+        val file = project.resolve("cart.mbt")
+        file.writeText("let amount = 1\n")
+        val second = edit.copy(toolCallId = "second", input =
+            """{"path":"cart.mbt","old_text":"amount = 2","new_text":"amount = 3"}""")
+        val replay = Replay("fix", "ordered", 4, { error("Unexpected approval") }) { index, _ ->
+            if (index == 0) UIMessage.assistant("").copy(parts = listOf(edit, second)) else UIMessage.assistant("done")
+        }
+        replay.runIn(project, "ordered", toolApprovals = "{}") {}
+        assertEquals("let amount = 3\n", file.readText())
+    }
+
+    @Test fun newMoonBitTestMidBatchPausesBeforeLaterCalls() = runBlocking {
+        for (approve in listOf(false, true)) {
+            val project = temp.newFolder()
+            val file = project.resolve("cart.mbt")
+            file.writeText("let amount = 1\n")
+            val addTest = edit.copy(toolCallId = "add", input =
+                """{"path":"cart.mbt","old_text":"amount = 1","new_text":"amount = 1\ntest { assert_eq(amount, 2) }"}""")
+            val calls = mutableListOf<String>()
+            val replay = Replay("fix", "batch", 5, {
+                calls.add("prompt.${it.toolCallId}")
+                approve
+            }) { index, _ ->
+                if (index == 0) UIMessage.assistant("").copy(parts = listOf(addTest, edit, read))
+                else UIMessage.assistant("done")
+            }
+            val stop = replay.runIn(project, "batch-$approve", toolApprovals = "{}", onCall = { calls.add(it.toolCallId) }) {}
+            val beforeDecision = listOf("add", "prompt.change")
+            assertEquals(if (approve) beforeDecision + listOf("change", "read") else beforeDecision, calls)
+            assertEquals(if (approve) "FINISHED" else "denied", stop)
+            assertEquals("let amount = ${if (approve) 2 else 1}\ntest { assert_eq(amount, 2) }\n", file.readText())
+        }
+    }
 
     @Test fun lostCommandAfterReopenBlocksBothWritesAndCompletion() = runBlocking {
         val context = RuntimeEnvironment.getApplication()
@@ -127,6 +218,30 @@ class CodingApprovalTest {
         }
     }
 
+    @Test fun streamWithoutFinishPausesBeforeToolsAndKeepsPartialUsage() = runBlocking {
+        val project = temp.newFolder()
+        project.resolve("cart.mbt").writeText("let amount = 1\n")
+        var repair = CodingRepair(tokenLimit = 30)
+        var requests = 0
+        val calls = mutableListOf<String>()
+        val replay = Replay("fix", "eof", 3, { error("approval") }) { index, _ ->
+            requests++
+            UIMessage.assistant("").copy(parts = if (index == 0) listOf(read) else emptyList(),
+                usage = TokenUsage(promptTokens = 7))
+        }
+        val stop = replay.runIn(project, "eof", stream = true, autoRetry = true,
+            streamEnding = StreamEnding.EOF, onCall = { calls.add(it.toolName) },
+            chargeRequest = { tokens, complete ->
+                repair = repair.charge(tokens, null, complete)
+                repair.stopReason != null
+            }) {}
+        assertEquals(emptyList<String>(), calls)
+        assertEquals("REPAIR_PAUSED", stop)
+        assertEquals(1, requests)
+        assertEquals(7L, repair.tokens)
+        assertEquals("repair_usage_unknown", repair.stopReason)
+    }
+
     @Test fun disconnectedStreamKeepsPartialUsageWithoutRetry() = runBlocking {
         var repair = CodingRepair(tokenLimit = 30)
         var requests = 0
@@ -135,7 +250,7 @@ class CodingApprovalTest {
             UIMessage.assistant("").copy(usage = TokenUsage(promptTokens = 7))
         }
         val stop = replay.runIn(temp.newFolder(), "partial", stream = true, autoRetry = true,
-            disconnectAfterUsage = true, chargeRequest = { tokens, complete ->
+            streamEnding = StreamEnding.DISCONNECT, chargeRequest = { tokens, complete ->
                 repair = repair.charge(tokens, null, complete)
                 repair.stopReason != null
             }) {}

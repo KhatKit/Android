@@ -48,7 +48,12 @@ internal data class Replay(
     val respond: suspend (Int, List<UIMessage>) -> UIMessage,
 )
 
-internal class ScriptedProvider(val replay: Replay, val disconnectAfterUsage: Boolean = false) : Provider<ProviderSetting.OpenAI> {
+internal enum class StreamEnding { FINISH, DISCONNECT, EOF }
+
+internal class ScriptedProvider(
+    val replay: Replay,
+    private val streamEnding: StreamEnding = StreamEnding.FINISH,
+) : Provider<ProviderSetting.OpenAI> {
     var requests = 0
     override suspend fun listModels(providerSetting: ProviderSetting.OpenAI) = providerSetting.models
     override suspend fun streamText(
@@ -61,8 +66,11 @@ internal class ScriptedProvider(val replay: Replay, val disconnectAfterUsage: Bo
             emit(StreamChunk.ToolCallEnd(tool.toolCallId))
         }
         message.usage?.let { repeat(2) { _ -> emit(StreamChunk.Usage(it)) } }
-        if (disconnectAfterUsage) throw java.io.IOException("partial response")
-        emit(StreamChunk.Finish())
+        when (streamEnding) {
+            StreamEnding.FINISH -> emit(StreamChunk.Finish())
+            StreamEnding.DISCONNECT -> throw java.io.IOException("partial response")
+            StreamEnding.EOF -> Unit
+        }
     }
 
     override suspend fun generateText(
@@ -80,6 +88,8 @@ internal suspend fun Replay.runIn(
     workspaceId: Uuid = Uuid.random(),
     assistantId: Uuid = Uuid.random(),
     readOnly: Boolean = false,
+    allowFullWrite: Boolean = false,
+    toolApprovals: String = """{"workspace_edit_file":true}""",
     onAnswer: (String) -> Unit = {},
     onTools: (Set<String>) -> Unit = {},
     onCall: (UIMessagePart.Tool) -> Unit = {},
@@ -88,7 +98,7 @@ internal suspend fun Replay.runIn(
     repairStopped: suspend (UIMessagePart.Tool?) -> Boolean = { false },
     stream: Boolean = false,
     autoRetry: Boolean = false,
-    disconnectAfterUsage: Boolean = false,
+    streamEnding: StreamEnding = StreamEnding.FINISH,
     chargeRequest: suspend (Long?, Boolean) -> Boolean = { _, _ -> false },
     initialHistory: List<UIMessage> = listOf(UIMessage.user(task)),
     checkpoint: (List<UIMessage>) -> Unit = {},
@@ -104,7 +114,7 @@ internal suspend fun Replay.runIn(
         manager.ensureWorkspace(id.toString())
         db.workspaceDao().upsert(WorkspaceEntity(
             id.toString(), "Cart", id.toString(), project.absolutePath, "READY", 0, 0,
-            toolApprovals = """{"workspace_edit_file":true}""",
+            toolApprovals = toolApprovals,
         ))
         val store = SettingsRepository(context, scope) { PebbleEngine.Builder().build() }
         val repository = WorkspaceRepository(db.workspaceDao(), manager, RootfsInstaller(manager), store)
@@ -116,7 +126,10 @@ internal suspend fun Replay.runIn(
         onTools(available.map { it.name }.toSet())
         val tools = if (readOnly) restrictCodingReadTools(available, "/workspace") {
             repository.resolveProjectPath(id.toString(), it)
-        } else available.filter { it.name == "workspace_edit_file" || it.name == "workspace_read_file" }
+        } else available.filter {
+            it.name == "workspace_edit_file" || it.name == "workspace_read_file" ||
+                (allowFullWrite && it.name == "workspace_write_file")
+        }
         check(tools.any { it.name == "workspace_read_file" })
         val model = Model(modelId = modelRef)
         val assistant = Assistant(id = assistantId, workspaceId = id, streamOutput = stream)
@@ -124,7 +137,7 @@ internal suspend fun Replay.runIn(
             providers = listOf(ProviderSetting.OpenAI(models = listOf(model))),
             assistants = listOf(assistant), networkSetting = NetworkSetting(enableAutoRetry = autoRetry),
         )
-        val scripted = ScriptedProvider(this, disconnectAfterUsage)
+        val scripted = ScriptedProvider(this, streamEnding)
         val providers = ProviderManager(OkHttpClient(), context).apply { registerProvider("openai", scripted) }
         val loop = GenerationLoop(context, providers, UsageRecorder(db.usageRecordDao()), JsonInstant)
         val allowedNames = tools.map { it.name }.toSet()

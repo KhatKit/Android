@@ -72,6 +72,7 @@ private class AccountingFailure(cause: Throwable) : RuntimeException(cause)
 
 /** One instance per provider attempt. Usage frames are snapshots, independent of message history. */
 private class RequestUsage {
+    var responseComplete = false
     var snapshot: TokenUsage? = null
         private set
     fun observe(value: TokenUsage) {
@@ -91,7 +92,7 @@ private suspend fun <T> meteredRequest(
         maxOf(it.totalTokens.toLong(), it.promptTokens.toLong() + it.completionTokens).takeIf { n -> n > 0 }
     }
     val paused = try {
-        withContext(NonCancellable) { charge(tokens, outcome.isSuccess) }
+        withContext(NonCancellable) { charge(tokens, outcome.isSuccess && usage.responseComplete) }
     } catch (error: Throwable) {
         throw AccountingFailure(error)
     }
@@ -320,12 +321,18 @@ class GenerationLoop(
             val lastMessage = messages.last()
             val ordinaryResume = resuming && !codingTask
             val updatedParts = if (ordinaryResume) lastMessage.parts else lastMessage.parts.map { part ->
-                if (part is UIMessagePart.Tool && !part.isExecuted && part.approvalState is ToolApprovalState.Auto &&
-                    tools.find { it.name == part.toolName }?.needsApproval(part.inputAsJson()) == true) {
-                    part.copy(approvalState = ToolApprovalState.Pending)
-                } else {
-                    part
+                if (part !is UIMessagePart.Tool || part.isExecuted || part.approvalState !is ToolApprovalState.Auto) {
+                    return@map part
                 }
+                val definition = tools.find { it.name == part.toolName } ?: return@map part
+                val input = part.inputAsJson()
+                val review = if (codingTask) definition.prepareReview?.invoke(input) else null
+                val reviewedInput = review?.input ?: input
+                val pending = review?.requiresApproval == true || definition.needsApproval(reviewedInput)
+                if (!pending) part else part.copy(
+                    input = if (reviewedInput == input) part.input else reviewedInput.toString(),
+                    approvalState = ToolApprovalState.Pending,
+                )
             }
             if (updatedParts != lastMessage.parts) {
                 messages = messages.dropLast(1) + lastMessage.copy(parts = updatedParts)
@@ -343,12 +350,14 @@ class GenerationLoop(
             // Persist the exact call IDs/arguments before claiming or running any effect.
             onCheckpoint(messages)
             var batchPaused = false
+            var waitingForReview = false
             val executedTools = executeToolsInOrder(
                 items = toolsToProcess,
                 parallelSafe = { call ->
                     !codingTask && tools.find { it.name == call.toolName }?.parallelSafe == true
                 },
                 execute = { tool ->
+                        if (waitingForReview) return@executeToolsInOrder null
                         if (batchPaused || codingTask && repairStopped(tool)) {
                             batchPaused = true
                             return@executeToolsInOrder null
@@ -385,6 +394,18 @@ class GenerationLoop(
                             }
 
                             else -> {
+                                // Earlier calls can change this file. Bind automatic edits to the latest
+                                // snapshot, but never refresh a hash the user already approved.
+                                val definition = tools.find { it.name == tool.toolName }
+                                val review = if (codingTask && tool.approvalState is ToolApprovalState.Auto) {
+                                    definition?.prepareReview?.invoke(tool.inputAsJson())
+                                } else null
+                                if (review?.requiresApproval == true) {
+                                    waitingForReview = true
+                                    return@executeToolsInOrder tool.copy(
+                                        input = review.input.toString(), approvalState = ToolApprovalState.Pending,
+                                    )
+                                }
                                 if (!onToolStarting(tool)) {
                                     return@executeToolsInOrder tool.copy(
                                         output = listOf(UIMessagePart.Text(
@@ -395,8 +416,7 @@ class GenerationLoop(
                                 // Auto or Approved - execute the tool.
                                 val toolStartedAt = Clock.System.now()
                                 runCatching {
-                                    val toolDef = tools.find { toolDef -> toolDef.name == tool.toolName }
-                                        ?: error("Tool ${tool.toolName} not found")
+                                    val toolDef = definition ?: error("Tool ${tool.toolName} not found")
                                     val args = runCatching {
                                         json.parseToJsonElement(tool.input.ifBlank { "{}" })
                                     }.getOrElse {
@@ -408,7 +428,10 @@ class GenerationLoop(
                                         toolName = tool.toolName,
                                         args = args,
                                     )
-                                    val result = toolDef.execute(hookedArgs)
+                                    if (codingTask && toolDef.prepareReview != null) {
+                                        check(hookedArgs == args) { "file_arguments_changed_after_review" }
+                                    }
+                                    val result = toolDef.execute(review?.input ?: hookedArgs)
                                     tool.copy(
                                         output = result,
                                         startedAt = toolStartedAt,
@@ -464,6 +487,10 @@ class GenerationLoop(
                 },
             ).filterNotNull()
 
+            if (waitingForReview) {
+                onStopped(GenerationStopReason.WAITING_APPROVAL)
+                break
+            }
             if (batchPaused || codingTask && repairStopped(null)) {
                 onStopped(GenerationStopReason.REPAIR_PAUSED)
                 break
@@ -631,6 +658,7 @@ class GenerationLoop(
                                 params = params
                             ).collect { chunk ->
                                 if (chunk is StreamChunk.Usage) observe(chunk.usage)
+                                if (chunk is StreamChunk.Finish) responseComplete = true
                                 try {
                                     if (retryCount > 0) {
                                         processingStatus.value = null
@@ -687,7 +715,10 @@ class GenerationLoop(
                             providerSetting = provider,
                             messages = internalMessages,
                             params = params,
-                        ).also { it.usage?.let(::observe) }
+                        ).also {
+                            it.usage?.let(::observe)
+                            responseComplete = true
+                        }
                     }
                 }
                 // 与流式分支同一个坑：`handleTextGenerationResult` 在末尾消息与
