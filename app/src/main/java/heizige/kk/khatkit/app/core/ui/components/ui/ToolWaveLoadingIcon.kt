@@ -1,6 +1,7 @@
 package heizige.kk.khatkit.app.core.ui.components.ui
 
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.AnimationVector1D
 import androidx.compose.animation.core.snap
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.requiredSize
@@ -27,9 +28,9 @@ import ui.feice.mochi.theme.MochiTheme
 fun ToolWaveLoadingIcon(
     loading: Boolean,
     icon: ImageVector,
+    activity: Animatable<Float, AnimationVector1D> = remember { Animatable(0f) },
 ) {
     val reduceMotion = rememberKkReduceMotion()
-    val activity = remember { Animatable(0f) }
     val colors = MochiTheme.colorScheme
     val tint = LocalContentColor.current.copy(alpha = 0.7f)
     val spring = MochiSprings.snappy<Float>(KkMotionSpecs.OpenDurationMs)

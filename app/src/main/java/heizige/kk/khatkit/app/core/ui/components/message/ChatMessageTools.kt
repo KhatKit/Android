@@ -1,5 +1,6 @@
 package heizige.kk.khatkit.app.core.ui.components.message
 
+import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.lazy.rememberLazyListState
 import ui.feice.mochi.effect.mask.mochiScrollFadeMask
 import ui.feice.mochi.effect.overscroll.MochiScrollDefaults
@@ -27,7 +28,6 @@ import heizige.kk.khatkit.app.core.ui.components.ui.PrimaryBottomSheet // 项目
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.movableContentOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -37,7 +37,6 @@ import androidx.compose.runtime.snapshots.SnapshotStateMap
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -78,11 +77,10 @@ internal const val ASK_USER_TOOL_NAME = "ask_user"
 fun ChatMessageServerToolStep(tool: UIMessagePart.ServerTool) {
     val loading = !tool.isFinished
     var expanded by rememberSaveable(tool.toolCallId) { mutableStateOf(false) }
-    // loading 内容消失时行从可展开切到普通项，移动同一图标实例以保留退场进度。
-    val toolIcon = remember {
-        movableContentOf { running: Boolean, icon: ImageVector ->
-            ToolWaveLoadingIcon(loading = running, icon = icon)
-        }
+    // 行类型切换时只保留动画进度，图标在各自的行内绘制。
+    val activity = remember { Animatable(0f) }
+    val toolIcon: @Composable () -> Unit = {
+        ToolWaveLoadingIcon(loading = loading, icon = build, activity = activity)
     }
     val title = stringResource(R.string.chat_message_tool_call_generic, tool.toolName)
     if (loading) {
@@ -90,10 +88,10 @@ fun ChatMessageServerToolStep(tool: UIMessagePart.ServerTool) {
             title = title,
             expanded = expanded,
             onExpandedChange = { expanded = it },
-            leading = { toolIcon(loading, build) },
+            leading = toolIcon,
         ) { KkLoadingSkeleton(rows = 2, avatar = false, card = false) }
     } else {
-        MochiListRow(title = title, leading = { toolIcon(loading, build) })
+        MochiListRow(title = title, leading = toolIcon)
     }
 }
 
@@ -161,18 +159,13 @@ fun ChatMessageToolStep(
 
     // 摘要由注册的渲染器决定; 图片输出与拒绝原因为所有工具通用
     val awaitingResult = loading && !isPending && !isDenied && context.content == null
-    val toolIcon = remember {
-        movableContentOf { running: Boolean, icon: ImageVector ->
-            ToolWaveLoadingIcon(loading = running, icon = icon)
-        }
-    }
 
     ChatMessageDisclosure(
         title = renderer.title(context),
         expanded = expanded,
         onExpandedChange = { expanded = it },
         leading = {
-            toolIcon(loading && !isPending && !isDenied, renderer.icon(context))
+            ToolWaveLoadingIcon(loading = loading && !isPending && !isDenied, icon = renderer.icon(context))
         },
         value = rememberToolDuration(tool, loading)?.takeIf { it.inWholeMilliseconds >= 100 }
             ?.toString(kotlin.time.DurationUnit.SECONDS, 1),
