@@ -21,6 +21,9 @@ import android.view.View
 import android.view.Window
 import android.view.WindowManager
 import android.view.WindowInsets
+import androidx.activity.OnBackPressedDispatcher
+import androidx.activity.OnBackPressedDispatcherOwner
+import androidx.activity.setViewTreeOnBackPressedDispatcherOwner
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.SizeTransform
@@ -60,7 +63,6 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.LifecycleRegistry
 import androidx.lifecycle.ViewModelStore
 import androidx.lifecycle.ViewModelStoreOwner
@@ -129,10 +131,11 @@ private const val EXIT_SETTLE_MS = 200L
  *
  * 入场/退场使用无过冲缩放与淡入淡出，不需要扩大触摸区域容纳动画。
  */
-class AutomationOverlayService : Service(), LifecycleOwner, ViewModelStoreOwner, SavedStateRegistryOwner {
+class AutomationOverlayService : Service(), OnBackPressedDispatcherOwner, ViewModelStoreOwner, SavedStateRegistryOwner {
 
     private val lifecycleRegistry = LifecycleRegistry(this)
     override val lifecycle: Lifecycle = lifecycleRegistry
+    override val onBackPressedDispatcher = OnBackPressedDispatcher()
     override val viewModelStore = ViewModelStore()
     private val savedStateController = SavedStateRegistryController.create(this)
     override val savedStateRegistry: SavedStateRegistry = savedStateController.savedStateRegistry
@@ -213,20 +216,28 @@ class AutomationOverlayService : Service(), LifecycleOwner, ViewModelStoreOwner,
         false
     }
 
+    internal fun createOverlayWindow(): Window {
+        // 局部模糊需要真正的 Window。只取 decor，仍由原来的 WindowManager 挂载，
+        // 保留无障碍服务的窗口 token 和虚拟显示路由检查。
+        val window = requireNotNull(Dialog(this, R.style.Theme_KhatKit_AutomationOverlay).window)
+        window.decorView.apply {
+            setViewTreeLifecycleOwner(this@AutomationOverlayService)
+            setViewTreeViewModelStoreOwner(this@AutomationOverlayService)
+            setViewTreeSavedStateRegistryOwner(this@AutomationOverlayService)
+            // 非聚焦窗口没有 Activity，Mochi 菜单在收起时也要注册 BackHandler。
+            setViewTreeOnBackPressedDispatcherOwner(this@AutomationOverlayService)
+        }
+        return window
+    }
+
     private fun attachOverlay() {
         if (overlayView != null) return
         val manager = getSystemService(Context.WINDOW_SERVICE) as WindowManager
         // 无障碍服务在线时走 TYPE_ACCESSIBILITY_OVERLAY：层级在状态栏/通知栏之上；
         // 否则回退到 TYPE_APPLICATION_OVERLAY（需要悬浮窗权限）。
         val bridge = AccessibilityBridgeHolder.current()
-        // 局部模糊需要真正的 Window。只取 decor，仍由原来的 WindowManager 挂载，
-        // 保留无障碍服务的窗口 token 和虚拟显示路由检查。
-        val window = requireNotNull(Dialog(this, R.style.Theme_KhatKit_AutomationOverlay).window)
-        val view = window.decorView.apply {
-            setViewTreeLifecycleOwner(this@AutomationOverlayService)
-            setViewTreeViewModelStoreOwner(this@AutomationOverlayService)
-            setViewTreeSavedStateRegistryOwner(this@AutomationOverlayService)
-        }
+        val window = createOverlayWindow()
+        val view = window.decorView
         window.setContentView(ComposeView(this).apply {
             setContent {
                 AutomationOverlayTheme {

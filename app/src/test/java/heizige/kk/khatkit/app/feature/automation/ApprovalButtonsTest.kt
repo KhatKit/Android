@@ -4,8 +4,10 @@ import android.app.Application
 import android.app.Dialog
 import android.view.View
 import android.view.ViewGroup
+import android.view.WindowManager
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.longClick
@@ -13,11 +15,14 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleRegistry
 import heizige.kk.khatkit.app.R
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
@@ -50,6 +55,39 @@ class ApprovalButtonsTest {
                     )
                 }
             }
+        }
+    }
+
+    @Test
+    fun approvalWorksInServiceWindowWithoutActivity() {
+        val controller = Robolectric.buildService(AutomationOverlayService::class.java).create()
+        val service = controller.get()
+        val manager = service.getSystemService(WindowManager::class.java)
+        val window = service.createOverlayWindow()
+        try {
+            window.setContentView(ComposeView(service).apply {
+                setContent {
+                    MochiTheme(colors = lightColorScheme(), systemBarAppearance = false) {
+                        ApprovalButtons(
+                            systemWindow = true,
+                            active = true,
+                            onApprove = { answers += "allow" },
+                            onDeny = { answers += "deny" },
+                            onRemember = { answers += "remember" },
+                        )
+                    }
+                }
+            })
+            window.setType(WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY)
+            window.addFlags(WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE)
+            manager.addView(window.decorView, window.attributes)
+            // Match attachOverlay after WindowManager accepts the view.
+            (service.lifecycle as LifecycleRegistry).currentState = Lifecycle.State.RESUMED
+            compose.onNodeWithContentDescription(label(R.string.approval_allow)).performClick()
+            compose.runOnIdle { assertEquals(listOf("allow"), answers) }
+        } finally {
+            if (window.decorView.isAttachedToWindow) manager.removeViewImmediate(window.decorView)
+            controller.destroy()
         }
     }
 
