@@ -5,6 +5,7 @@ import heizige.kk.khatkit.app.core.data.ai.transformers.loadWorkspaceInstruction
 import heizige.kk.khatkit.app.core.data.ai.transformers.normalizeWorkspacePath
 import heizige.kk.khatkit.app.core.data.repository.WorkspaceRepository
 import heizige.kk.khatkit.app.feature.chat.data.CodingChangeRepository
+import heizige.kk.khatkit.app.feature.chat.data.CodingRunRepository
 import heizige.kk.khatkit.bridge.FsBridge
 import heizige.kk.khatkit.bridge.UiBridge
 import heizige.kk.khatkit.card.CardManifest
@@ -22,7 +23,7 @@ private val fileReaders = setOf(
 private val editTools = setOf("vibe_file_write", "vibe_file_replace")
 
 internal fun CardManifest.usesCardWorkspace() =
-    "fs:workspace" in capabilities && "/workspace" in permissions.fsRead &&
+    name in projectMethods || "fs:workspace" in capabilities && "/workspace" in permissions.fsRead &&
         (name in listingTools || name in editTools || name in fileReaders || name == "vibe_code_search")
 
 internal data class PreparedProject(val fs: ProjectCardFs? = null, val review: UIMessagePart.Text? = null)
@@ -34,6 +35,10 @@ class CardWorkspace(
     private val runId: String?,
     private val repository: WorkspaceRepository,
     private val changes: CodingChangeRepository?,
+    private val runs: CodingRunRepository? = null,
+    private val assistant: String? = null,
+    private val conversation: String? = null,
+    private val title: ((Int) -> String)? = null,
 ) {
     internal suspend fun prepare(
         manifest: CardManifest,
@@ -41,6 +46,13 @@ class CardWorkspace(
         interactive: Boolean,
     ): PreparedProject {
         val name = manifest.name
+        if (name in projectMethods) {
+            val session = ProjectCardSession(
+                manifest, jsonToMap(args).filterKeys { !it.startsWith("__khatkit_") }, interactive,
+                id, cwd, runId, assistant, conversation, repository, runs, changes, title,
+            )
+            return PreparedProject(session)
+        }
         val path = normalizeWorkspacePath(args.requiredString("path"), cwd)
         val target = repository.resolveProjectPath(id, path)
         val overrides = requireNotNull(repository.getById(id)).toolApprovalOverrides()
@@ -74,14 +86,14 @@ class CardWorkspace(
 }
 
 /** Only the requested file, or the files returned by this invocation's bounded listing. */
-internal class ProjectCardFs(
+internal open class ProjectCardFs(
     private val name: String,
     private val path: String,
-    private val target: File,
+    private val target: File?,
     private val cwd: String? = null,
     private val save: ((String, String?) -> Unit)? = null,
 ) : FsBridge {
-    private val files = mutableMapOf(path to target)
+    private val files = mutableMapOf<String, File>().apply { if (target != null) put(path, target) }
     private var inspected = false
     private var original: String? = null
     private var approvedContent: String? = null

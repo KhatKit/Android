@@ -1582,6 +1582,10 @@
   <string name="workspace_detail_tool_read_file">Read File</string>
   <string name="workspace_detail_tool_write_file">Write File</string>
   <string name="workspace_detail_tool_edit_file">Edit File</string>
+  <string name="dialog_project_memory_save">Save project convention?</string>
+  <string name="dialog_project_memory_delete">Delete project convention?</string>
+  <string name="dialog_project_restore">Restore project files?</string>
+  <string name="dialog_project_apply">Apply these changes?</string>
   <string name="workspace_detail_tool_delete_file">Delete File</string>
   <string name="workspace_detail_tool_move_file">Move File</string>
   <string name="workspace_detail_tool_shell">Execute Command</string>

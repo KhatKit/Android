@@ -61,14 +61,28 @@ internal class CodingChangeFileRepository(
         expectedSha256: String,
         overwrite: Boolean = true,
     ): CodingFileChange {
+        val prepared = prepare(workspaceId, runId, path, target, text, expectedSha256, overwrite)
+        return commitPrepared(prepared, target)
+    }
+
+    @Synchronized
+    fun prepare(
+        workspaceId: String,
+        runId: String,
+        path: String,
+        target: File,
+        text: String?,
+        expectedSha256: String,
+        overwrite: Boolean = true,
+    ): CodingFileChange {
         validatePath(path)
         validateExpectedHash(expectedSha256)
-        require(text.indexOf('\u0000') < 0) { "binary_file_not_supported" }
-        require(text.length <= maxFileBytes) { "file_size_limit" }
+        require(text == null || text.indexOf('\u0000') < 0) { "binary_file_not_supported" }
+        require(text.orEmpty().length <= maxFileBytes) { "file_size_limit" }
         val encodedText = StandardCharsets.UTF_8.newEncoder()
             .onMalformedInput(CodingErrorAction.REPORT)
             .onUnmappableCharacter(CodingErrorAction.REPORT)
-            .encode(CharBuffer.wrap(text))
+            .encode(CharBuffer.wrap(text.orEmpty()))
         val afterBytes = ByteArray(encodedText.remaining()).also { encodedText.get(it) }
         require(afterBytes.size <= maxFileBytes) { "file_size_limit" }
         val directory = runDirectory(workspaceId, runId, create = false)
@@ -84,7 +98,7 @@ internal class CodingChangeFileRepository(
             workspaceId = workspaceId,
             path = path,
             beforeSha256 = before.sha256,
-            afterSha256 = sha256(afterBytes),
+            afterSha256 = if (text == null) CODING_FILE_ABSENT_SHA256 else sha256(afterBytes),
             beforeExists = before.exists,
             createdAt = createdAt,
             updatedAt = createdAt,
@@ -101,11 +115,35 @@ internal class CodingChangeFileRepository(
         val entry = entryDirectory(run, id)
         check(!entry.exists()) { "change_id_exists" }
         check(entry.mkdir()) { "change_storage_unavailable" }
-        atomicReplace(File(entry, BEFORE), before.bytes)
-        atomicReplace(File(entry, AFTER), afterBytes)
-        save(run, change)
         try {
-            replaceProjectFile(target, afterBytes, before.sha256, path)
+            atomicReplace(File(entry, BEFORE), before.bytes)
+            atomicReplace(File(entry, AFTER), afterBytes)
+            save(run, change)
+        } catch (failure: Exception) {
+            // A prepared journal entry is visible as recovery evidence only after both snapshots
+            // and its manifest are durable. Nothing in the project has been changed yet.
+            if (File(entry, MANIFEST).exists()) {
+                runCatching { File(entry, MANIFEST).delete() }
+            }
+            runCatching { entry.deleteRecursively() }
+            throw failure
+        }
+        return change
+    }
+
+    @Synchronized
+    fun commitPrepared(change: CodingFileChange, target: File): CodingFileChange {
+        val run = runDirectory(change.workspaceId, change.runId, create = false)
+        val afterBytes = loadSnapshot(run, change, before = false)
+        check(change.state == CodingChangeState.PREPARED)
+        try {
+            if (change.afterSha256 == CODING_FILE_ABSENT_SHA256) {
+                checkExpected(change.path, change.beforeSha256, readContent(target).sha256)
+                checkSafeTarget(target)
+                check(target.delete()) { "file_delete_failed" }
+            } else {
+                replaceProjectFile(target, afterBytes, change.beforeSha256, change.path)
+            }
         } catch (e: CodingChangeConflictException) {
             save(run, change.updated(CodingChangeState.CONFLICT, e.code))
             throw e
@@ -117,6 +155,83 @@ internal class CodingChangeFileRepository(
         val applied = change.updated(CodingChangeState.APPLIED).let { it.copy(appliedAt = it.updatedAt) }
         save(run, applied)
         return applied
+    }
+
+    /** Batch indexes and standalone snapshots share the task's quota and deletion lifecycle. */
+    @Synchronized
+    fun putBatch(batch: CodingBatch) {
+        val run = runDirectory(batch.binding.workspaceId, batch.taskId, create = true)
+        validateIdentifier(batch.id)
+        val file = File(run, "batch-${batch.id}.json")
+        val bytes = json.encodeToString(batch).toByteArray()
+        check(bytes.size <= MAX_BATCH_BYTES && directoryBytes(run) - file.length() + bytes.size <= maxRunBytes &&
+            (file.exists() || run.listFiles().orEmpty().count { it.name.startsWith("batch-") } < maxEntries)
+        ) { "change_storage_limit" }
+        atomicReplace(file, bytes)
+    }
+
+    @Synchronized
+    fun batches(run: CodingRun, id: String? = null): List<CodingBatch> {
+        val dir = runDirectory(run.binding.workspaceId, run.id, create = false)
+        id?.let(::validateIdentifier)
+        return batchesIn(dir, run, id)
+    }
+
+    @Synchronized
+    fun projectBatches(binding: CodingRunBinding, id: String): List<CodingBatch> {
+        validateIdentifier(id)
+        if (!root.exists()) return emptyList()
+        checkDirectFile(root)
+        require(root.isDirectory) { "invalid_change_directory" }
+        return root.listFiles().orEmpty().asSequence()
+            .filter { it.isDirectory }
+            .onEach(::checkDirectFile)
+            .mapNotNull { directory ->
+                val taskId = directory.name
+                if (!identifier.matches(taskId)) return@mapNotNull null
+                val bindingFile = File(directory, BINDING)
+                if (!bindingFile.exists()) return@mapNotNull null
+                checkDirectFile(bindingFile)
+                val stored = json.decodeFromString<RunBinding>(
+                    decodeText(readBounded(bindingFile, MAX_METADATA_BYTES)),
+                )
+                check(stored.version == 1 && stored.runId == taskId) { "invalid_change_binding" }
+                if (stored.workspaceId != binding.workspaceId) return@mapNotNull null
+                val run = runDirectory(binding.workspaceId, taskId, create = false)
+                if (!run.exists()) return@mapNotNull null
+                batchesIn(run, null, id).filter {
+                    it.binding.workspaceId == binding.workspaceId &&
+                        it.binding.assistantId == binding.assistantId &&
+                        it.binding.projectRoot == binding.projectRoot
+                }
+            }.flatten().toList()
+    }
+
+    @Synchronized
+    fun updateBatchState(binding: CodingRunBinding, taskId: String, id: String, state: String) {
+        val run = runDirectory(binding.workspaceId, taskId, create = false)
+        val batch = batchesIn(run, null, id).singleOrNull() ?: return
+        check(batch.binding.workspaceId == binding.workspaceId &&
+            batch.binding.assistantId == binding.assistantId &&
+            batch.binding.projectRoot == binding.projectRoot && batch.taskId == taskId)
+        putBatch(batch.copy(state = state))
+    }
+
+    private fun batchesIn(run: File, owner: CodingRun?, id: String?): List<CodingBatch> =
+        run.listFiles().orEmpty().filter {
+            if (id != null) it.name == "batch-$id.json" else it.name.startsWith("batch-") && it.name.endsWith(".json")
+        }.map { file ->
+            checkDirectFile(file)
+            json.decodeFromString<CodingBatch>(decodeText(readBounded(file, MAX_BATCH_BYTES))).also {
+                check(it.taskId == file.parentFile.name && "batch-${it.id}.json" == file.name)
+                owner?.let { current -> check(it.binding == current.binding && it.taskId == current.id) }
+            }
+        }
+
+    @Synchronized
+    fun baseline(change: CodingFileChange): String? {
+        val run = runDirectory(change.workspaceId, change.runId, create = false)
+        return decodeText(loadSnapshot(run, change, before = true)).takeIf { change.beforeExists }
     }
 
     @Synchronized
@@ -289,7 +404,7 @@ internal class CodingChangeFileRepository(
         checkDirectFile(file)
         val bytes = readBounded(file, maxFileBytes)
         val expected = if (before) change.beforeSha256 else change.afterSha256
-        val actual = if (before && !change.beforeExists) CODING_FILE_ABSENT_SHA256 else sha256(bytes)
+        val actual = if (expected == CODING_FILE_ABSENT_SHA256 && bytes.isEmpty()) expected else sha256(bytes)
         check(actual == expected) { "snapshot_hash_mismatch" }
         check(bytes.size.toLong() == if (before) change.beforeSize else change.afterSize) {
             "snapshot_size_mismatch"
@@ -377,7 +492,8 @@ internal class CodingChangeFileRepository(
             }
             validatePath(change.path)
             validateExpectedHash(change.beforeSha256)
-            require(hash.matches(change.afterSha256) &&
+            require((hash.matches(change.afterSha256) ||
+                (change.afterSha256 == CODING_FILE_ABSENT_SHA256 && change.beforeExists && change.afterSize == 0L)) &&
                 change.beforeSize in 0..maxFileBytes.toLong() &&
                 change.afterSize in 0..maxFileBytes.toLong()) { "invalid_change_metadata" }
             require(change.beforeExists == (change.beforeSha256 != CODING_FILE_ABSENT_SHA256)) {
@@ -430,7 +546,8 @@ internal class CodingChangeFileRepository(
 
     private fun checkSafeTarget(target: File) {
         val canonical = target.canonicalFile
-        if (canonical != target.absoluteFile || canonical.toPath().startsWith(root.toPath())) {
+        if (canonical != target.absoluteFile || canonical.toPath().startsWith(root.toPath()) ||
+            Files.isSymbolicLink(target.toPath())) {
             throw CodingChangeConflictException("unsafe_project_path")
         }
     }
@@ -501,6 +618,7 @@ internal class CodingChangeFileRepository(
         const val BEFORE = "before.txt"
         const val AFTER = "after.txt"
         const val MAX_METADATA_BYTES = 32 * 1024
+        const val MAX_BATCH_BYTES = 7 * 1024 * 1024
         const val MAX_REVIEW_BYTES = 128 * 1024
     }
 }
