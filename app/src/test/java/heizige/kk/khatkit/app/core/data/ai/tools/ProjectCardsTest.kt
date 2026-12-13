@@ -6,6 +6,7 @@ import heizige.kk.khatkit.bridge.ScopedProjectFsBridge
 import heizige.kk.khatkit.card.CardManifest
 import heizige.kk.khatkit.engine.RustBridgeDispatcher
 import heizige.kk.khatkit.workspace.WorkspaceCommandRead
+import heizige.kk.khatkit.workspace.WorkspaceCommandResult
 import heizige.kk.khatkit.workspace.WorkspaceCommandSession
 import heizige.kk.khatkit.workspace.WorkspaceCommandState
 import java.io.IOException
@@ -18,6 +19,28 @@ import org.junit.rules.TemporaryFolder
 
 class ProjectCardsTest {
     @get:Rule val temp = TemporaryFolder()
+
+    @Test fun symbolsDistinguishRecursiveCallsFromDeclarationsAndIgnoreLiterals() {
+        val source = temp.newFile("main.kt")
+        source.writeText("fun paint() = paint()\n/* paint() */\nval a = 'x'\nval b = \"paint()\"\n")
+        val result = searchProjectSymbols(source, "main.kt", "paint", false, 5)
+        val hit = (result["matches"] as List<*>).single() as Map<*, *>
+        assertEquals("main.kt", hit["path"])
+        assertEquals(15, hit["column"])
+        assertEquals("/* paint() */", hit["after"])
+    }
+
+    @Test fun gitStatusKeepsRenamePathsAndFlagsBothAddedConflicts() {
+        val raw = "RM new name\u0000old\nname\u0000?? unknown\u0000AA conflict\u0000 M incomplete"
+        val result = WorkspaceCommandResult(0, raw, "", truncated = true).projectGitResult("gitStatus")
+        val entries = (result["entries"] as List<*>).map { it as Map<*, *> }
+        assertEquals(listOf("new name", "unknown", "conflict"), entries.map { it["path"] })
+        assertEquals("old\nname", entries[0]["original_path"])
+        assertTrue(entries[0]["staged"] == true && entries[0]["unstaged"] == true)
+        assertEquals(true, entries[1]["untracked"])
+        assertEquals(true, entries[2]["conflicted"])
+        assertEquals(true, result["truncated"])
+    }
     private val binding = CodingRunBinding("conversation", "branch", "assistant", "workspace")
     private val task = CodingRun("task", binding, "edit", CodingRunStatus.RUNNING,
         plan = listOf(CodingPlanStep("one", "edit", CodingStepStatus.COMPLETED), CodingPlanStep("two", "test")),
@@ -254,7 +277,7 @@ class ProjectCardsTest {
     }
     private class InterruptedProcess : Error()
 
-    @Test fun wasmAbiRoutesOnlyTheEightRegisteredProjectMethodsAndHonorsDenial() {
+    @Test fun wasmAbiRoutesRegisteredProjectMethodsAndHonorsDenial() {
         val context = BridgeContext("vibe_snapshot", "wasm", 1, permissions = mapOf("fs.delete" to "deny"))
         val methods = mutableSetOf<String>()
         val bridge = ScopedProjectFsBridge(context, ProjectCardFs("vibe_snapshot", "", null), { method, request, _ ->
@@ -269,7 +292,7 @@ class ProjectCardsTest {
             assertFalse(dispatcher.wasmAllowed("host", "fs.$method", args))
             assertEquals("""{"ok":true}""", dispatcher.dispatch("fs", method, args))
         }
-        assertEquals(8, methods.size)
+        assertEquals(projectMethods.values.flatten().toSet(), methods)
         assertTrue(dispatcher.dispatch("fs", "delete", args).contains("__error"))
         assertTrue(bridge.javaClass.methods.none { it.name == "executeProject" })
     }

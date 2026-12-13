@@ -65,7 +65,7 @@ class ProjectCardsWasmTest {
         }
     }
 
-    @Test fun sixCardsAcrossRoomReopen() = runBlocking(Dispatchers.IO) {
+    @Test fun projectCardsAcrossRoomReopen() = runBlocking(Dispatchers.IO) {
         val native = System.getenv("KHATKIT_P0_NATIVE")
         assumeNotNull(native, System.getenv("KHATKIT_P0_TOOLBOX"))
         System.load(File(native!!).copyTo(temp.root.resolve("libkhatkit_core.so")).absolutePath)
@@ -98,10 +98,25 @@ class ProjectCardsWasmTest {
                 val src = repo.resolveProjectPath(id, "src").apply { mkdirs() }
                 val first = src.resolve("a.mbt").apply { writeText(a) }
                 val second = src.resolve("b.mbt").apply { writeText(b) }
-                task = runs.start(CodingRunBinding("chat", "branch", "assistant", id), "Edit both")
+                val checks = listOf(VerificationCheck("moon test", VerificationKind.TEST, "project"),
+                    VerificationCheck("moon test > out", VerificationKind.TEST, "instructions"))
+                task = runs.start(CodingRunBinding("chat", "branch", "assistant", id), "Edit both",
+                    verification = CodingVerification(checks))
                 runs.updatePlan(task.id, listOf(CodingPlanStep("one", "test")))
                 val host = CardWorkspace(id, null, task.id, repo, CodingChangeRepository(context, repo),
                     runs, "assistant", "chat", context::getString)
+                val verify = "vibe_verify"
+                val checklist = host.call(verify, """{"action":"plan"}""")
+                assertEquals(checks.map { it.command }, checklist["not_executed"])
+                assertEquals("PERMISSION_DENIED", host.call(verify, """{"action":"run","command":"moon test > out"}""")["code"])
+                assertEquals("PERMISSION_DENIED", host.call(verify, """{"action":"cancel","session_id":"foreign"}""")["code"])
+                answer = { assertEquals("moon test", it); false }
+                assertEquals("CANCELLED", host.call(verify, """{"action":"run","command":"moon test"}""")["code"])
+                src.resolve("main.kt").writeText("fun paint() = 1\n// paint()\nval repaint = paint()\n")
+                val lookup = """{"query":"paint","path":"src"}"""
+                fun line(result: ProjectResult) = ((result["matches"] as List<*>).single() as Map<*, *>)["line"]
+                assertEquals(1L, line(host.call("vibe_symbol_search", lookup)))
+                assertEquals(3L, line(host.call("vibe_references", lookup)))
                 val saved = host.call("vibe_snapshot", """{"paths":["src/a.mbt","src/b.mbt"]}""")
                 assertEquals(saved.toString(), true, saved["ok"])
                 snapshot = saved["snapshot_id"] as String
@@ -114,6 +129,39 @@ class ProjectCardsWasmTest {
                 assertEquals(plan.toString(), true, plan["ok"])
                 assertEquals(a, first.readText())
                 assertEquals(b, second.readText())
+                val move = "vibe_file_move"
+                val delete = "vibe_file_delete"
+                val source = src.resolve("move.mbt").apply { writeText(b) }
+                val rename = """{"mode":"preview","path":"src/move.mbt","target":"src/c.mbt"}"""
+                val target = repo.resolveProjectPath(id, "src/c.mbt")
+                val stale = host.call(move, rename)
+                answer = { source.writeText("manual"); true }
+                assertEquals("CONFLICT", host.call(move, apply(stale["preview_id"]))["code"])
+                assertFalse(target.exists())
+                assertEquals("manual", source.readText())
+                source.writeText(b)
+                val proposal = host.call(move, rename)
+                assertEquals(b, source.readText())
+                answer = { it.contains("c.mbt") }
+                val moved = host.call(move, apply(proposal["preview_id"]))
+                assertEquals(moved.toString(), true, moved["ok"])
+                assertFalse(source.exists())
+                assertEquals(b, target.readText())
+                val trash = host.call(delete, """{"mode":"preview","path":"src/c.mbt"}""")
+                val deleted = host.call(delete, apply(trash["preview_id"]))
+                assertFalse(target.exists())
+                val undo = host.call("vibe_rollback", preview(deleted["batch_id"] as String))
+                assertEquals(true, host.call("vibe_rollback", apply(undo["preview_id"]))["ok"])
+                assertEquals(b, target.readText())
+                val back = host.call("vibe_rollback", preview(moved["batch_id"] as String))
+                answer = { target.writeText("manual"); true }
+                assertEquals("CONFLICT", host.call("vibe_rollback", apply(back["preview_id"]))["code"])
+                assertFalse(source.exists())
+                assertEquals("manual", target.readText())
+                target.writeText(b)
+                source.writeText("occupied")
+                assertEquals("CONFLICT", host.call("vibe_rollback", preview(moved["batch_id"] as String))["code"])
+                assertEquals(b, target.readText())
                 var prompts = 0
                 answer = { prompts++; it.contains("+let n = 2") && it.contains("+let k = 2") }
                 val applied = host.call("vibe_multi_edit", apply(plan["preview_id"]))
@@ -133,6 +181,9 @@ class ProjectCardsWasmTest {
                     runs, "assistant", "chat", context::getString)
                 val summary = host.call("ai_task_resume", "{}")
                 assertTrue(summary.toString(), summary.toString().contains("本项目使用 Mochi"))
+                val found = host.call("ai_memory_search", """{"query":"moCHI","limit":1}""")
+                assertEquals(found.toString(), "ui", ((found["memories"] as List<*>).single() as Map<*, *>)["key"])
+                assertEquals(emptyList<Any>(), host.call("ai_memory_search", """{"query":"missing"}""")["memories"])
                 assertEquals(listOf("test"), summary["pending"])
                 assertEquals("unverified", (summary["verification"] as Map<*, *>)["status"])
                 assertTrue(summary["changes"].toString().contains("+let n = 2"))

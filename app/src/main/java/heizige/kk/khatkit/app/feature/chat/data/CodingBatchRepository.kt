@@ -18,6 +18,7 @@ internal data class CodingBatch(
     val state: String = "prepared",
     val source: String? = null,
     val createdAt: Long = System.currentTimeMillis(),
+    val pairedMove: Boolean = false,
 )
 
 @Serializable
@@ -60,6 +61,7 @@ internal data class ProjectPreview(
     val conflicts: List<String> = emptyList(),
     val id: String = UUID.randomUUID().toString(),
     val created: Long = System.nanoTime(),
+    val pairedMove: Boolean = false,
 )
 
 /** Caller holds the workspace mutation lock for commit. Previews are ephemeral, receipts are not. */
@@ -149,8 +151,11 @@ internal class CodingBatchRepository(
                 else -> { conflicts += it.path; null }
             }
         }
-        return ProjectPreview(run.id, run.binding, "vibe_rollback", edits, rules, batch.id, batch.taskId,
-            batch.snapshot != null, conflicts)
+        // Restore the source before removing the destination. A later edit
+        // to either side blocks both operations, including after confirmation.
+        if (batch.pairedMove && conflicts.isNotEmpty()) failProject("CONFLICT", "conflicts" to conflicts)
+        return ProjectPreview(run.id, run.binding, "vibe_rollback", if (batch.pairedMove) edits.reversed() else edits,
+            rules, batch.id, batch.taskId, batch.snapshot != null, conflicts, pairedMove = batch.pairedMove)
     }
 
     fun commit(plan: ProjectPreview, targets: Map<String, File>): ProjectResult {
@@ -159,7 +164,7 @@ internal class CodingBatchRepository(
             store.prepare(plan.binding.workspaceId, plan.task, it.path, targets.getValue(it.path),
                 it.after, it.before.sha256)
         }
-        val batch = CodingBatch(plan.task, plan.binding, entries = entries, source = plan.source)
+        val batch = CodingBatch(plan.task, plan.binding, entries = entries, source = plan.source, pairedMove = plan.pairedMove)
         store.putBatch(batch)
         var started = 0
         try {

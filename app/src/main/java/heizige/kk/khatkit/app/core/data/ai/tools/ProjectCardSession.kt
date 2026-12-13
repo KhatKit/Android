@@ -6,9 +6,11 @@ import heizige.kk.khatkit.app.core.data.ai.transformers.normalizeWorkspaceDirect
 import heizige.kk.khatkit.app.core.data.ai.transformers.normalizeWorkspacePath
 import heizige.kk.khatkit.app.core.data.repository.WorkspaceRepository
 import heizige.kk.khatkit.app.feature.chat.data.*
+import heizige.kk.khatkit.app.feature.chat.helper.verificationTarget
 import heizige.kk.khatkit.bridge.ProjectOperations
 import heizige.kk.khatkit.bridge.UiBridge
 import heizige.kk.khatkit.card.CardManifest
+import heizige.kk.khatkit.workspace.WorkspaceCommandState
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.runBlocking
 import java.nio.charset.CharacterCodingException
@@ -16,9 +18,17 @@ import java.nio.charset.CharacterCodingException
 internal val projectMethods = mapOf(
     "vibe_apply_patch" to setOf("projectRead", "editPreview", "editApply"),
     "vibe_multi_edit" to setOf("projectRead", "editPreview", "editApply"),
+    "vibe_file_move" to setOf("fileMove"),
+    "vibe_file_delete" to setOf("fileDelete"),
+    "vibe_symbol_search" to setOf("symbolSearch"),
+    "vibe_references" to setOf("references"),
+    "vibe_git_status" to setOf("gitStatus"),
+    "vibe_git_diff" to setOf("gitDiff"),
+    "vibe_verify" to setOf("verify"),
     "vibe_snapshot" to setOf("snapshot"),
     "vibe_rollback" to setOf("rollbackPreview", "rollbackApply"),
     "ai_memory_save" to setOf("memorySave"),
+    "ai_memory_search" to setOf("memorySearch"),
     "ai_task_resume" to setOf("taskResume"),
 )
 
@@ -26,16 +36,31 @@ internal fun CardManifest.permitsProject(method: String, interactive: Boolean): 
     if (method !in projectMethods[name].orEmpty() || "ai" !in triggers || engine != "wasm" ||
         "fs" !in requiredBridges || "fs:workspace" !in capabilities || "/workspace" !in permissions.fsRead ||
         permissions.methods["fs.$method"] == "deny") return false
-    val editor = name in setOf("vibe_apply_patch", "vibe_multi_edit", "vibe_rollback")
+    val fileOperation = method == "fileMove" || method == "fileDelete"
+    val editor = fileOperation || name in setOf("vibe_apply_patch", "vibe_multi_edit", "vibe_rollback")
     if (editor && "/workspace" !in permissions.fsWrite) return false
-    if (method.endsWith("Apply") || method == "memorySave") {
+    if (method == "verify" &&
+        (!interactive || "ui:render" !in capabilities || "ui" !in requiredBridges ||
+            permissions.methods["ui.confirm"] == "deny")) return false
+    if (method.endsWith("Apply") || method == "memorySave" || fileOperation) {
         return interactive && "ui:render" in capabilities && "ui" in requiredBridges && permissions.methods["ui.confirm"] != "deny"
     }
     return true
 }
 
+// Frozen checks may include prose or shell fragments extracted from project instructions.
+private val executableCheck = Regex(
+    """(?:moon (?:check|build|test)(?: --target (?:wasm|wasm-gc|js|native))?|npm (?:test|run build)|\./gradlew (?::[\w-]+:|:)?(?:compile\w*Kotlin|test\w*|lint\w*|check))"""
+)
+
 private fun Map<*, *>.text(key: String) = get(key) as? String ?: failProject("INVALID_ARGUMENT")
 private fun allowed(value: Boolean) { if (!value) failProject("PERMISSION_DENIED") }
+
+internal fun ProjectResult.resultLimit(): Int {
+    val value = getOrDefault("limit", 20) as? Number ?: failProject("INVALID_ARGUMENT")
+    require(value.toDouble() == value.toInt().toDouble() && value.toInt() in 1..50)
+    return value.toInt()
+}
 
 /** No paths are installed into the ordinary fs bridge. Every read is bound to the AI arguments. */
 internal class ProjectCardSession(
@@ -125,6 +150,126 @@ internal class ProjectCardSession(
             return ui.confirm(title(resource), message, true) && !ui.isCancelled()
         }
         when (method) {
+            "memorySearch" -> {
+                allowed(request == args)
+                require(args.keys.all { it == "query" || it == "limit" })
+                val query = args.text("query").trim()
+                require(query.length in 1..256)
+                val terms = query.split(Regex("\\s+"))
+                val limit = args.resultLimit()
+                val matches = journal.projectMemory.list(run.binding).filter { note ->
+                    terms.all { term -> listOf("key", "value", "source").any {
+                        (note[it] as? String)?.contains(term, ignoreCase = true) == true
+                    } }
+                }
+                return mapOf("ok" to true, "memories" to matches.take(limit), "truncated" to (matches.size > limit))
+            }
+            "symbolSearch", "references" -> {
+                allowed(request == args)
+                require(args.keys.all { it in setOf("query", "path", "limit") })
+                val path = normalizeWorkspacePath(args["path"] as? String ?: run.binding.projectRoot, cwd)
+                val project = run.binding.projectRoot
+                allowed(path == project || path.startsWith("$project/"))
+                val root = repository.resolveProjectPath(workspace, path)
+                return searchProjectSymbols(root, path.removePrefix(project).trimStart('/'),
+                    args.text("query").trim(), method == "symbolSearch", args.resultLimit())
+            }
+            "gitStatus", "gitDiff" -> {
+                allowed(request == args)
+                return repository.projectGit(workspace, run.binding.projectRoot, method, args)
+            }
+            "verify" -> {
+                allowed(request == args)
+                val action = args.text("action")
+                require(action in setOf("plan", "run", "status", "cancel"))
+                val checks = run.verification.checks
+                fun runnable(check: VerificationCheck) = !run.verification.blocked &&
+                    check.kind in setOf(VerificationKind.COMPILE, VerificationKind.TEST) &&
+                    executableCheck.matches(check.command)
+                val pending = checks.map { it.command }.filter { command ->
+                    run.verification.attempts.none { it.command == command }
+                }
+                if (action == "plan") {
+                    require(args.keys == setOf("action"))
+                    return mapOf("ok" to true, "checks" to checks.map { check ->
+                        mapOf("command" to check.command, "kind" to check.kind.name.lowercase(),
+                            "origin" to check.origin, "required" to check.required,
+                            "runnable" to runnable(check),
+                            "status" to run.verification.statusFor(check.command).name.lowercase())
+                    }, "not_executed" to pending)
+                }
+                val runRepository = runs ?: failProject("UNSUPPORTED_HOST")
+                if (action == "run") {
+                    require(args.keys == setOf("action", "command"))
+                    val command = args.text("command")
+                    val check = checks.singleOrNull { it.command == command } ?: failProject("PERMISSION_DENIED")
+                    allowed(runnable(check))
+                    if (!confirm(R.string.dialog_project_verify, command)) failProject("CANCELLED")
+                    var target: VerificationTarget? = null
+                    val session = repository.startCommand(
+                        workspace, run.id, command,
+                        run.binding.cwd.removePrefix("/workspace").trimStart('/'),
+                        timeoutMillis = 600_000,
+                        beforeStart = {
+                            allowed(current().binding == run.binding)
+                            target = repository.verificationTarget(run)
+                            if (ui?.isCancelled() != false) failProject("CANCELLED")
+                            runRepository.updateVerification(run.id) { it.launching(command) }
+                        },
+                        afterStart = { started ->
+                            runRepository.updateVerification(run.id) { it.started(run.id, started, target) }
+                        },
+                    )
+                    return mapOf("ok" to true, "command" to check.command, "session_id" to session.id,
+                        "state" to session.state.name.lowercase(), "exit_code" to session.exitCode,
+                        "not_executed" to (pending - command))
+                }
+                require(args.keys == setOf("action", "session_id"))
+                val sessionId = args.text("session_id")
+                val attempt = run.verification.attempts.singleOrNull { it.sessionId == sessionId && it.runId == run.id }
+                    ?: failProject("PERMISSION_DENIED")
+                var page = repository.readCommand(workspace, run.id, sessionId, maxBytes = 64 * 1024)
+                allowed(page.session.command == attempt.command && page.session.startedAt == attempt.startedAt &&
+                    page.session.cwd == run.binding.cwd.removePrefix("/workspace").trimStart('/'))
+                if (action == "cancel") {
+                    repository.stopCommand(workspace, run.id, sessionId)
+                    page = repository.readCommand(workspace, run.id, sessionId, maxBytes = 64 * 1024)
+                }
+                val stdout = StringBuilder(page.stdout)
+                val stderr = StringBuilder(page.stderr)
+                var pages = 1
+                while (page.hasMore && page.session.state != WorkspaceCommandState.RUNNING &&
+                    pages < 8) {
+                    page = repository.readCommand(workspace, run.id, sessionId,
+                        page.nextStdoutOffset, page.nextStderrOffset, 64 * 1024)
+                    stdout.append(page.stdout)
+                    stderr.append(page.stderr)
+                    pages++
+                }
+                val completeRead = page.copy(stdout = stdout.toString(), stderr = stderr.toString())
+                if (page.session.state != WorkspaceCommandState.RUNNING) {
+                    repository.withCommandSnapshot(workspace) { busy ->
+                        val updatedTarget = if (busy) null else repository.verificationTarget(run)
+                        runRepository.updateVerification(run.id) { it.observed(completeRead, updatedTarget) }
+                    }
+                }
+                val latest = runRepository.get(run.id) ?: run
+                val commandSucceeded = page.session.state == WorkspaceCommandState.EXITED && page.session.failure == null &&
+                    page.session.exitCode == 0 && !page.session.truncated && !completeRead.hasMore &&
+                    completeRead.logsAvailable
+                val failed = page.session.state != WorkspaceCommandState.RUNNING &&
+                    (page.session.state != WorkspaceCommandState.EXITED || page.session.exitCode != 0 || page.session.failure != null)
+                val status = latest.verification.statusFor(page.session.command)
+                return mapOf("ok" to true, "command" to page.session.command, "session_id" to sessionId,
+                    "state" to page.session.state.name.lowercase(), "exit_code" to page.session.exitCode,
+                    "command_succeeded" to commandSucceeded, "failed" to failed,
+                    "blocked" to (status == CodingVerificationStatus.BLOCKED),
+                    "stdout" to completeRead.stdout, "stderr" to completeRead.stderr,
+                    "logs_available" to completeRead.logsAvailable, "has_more" to completeRead.hasMore,
+                    "truncated" to page.session.truncated,
+                    "verification_status" to status.name.lowercase(),
+                    "not_executed" to pending)
+            }
             "memorySave" -> {
                 allowed(request == args)
                 val resource = if (args["action"] == "delete") R.string.dialog_project_memory_delete
@@ -143,7 +288,27 @@ internal class ProjectCardSession(
                 }
                 return batches.snapshot(run, files, args["label"] as? String, paths.map { it as String })
             }
-            "editApply", "rollbackApply" -> {
+            "editApply", "rollbackApply", "fileMove", "fileDelete" -> {
+                if (method == "fileMove" || method == "fileDelete") {
+                    allowed(request == args)
+                    if (args["mode"] == "preview") {
+                        val move = method == "fileMove"
+                        require(args.keys.all { it in setOf("path", "mode", "instruction_versions") || move && it == "target" })
+                        val from = read(run, normalizeWorkspacePath(args.text("path"), cwd))
+                        if (!from.exists) failProject("NOT_FOUND")
+                        val edits = buildList {
+                            if (move) {
+                                val to = read(run, normalizeWorkspacePath(args.text("target"), cwd))
+                                if (to.exists) failProject("CONFLICT", "conflicts" to listOf(to.path))
+                                add(ProjectEdit(to, from.text))
+                            }
+                            add(ProjectEdit(from, null))
+                        }
+                        return batches.preview(ProjectPreview(run.id, run.binding, card, edits,
+                            rules(edits.map { it.path }, true), pairedMove = move))
+                    }
+                    require(args.keys == setOf("mode", "preview_id"))
+                }
                 allowed(args["mode"] == "apply" && request["preview_id"] == args["preview_id"])
                 val plan = batches.consume(request.text("preview_id"), run, card)
                 val resource = if (plan.source != null) R.string.dialog_project_restore else R.string.dialog_project_apply
@@ -223,7 +388,7 @@ internal suspend fun CodingBatchRepository.applyPreview(
             read(task, it.path, resolve(it.path)).sha256 == it.before.sha256
         }
         val conflicts = candidate.conflicts + changed.map { it.path }
-        if (safe.isEmpty() || (conflicts.isNotEmpty() && plan.source == null)) {
+        if (safe.isEmpty() || (conflicts.isNotEmpty() && (plan.source == null || plan.pairedMove))) {
             failProject("CONFLICT", "conflicts" to conflicts)
         }
         return candidate.copy(edits = safe, conflicts = conflicts)
