@@ -1,4 +1,4 @@
-# ChatPage 展开结构与 GenUI 修复（2026-12-12）
+# ChatPage 工具 Sheet 与 GenUI 修复（2026-12-13）
 
 > 后续已新增 `bindings` 本地计算与字段联动，见
 > [实时原型验收](genui-live-prototype-verification.md)。下面“字段仅本地改值、提交后模型计算”
@@ -6,10 +6,11 @@
 
 ## 改动点
 
-- `ChatMessageDisclosure.kt:29`、`ChatMessage.kt:355`：助手整条消息使用实际的 `MochiListCard`，思考、工具、正文、引用和翻译直接作为卡片内的兄弟项。移除聊天路径中的自定义 `ChainOfThought` / `MochiExpandableOptionItem` 和额外的整卡 padding；分隔线、首末留白、按压高亮和高度变化交给库。
+- `ChatMessageDisclosure.kt:29`、`ChatMessage.kt:355`：助手整条消息使用实际的 `MochiListCard`，思考、工具入口、正文、引用和翻译作为卡片内的兄弟项。工具入口是可点击的 Mochi 行，详情另在 Mochi sheet 中展示。移除聊天路径中的自定义 `ChainOfThought` / `MochiExpandableOptionItem` 和额外的整卡 padding；分隔线、首末留白、按压高亮和高度变化交给库。
 - `ChatMessageDisclosure.kt:46`：复用 `MochiListDisclosure`，与 Mochi demo 关于页的“其他开源项目”相同；展开内容立即组合，仅父卡片拥有高度动画。保留独立的 `ChainOfThought` 导出路径。
 - `ChatMessageReasoning.kt:191`：思考项在生成中可真正收起，新流式内容不会覆盖手动选择；自动收起只在本次思考完成时处理一次。展开状态通过 `rememberSaveable` 保存，步骤移入“更多步骤”后仍可恢复。
-- `ChatMessageTools.kt:128`：工具、服务端工具和询问表单使用相同 disclosure。点击标题只展开；详情使用内容内“查看工具详情”按钮。批准/拒绝改用至少 44dp 的库按钮。
+- `ChatMessageTools.kt`：思考步骤仍使用 Mochi disclosure；客户端工具、服务端工具和 `ask_user` 行改为点击即打开 Mochi sheet，不再在消息内展开。客户端工具详情复用注册渲染器，服务端工具展示输入/输出，待审批工具把批准/拒绝放在面板顶栏，拒绝原因继续由 MochiDialog 收集。
+- `ChatMessageTools.kt`：`ask_user` 的选项、补充输入、跳过和提交表单移入 Mochi sheet；答案仍在原调用项中更新。
 - `ChatMessageTranslation.kt:105`、`ChatMessage.kt` 的引用分组：翻译和引用同样使用 disclosure；引用项为可打开链接的 `MochiListRow`。
 - `ChatMessageEditedFiles.kt`：消息后的已修改文件列表使用分组行，前三个文件之后的更多项可用同一 disclosure 展开和收起，导出/分享入口保留原弹层。
 - `GenerativeUiToolHelper.kt:22`：补全真实图标白名单、字段 ID / 值类型、Stepper / CounterButton 必填项与小费分账示例；说明仅字段状态在本地变化，按钮提交后模型计算，不承诺未实现的本地实时表达式；工具返回失败时要求模型根据诊断修正参数重试。
@@ -28,7 +29,7 @@
 ## 复现路径
 
 启动 → 已配置模型的助手 → 会话，生成含思考、至少三个工具步骤及正文的回复。
-分别展开/收起思考、更多步骤、工具摘要、询问用户表单；打开工具详情后返回。
+分别展开/收起思考和更多步骤；点击客户端工具、服务端工具与询问用户行打开详情 sheet。测试待审批工具的批准、拒绝及拒绝原因输入。
 为同一条消息添加翻译，使用含引用的搜索回复。
 让助手修改至少四个工作区文件，展开/收起更多文件并检查文件详情、导出和分享入口。
 
@@ -49,7 +50,11 @@ Button 的 `action=calculate`。
 - [ ] 连续快速点按时卡片从当前高度接续，正文没有另一套高度动画追赶；收起后没有残余空白。
 - [ ] 思考生成中手动收起后保持收起；默认预览和完成后自动收起仍服从设置。
 - [ ] 滚动离开再回来、步骤进入更多步骤后，已保存的展开选择能恢复。
-- [ ] 工具标题只切换展开；“查看工具详情”才打开详情弹层；批准、拒绝、问答与返回仍可操作。
+- [ ] 点击客户端工具行直接打开 Mochi sheet，参数和结果由对应渲染器展示；消息内没有工具展开内容或“查看工具详情”按钮。
+- [ ] 点击服务端工具行直接打开 Mochi sheet，输入、输出和执行中状态可查看。
+- [ ] 待审批工具的批准和拒绝位于 sheet 顶栏；批准继续执行，拒绝可填写原因。
+- [ ] 点击 `ask_user` 行打开 Mochi sheet，选项、补充输入、跳过、提交及答案状态均可用。
+- [ ] 普通思考步骤仍由 Mochi disclosure 展开；详情 sheet 关闭后留在当前对话。
 - [ ] 翻译、引用与正文共享分组结构；引用项可以打开对应来源。
 - [ ] 修改文件列表前三项直接可见，更多项可反复展开/收起，点击文件仍进入原详情。
 - [ ] GenUI 等待时显示正在生成；停止且无结果时说明未生成，不提前显示格式错误。
@@ -70,9 +75,9 @@ Mochi 接入核对：
 | 要求 | 本次落地 |
 |---|---|
 | 主题、外观、颜色、字阶 | 已接入：沿用根主题，消息卡颜色来自既有设置与主题，行使用库字阶；无外观/玻璃分支 |
-| 连续圆角、间距、分隔线 | 已接入：真实 `MochiListCard` / `MochiListDisclosure` / `MochiListRow`；展开正文沿用统一内缩 |
-| 内容变换、单一高度所有者 | 已接入：disclosure 的箭头与卡片高度由 Mochi 管理，`LocalKkContentSizeOwner` 禁止子内容重复尺寸动画 |
-| 按压、禁用、语义、大字号、减弱动画 | 已接入：库列表行、按钮与系统动画倍率；卡片读取 `rememberKkReduceMotion`，待设备验收 |
+| 连续圆角、间距、分隔线 | 已接入：消息卡片与思考 disclosure 使用 `MochiListCard` / `MochiListDisclosure`；工具入口使用可点击 `MochiListRow`，详情使用 `MochiSheet` + `KkSheetScaffold` |
+| 内容变换、单一高度所有者 | 已接入：思考 disclosure 的箭头与卡片高度由 Mochi 管理；工具详情由 Mochi sheet 管理开合，不再改变消息卡片高度 |
+| 按压、禁用、语义、大字号、减弱动画 | 已接入：库列表行、sheet 顶栏按钮、MochiDialog 和表单控件；系统字号及减弱动画待设备验收 |
 | 滚动与惯性 | 已接入：思考预览、工具图片和 GenUI 视口保留 Mochi 惯性；页面消息列表仍是原 LazyColumn |
 | 标题骨架、导航、顶栏 ID、来源 morph、标签栏、多页面板 | 不适用：没有新页面、导航栏或多页面板 |
 | 文案、图标、可选效果 | 已接入：宿主新增文案为英/中资源，图标来自 Mochi；没有新增 HDR、玻璃开关或废弃接口 |
