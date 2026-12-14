@@ -5,6 +5,7 @@ import android.os.Build
 import heizige.kk.khatkit.app.R
 import heizige.kk.khatkit.bridge.impl.AccessibilityBridgeHolder
 import heizige.kk.khatkit.bridge.impl.AccessibilityBridgeImpl
+import heizige.kk.khatkit.bridge.impl.AppOperationBlocklistRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -40,6 +41,9 @@ object BackgroundAppSessionManager {
             return error(context, R.string.automation_background_android_required)
         }
         if (!PACKAGE_NAME.matches(packageName)) return error(context, R.string.automation_background_invalid_package)
+        if (AppOperationBlocklistRepository(context).isBlocked(packageName)) {
+            return error(context, R.string.automation_app_blocked, packageName)
+        }
         val bridge = AccessibilityBridgeHolder.current()
             ?: return error(context, R.string.automation_background_accessibility_required)
         val installedApp = runCatching { context.packageManager.getLaunchIntentForPackage(packageName) }.getOrNull()

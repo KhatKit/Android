@@ -90,6 +90,7 @@
     <string name="khatkit_download_target_failed">无法保存下载文件：%1$s</string>
     <string name="khatkit_notification_download_progress">%1$s %2$d%%</string>
     <string name="khatkit_accessibility_display_changed">截图失败：显示目标已改变</string>
+    <string name="khatkit_accessibility_blocked">应用操作黑名单已拦截本次操作。当前应用在名单中或无法识别。</string>
     <string name="khatkit_accessibility_capture_android_required">截图失败：需要 Android 11（API 30）及以上系统</string>
     <string name="khatkit_accessibility_capture_unknown">截图失败：未知错误</string>
     <string name="khatkit_accessibility_capture_failed">截图失败：%1$s</string>

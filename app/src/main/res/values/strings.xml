@@ -1908,9 +1908,14 @@
   <string name="approval_policy_allow">Allow</string>
   <string name="approval_policy_deny">Deny</string>
   <string name="approval_sheet_title">Automation approval policy</string>
-  <string name="approval_sheet_desc">Set how each operation type is approved. While hands-off mode is on everything is allowed; “remember for 10 minutes” only lasts for the current process.</string>
+  <string name="approval_sheet_desc">Hands-off mode skips approval prompts. The app blocklist still applies. Remembered approvals expire after 10 minutes or when the process ends.</string>
+  <string name="automation_app_blocked">The app blocklist prevents automation from opening %1$s.</string>
+  <string name="automation_blocklist_title">App automation blocklist</string>
+  <string name="automation_blocklist_summary">Block automated launches, screen reading and gestures for selected apps.</string>
+  <string name="automation_blocklist_hint">Checked apps are protected even in hands-off mode. This applies to accessibility and direct app launches by cards. Root and Shizuku shell commands are outside its scope.</string>
+  <string name="automation_blocklist_search">Search by app or package name</string>
   <string name="approval_hands_off_title">Hands-off mode</string>
-  <string name="approval_hands_off_desc">Let automation run any operation without asking ·</string>
+  <string name="approval_hands_off_desc">Skip approval prompts for automation.</string>
   <string name="approval_status_on">On</string>
   <string name="approval_status_off">Off</string>
   <string name="setting_page_blur_title">Blur</string>

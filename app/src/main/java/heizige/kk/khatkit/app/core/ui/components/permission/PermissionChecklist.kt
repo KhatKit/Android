@@ -49,6 +49,7 @@ import heizige.kk.khatkit.app.core.data.automation.ApprovalPolicy
 import heizige.kk.khatkit.app.feature.automation.helper.AutomationManager
 import heizige.kk.khatkit.app.core.data.ai.tools.KhatKitToolProvider
 import heizige.kk.khatkit.app.feature.automation.KhatKitAccessibilityService
+import heizige.kk.khatkit.app.feature.automation.AppOperationBlocklistSheet
 import heizige.kk.khatkit.app.core.ui.icons.automation.bolt
 import heizige.kk.khatkit.app.core.util.hasUsageStatsPermission
 import heizige.kk.khatkit.bridge.impl.AllFilesAccess
@@ -123,6 +124,7 @@ fun PermissionChecklist(
     var listenerEnabled by remember { mutableStateOf(checkNotificationListener(context)) }
     var handsOff by remember { mutableStateOf(provider.handsOffMode) }
     var showApprovalPolicy by remember { mutableStateOf(false) }
+    val blocklistSheet = rememberMochiSheetState()
 
     fun refresh() {
         rootEnabled = provider.enableRoot
@@ -506,6 +508,12 @@ fun PermissionChecklist(
                     },
                 )
                 MochiListRow(
+                    title = stringResource(R.string.automation_blocklist_title),
+                    subtitle = stringResource(R.string.automation_blocklist_summary),
+                    chevron = true,
+                    onClick = { blocklistSheet.show() },
+                )
+                MochiListRow(
                     title = stringResource(R.string.approval_sheet_title),
                     subtitle = stringResource(R.string.approval_sheet_desc),
                     chevron = true,
@@ -514,6 +522,8 @@ fun PermissionChecklist(
             }
         }
     }
+
+    AppOperationBlocklistSheet(blocklistSheet)
 
     // U7b-6：state 由这里持有，去 if 门控。
     val approvalSheet = rememberMochiSheetState()

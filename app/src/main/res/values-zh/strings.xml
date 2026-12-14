@@ -1877,9 +1877,14 @@
   <string name="approval_policy_allow">允许</string>
   <string name="approval_policy_deny">拒绝</string>
   <string name="approval_sheet_title">自动化审批策略</string>
-  <string name="approval_sheet_desc">按操作类型设置审批方式；放手模式开启时全部放行，「记住 10 分钟」仅当前进程内生效。</string>
+  <string name="approval_sheet_desc">放手模式会跳过审批，应用操作黑名单仍然生效。记住的授权在 10 分钟后或进程结束时失效。</string>
+  <string name="automation_app_blocked">应用操作黑名单已禁止自动打开 %1$s。</string>
+  <string name="automation_blocklist_title">应用操作黑名单</string>
+  <string name="automation_blocklist_summary">禁止自动打开、读取或操作所选应用。</string>
+  <string name="automation_blocklist_hint">勾选后立即生效，放手模式下也会拦截无障碍操作和卡片直接启动应用。此限制不涵盖 Root 和 Shizuku 执行的 Shell 命令。</string>
+  <string name="automation_blocklist_search">搜索应用名称或包名</string>
   <string name="approval_hands_off_title">放手模式</string>
-  <string name="approval_hands_off_desc">允许自动化执行任何操作，不再弹窗询问 ·</string>
+  <string name="approval_hands_off_desc">自动化执行时跳过审批。</string>
   <string name="approval_status_on">已开启</string>
   <string name="approval_status_off">已关闭</string>
   <string name="setting_page_blur_title">毛玻璃</string>

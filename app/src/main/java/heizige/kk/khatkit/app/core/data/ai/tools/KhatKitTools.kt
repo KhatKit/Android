@@ -23,6 +23,7 @@ import androidx.compose.runtime.mutableStateOf
 import heizige.kk.khatkit.bridge.AccessibilityBridge
 import heizige.kk.khatkit.bridge.DownloadTaskInfo
 import heizige.kk.khatkit.bridge.impl.AccessibilityBridgeHolder
+import heizige.kk.khatkit.bridge.impl.AppOperationBlocklistRepository
 import heizige.kk.khatkit.bridge.impl.AndroidToolBridge
 import heizige.kk.khatkit.bridge.impl.BridgeFactory
 import heizige.kk.khatkit.bridge.CardCallHost
@@ -168,6 +169,7 @@ class KhatKitToolProvider(
     private val cardArtifactDao: CardArtifactDAO,
 ) : KhatKitController {
     private val appContext = context.applicationContext
+    private val appBlocklist = AppOperationBlocklistRepository(appContext)
     override val uiContext: Context? get() = appContext
     internal val apiHealth = heizige.kk.khatkit.app.feature.tools.data.ToolApiHealthRepository(appContext)
     private val rootDir = File(appContext.filesDir, "khatkit").apply { mkdirs() }
@@ -1748,8 +1750,19 @@ class KhatKitToolProvider(
         }
         val bridge = AccessibilityBridgeHolder.current()
             ?: return "无障碍服务未开启，请在系统设置中开启 KhatKit 的无障碍服务后再试"
+        val launchPackage = when (action) {
+            "background_start" -> params.str("package_name")?.trim()
+            "open_app" -> (params.str("text") ?: params.str("id"))?.trim()
+            else -> null
+        }
+        if (launchPackage != null && appBlocklist.isBlocked(launchPackage)) {
+            return appContext.getString(R.string.automation_app_blocked, launchPackage)
+        }
+        if (action != "background_start" && action != "open_app" && bridge.isScreenBlocked()) {
+            return appContext.getString(heizige.kk.khatkit.R.string.khatkit_accessibility_blocked)
+        }
         if (action == "background_start") {
-            val packageName = params.str("package_name")?.trim()
+            val packageName = launchPackage
                 ?.takeIf { it.isNotEmpty() }
                 ?: return appContext.getString(R.string.automation_background_package_required)
             AutomationManager.update(deviceActLabel(action, params))
@@ -1852,7 +1865,7 @@ class KhatKitToolProvider(
                     if (bridge.globalAction(action)) "已执行：$action" else "执行失败：$action"
 
                 "open_app" -> {
-                    val pkg = params.str("text") ?: params.str("id")
+                    val pkg = launchPackage
                         ?: return@runCatching "缺少参数：text（目标应用包名）"
                     if (bridge.openApp(pkg)) "已打开：$pkg" else "打开失败：$pkg"
                 }

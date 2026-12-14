@@ -57,6 +57,7 @@ object AccessibilityBridgeHolder {
 class AccessibilityBridgeImpl(
     private val service: AccessibilityService,
 ) : AccessibilityBridge {
+    private val blocklist = AppOperationBlocklistRepository(service)
 
     /** 前台包名由 app 的 Service 在 TYPE_WINDOW_STATE_CHANGED 时更新。 */
     @Volatile
@@ -119,10 +120,10 @@ class AccessibilityBridgeImpl(
     override fun currentPackage(): String? = withDisplayRoute {
         if (!routeIsCurrent()) null
         else if (targetDisplayId != null) activeRoot()?.packageName?.toString()
-        else foregroundPackage ?: activeRoot()?.packageName?.toString()
+        else (foregroundPackage ?: activeRoot()?.packageName?.toString()).takeUnless(blocklist::isBlocked)
     }
 
-    private fun activeRoot(): AccessibilityNodeInfo? {
+    private fun displayRoot(): AccessibilityNodeInfo? {
         if (!routeIsCurrent()) return null
         val target = currentRoute.target ?: return service.rootInActiveWindow
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return null
@@ -131,6 +132,30 @@ class AccessibilityBridgeImpl(
         return roots.firstOrNull { it.packageName?.toString() == target.packageName }
             ?: (windows.firstOrNull { it.isActive } ?: windows.firstOrNull { it.isFocused })?.root
     }
+
+    /** A gesture or screenshot may also cover a second app in split screen. */
+    fun isScreenBlocked(): Boolean = withDisplayRoute {
+        val blocked = blocklist.packages
+        if (blocked.isEmpty()) return false
+        val target = currentRoute.target
+        if ((target?.packageName ?: foregroundPackage) in blocked) return true
+        val windows = if (target == null) service.windows
+        else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            service.windowsOnAllDisplays.get(target.displayId).orEmpty()
+        } else return true
+        if (windows.any { it.root?.packageName?.toString() in blocked }) return true
+        // With rules configured, don't dispatch blind gestures during a window switch.
+        val pkg = displayRoot()?.packageName?.toString()
+        pkg.isNullOrBlank() || pkg in blocked
+    }
+
+    private fun activeRoot(): AccessibilityNodeInfo? {
+        if (isScreenBlocked()) return null
+        return displayRoot()?.takeUnless { blocklist.isBlocked(it.packageName?.toString()) }
+    }
+
+    private fun canActOn(node: AccessibilityNodeInfo): Boolean =
+        !blocklist.isBlocked(node.packageName?.toString()) && !isScreenBlocked() && routeIsCurrent()
 
     override fun dumpWindow(): List<Map<String, Any?>> {
         return withDisplayRoute {
@@ -150,7 +175,7 @@ class AccessibilityBridgeImpl(
         return withDisplayRoute {
             val node = firstMatch(query) ?: return false
             val target = clickableTarget(node) ?: node
-            if (!routeIsCurrent()) return false
+            if (!canActOn(target)) return false
             if (target.isClickable && target.performAction(AccessibilityNodeInfo.ACTION_CLICK)) {
                 return true
             }
@@ -164,7 +189,7 @@ class AccessibilityBridgeImpl(
         return withDisplayRoute {
             val node = firstMatch(query) ?: return false
             val target = clickableTarget(node) ?: node
-            if (!routeIsCurrent()) return false
+            if (!canActOn(target)) return false
             if (target.isLongClickable && target.performAction(AccessibilityNodeInfo.ACTION_LONG_CLICK)) {
                 return true
             }
@@ -181,12 +206,12 @@ class AccessibilityBridgeImpl(
         return withDisplayRoute {
             val node = firstMatch(query) ?: return false
             val target = editableTarget(node) ?: return false
-            if (!routeIsCurrent()) return false
+            if (!canActOn(target)) return false
             target.performAction(AccessibilityNodeInfo.ACTION_FOCUS)
             val arguments = Bundle().apply {
                 putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, text)
             }
-            return routeIsCurrent() && target.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, arguments)
+            return canActOn(target) && target.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, arguments)
         }
     }
 
@@ -216,13 +241,13 @@ class AccessibilityBridgeImpl(
             if (action == null) return gestureScroll(dir)
             val root = activeRoot() ?: return false
             val scrollable = firstNode(root) { it.isScrollable } ?: return gestureScroll(dir)
-            return routeIsCurrent() && scrollable.performAction(action)
+            return canActOn(scrollable) && scrollable.performAction(action)
         }
     }
 
     override fun globalAction(action: String): Boolean {
         return withDisplayRoute {
-            if (!routeIsCurrent()) return false
+            if (isScreenBlocked() || !routeIsCurrent()) return false
             currentRoute.target?.let { target ->
                 return target.globalAction(action.lowercase())
             }
@@ -239,6 +264,7 @@ class AccessibilityBridgeImpl(
 
     override fun openApp(packageName: String): Boolean {
         return withDisplayRoute {
+            if (blocklist.isBlocked(packageName) || blocklist.isBlocked(currentRoute.target?.packageName)) return false
             val intent = service.packageManager.getLaunchIntentForPackage(packageName) ?: return false
             intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             if (!routeIsCurrent()) return false
@@ -265,10 +291,12 @@ class AccessibilityBridgeImpl(
         val result = mutableListOf<Map<String, Any?>>()
         var visited = 0
         val queue = ArrayDeque<Pair<AccessibilityNodeInfo, Int>>()
+        val blocked = blocklist.packages
         queue.add(root to 0)
         while (queue.isNotEmpty() && visited < MAX_NODES) {
             val (node, depth) = queue.removeFirst()
             visited++
+            if (blocked.isNotEmpty() && node.packageName?.toString() in blocked) continue
             if (predicate(node)) {
                 result.add(nodeToMap(node, depth))
                 if (result.size >= MAX_RESULTS) break
@@ -378,6 +406,7 @@ class AccessibilityBridgeImpl(
 
     override fun captureScreen(outputPath: String?): String {
         return withDisplayRoute {
+            if (isScreenBlocked()) return service.getString(R.string.khatkit_accessibility_blocked)
             if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
                 return service.getString(R.string.khatkit_accessibility_capture_android_required)
             }
@@ -502,6 +531,7 @@ class AccessibilityBridgeImpl(
 
     /** 通过无障碍 takeScreenshot 拿到屏幕位图的软件副本（ARGB_8888，可读像素）。 */
     private fun captureBitmap(): CaptureOutcome {
+        if (isScreenBlocked()) return CaptureOutcome(null, service.getString(R.string.khatkit_accessibility_blocked))
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
             return CaptureOutcome(null, service.getString(R.string.khatkit_accessibility_capture_android_required))
         }
@@ -548,6 +578,10 @@ class AccessibilityBridgeImpl(
         if (!routeIsCurrent()) {
             bitmap?.recycle()
             return CaptureOutcome(null, service.getString(R.string.khatkit_accessibility_display_changed))
+        }
+        if (isScreenBlocked()) {
+            bitmap?.recycle()
+            return CaptureOutcome(null, service.getString(R.string.khatkit_accessibility_blocked))
         }
         return CaptureOutcome(bitmap, error)
     }
@@ -596,7 +630,7 @@ class AccessibilityBridgeImpl(
                 if (focused.window?.displayId != displayId) return false
             }
             val target = editableTarget(focused) ?: return false
-            return routeIsCurrent() && target.performAction(AccessibilityNodeInfo.ACTION_PASTE)
+            return canActOn(target) && target.performAction(AccessibilityNodeInfo.ACTION_PASTE)
         }
     }
 
@@ -653,11 +687,13 @@ class AccessibilityBridgeImpl(
         predicate: (AccessibilityNodeInfo) -> Boolean,
     ): AccessibilityNodeInfo? {
         var visited = 0
+        val blocked = blocklist.packages
         val queue = ArrayDeque<AccessibilityNodeInfo>()
         queue.add(root)
         while (queue.isNotEmpty() && visited < MAX_NODES) {
             val node = queue.removeFirst()
             visited++
+            if (blocked.isNotEmpty() && node.packageName?.toString() in blocked) continue
             if (predicate(node)) return node
             for (index in 0 until node.childCount) {
                 node.getChild(index)?.let(queue::add)
@@ -754,7 +790,7 @@ class AccessibilityBridgeImpl(
     }
 
     private fun dispatch(description: GestureDescription): Boolean =
-        routeIsCurrent() &&
+        !isScreenBlocked() && routeIsCurrent() &&
             runCatching { service.dispatchGesture(description, null, null) }.getOrDefault(false)
 
     private fun gestureScroll(direction: String): Boolean {

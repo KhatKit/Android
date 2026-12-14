@@ -8,6 +8,7 @@ import android.os.SystemClock
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
 import heizige.kk.khatkit.bridge.impl.AccessibilityBridgeHolder
+import heizige.kk.khatkit.bridge.impl.AppOperationBlocklistRepository
 import heizige.kk.khatkit.record.RecordedStep
 import heizige.kk.khatkit.record.RecordingSession
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -53,6 +54,8 @@ object OperationRecordManager {
     @Volatile
     private var skipPackages: Set<String> = emptySet()
 
+    private lateinit var blocklist: AppOperationBlocklistRepository
+
     @Volatile
     private var lastForegroundPackage: String = ""
 
@@ -68,6 +71,7 @@ object OperationRecordManager {
         synchronized(this) {
             session.clear()
             appContext = context.applicationContext
+            blocklist = AppOperationBlocklistRepository(context.applicationContext)
             skipPackages = setOf(context.packageName, SYS_UI_PACKAGE, ANDROID_PACKAGE)
             lastForegroundPackage = ""
         }
@@ -101,7 +105,7 @@ object OperationRecordManager {
     fun onAccessibilityEvent(event: AccessibilityEvent) {
         if (!_state.value.recording) return
         val pkg = event.packageName?.toString().orEmpty()
-        if (pkg.isBlank() || pkg in skipPackages) return
+        if (pkg.isBlank() || pkg in skipPackages || blocklist.isBlocked(pkg)) return
         val step = runCatching {
             when (event.eventType) {
                 AccessibilityEvent.TYPE_VIEW_CLICKED -> clickStep(event, pkg)

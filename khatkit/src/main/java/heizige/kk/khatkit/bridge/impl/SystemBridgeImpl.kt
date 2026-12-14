@@ -28,11 +28,17 @@ class SystemBridgeImpl(
         }
     },
 ) : SystemBridge {
+    private val blocklist = AppOperationBlocklistRepository(context)
+
     override fun openUrl(url: String): Boolean {
         val uri = runCatching { url.toUri() }.getOrNull() ?: return false
         if (uri.scheme !in setOf("http", "https")) return false
         return runCatching {
-            context.startActivity(Intent(Intent.ACTION_VIEW, uri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            val intent = Intent(Intent.ACTION_VIEW, uri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            if (blocklist.packages.isNotEmpty() &&
+                blocklist.isBlocked(intent.resolveActivity(context.packageManager)?.packageName)
+            ) return false
+            context.startActivity(intent)
             true
         }.getOrDefault(false)
     }
@@ -61,6 +67,7 @@ class SystemBridgeImpl(
     }
 
     override fun launchApp(packageName: String, activity: String): Boolean = runCatching {
+        if (blocklist.isBlocked(packageName)) return false
         val intent = if (activity.isBlank()) {
             context.packageManager.getLaunchIntentForPackage(packageName)
         } else {
