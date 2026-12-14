@@ -49,6 +49,35 @@ def patch(path, old, new):
 # the required checks, not a claim of device validation. Removal requires migrating
 # callers to an equivalent API, then rebuilding at the newly pinned revision.
 component(
+    "list-chevron",
+    purpose="Share the native cap-height chevron with option rows and keep square icon providers out of its narrow slot.",
+    callers=["khatkit-ui/uikit/mochi/MochiControls.kt", "app/feature/settings/SettingPage.kt"],
+    verification="Compile app and compare settings rows, expanded arrows, large text and RTL.",
+    remove_when="Upstream exposes its list chevron and preserves its native geometry with Lucide installed.",
+)
+patch(
+    "../list/MochiListRow.kt",
+    "import ui.feice.mochi.theme.MochiIcon\n",
+    "",
+)
+patch(
+    "../list/MochiListRow.kt",
+    "@Composable\nprivate fun ChevronGlyph(",
+    """@Composable
+public fun MochiListChevron(modifier: Modifier = Modifier, color: Color = MochiListDefaults.colors().chevron) {
+    ChevronGlyph(color, rememberCapBand(MochiTheme.textStyles.body).capHeight, modifier)
+}
+
+@Composable
+private fun ChevronGlyph(""",
+)
+patch(
+    "../list/MochiListRow.kt",
+    'MochiIcon("list.chevron", modifier.size(width = h * 0.6f, height = h), tint = color) { slot ->',
+    'modifier.size(width = h * 0.6f, height = h).let { slot ->',
+)
+
+component(
     "selection-frame",
     purpose="Give appearance previews a spoken accessibility label.",
     callers=["app/feature/settings/MochiThemePreviews.kt", "app/feature/assistant/components/ui/AvatarShapeSheet.kt"],

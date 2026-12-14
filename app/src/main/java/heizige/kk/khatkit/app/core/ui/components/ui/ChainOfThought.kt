@@ -38,7 +38,6 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
@@ -51,7 +50,7 @@ import heizige.kk.khatkit.app.core.ui.icons.navigation.keyboardArrowUp
 import heizige.kk.khatkit.app.core.ui.icons.utility.search
 import heizige.kk.khatkit.app.core.ui.theme.listCardStyle
 import heizige.kk.khatkit.uikit.mochi.kkAnimateContentSize
-import heizige.kk.khatkit.uikit.mochi.rememberKkReduceMotion
+import heizige.kk.khatkit.uikit.mochi.KkDisclosureChevron
 
 /**
  * 以时间线/步骤卡片的形式展示一组思考过程。
@@ -94,7 +93,6 @@ fun <T> ChainOfThought(
     content: @Composable ChainOfThoughtScope.(T) -> Unit
 ) {
     var expanded by remember { mutableStateOf(false) }
-    val reduceMotion = rememberKkReduceMotion()
     // 已经被外层消息卡包住时（行底块透明），这里不再自造另一套圆角：
     // 内层容器直接跟随外层消息卡的大圆角（26dp），把它里面所有行/折叠条的底色都裁成同一个弧。
     val sharedCard = optionRowBackground == Color.Transparent
@@ -154,22 +152,7 @@ fun <T> ChainOfThought(
                             tint = LocalContentColor.current.copy(alpha = 0.7f),
                         )
                     },
-                    trailingContent = {
-                        // 右侧展开指示：收起 ›、展开翻转 90° 朝下，和 Mochi 列表的展开手感一致
-                        val chevronRotation = androidx.compose.animation.core.animateFloatAsState(
-                            targetValue = if (expanded) 90f else 0f,
-                            animationSpec = if (reduceMotion) {
-                                androidx.compose.animation.core.snap()
-                            } else {
-                                // MochiListDisclosure 的 spring(0.8f, 500f) 等价参数。
-                                ui.feice.mochi.anim.mochiSpring(durationMillis = 281, bounce = 0.2)
-                            },
-                            label = "collapse_chevron",
-                        ).value
-                        Box(Modifier.graphicsLayer { rotationZ = chevronRotation }) {
-                            heizige.kk.khatkit.uikit.mochi.KkChevron()
-                        }
-                    },
+                    trailingContent = { KkDisclosureChevron(expanded) },
                     titleContent = {
                         // 文案「再显示 N 步 / 收起」切换走 Mochi 的模糊交叉淡化
                         ui.feice.mochi.effect.content.MochiBlurText(

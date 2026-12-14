@@ -40,6 +40,7 @@ import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.layout.width
+import ui.feice.mochi.list.MochiListChevron
 import ui.feice.mochi.list.MochiListDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ProvideTextStyle
@@ -62,6 +63,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
@@ -70,11 +72,12 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import ui.feice.mochi.basic.Text
 import ui.feice.mochi.theme.MochiTheme
 import ui.feice.mochi.theme.MochiDefaults
-import ui.feice.mochi.icons.MochiLucideIcon
+import ui.feice.mochi.anim.MochiTransition
 import ui.feice.mochi.basic.MochiCheckbox
 import ui.feice.mochi.haptic.rememberMochiFeedback
 import androidx.compose.ui.draw.alpha
@@ -696,21 +699,22 @@ fun MochiOptionItem(
     }
 }
 
-/**
- * 行尾「下一级」箭头 ›：所有「点了进二级页」的行共用这一枚，字形/大小/颜色只在这里定。
- *
- * 图形来自 Mochi Lucide，颜色取 `MochiListDefaults.colors().chevron`。
- * 只做指示，不接点击（点击归整行）。
- */
+/** 与 MochiListRow 共用行尾箭头，点击仍归整行。 */
 @Composable
 fun KkChevron(modifier: Modifier = Modifier) {
-    val tint = MochiListDefaults.colors().chevron
-    MochiLucideIcon(
-        name = "chevron-right",
-        modifier = modifier,
-        size = 14.dp,
-        tint = tint,
+    MochiListChevron(modifier)
+}
+
+/** 原生列表箭头会随布局方向镜像，展开时两种方向都转向下方。 */
+@Composable
+fun KkDisclosureChevron(expanded: Boolean) {
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    val angle = androidx.compose.animation.core.animateFloatAsState(
+        targetValue = if (!expanded) 0f else if (rtl) -90f else 90f,
+        animationSpec = if (rememberKkReduceMotion()) snap() else MochiTransition.current.spatial,
+        label = "expand_chevron",
     )
+    KkChevron(Modifier.graphicsLayer { rotationZ = angle.value })
 }
 
 /** 可展开选项行：标题行 + 展开内容。 */
@@ -742,20 +746,8 @@ fun MochiExpandableOptionItem(
     // 不是「高度+淡入」两段式；连续点击会在过渡途中改目标高度。
     // 整块（标题行 + 展开内容）裁成同一个圆角：展开后内容的角与行按下的涟漪完全对齐；
     // 高度动画只管高度，不改变外形。
-    // 展开箭头：收起时朝右（›），展开时转 90° 朝下，弹性跟 Mochi 列表页的展开一致
     val reduceMotion = rememberKkReduceMotion()
     val ownsHeight = !LocalKkContentSizeOwner.current
-    val chevronState = androidx.compose.animation.core.animateFloatAsState(
-        targetValue = if (expanded) 90f else 0f,
-        // MochiListDisclosure 的 spring(0.8f, 500f) 等价参数：duration≈281ms、bounce=0.2。
-        animationSpec = if (reduceMotion) {
-            snap()
-        } else {
-            ui.feice.mochi.anim.mochiSpring(durationMillis = 281, bounce = 0.2)
-        },
-        label = "expand_chevron",
-    )
-    val chevronRotation = chevronState.value
     Column(
         modifier = modifier
             .fillMaxWidth()
@@ -781,11 +773,7 @@ fun MochiExpandableOptionItem(
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
                             trailingContent?.invoke()
-                            if (showChevron) {
-                                Box(Modifier.graphicsLayer { rotationZ = chevronRotation }) {
-                                    KkChevron()
-                                }
-                            }
+                            if (showChevron) KkDisclosureChevron(expanded)
                         }
                     }
                 } else {
