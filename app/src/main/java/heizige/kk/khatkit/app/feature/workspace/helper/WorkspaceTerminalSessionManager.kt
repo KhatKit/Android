@@ -8,6 +8,7 @@ import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -38,6 +39,7 @@ class WorkspaceTerminalSessionManager internal constructor(
 ) {
     private val appContext = context.applicationContext
     private val workspaceStates = MutableStateFlow<Map<String, WorkspaceTerminalTabsState>>(emptyMap())
+    internal val allSessions = workspaceStates.asStateFlow()
     private val nextTabId = AtomicLong(1)
     private val creationJobs = mutableMapOf<String, Job>()
 
@@ -52,6 +54,10 @@ class WorkspaceTerminalSessionManager internal constructor(
 
     internal fun createTab(root: String, shellCompatibilityMode: Boolean) {
         launchCreateTab(root = root, onlyIfEmpty = false, shellCompatibilityMode = shellCompatibilityMode)
+    }
+
+    internal fun startAgent(root: String, shellCompatibilityMode: Boolean, executable: String) {
+        launchCreateTab(root, onlyIfEmpty = false, shellCompatibilityMode, agent = executable)
     }
 
     internal fun selectTab(root: String, tabId: Long) {
@@ -104,13 +110,13 @@ class WorkspaceTerminalSessionManager internal constructor(
         }
     }
 
-    private fun launchCreateTab(root: String, onlyIfEmpty: Boolean, shellCompatibilityMode: Boolean) {
+    private fun launchCreateTab(root: String, onlyIfEmpty: Boolean, shellCompatibilityMode: Boolean, agent: String? = null) {
         if (root in creationJobs) return
 
         lateinit var job: Job
         job = appScope.launch(start = CoroutineStart.LAZY) {
             try {
-                createTab(root = root, onlyIfEmpty = onlyIfEmpty, shellCompatibilityMode = shellCompatibilityMode)
+                createTab(root, onlyIfEmpty, shellCompatibilityMode, agent)
             } finally {
                 creationJobs.remove(root, job)
             }
@@ -119,7 +125,7 @@ class WorkspaceTerminalSessionManager internal constructor(
         job.start()
     }
 
-    private suspend fun createTab(root: String, onlyIfEmpty: Boolean, shellCompatibilityMode: Boolean) = withContext(Dispatchers.Main.immediate) {
+    private suspend fun createTab(root: String, onlyIfEmpty: Boolean, shellCompatibilityMode: Boolean, agent: String? = null) = withContext(Dispatchers.Main.immediate) {
         val initialState = currentState(root)
         if (initialState.isCreating || (onlyIfEmpty && initialState.tabs.isNotEmpty())) {
             return@withContext
@@ -170,13 +176,18 @@ class WorkspaceTerminalSessionManager internal constructor(
                 root = root,
                 client = client,
                 shellCompatibilityMode = shellCompatibilityMode,
-            )
+                agent = agent,
+            ).also {
+                // Termux starts the child on its first resize. Agents must run even before
+                // a TerminalView is attached, including when the user stays on the panel.
+                if (agent != null) it.updateSize(80, 24)
+            }
         }.onFailure { error ->
             Log.e(TAG, "Failed to create terminal for workspace $root", error)
         }.getOrNull()
 
         if (session == null) {
-            updateState(root) { it.copy(isCreating = false) }
+            updateState(root) { it.copy(isCreating = false, readiness = WorkspaceTerminalReadiness.Failed) }
             return@withContext
         }
 
@@ -184,6 +195,8 @@ class WorkspaceTerminalSessionManager internal constructor(
             id = tabId,
             number = tabNumber,
             session = session,
+            agent = agent,
+            title = agent,
             client = client,
         )
         updateState(root) { state ->

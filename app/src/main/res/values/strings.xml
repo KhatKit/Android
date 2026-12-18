@@ -1796,7 +1796,7 @@
   <string name="imggen_page_selected_count">Selected: %1$d</string>
   <string name="imggen_page_select_image">Select image</string>
   <string name="workspace_detail_compatibility_mode">Compatibility mode</string>
-  <string name="workspace_detail_compatibility_mode_desc">Try enabling this if the terminal fails to start. It may reduce performance. Applies to new terminal tabs and subsequent commands.</string>
+  <string name="workspace_detail_compatibility_mode_desc">Use PRoot instead of Uproot for new tabs and commands if Linux fails to start.</string>
   <string name="workspace_detail_settings_save_failed">Failed to save settings</string>
   <!-- Greeting / onboarding -->
   <string name="greeting_welcome_title">Welcome to %1$s</string>
@@ -2765,9 +2765,9 @@
   <string name="chat_skill_load_selected_failed">Unable to read the selected skill</string>
   <string name="chat_welcome_no_recommended_cards">No recommended cards</string>
   <string name="chat_welcome_terminal_shortcut">Terminal shortcut</string>
-  <string name="chat_welcome_terminal_shortcut_desc">Add a standalone Termux terminal entry on the welcome page</string>
+  <string name="chat_welcome_terminal_shortcut_desc">Add a workspace terminal entry on the welcome page</string>
   <string name="chat_widget_terminal_name">Terminal</string>
-  <string name="chat_welcome_open_terminal">Open standalone Termux terminal</string>
+  <string name="chat_welcome_open_terminal">Open workspace terminal</string>
   <string name="role_drawer_section_roles">Roles</string>
   <string name="role_drawer_empty_search">No matching roles</string>
   <string name="role_drawer_empty">No roles yet</string>
@@ -2924,7 +2924,8 @@
   <string name="extensions_edit_terminal_plugin">Edit terminal plugin</string>
   <string name="extensions_terminal">Terminal</string>
   <string name="extensions_ssh">Remote SSH</string>
-  <string name="extensions_terminal_description">Standalone Linux terminal</string>
+  <string name="extensions_terminal_description">Uproot Linux terminal</string>
+  <string name="terminal_workspace_hint">Select a workspace. If Linux is not installed, open its settings and install Rootfs first.</string>
   <string name="extensions_installed_version_desc">Installed %1$s · %2$s</string>
   <string name="extensions_install_from_server_desc">Download and install from the server · %1$s</string>
   <string name="extensions_welcome_shortcut">Welcome page shortcut</string>
@@ -3414,4 +3415,5 @@
     <string name="chat_welcome_greeting">Hi</string>
     <string name="chat_welcome_greeting_named">Hi, %1$s</string>
     <string name="chat_welcome_subtitle">Ask questions, read files, or work on your writing.</string>
+  <string name="workspace_terminal_launch_failed">Could not start Linux. Try compatibility mode in workspace settings.</string>
 </resources>

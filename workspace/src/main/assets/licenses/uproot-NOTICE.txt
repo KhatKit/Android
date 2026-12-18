@@ -1,0 +1,8 @@
+KhatKit distributes unmodified Uproot v0.3.4 executables from wahyuzero/uproot
+under the Mozilla Public License 2.0 (see uproot-MPL-2.0.txt).
+Source code and build instructions: https://github.com/wahyuzero/uproot/tree/v0.3.4
+Binaries: https://github.com/wahyuzero/uproot/releases/tag/v0.3.4
+
+libuproot.so (SHA-256, upstream asset name):
+6b6e0f7c1ca8690294880bef8225eac61c0f4adf4da2f306e81c3c2bc942fd88  uproot-linux-aarch64
+9d72af2652db44d97e5e32856c86cb177ffe4008d42d0774c3ac8458c145ebe7  uproot-linux-x86_64

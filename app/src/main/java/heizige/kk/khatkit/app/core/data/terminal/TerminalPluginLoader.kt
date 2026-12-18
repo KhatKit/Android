@@ -15,12 +15,9 @@ object TerminalPluginLoader {
             val dex = File(TerminalPluginInstaller.versionDir(context, record.version), "classes.dex")
             require(dex.isFile)
             if (dex.canWrite()) dex.setReadOnly()
-            val loader = DexClassLoader(dex.absolutePath, context.codeCacheDir.absolutePath, TerminalPluginInstaller.nativeLibDir(context, record)?.absolutePath, context.classLoader)
-            TerminalPluginInstaller.nativeLibDir(context, record)?.let { nativeDir ->
-                val native = File(nativeDir, "libtermux.so")
-                require(native.isFile)
-                System.load(native.absolutePath)
-            }
+            // The host includes Termux JNI. The plugin copy prepends a second argv[0]
+            // and would change the ABI of every workspace shell after opening this page.
+            val loader = DexClassLoader(dex.absolutePath, context.codeCacheDir.absolutePath, null, context.classLoader)
             loader.loadClass(record.entryClass).getDeclaredConstructor().newInstance()
             loadedVersion = record.version
             true

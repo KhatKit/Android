@@ -298,6 +298,7 @@ private fun WorkspaceTerminalContent(
                             state.readiness == WorkspaceTerminalReadiness.NotInstalled -> {
                                 stringResource(R.string.workspace_terminal_not_installed)
                             }
+                            state.readiness == WorkspaceTerminalReadiness.Failed -> stringResource(R.string.workspace_terminal_launch_failed)
                             else -> stringResource(R.string.workspace_terminal_no_tabs)
                         },
                         style = MochiTheme.textStyles.body,

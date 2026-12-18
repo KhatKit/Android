@@ -1,173 +1,66 @@
 package heizige.kk.khatkit.app.feature.extensions
 
-import heizige.kk.khatkit.app.core.data.terminal.TerminalPluginInfo
-
-import android.content.ClipData
-import android.content.ClipboardManager
-import android.content.Context
-import android.graphics.Typeface
-import android.util.Log
-import android.view.KeyEvent
-import android.view.MotionEvent
-import android.view.inputmethod.InputMethodManager
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.consumeWindowInsets
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.imeAnimationTarget
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.remember
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.unit.sp
-import androidx.compose.ui.viewinterop.AndroidView
-import androidx.core.content.res.ResourcesCompat
-import com.termux.terminal.TerminalEmulator
-import com.termux.terminal.TerminalSession
-import com.termux.terminal.TerminalSessionClient
-import com.termux.view.TerminalView
-import com.termux.view.TerminalViewClient
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.res.stringResource
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import heizige.kk.khatkit.app.R
-import heizige.kk.khatkit.app.core.ui.shell.MochiSettingsPageScaffold
+import heizige.kk.khatkit.app.Screen
+import heizige.kk.khatkit.app.core.ui.context.LocalNavController
+import heizige.kk.khatkit.app.feature.workspace.WorkspaceViewModel
+import heizige.kk.khatkit.workspace.WorkspaceShellStatus
+import ui.feice.mochi.icons.MochiLucideIcon
+import ui.feice.mochi.list.MochiListRow
+import ui.feice.mochi.list.MochiListSection
+import ui.feice.mochi.list.mochiListSection
+import ui.feice.mochi.list.rows
+import ui.feice.mochi.navigation.MochiBackButton
+import ui.feice.mochi.navigation.MochiLazyCompactTitleScaffold
 
-/**
- * 独立终端插件页面。终端绘制、输入、选区和软键盘全部交给 Termux TerminalView，
- * 宿主只负责页面壳，不再维护另一套 Compose 终端模拟器。
- */
+/** Reuse workspace PTYs instead of opening an unrelated Android /system/bin/sh. */
 @Composable
-fun TerminalPluginPage() {
-    val context = LocalContext.current
-    val textSize = with(LocalDensity.current) { 12.sp.roundToPx() }
-    val terminal = remember(context) { StandaloneTermuxSession(context) }
-
-    DisposableEffect(terminal) { onDispose { terminal.close() } }
-
-    MochiSettingsPageScaffold(
-        scrollUnderTopBar = false,
-        title = TerminalPluginInfo.DISPLAY_NAME,
-    ) { innerPadding ->
-        AndroidView(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding)
-                .consumeWindowInsets(innerPadding)
-                .windowInsetsPadding(WindowInsets.imeAnimationTarget),
-            factory = { viewContext ->
-                TerminalView(viewContext, null).apply {
-                    isFocusable = true
-                    isFocusableInTouchMode = true
-                    setTextSize(textSize)
-                    setTypeface(terminal.typeface)
-                    setTerminalViewClient(terminal)
-                    attachSession(terminal.session)
-                    terminal.view = this
-                    post { terminal.focusAndShowKeyboard() }
+fun TerminalPluginPage(
+    vm: WorkspaceViewModel = hiltViewModel(),
+    title: String = stringResource(R.string.extensions_terminal),
+    readyScreen: (String) -> Screen = { Screen.WorkspaceTerminal(it) },
+) {
+    val nav = LocalNavController.current
+    val workspaces by vm.workspaces.collectAsStateWithLifecycle()
+    val header = stringResource(R.string.workspace_page_title)
+    MochiLazyCompactTitleScaffold(
+        title = title,
+        navigationIcon = { MochiBackButton(onClick = { nav.popBackStack() }) },
+    ) {
+        if (workspaces.isNotEmpty()) {
+            mochiListSection(key = "terminals", header = header) {
+                rows(workspaces, key = { it.id }) { workspace ->
+                    val ready = workspace.shellStatus == WorkspaceShellStatus.READY.name
+                    MochiListRow(
+                        title = workspace.name,
+                        subtitle = stringResource(when {
+                            !ready -> R.string.workspace_terminal_not_installed
+                            workspace.shellCompatibilityMode -> R.string.workspace_detail_compatibility_mode
+                            else -> R.string.extensions_terminal_description
+                        }),
+                        leading = { MochiLucideIcon(if (ready) "terminal" else "folder") },
+                        chevron = true,
+                        onClick = {
+                            nav.navigate(if (ready) readyScreen(workspace.id) else Screen.WorkspaceDetail(workspace.id))
+                        },
+                    )
                 }
-            },
-            update = { view ->
-                view.isFocusable = true
-                view.isFocusableInTouchMode = true
-                view.setTextSize(textSize)
-                view.setTypeface(terminal.typeface)
-                view.setTerminalViewClient(terminal)
-                terminal.view = view
-                view.attachSession(terminal.session)
-                view.onScreenUpdated()
-            },
-        )
+            }
+        }
+        item(key = "manage") {
+            MochiListSection(footer = stringResource(R.string.terminal_workspace_hint)) {
+                MochiListRow(
+                    title = stringResource(R.string.workspace_page_create),
+                    leading = { MochiLucideIcon("plus") },
+                    chevron = true,
+                    onClick = { nav.navigate(Screen.Workspaces) },
+                )
+            }
+        }
     }
-}
-
-/** Termux session adapter used by the plugin page. */
-private class StandaloneTermuxSession(private val context: Context) :
-    TerminalSessionClient,
-    TerminalViewClient {
-    val typeface: Typeface =
-        ResourcesCompat.getFont(context, R.font.jetbrains_mono) ?: Typeface.MONOSPACE
-    val session = TerminalSession(
-        "/system/bin/sh",
-        context.filesDir.absolutePath,
-        arrayOf("-i"),
-        arrayOf(
-            "HOME=${context.filesDir.absolutePath}",
-            "PATH=/system/bin:/system/xbin",
-            "TERM=xterm-256color",
-            "LANG=C.UTF-8",
-            "PS1=\\$ ",
-            "PS2=> ",
-        ),
-        2_000,
-        this,
-    )
-    var view: TerminalView? = null
-
-    fun close() {
-        view = null
-        session.finishIfRunning()
-    }
-
-    fun focusAndShowKeyboard() {
-        val terminalView = view ?: return
-        terminalView.requestFocus()
-        (context.getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager)
-            .showSoftInput(terminalView, InputMethodManager.SHOW_IMPLICIT)
-    }
-
-    override fun onTextChanged(changedSession: TerminalSession) {
-        view?.onScreenUpdated()
-    }
-
-    override fun onTitleChanged(changedSession: TerminalSession) = Unit
-
-    override fun onSessionFinished(finishedSession: TerminalSession) {
-        view?.onScreenUpdated()
-    }
-
-    override fun onCopyTextToClipboard(session: TerminalSession, text: String) {
-        (context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager)
-            .setPrimaryClip(ClipData.newPlainText("terminal", text))
-    }
-
-    override fun onPasteTextFromClipboard(session: TerminalSession) {
-        val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-        val text = clipboard.primaryClip
-            ?.takeIf { it.itemCount > 0 }
-            ?.getItemAt(0)
-            ?.coerceToText(context)
-            ?.toString()
-            ?: return
-        val bytes = text.toByteArray()
-        session.write(bytes, 0, bytes.size)
-    }
-
-    override fun onBell(session: TerminalSession) = Unit
-    override fun onColorsChanged(session: TerminalSession) { view?.invalidate() }
-    override fun onTerminalCursorStateChange(state: Boolean) { view?.invalidate() }
-    override fun getTerminalCursorStyle(): Int = TerminalEmulator.DEFAULT_TERMINAL_CURSOR_STYLE
-    override fun onScale(scale: Float): Float = scale.coerceIn(0.8f, 1.25f)
-    override fun onSingleTapUp(e: MotionEvent) = focusAndShowKeyboard()
-    override fun shouldBackButtonBeMappedToEscape() = false
-    override fun shouldEnforceCharBasedInput() = true
-    override fun shouldUseCtrlSpaceWorkaround() = false
-    override fun isTerminalViewSelected() = true
-    override fun copyModeChanged(copyMode: Boolean) = Unit
-    override fun onKeyDown(keyCode: Int, e: KeyEvent, session: TerminalSession) = false
-    override fun onKeyUp(keyCode: Int, e: KeyEvent) = false
-    override fun onLongPress(event: MotionEvent) = false
-    override fun readControlKey() = false
-    override fun readAltKey() = false
-    override fun readShiftKey() = false
-    override fun readFnKey() = false
-    override fun onCodePoint(codePoint: Int, ctrlDown: Boolean, session: TerminalSession) = false
-    override fun onEmulatorSet() = Unit
-    override fun logError(tag: String, message: String) { Log.e(tag, message) }
-    override fun logWarn(tag: String, message: String) { Log.w(tag, message) }
-    override fun logInfo(tag: String, message: String) { Log.i(tag, message) }
-    override fun logDebug(tag: String, message: String) { Log.d(tag, message) }
-    override fun logVerbose(tag: String, message: String) { Log.d(tag, message) }
-    override fun logStackTraceWithMessage(tag: String, message: String, e: Exception) { Log.e(tag, message, e) }
-    override fun logStackTrace(tag: String, e: Exception) { Log.e(tag, "Terminal error", e) }
 }

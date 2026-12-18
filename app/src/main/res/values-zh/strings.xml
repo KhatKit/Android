@@ -1765,7 +1765,7 @@
   <string name="imggen_page_selected_count">已选择：%1$d</string>
   <string name="imggen_page_select_image">选择图片</string>
   <string name="workspace_detail_compatibility_mode">兼容模式</string>
-  <string name="workspace_detail_compatibility_mode_desc">如果终端无法启动，请尝试启用此功能。这可能会降低性能。适用于新的终端标签页及后续命令。</string>
+  <string name="workspace_detail_compatibility_mode_desc">如果 Linux 启动失败，可让新终端和后续命令改用 PRoot。</string>
   <string name="workspace_detail_settings_save_failed">保存设置失败</string>
   <!-- Greeting / onboarding -->
   <string name="greeting_welcome_title">欢迎使用 %1$s</string>
@@ -1910,10 +1910,10 @@
   <string name="setting_package_page_tip">购买套餐后会得到激活令牌，在网页上用它激活本设备。未激活时本地卡片照常可用，只有服务器明确拒绝时才会被限制。</string>
   <string name="safe_mode_enter_app">進入應用程式</string>
   <string name="theme_name_claude">Claude</string>
-  <string name="workspace_terminal_tab">終端機 %1$d</string>
-  <string name="workspace_terminal_new_tab">新增終端機分頁</string>
-  <string name="workspace_terminal_close_tab">關閉終端機 %1$d</string>
-  <string name="workspace_terminal_no_tabs">沒有開啟的終端機分頁</string>
+  <string name="workspace_terminal_tab">终端 %1$d</string>
+  <string name="workspace_terminal_new_tab">新建终端标签页</string>
+  <string name="workspace_terminal_close_tab">关闭终端 %1$d</string>
+  <string name="workspace_terminal_no_tabs">没有打开的终端标签页</string>
   <string name="skills_page_search_placeholder">搜索技能</string>
   <string name="skills_page_search_no_result">找不到符合的技能</string>
   <string name="assistant_page_local_tools_chart_display_title">图表</string>
@@ -2745,9 +2745,9 @@
   <string name="chat_skill_load_selected_failed">无法读取所选技能</string>
   <string name="chat_welcome_no_recommended_cards">暂无推荐卡片</string>
   <string name="chat_welcome_terminal_shortcut">终端快捷方式</string>
-  <string name="chat_welcome_terminal_shortcut_desc">在欢迎页添加独立 Termux 终端入口</string>
+  <string name="chat_welcome_terminal_shortcut_desc">在欢迎页添加工作区终端入口</string>
   <string name="chat_widget_terminal_name">终端</string>
-  <string name="chat_welcome_open_terminal">打开独立 Termux 终端</string>
+  <string name="chat_welcome_open_terminal">打开工作区终端</string>
   <string name="role_drawer_section_roles">角色</string>
   <string name="role_drawer_empty_search">未找到角色</string>
   <string name="role_drawer_empty">暂无角色</string>
@@ -2901,7 +2901,8 @@
   <string name="extensions_edit_terminal_plugin">编辑终端插件</string>
   <string name="extensions_terminal">终端</string>
   <string name="extensions_ssh">远程 SSH</string>
-  <string name="extensions_terminal_description">独立 Linux 终端</string>
+  <string name="extensions_terminal_description">Uproot Linux 终端</string>
+  <string name="terminal_workspace_hint">选择工作区。若尚未安装 Linux，请先在工作区设置中安装 Rootfs。</string>
   <string name="extensions_installed_version_desc">已安装 %1$s · %2$s</string>
   <string name="extensions_install_from_server_desc">从服务器下载安装 · %1$s</string>
   <string name="extensions_welcome_shortcut">欢迎页快捷方式</string>
@@ -3397,4 +3398,5 @@
     <string name="chat_welcome_greeting">你好</string>
     <string name="chat_welcome_greeting_named">Hi，%1$s</string>
     <string name="chat_welcome_subtitle">聊问题、读文件，也帮你整理文字。</string>
+  <string name="workspace_terminal_launch_failed">无法启动 Linux。请尝试在工作区设置中开启兼容模式。</string>
 </resources>

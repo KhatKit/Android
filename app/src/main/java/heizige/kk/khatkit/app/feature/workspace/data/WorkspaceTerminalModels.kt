@@ -17,6 +17,7 @@ internal data class WorkspaceTerminalTab(
     val session: TerminalSession,
     val client: WorkspaceTerminalSessionClient,
     val title: String? = null,
+    val agent: String? = null,
     val finished: Boolean = false,
 )
 
@@ -24,4 +25,5 @@ internal enum class WorkspaceTerminalReadiness {
     Loading,
     Ready,
     NotInstalled,
+    Failed,
 }

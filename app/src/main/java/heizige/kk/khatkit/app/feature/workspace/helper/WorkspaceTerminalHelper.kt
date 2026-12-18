@@ -1,19 +1,9 @@
 package heizige.kk.khatkit.app.feature.workspace.helper
-import android.content.ClipData
-import android.content.ClipboardManager
 import android.content.Context
-import android.content.Intent
-import android.net.ConnectivityManager
-import android.util.Log
-import android.view.KeyEvent
-import android.view.MotionEvent
-import android.view.inputmethod.InputMethodManager
-import androidx.core.net.toUri
-import com.termux.terminal.TerminalEmulator
 import com.termux.terminal.TerminalSession
 import com.termux.terminal.TerminalSessionClient
-import com.termux.view.TerminalView
-import com.termux.view.TerminalViewClient
+import heizige.kk.khatkit.workspace.WorkspaceBindMount
+import heizige.kk.khatkit.workspace.workspaceShellLaunch
 import heizige.kk.khatkit.app.core.data.files.FileFolders
 import heizige.kk.khatkit.workspace.RootfsPatchOptions
 import heizige.kk.khatkit.workspace.RootfsPatcher
@@ -26,6 +16,7 @@ internal fun createWorkspaceTerminalSession(
     root: String,
     client: TerminalSessionClient,
     shellCompatibilityMode: Boolean,
+    agent: String? = null,
 ): TerminalSession {
     val appContext = context.applicationContext
     workspaceManager.ensureWorkspace(root)
@@ -35,58 +26,20 @@ internal fun createWorkspaceTerminalSession(
     val skillsDir = File(appContext.filesDir, FileFolders.SKILLS).apply { mkdirs() }
     val builtinSkillsDir = File(appContext.filesDir, FileFolders.BUILTIN_SKILLS).apply { mkdirs() }
     val nativeLibraryDir = File(appContext.applicationInfo.nativeLibraryDir)
-    val proot = File(nativeLibraryDir, "libproot_exec.so")
-    val loader = File(nativeLibraryDir, "libproot_loader.so")
-
-    val args = mutableListOf(
-        "--root-id",
-        "--link2symlink",
-        "--kill-on-exit",
-        "-r",
-        linuxDir.absolutePath,
-        "-w",
-        WORKSPACE_DIR,
-        "-b",
-        "${filesDir.absolutePath}:$WORKSPACE_DIR",
-        "-b",
-        "${skillsDir.absolutePath}:$SKILLS_DIR",
-        "-b",
-        "${builtinSkillsDir.absolutePath}:$BUILTIN_SKILLS_DIR",
+    val launch = workspaceShellLaunch(
+        nativeLibraryDir, linuxDir, filesDir, tempDir,
+        bindMounts = listOf(
+            WorkspaceBindMount(skillsDir, SKILLS_DIR),
+            WorkspaceBindMount(builtinSkillsDir, BUILTIN_SKILLS_DIR),
+        ),
+        compatibilityMode = shellCompatibilityMode,
+        agent = agent,
     )
-    listOf("/dev", "/proc", "/sys").forEach { path ->
-        if (File(path).exists()) {
-            args += "-b"
-            args += path
-        }
-    }
-    args += listOf(
-        "/usr/bin/env",
-        "-i",
-        "HOME=/root",
-        "PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
-        "TERM=xterm-256color",
-        "LANG=C.UTF-8",
-        "LC_ALL=C.UTF-8",
-        "USER=root",
-        "SHELL=/bin/bash",
-        "/bin/bash",
-    )
-
-    val env = mutableListOf(
-        "PROOT_LOADER=${loader.absolutePath}",
-        "PROOT_TMP_DIR=${tempDir.absolutePath}",
-        "TMPDIR=${tempDir.absolutePath}",
-    )
-
-    if (shellCompatibilityMode) {
-        env += "PROOT_NO_SECCOMP=1"
-    }
-
     return TerminalSession(
-        proot.absolutePath,
+        launch.argv.first(),
         filesDir.absolutePath,
-        args.toTypedArray(),
-        env.toTypedArray(),
+        launch.argv.toTypedArray(),
+        launch.environment.map { (key, value) -> "$key=$value" }.toTypedArray(),
         2_000,
         client,
     ).apply {
@@ -113,7 +66,6 @@ internal fun workspaceRootfsReady(workspaceManager: WorkspaceManager, root: Stri
     val linuxDir = workspaceManager.linuxDir(root)
     return linuxDir.isDirectory && File(linuxDir, "bin/sh").isFile
 }
-private const val WORKSPACE_DIR = "/workspace"
 private const val SKILLS_DIR = "/skills"
 private const val BUILTIN_SKILLS_DIR = "/builtin_skills"
 
