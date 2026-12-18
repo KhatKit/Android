@@ -6,12 +6,12 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import heizige.kk.khatkit.app.core.data.ai.tools.KhatKitToolProvider
-import heizige.kk.khatkit.app.core.data.ssh.SshPluginHub
+import heizige.kk.khatkit.app.core.data.plugin.NativePlugin
+import heizige.kk.khatkit.app.core.data.plugin.NativePluginRepository
 import heizige.kk.khatkit.app.core.data.ssh.SshPluginInstaller
 import heizige.kk.khatkit.app.core.data.ssh.SshPluginLoader
 import heizige.kk.khatkit.app.core.data.ssh.SshPluginRecord
 import heizige.kk.khatkit.app.core.data.ssh.SshPluginRepository
-import heizige.kk.khatkit.app.core.data.terminal.TerminalPluginHub
 import heizige.kk.khatkit.app.core.data.terminal.TerminalPluginInstaller
 import heizige.kk.khatkit.app.core.data.terminal.TerminalPluginLoader
 import heizige.kk.khatkit.app.core.data.terminal.TerminalPluginRecord
@@ -66,14 +66,13 @@ class ExtensionsViewModel @Inject constructor(
         _message.value = null
         viewModelScope.launch {
             val result = withContext(Dispatchers.IO) {
-                SshPluginHub.installLatest(appContext, provider.hubBaseUrl)
+                NativePluginRepository(appContext, provider.hubBaseUrl).install(NativePlugin.Ssh)
             }
             _busy.value = false
             result.fold(
-                onSuccess = { record ->
-                    SshPluginLoader.updateRecord(record)
-                    _sshPlugin.value = record
-                    _message.value = appContext.getString(R.string.extensions_installed_version, record.version)
+                onSuccess = { version ->
+                    _sshPlugin.value = SshPluginRepository(appContext).read()
+                    _message.value = appContext.getString(R.string.extensions_installed_version, version)
                 },
                 onFailure = { error ->
                     _message.value = appContext.getString(R.string.extensions_install_failed, error.message ?: error.javaClass.simpleName)
@@ -122,14 +121,13 @@ class ExtensionsViewModel @Inject constructor(
         _message.value = null
         viewModelScope.launch {
             val result = withContext(Dispatchers.IO) {
-                TerminalPluginHub.installLatest(appContext, provider.hubBaseUrl)
+                NativePluginRepository(appContext, provider.hubBaseUrl).install(NativePlugin.Terminal)
             }
             _busy.value = false
             result.fold(
-                onSuccess = { record ->
-                    TerminalPluginLoader.invalidate()
-                    _terminalPlugin.value = record
-                    _message.value = appContext.getString(R.string.extensions_terminal_installed, record.version)
+                onSuccess = { version ->
+                    _terminalPlugin.value = TerminalPluginRepository(appContext).read()
+                    _message.value = appContext.getString(R.string.extensions_terminal_installed, version)
                 },
                 onFailure = { error -> _message.value = appContext.getString(R.string.extensions_terminal_install_failed, error.message ?: error.javaClass.simpleName) },
             )

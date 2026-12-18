@@ -15,19 +15,19 @@ import heizige.kk.khatkit.app.core.data.files.SkillManager
 import heizige.kk.khatkit.app.core.data.files.SkillMetadata
 import heizige.kk.khatkit.hub.HubActionResult
 import heizige.kk.khatkit.hub.HubCardMarketInfo
-import heizige.kk.khatkit.hub.HubClient
-import heizige.kk.khatkit.localization.localizedMessage
+import heizige.kk.khatkit.app.core.data.plugin.NativePlugin
+import heizige.kk.khatkit.app.core.data.plugin.NativePluginRepository
 import heizige.kk.khatkit.hub.HubResourceEntry
 import heizige.kk.khatkit.hub.CardIndexEntry
 import heizige.kk.khatkit.card.CardManifest
 import heizige.kk.khatkit.app.core.data.ocr.OcrPluginInstaller
 import heizige.kk.khatkit.app.core.data.ocr.OcrPluginLoader
-import heizige.kk.khatkit.app.core.data.ocr.OcrPluginRecord
 import heizige.kk.khatkit.app.core.data.ocr.OcrPluginRepository
-import heizige.kk.khatkit.app.core.data.ssh.SshPluginHub
+import heizige.kk.khatkit.app.core.data.terminal.TerminalPluginInstaller
+import heizige.kk.khatkit.app.core.data.terminal.TerminalPluginLoader
+import heizige.kk.khatkit.app.core.data.terminal.TerminalPluginRepository
 import heizige.kk.khatkit.app.core.data.ssh.SshPluginInstaller
 import heizige.kk.khatkit.app.core.data.ssh.SshPluginLoader
-import heizige.kk.khatkit.app.core.data.ssh.SshPluginRecord
 import heizige.kk.khatkit.app.core.data.ssh.SshPluginRepository
 import heizige.kk.khatkit.dependency.DependencyCacheEntry
 import kotlinx.coroutines.Dispatchers
@@ -101,52 +101,35 @@ class ExploreMarketViewModel @Inject constructor(
     private val _busyResource = MutableStateFlow<String?>(null)
     val busyResource: StateFlow<String?> = _busyResource.asStateFlow()
 
-    // OCR2：已安装 OCR 原生插件（市场条目据此显示「已安装/更新/卸载」）。
-    private val _ocrPlugin = MutableStateFlow<OcrPluginRecord?>(null)
-    val ocrPlugin: StateFlow<OcrPluginRecord?> = _ocrPlugin.asStateFlow()
-
-    // SSH1：远程 SSH 原生插件（kind=dependency, name=remote-ssh）的安装状态。
-    private val _sshPlugin = MutableStateFlow<SshPluginRecord?>(null)
-    val sshPlugin: StateFlow<SshPluginRecord?> = _sshPlugin.asStateFlow()
-
-    // OCR4：市场扩展/依赖包条目（/api/items?kind=dependency），由 hub 客户端拉取后映射成资源行。
+    private val _installedPlugins = MutableStateFlow<Set<String>>(emptySet())
+    val installedPlugins = _installedPlugins.asStateFlow()
     private val _extensionItems = MutableStateFlow<List<HubResourceEntry>>(emptyList())
-    val extensionItems: StateFlow<List<HubResourceEntry>> = _extensionItems.asStateFlow()
+    val extensionItems = _extensionItems.asStateFlow()
+
+    private suspend fun readPlugins() {
+        _installedPlugins.value = buildSet {
+            if (OcrPluginRepository(appContext).read() != null) add(NativePlugin.Ocr.marketName)
+            if (SshPluginRepository(appContext).read() != null) add(NativePlugin.Ssh.marketName)
+            if (TerminalPluginRepository(appContext).read() != null) add(NativePlugin.Terminal.marketName)
+        }
+    }
 
     init {
-        viewModelScope.launch(Dispatchers.IO) {
-            OcrPluginLoader.prepare(appContext)
-            _ocrPlugin.value = OcrPluginRepository(appContext).read()
-            SshPluginLoader.prepare(appContext)
-            _sshPlugin.value = SshPluginRepository(appContext).read()
-        }
         refreshExtensionItems()
     }
 
-    /**
-     * OCR4：拉取 kind=dependency 的扩展条目（OCR 原生插件等）。
-     *
-     * URL：GET /api/items?kind=dependency&app_version=<客户端版本>（hub 客户端 extensionItems）。
-     * 空列表 / 断网 / 老服务端没有该接口 → 保持空，市场里整组不渲染，其它分组照常（降级）。
-     */
     fun refreshExtensionItems() = viewModelScope.launch(Dispatchers.IO) {
-        val appVersion = runCatching { heizige.kk.khatkit.app.BuildConfig.VERSION_NAME }.getOrDefault("")
+        OcrPluginLoader.prepare(appContext)
+        SshPluginLoader.prepare(appContext)
+        readPlugins()
         val items = runCatching {
-            HubClient(
-                provider.hubBaseUrl.trim().trimEnd('/'),
-                messageResolver = { it.localizedMessage(appContext) },
-            )
-                .extensionItems(kind = "dependency", appVersion = appVersion)
-                .filter { it.status.isBlank() || it.status == "approved" }
-                // 同一个插件可能有多代版本条目；只留服务端标记的首选版本，避免市场里一行变两行。
-                .groupBy { it.name }
-                .mapNotNull { (_, releases) -> releases.firstOrNull { it.preferred } ?: releases.firstOrNull() }
+            NativePluginRepository(appContext, provider.hubBaseUrl).list()
                 .map { summary ->
                     HubResourceEntry(
                         slug = summary.id.ifBlank { summary.name },
                         kind = "dependency",
                         name = summary.name.ifBlank { summary.slug },
-                        description = summary.description.toString(),
+                        description = summary.descriptionText(),
                         version = summary.version,
                         icon = "dns",
                         itemCount = 1,
@@ -163,61 +146,43 @@ class ExploreMarketViewModel @Inject constructor(
         _extensionItems.value = items
     }
 
-    /** 市场里 kind=dependency 且 plugin_id=ocr 的条目：下载 zip → sha256 校验 → 安装。 */
-    fun installOcrPlugin(entry: HubResourceEntry, onResult: (String) -> Unit = {}) =
-        viewModelScope.launch {
-            _busyResource.value = entry.slug
-            val message = withContext(Dispatchers.IO) {
-                runCatching {
-                    val base = provider.hubBaseUrl.trim().trimEnd('/')
-                    require(base.isNotEmpty()) { appContext.getString(R.string.explore_hub_not_configured) }
-                    val tmp = provider.downloadFile(
-                        "$base/api/items/${entry.slug}/download",
-                        "ocr_plugin_${entry.slug}.zip",
-                    ) ?: error(appContext.getString(R.string.explore_market_download_failed_prefix))
-                    try {
-                        OcrPluginInstaller.install(appContext, tmp, null, entry.slug).getOrThrow()
-                    } finally {
-                        tmp.delete()
-                    }
-                }.fold(
-                    onSuccess = { appContext.getString(R.string.explore_ocr_install_success, it.version) },
-                    onFailure = { appContext.getString(R.string.explore_ocr_install_failed, it.message ?: it.javaClass.simpleName) },
-                )
+    private suspend fun installPlugin(entry: HubResourceEntry, onResult: (String) -> Unit) {
+        val plugin = NativePlugin.named(entry.name)
+            ?: return onResult(appContext.getString(R.string.extensions_plugin_missing))
+        if (_busyResource.value != null) return
+        _busyResource.value = entry.slug
+        try {
+            val (success, failure) = when (plugin) {
+                NativePlugin.Terminal -> R.string.extensions_terminal_installed to R.string.extensions_terminal_install_failed
+                NativePlugin.Ssh -> R.string.explore_ssh_install_success to R.string.explore_ssh_install_failed
+                NativePlugin.Ocr -> R.string.explore_ocr_install_success to R.string.explore_ocr_install_failed
             }
-            _ocrPlugin.value = OcrPluginRepository(appContext).read()
+            val result = NativePluginRepository(appContext, provider.hubBaseUrl).install(plugin, entry.slug)
+            readPlugins()
+            onResult(result.fold(
+                onSuccess = { appContext.getString(success, it) },
+                onFailure = { appContext.getString(failure, it.message ?: it.javaClass.simpleName) },
+            ))
+        } finally {
             _busyResource.value = null
-            onResult(message)
         }
-
-    /** SSH1：市场里 name=remote-ssh 的条目：下载 zip → sha256 校验 → 安装。 */
-    fun installSshPlugin(entry: HubResourceEntry, onResult: (String) -> Unit = {}) =
-        viewModelScope.launch {
-            _busyResource.value = entry.slug
-            val message = withContext(Dispatchers.IO) {
-                SshPluginHub.install(appContext, provider.hubBaseUrl, entry.slug).fold(
-                    onSuccess = { appContext.getString(R.string.explore_ssh_install_success, it.version) },
-                    onFailure = { appContext.getString(R.string.explore_ssh_install_failed, it.message ?: it.javaClass.simpleName) },
-                )
-            }
-            SshPluginLoader.updateRecord(SshPluginRepository(appContext).read())
-            _sshPlugin.value = SshPluginRepository(appContext).read()
-            _busyResource.value = null
-            onResult(message)
-        }
-
-    /** SSH1：卸载远程 SSH 插件（删目录 + 清记录 + 清加载器缓存）。 */
-    fun uninstallSshPlugin(onResult: (String) -> Unit = {}) = viewModelScope.launch {
-        val ok = withContext(Dispatchers.IO) { SshPluginInstaller.uninstall(appContext) }
-        _sshPlugin.value = null
-        onResult(if (ok) appContext.getString(R.string.explore_ssh_uninstall_success) else appContext.getString(R.string.explore_ssh_uninstall_failed))
     }
 
-    /** 卸载 OCR 插件（删目录 + 清 DataStore + 清加载器缓存）。 */
-    fun uninstallOcrPlugin(onResult: (String) -> Unit = {}) = viewModelScope.launch {
-        val ok = withContext(Dispatchers.IO) { OcrPluginInstaller.uninstall(appContext) }
-        _ocrPlugin.value = OcrPluginRepository(appContext).read()
-        onResult(if (ok) appContext.getString(R.string.explore_ocr_uninstall_success) else appContext.getString(R.string.explore_ocr_uninstall_failed))
+    fun uninstallPlugin(entry: HubResourceEntry, onResult: (String) -> Unit = {}) = viewModelScope.launch {
+        if (_busyResource.value != null) return@launch
+        _busyResource.value = entry.slug
+        try {
+            val ok = when (NativePlugin.named(entry.name)) {
+                NativePlugin.Ssh -> SshPluginInstaller.uninstall(appContext).also { SshPluginLoader.updateRecord(null) }
+                NativePlugin.Ocr -> OcrPluginInstaller.uninstall(appContext).also { OcrPluginLoader.updateRecord(null) }
+                NativePlugin.Terminal -> TerminalPluginInstaller.uninstall(appContext).also { TerminalPluginLoader.invalidate() }
+                null -> return@launch
+            }
+            readPlugins()
+            onResult(appContext.getString(if (ok) R.string.extensions_plugin_uninstalled else R.string.extensions_uninstall_failed_dir))
+        } finally {
+            _busyResource.value = null
+        }
     }
 
     init {
@@ -378,7 +343,7 @@ class ExploreMarketViewModel @Inject constructor(
     fun installResource(entry: HubResourceEntry, onResult: (String) -> Unit = {}) = viewModelScope.launch {
         // OCR2：原生插件包（kind=dependency）走安装器，不再当成技能/MCP 合集解析。
         if (entry.kind == "dependency") {
-            installOcrPlugin(entry, onResult)
+            installPlugin(entry, onResult)
             return@launch
         }
         _busyResource.value = entry.slug

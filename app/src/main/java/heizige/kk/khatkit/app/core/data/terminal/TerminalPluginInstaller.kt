@@ -44,7 +44,7 @@ object TerminalPluginInstaller {
                         .bufferedReader().readText(),
                 )
                 require(manifest.kind == "dependency" && manifest.pluginId == TerminalPluginInfo.ID)
-                require(manifest.version.isNotBlank() && manifest.entryClass.isNotBlank())
+                require(manifest.version.matches(Regex("[A-Za-z0-9][A-Za-z0-9._+-]*")) && manifest.entryClass.isNotBlank())
                 val root = pluginsRoot(context).apply { mkdirs() }
                 val temp = File(root, ".tmp-${System.currentTimeMillis()}").apply { mkdirs() }
                 try {

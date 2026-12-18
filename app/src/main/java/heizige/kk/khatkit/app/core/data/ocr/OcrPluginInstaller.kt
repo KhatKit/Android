@@ -63,7 +63,7 @@ object OcrPluginInstaller {
                 val manifestEntry = zip.getEntry(MANIFEST) ?: error("plugin manifest missing")
                 val manifest = json.decodeFromString(OcrPluginManifest.serializer(), zip.getInputStream(manifestEntry).bufferedReader().readText())
                 require(manifest.kind == "dependency" && manifest.pluginId == "ocr") { "not an ocr dependency plugin" }
-                require(manifest.version.isNotBlank() && manifest.entryClass.isNotBlank()) { "plugin manifest incomplete" }
+                require(manifest.version.matches(Regex("[A-Za-z0-9][A-Za-z0-9._+-]*")) && manifest.entryClass.isNotBlank()) { "plugin manifest incomplete" }
                 require(manifest.abi.isNotEmpty()) { "plugin declares no abi" }
                 var total = 0L
                 val tmp = File(pluginsRoot(context), ".tmp-" + System.currentTimeMillis())

@@ -6,6 +6,7 @@ import io.ktor.client.call.body
 import io.ktor.client.engine.HttpClientEngine
 import io.ktor.client.engine.cio.CIO
 import io.ktor.client.plugins.HttpTimeout
+import io.ktor.client.plugins.timeout
 import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.client.request.get
 import io.ktor.client.request.header
@@ -202,10 +203,11 @@ class HubClient(
             resolve("/api/items/${encodeSegment(item.id)}/download"),
             File.createTempFile("extension-", ".zip", destDir.apply { mkdirs() }),
             item.sha256,
+            requestTimeoutMillis = 120_000,
         )
     }
 
-    private suspend fun download(url: String, target: File, expectedHash: String): File =
+    private suspend fun download(url: String, target: File, expectedHash: String, requestTimeoutMillis: Long? = null): File =
         withContext(Dispatchers.IO) {
             downloadBridgeProvider?.invoke()?.let { bridge ->
                 val handle = bridge.enqueue(
@@ -221,7 +223,10 @@ class HubClient(
                 return@withContext target
             }
             try {
-                val response = client.get(url)
+                val response = client.get(url) {
+                    // A multi-MiB extension can take longer than the 8s metadata request limit.
+                    if (requestTimeoutMillis != null) timeout { this.requestTimeoutMillis = requestTimeoutMillis }
+                }
                 if (!response.status.isSuccess()) {
                     error("下载失败 ${response.status.value}: $url")
                 }

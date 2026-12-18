@@ -24,7 +24,7 @@ data class SshPluginManifest(
 /**
  * 远程 SSH 插件安装器。
  *
- * 流程：下载（[SshPluginHub] 完成）→ sha256 校验 → 路径安全校验 + 尺寸上限 → 解压到临时目录 →
+ * 流程：下载（NativePluginRepository 完成）→ sha256 校验 → 路径安全校验 + 尺寸上限 → 解压到临时目录 →
  * 原子 rename 到 filesDir/plugins/ssh/<version>/ → DataStore 记录版本与来源。
  * ZIP 上限 8MiB，解压上限 32MiB；条目名拒绝绝对路径、盘符、`..` 与反斜杠穿越。
  */
@@ -66,7 +66,7 @@ object SshPluginInstaller {
                     zip.getInputStream(manifestEntry).bufferedReader().readText(),
                 )
                 require(manifest.kind == "dependency" && manifest.pluginId == "ssh") { "not an ssh dependency plugin" }
-                require(manifest.version.isNotBlank() && manifest.entryClass.isNotBlank()) { "plugin manifest incomplete" }
+                require(manifest.version.matches(Regex("[A-Za-z0-9][A-Za-z0-9._+-]*")) && manifest.entryClass.isNotBlank()) { "plugin manifest incomplete" }
                 var total = 0L
                 val tmp = File(pluginsRoot(context), ".tmp-" + System.currentTimeMillis())
                 try {
