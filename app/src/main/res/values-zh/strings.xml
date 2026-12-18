@@ -3398,5 +3398,19 @@
     <string name="chat_welcome_greeting">你好</string>
     <string name="chat_welcome_greeting_named">Hi，%1$s</string>
     <string name="chat_welcome_subtitle">聊问题、读文件，也帮你整理文字。</string>
+  <string name="orca_page_title">Orca 多 Agent</string>
+  <string name="orca_page_chats">运行中和最近的对话</string>
+  <string name="orca_page_new_task">新建并行任务</string>
+  <string name="orca_page_new_task_hint">将同一任务发给多个助手，分别对话</string>
+  <string name="orca_page_cli">启动命令行 Agent</string>
+  <string name="orca_page_cli_hint">选择 Linux 工作区和启动命令</string>
+  <string name="orca_page_exited">已退出，状态码 %1$d</string>
+  <string name="orca_page_task_hint">要交给助手什么任务？</string>
+  <string name="orca_page_task_notice">各助手使用自己的模型和工具。绑定同一工作区的助手会共享文件。</string>
+  <string name="orca_page_manage_assistants">管理助手</string>
+  <string name="orca_page_cli_notice">请先在终端安装并登录对应的 CLI。每次点按会启动一个独立会话，文件在此工作区内共享。</string>
   <string name="workspace_terminal_launch_failed">无法启动 Linux。请尝试在工作区设置中开启兼容模式。</string>
+  <string name="orca_page_sessions">终端会话</string>
+  <string name="orca_page_custom_cli">其他命令行工具</string>
+  <string name="orca_page_executable">填写可执行文件名，不含参数</string>
 </resources>

@@ -415,6 +415,9 @@ class ChatManager(
 
     fun getConversationJobs(): Flow<Map<Uuid, Job?>> = sessionManager.getConversationJobs()
 
+    // Looking at the panel must not create runtime sessions for historical chats.
+    internal fun activeConversation(id: Uuid): StateFlow<Conversation>? = sessionManager.get(id)?.state
+
     private fun launchGenerationJob(
         conversationId: Uuid,
         keepAliveInBackground: Boolean = true,
@@ -470,6 +473,25 @@ class ChatManager(
             }
             settingsStore.updateAssistant(session.state.value.assistantId)
         }
+    }
+
+    /** Independent agent conversations must not race to change the globally selected assistant. */
+    internal suspend fun startAgentTask(assistantId: Uuid, task: String): Uuid {
+        require(task.isNotBlank())
+        val assistant = requireNotNull(settingsStore.settingsFlowRaw.first().getAssistantById(assistantId))
+        val id = Uuid.random()
+        sessionManager.withSession(id) { session ->
+            session.initialize {
+                Conversation.ofId(
+                    id = id,
+                    assistantId = assistant.id,
+                    messages = heizige.kk.khatkit.app.core.data.ai.tavern.tavernSeedNodes(assistant),
+                    newConversation = true,
+                )
+            }
+            sendMessage(id, listOf(UIMessagePart.Text(task)))
+        }
+        return id
     }
 
     // ---- 发送消息 ----

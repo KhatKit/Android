@@ -5,6 +5,12 @@ import ui.feice.mochi.effect.scroll.mochiVelocityBlur
 import heizige.kk.khatkit.uikit.mochi.rememberKkReduceMotion
 import ui.feice.mochi.shape.MochiRoundedRectangle
 import ui.feice.mochi.navigation.MochiSidebarHeader
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import heizige.kk.khatkit.app.LocalKkNavController
+import ui.feice.mochi.navigation.mochiNavSource
+import ui.feice.mochi.basic.MochiIconButton
+import ui.feice.mochi.icons.MochiLucideIcon
 import ui.feice.mochi.navigation.MochiSidebarHeaderButton
 import ui.feice.mochi.navigation.MochiSidebarItem
 import ui.feice.mochi.navigation.MochiSidebarProfileRow
@@ -262,6 +268,20 @@ fun ChatDrawerContent(
                             modifier = Modifier.size(18.dp),
                         )
                     }
+                },
+                trailing = {
+                    val title = stringResource(R.string.orca_page_title)
+                    val nav = LocalKkNavController.current
+                    MochiIconButton(
+                        modifier = Modifier.testTag("drawer_orca")
+                            .semantics { contentDescription = title }
+                            .mochiNavSource("drawer-orca", 22.dp, MochiTheme.colorScheme.primaryContainer),
+                        size = 44.dp,
+                        onClick = {
+                            sidebarState?.close()
+                            nav?.navigate(Screen.Orca, source = "drawer-orca") ?: navController.navigate(Screen.Orca)
+                        },
+                    ) { MochiLucideIcon("panels-top-left") }
                 },
                 modifier = Modifier.testTag("drawer_profile_row"),
             )

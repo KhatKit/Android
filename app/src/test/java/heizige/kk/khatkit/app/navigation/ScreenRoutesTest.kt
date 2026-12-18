@@ -88,6 +88,9 @@ class ScreenRoutesTest {
         Screen.QuickMessages,
         Screen.Prompts,
         Screen.Skills,
+        Screen.Orca,
+        Screen.OrcaTask,
+        Screen.OrcaCli("w /?中文"),
         Screen.Workspaces,
         Screen.WorkspaceDetail(id = "w-1"),
         Screen.WorkspaceTerminal(id = "w-1"),
@@ -101,7 +104,7 @@ class ScreenRoutesTest {
 
     @Test
     fun everyScreenHasARouteAndRoundTrips() {
-        assertEquals("Screen 子类代表实例数量", 75, samples.size)
+        assertEquals("Screen 子类代表实例数量", 78, samples.size)
         for (screen in samples) {
             val route = ScreenRoutes.routeOf(screen)
             assertEquals("route 解析回原型: $route", screen, ScreenRoutes.screenOf(route))
@@ -114,7 +117,7 @@ class ScreenRoutesTest {
         val routes = samples.map { ScreenRoutes.routeOf(it) }
         assertEquals("route 两两不同", routes.size, routes.toSet().size)
         assertEquals("名字集合与 routeNames 一致", ScreenRoutes.routeNames, routes.map { it.substringBefore('?') }.toSet())
-        assertEquals("routeNames 条数", 75, ScreenRoutes.routeNames.size)
+        assertEquals("routeNames 条数", 78, ScreenRoutes.routeNames.size)
     }
 
     @Test
