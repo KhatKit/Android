@@ -14,6 +14,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -53,6 +54,15 @@ internal fun TerminalChatPage(
     val nav = LocalNavController.current
     val scope = rememberCoroutineScope()
     val keyboard = LocalSoftwareKeyboardController.current
+    val focus = LocalFocusManager.current
+    fun dismissInput() {
+        focus.clearFocus(force = true)
+        keyboard?.hide()
+    }
+    val switchToTerminal = {
+        dismissInput()
+        onTerminal()
+    }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val terminal = stringResource(R.string.workspace_terminal_title)
     val listState = rememberLazyListState()
@@ -76,10 +86,10 @@ internal fun TerminalChatPage(
         MochiTitleBar(
             title = agent,
             subtitle = workspace,
-            navigationIcon = { MochiBackButton(onClick = { nav.popBackStack() }) },
+            navigationIcon = { MochiBackButton(onClick = { dismissInput(); nav.popBackStack() }) },
             actions = {
                 MochiBarIconButton(
-                    onClick = onTerminal, navId = "cli-terminal", contentKey = "terminal",
+                    onClick = switchToTerminal, navId = "cli-terminal", contentKey = "terminal",
                     modifier = Modifier.semantics { contentDescription = terminal },
                 ) { MochiLucideIcon("terminal") }
             },
@@ -108,7 +118,7 @@ internal fun TerminalChatPage(
         }
         if (notice != null) {
             MochiListSection {
-                MochiListRow(title = stringResource(notice), value = terminal, onClick = onTerminal)
+                MochiListRow(title = stringResource(notice), value = terminal, onClick = switchToTerminal)
             }
         }
         if (!finished && !state.needsTerminal) {

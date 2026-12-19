@@ -70,6 +70,7 @@ import com.termux.view.TerminalView
 import kotlinx.coroutines.flow.flowOf
 import heizige.kk.khatkit.app.R
 import heizige.kk.khatkit.app.core.ui.components.nav.BackButton
+import heizige.kk.khatkit.app.core.ui.context.LocalNavController
 import heizige.kk.khatkit.app.core.ui.theme.ColorMode
 import heizige.kk.khatkit.app.core.ui.theme.KhatKitTheme
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -197,6 +198,9 @@ private fun WorkspaceTerminalContent(
         .takeIf { it >= 0 }
         ?: 0
     val selectedTab = state.tabs.getOrNull(selectedIndex)
+    val nav = LocalNavController.current
+    val context = LocalContext.current
+    val viewClient = remember(selectedTab?.id, context) { WorkspaceTerminalViewClient(context) }
 
     KkSurface(
         modifier = Modifier
@@ -216,7 +220,10 @@ private fun WorkspaceTerminalContent(
                     .background(MochiTheme.colorScheme.surface),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                BackButton()
+                BackButton(onClick = {
+                    viewClient.keyboard.dismiss()
+                    nav.popBackStack()
+                })
                 Box(modifier = Modifier.weight(1f)) {
                     if (selectedTab != null) {
                         val tabTitles = state.tabs.map { tab ->
@@ -298,7 +305,10 @@ private fun WorkspaceTerminalContent(
                 if (selectedTab?.chat != null) {
                     val chat = stringResource(R.string.orca_page_chat_with, selectedTab.agent.orEmpty())
                     ui.feice.mochi.basic.MochiIconButton(
-                        onClick = { onChat(selectedTab.id) }, size = 48.dp,
+                        onClick = {
+                            viewClient.keyboard.dismiss()
+                            onChat(selectedTab.id)
+                        }, size = 48.dp,
                         modifier = Modifier.semantics { contentDescription = chat },
                     ) { MochiLucideIcon("message-circle") }
                 }
@@ -315,12 +325,15 @@ private fun WorkspaceTerminalContent(
                 }
             }
             if (selectedTab != null) {
-                WorkspaceTerminalTabContent(
-                    tab = selectedTab,
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxWidth(),
-                )
+                key(selectedTab.id) {
+                    WorkspaceTerminalTabContent(
+                        tab = selectedTab,
+                        viewClient = viewClient,
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxWidth(),
+                    )
+                }
             } else {
                 Box(
                     modifier = Modifier
@@ -352,6 +365,7 @@ private fun WorkspaceTerminalContent(
 @Composable
 private fun WorkspaceTerminalTabContent(
     tab: WorkspaceTerminalTab,
+    viewClient: WorkspaceTerminalViewClient,
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
@@ -361,14 +375,12 @@ private fun WorkspaceTerminalTabContent(
     }
     var controlDown by remember(tab.id) { mutableStateOf(false) }
     var altDown by remember(tab.id) { mutableStateOf(false) }
-    val viewClient = remember(tab.id) {
-        WorkspaceTerminalViewClient(context)
-    }
     viewClient.controlDown = controlDown
     viewClient.altDown = altDown
 
     DisposableEffect(tab.id, viewClient) {
         onDispose {
+            viewClient.keyboard.dismiss()
             if (tab.client.terminalView === viewClient.terminalView) {
                 tab.client.terminalView = null
             }
@@ -394,9 +406,7 @@ private fun WorkspaceTerminalTabContent(
                         attachSession(tab.session)
                         tab.client.terminalView = this
                         viewClient.terminalView = this
-                        post {
-                            viewClient.focusAndShowKeyboard()
-                        }
+                        viewClient.focusAndShowKeyboard()
                     }
                 },
                 update = { terminalView ->

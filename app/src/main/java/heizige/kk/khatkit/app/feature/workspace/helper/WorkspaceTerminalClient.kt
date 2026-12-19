@@ -8,6 +8,7 @@ import android.net.ConnectivityManager
 import android.util.Log
 import android.view.KeyEvent
 import android.view.MotionEvent
+import android.view.View
 import android.view.inputmethod.InputMethodManager
 import androidx.core.net.toUri
 import com.termux.terminal.TerminalEmulator
@@ -171,13 +172,10 @@ class WorkspaceTerminalViewClient(
         }
     }
 
+    internal val keyboard = TerminalKeyboard()
+
     fun focusAndShowKeyboard() {
-        val view = terminalView ?: return
-        val inputMethodManager = context.getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
-        view.post {
-            view.requestFocus()
-            inputMethodManager.showSoftInput(view, InputMethodManager.SHOW_IMPLICIT)
-        }
+        terminalView?.let(keyboard::show)
     }
 
     override fun shouldBackButtonBeMappedToEscape(): Boolean = false
@@ -252,4 +250,35 @@ internal fun Context.activeDnsServers(): List<String> {
         ?.dnsServers
         ?.mapNotNull { it.hostAddress }
         .orEmpty()
+}
+
+/** The PTY view, not Compose's text input service, owns this IME request. */
+internal class TerminalKeyboard {
+    private var target: View? = null
+    private val showRequest = Runnable {
+        val view = target ?: return@Runnable
+        if (view.isAttachedToWindow && view.isShown && view.hasWindowFocus() && view.requestFocus()) {
+            view.context.getSystemService(InputMethodManager::class.java)?.showSoftInput(view, 0)
+        }
+    }
+
+    fun show(view: View) {
+        target?.removeCallbacks(showRequest)
+        target = view
+        view.isFocusableInTouchMode = true
+        view.post(showRequest)
+    }
+
+    fun dismiss() {
+        val view = target ?: return
+        target = null
+        view.removeCallbacks(showRequest)
+        val token = view.windowToken
+        // clearFocus alone can immediately refocus the only editor in a window.
+        view.isFocusable = false
+        view.clearFocus()
+        if (token != null) {
+            view.context.getSystemService(InputMethodManager::class.java)?.hideSoftInputFromWindow(token, 0)
+        }
+    }
 }
