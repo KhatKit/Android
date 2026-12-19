@@ -176,7 +176,17 @@ internal class TerminalTranscript {
             .toList().dropLastWhile(String::isBlank)
         previous = lines
         val body = submitted
-        val output = if (body == null) lines else {
+        // Before the first question the PTY contains launch warnings, welcome panels,
+        // model pickers and tips, not an assistant reply. Keep the raw baseline above:
+        // some CLIs append a reply without echoing our submitted question.
+        val output = if (body == null) {
+            val firstTurn = lines.indexOfFirst { promptText(it) != null }
+            when {
+                firstTurn >= 0 -> lines.drop(firstTurn)
+                nodes.isNotEmpty() -> lines // the question may have scrolled out of the buffer
+                else -> emptyList()
+            }
+        } else {
             // Scrollback is a sliding window. Its new start may be a suffix of the
             // baseline rather than its first line, especially on repeated questions.
             val common = lines.indices.firstOrNull { lines[it] != baseline.getOrNull(it) } ?: lines.size
@@ -214,9 +224,17 @@ internal class TerminalTranscript {
         return nodes
     }
 
-    private fun promptText(line: String) = prompt.matchEntire(line)?.groupValues?.get(1)?.trim()
+    private fun promptText(line: String): String? {
+        val text = prompt.matchEntire(line)?.groupValues?.get(1)?.trim() ?: return null
+        return text.takeUnless { it.isEmpty() || startupMarker.containsMatchIn(it) }
+    }
 
     private companion object {
+        // Codex's boxed `>_` logo and startup choices also begin with a prompt glyph.
+        val startupMarker = Regex(
+            "^(?:_\\s*OpenAI Codex\\b|\\d+[.)]\\s+(?:Try new model|Use existing model|Sign in with|Provide your own API key))",
+            RegexOption.IGNORE_CASE,
+        )
         val markers = setOf("›", "❯", "»", ">")
     }
 }

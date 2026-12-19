@@ -48,6 +48,48 @@ class TerminalChatSessionTest {
         assertTrue(chat.state.value.interrupted)
     }
 
+    private val codexStartup = """
+        WARNING: proceeding, even though we could not update PATH:
+        Refusing to create helper binaries under temporary dir
+        ╭────────────────────────────────────────────╮
+        │ >_ OpenAI Codex (v0.110.0)                 │
+        │ model: gpt-5.2-codex /model to change      │
+        │ directory: /workspace                      │
+        ╰────────────────────────────────────────────╯
+        Tip: New Build faster with Codex.
+    """.trimIndent()
+
+    @Test fun codexStartupAndMenuAreNotChatTurns() {
+        frame = "$codexStartup\n› "
+        chat.refresh()
+        assertTrue(messages.isEmpty())
+        frame = "> 1. Try new model\n  2. Use existing model\n$codexStartup\n› term101\n• 收到\n› "
+        chat.refresh()
+        assertEquals(listOf("term101", "• 收到"), messages.map { it.toText() })
+        frame = frame.substringAfter("/model to change")
+        chat.refresh()
+        assertEquals(listOf("term101", "• 收到"), messages.map { it.toText() })
+    }
+
+    @Test fun startupNeverEntersSavedTurnAndRealRepliesMayDescribeTheBanner() = runBlocking {
+        frame = "$codexStartup\n› "
+        chat.edit("Explain this codebase")
+        chat.send { true }
+        val answer = "Tip: use /model to change it.\nOpenAI Codex (v0.110.0)\ndirectory: /workspace"
+        frame = "$codexStartup\n› Explain this codebase\n$answer\n› "
+        chat.refresh()
+        assertEquals(listOf("Explain this codebase", answer), messages.map { it.toText() })
+    }
+
+    @Test fun startupFilteringDoesNotHideAnAnswerWhenTheCliDoesNotEcho() = runBlocking {
+        frame = "Welcome to Claude Code!\n? for shortcuts\n❯ "
+        chat.edit("hello")
+        chat.send { true }
+        frame = "Welcome to Claude Code!\nno echo here\n❯ "
+        chat.refresh()
+        assertEquals(listOf("hello", "no echo here"), messages.map { it.toText() })
+    }
+
     @Test fun terminalStartedTurnsAndStreamingKeepIds() {
         frame = "❯ first\nanswer\n> second\npartial\n› \n? for shortcuts"
         chat.refresh()
