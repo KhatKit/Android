@@ -7,6 +7,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.Flow
@@ -20,6 +21,7 @@ import kotlinx.coroutines.withContext
 import heizige.kk.khatkit.app.AppScope
 import heizige.kk.khatkit.app.feature.orca.data.OrcaCli
 import heizige.kk.khatkit.workspace.WorkspaceManager
+import heizige.kk.khatkit.workspace.terminateTerminalTree
 import java.util.concurrent.atomic.AtomicLong
 import heizige.kk.khatkit.app.feature.workspace.data.WorkspaceTerminalReadiness
 import heizige.kk.khatkit.app.feature.workspace.data.WorkspaceTerminalTab
@@ -43,6 +45,7 @@ class WorkspaceTerminalSessionManager internal constructor(
     internal val allSessions = workspaceStates.asStateFlow()
     private val nextTabId = AtomicLong(1)
     private val creationJobs = mutableMapOf<String, Job>()
+    private val closingJobs = mutableMapOf<String, MutableSet<Job>>()
 
     internal fun observeWorkspace(root: String): Flow<WorkspaceTerminalTabsState> =
         workspaceStates
@@ -89,10 +92,35 @@ class WorkspaceTerminalSessionManager internal constructor(
 
         // Remove it from observable state before finishing so the finish callback cannot put it
         // back into the UI while the selected TerminalView is being disposed.
-        closedTab?.let { tab ->
-            tab.client.terminalView = null
-            tab.session.finishIfRunning()
+        closedTab?.let { stopTab(root, it) }
+    }
+
+    private fun stopTab(root: String, tab: WorkspaceTerminalTab) {
+        tab.client.terminalView = null
+        val session = tab.session
+        val pid = session.pid
+        // Termux reports isRunning even before the first resize (pid 0).
+        if (pid <= 1 || tab.finished) return
+        val pending = closingJobs.getOrPut(root) { mutableSetOf() }
+        lateinit var job: Job
+        job = appScope.launch(start = CoroutineStart.LAZY) {
+            try {
+                val stopped = withContext(Dispatchers.IO) {
+                    terminateTerminalTree(pid) { session.isRunning && session.pid == pid }
+                }
+                if (!stopped && session.pid == pid) session.finishIfRunning()
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                Log.w(TAG, "Could not finish the terminal process tree", error)
+                if (session.pid == pid) session.finishIfRunning()
+            } finally {
+                pending.remove(job)
+                if (pending.isEmpty()) closingJobs.remove(root, pending)
+            }
         }
+        pending.add(job)
+        job.start()
     }
 
     /**
@@ -104,11 +132,10 @@ class WorkspaceTerminalSessionManager internal constructor(
         creationJobs[root]?.cancelAndJoin()
 
         val state = workspaceStates.getAndUpdate { states -> states - root }[root]
-            ?: return@withContext
-        state.tabs.forEach { tab ->
-            tab.client.terminalView = null
-            tab.session.finishIfRunning()
-        }
+        state?.tabs?.forEach { stopTab(root, it) }
+        // A tab removed just before this workspace was closed can still be stopping.
+        closingJobs[root]?.toList()?.joinAll()
+        Unit
     }
 
     private fun launchCreateTab(root: String, onlyIfEmpty: Boolean, shellCompatibilityMode: Boolean, agent: String? = null, asChat: Boolean = false) {

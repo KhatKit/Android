@@ -71,12 +71,19 @@ internal class WorkspaceCommandCompletion(command: String) {
     fun finish(): ByteArray = pending.toByteArray().also { pending.reset() }
 }
 
-private data class OwnedProcess(val pid: Long, val startTime: String, val group: Long)
+internal data class OwnedProcess(
+    val pid: Long,
+    val startTime: String,
+    val group: Long,
+    val parent: Long,
+    val session: Long,
+)
 
-private fun processIdentity(pid: Long): OwnedProcess? = runCatching {
+internal fun processIdentity(pid: Long): OwnedProcess? = runCatching {
     // comm may contain spaces and parentheses; fields after its closing ')' are fixed.
     val fields = File("/proc/$pid/stat").readText().substringAfterLast(") ").split(' ')
-    OwnedProcess(pid, fields[19], fields[2].toLong())
+    if (fields[0] == "Z" || fields[0] == "X") return null
+    OwnedProcess(pid, fields[19], fields[2].toLong(), fields[1].toLong(), fields[3].toLong())
 }.getOrNull()
 
 private fun Process.workspacePid(): Long? = runCatching {
