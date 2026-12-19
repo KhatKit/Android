@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.PaddingValues
@@ -148,6 +149,7 @@ fun ChatMessage(
      * `GroupConversationOperationGuard.ConversationOperation.Fork`。
      */
     groupChat: Boolean = false,
+    terminalTranscript: Boolean = false,
 ) {
     val message = node.messages[node.selectIndex]
     val settings = LocalSettings.current.displaySetting
@@ -184,7 +186,15 @@ fun ChatMessage(
     val messageBody: @Composable () -> Unit = {
         ProvideTextStyle(textStyle) {
             val partsContent: @Composable () -> Unit = {
-                key(message.id) {
+                if (terminalTranscript) {
+                    // PTY text is not assistant markup. Do not resolve links, widgets or remote images.
+                    SelectionContainer {
+                        Text(
+                            text = message.toText(),
+                            modifier = if (message.role == MessageRole.USER) Modifier.padding(10.dp, 5.dp) else Modifier,
+                        )
+                    }
+                } else key(message.id) {
                     MessagePartsBlock(
                         assistant = assistant,
                         quoteSender = speakerName?.takeIf { it.isNotBlank() },
@@ -207,7 +217,7 @@ fun ChatMessage(
                         .mochiAnimateHeight(shape = ChatBubbleShape, enabled = !reduceMotion),
                     shape = ChatBubbleShape,
                     color = chatMessageBubbleColor(MessageRole.USER, settings),
-                    onClick = onEdit.takeUnless { groupChat },
+                    onClick = onEdit.takeUnless { groupChat || terminalTranscript },
                 ) {
                     CompositionLocalProvider(LocalKkContentSizeOwner provides true) {
                         // 相册贴近气泡边缘，正文自己补足 14/9dp 的文字内缩。
@@ -305,7 +315,7 @@ fun ChatMessage(
                 )
             }
             messageBody()
-            messageFooter()
+            if (!terminalTranscript) messageFooter()
         }
     } else {
         // 助手侧：只留一列正文（原先「AI 图标占左列 + 正文在右列」的横排已删）。
@@ -356,7 +366,7 @@ fun ChatMessage(
             } else {
                 messageBody()
             }
-            messageFooter()
+            if (!terminalTranscript) messageFooter()
         }
     }
 

@@ -112,6 +112,7 @@ fun ChatDrawerContent(
     val drawerVm: ChatDrawerViewModel = hiltViewModel(viewModelStoreOwner = activity)
 
     val roleChats by drawerVm.roleChats.collectAsStateWithLifecycle()
+    val cliChats by drawerVm.cliChats.collectAsStateWithLifecycle()
 
     // 侧栏的「当前角色」和角色 sheet 同源：跟当前会话的角色走（会话角色缺失时才退回全局当前角色）。
     // 以前这里直接用 settings.assistantId：打开别的角色的老会话时，侧栏勾的是 A、角色 sheet 勾的是 B。
@@ -247,6 +248,18 @@ fun ChatDrawerContent(
                                     leading = { DrawerRowIcon(chat) },
                                     modifier = Modifier.testTag("drawer_history"),
                                 )
+                                for (cli in cliChats) {
+                                    MochiSidebarItem(
+                                        title = stringResource(R.string.orca_page_chat_shortcut, cli.agent, cli.number, cli.workspaceName),
+                                        leading = { MochiLucideIcon("terminal") },
+                                        onClick = {
+                                            if (drawerVm.openCliChat(cli)) {
+                                                sidebarState?.close()
+                                                navController.navigate(Screen.WorkspaceTerminal(cli.workspaceId))
+                                            }
+                                        },
+                                    )
+                                }
                             }
                         },
                     )

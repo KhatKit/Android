@@ -3409,6 +3409,14 @@
   <string name="orca_page_scanning">正在识别已安装的工具…</string>
   <string name="orca_page_start">启动</string>
   <string name="orca_page_resume">回到会话</string>
+  <string name="orca_page_chat_with">与 %1$s 对话</string>
+  <string name="orca_page_chat_shortcut">%1$s #%2$d — %3$s</string>
+  <string name="orca_page_message_cli">发送到终端中的 %1$s</string>
+  <string name="orca_page_terminal_required">请切换到终端完成登录或确认</string>
+  <string name="orca_page_pending_input">请先在终端处理未发送的内容</string>
+  <string name="orca_page_wait_prompt">等待 CLI 输入提示</string>
+  <string name="orca_page_input_limit">多行、控制字符或超过 4000 字节的内容请在终端输入</string>
+  <string name="orca_page_check_input">发送中断，请先检查终端输入再重试。</string>
   <string name="orca_page_new_session">新开 %1$s 会话</string>
   <string name="orca_page_install_title">安装 %1$s？</string>
   <string name="orca_page_install_node">在工作区“%1$s”内从 npm 安装 %2$s。缺少 Node.js 和系统依赖时会一并下载。登录需在终端中完成。</string>

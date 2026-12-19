@@ -3426,6 +3426,14 @@
   <string name="orca_page_scanning">Checking installed tools…</string>
   <string name="orca_page_start">Start</string>
   <string name="orca_page_resume">Resume</string>
+  <string name="orca_page_chat_with">Chat with %1$s</string>
+  <string name="orca_page_chat_shortcut">%1$s #%2$d — %3$s</string>
+  <string name="orca_page_message_cli">Send to %1$s in Terminal</string>
+  <string name="orca_page_terminal_required">Continue in Terminal for sign-in or confirmation</string>
+  <string name="orca_page_pending_input">Finish your input in Terminal first</string>
+  <string name="orca_page_wait_prompt">Waiting for a CLI prompt</string>
+  <string name="orca_page_input_limit">Use Terminal for multiline text, control keys or over 4000 bytes</string>
+  <string name="orca_page_check_input">Send interrupted. Check the terminal input before retrying.</string>
   <string name="orca_page_new_session">Start another %1$s session</string>
   <string name="orca_page_install_title">Install %1$s?</string>
   <string name="orca_page_install_node">In %1$s, install %2$s from npm. This may also download Node.js and system packages. Sign in separately in the terminal.</string>

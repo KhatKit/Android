@@ -34,6 +34,7 @@ import ui.feice.mochi.basic.MochiIconButton
 import ui.feice.mochi.basic.MochiItem
 import ui.feice.mochi.basic.MochiTextField
 import ui.feice.mochi.icons.MochiLucideIcon
+import ui.feice.mochi.list.MochiListLeadingStyle
 import ui.feice.mochi.list.MochiListRow
 import ui.feice.mochi.list.MochiListSection
 
@@ -62,8 +63,8 @@ internal fun OrcaCliPanel(
     var editing by rememberSaveable(space.id) { mutableStateOf(false) }
     var confirm by remember(space.id) { mutableStateOf<OrcaCli?>(null) }
     val terminal = Screen.WorkspaceTerminal(space.id)
-    fun launch(executable: String) {
-        vm.terminals.startAgent(space.root, space.shellCompatibilityMode, executable)
+    fun launch(executable: String, asChat: Boolean = false) {
+        vm.terminals.startAgent(space.root, space.shellCompatibilityMode, executable, asChat)
         nav.navigate(terminal)
     }
     val status = inventory ?: CliInventory(scanning = true)
@@ -108,7 +109,11 @@ internal fun OrcaCliPanel(
         } else {
             MochiListRow(
                 title = stringResource(R.string.workspace_terminal_title),
-                leading = { MochiLucideIcon("terminal") }, onClick = { nav.navigate(terminal) },
+                leading = { MochiLucideIcon("terminal") },
+                onClick = {
+                    tabs?.selectedTabId?.let { vm.terminals.selectTab(space.root, it, asChat = false) }
+                    nav.navigate(terminal)
+                },
                 trailing = {
                     MochiIconButton(
                         onClick = { vm.cli.refresh(space.id) }, enabled = !status.busy, size = 44.dp,
@@ -128,6 +133,7 @@ internal fun OrcaCliPanel(
                 val installing = status.installing == cli
                 val failed = status.failedInstall == cli
                 val available = program != null && !program.versionFailed
+                val chat = stringResource(R.string.orca_page_chat_with, cli.executable)
                 val newSession = stringResource(R.string.orca_page_new_session, cli.executable)
                 MochiListRow(
                     title = cli.executable,
@@ -143,7 +149,23 @@ internal fun OrcaCliPanel(
                         available -> stringResource(R.string.orca_page_start)
                         else -> stringResource(R.string.common_install)
                     },
-                    leading = { MochiLucideIcon(if (available || running != null) "play" else "download") },
+                    leading = {
+                        if (available || running != null) {
+                            MochiIconButton(
+                                onClick = {
+                                    if (running == null) launch(cli.executable, asChat = true)
+                                    else {
+                                        vm.terminals.selectTab(space.root, running.id, asChat = true)
+                                        nav.navigate(terminal)
+                                    }
+                                },
+                                enabled = running != null || tabs?.isCreating != true,
+                                modifier = Modifier.semantics { contentDescription = chat }, size = 44.dp,
+                            ) { MochiLucideIcon("message-circle") }
+                        } else MochiLucideIcon("download")
+                    },
+                    leadingStyle = MochiListLeadingStyle.Tile,
+                    leadingSize = 44.dp,
                     loading = installing,
                     enabled = when {
                         running != null -> true
@@ -153,7 +175,7 @@ internal fun OrcaCliPanel(
                     onClick = {
                         when {
                             running != null -> {
-                                vm.terminals.selectTab(space.root, running.id)
+                                vm.terminals.selectTab(space.root, running.id, asChat = false)
                                 nav.navigate(terminal)
                             }
                             available -> launch(cli.executable)

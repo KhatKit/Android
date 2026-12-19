@@ -26,6 +26,7 @@ import heizige.kk.khatkit.app.feature.orca.data.selectedWorkspace
 import heizige.kk.khatkit.workspace.WorkspaceShellStatus
 import kotlinx.collections.immutable.persistentListOf
 import ui.feice.mochi.basic.MochiBarButton
+import ui.feice.mochi.basic.MochiBarIconButton
 import ui.feice.mochi.basic.MochiDialog
 import ui.feice.mochi.basic.MochiDialogAction
 import ui.feice.mochi.basic.MochiDialogActionRole
@@ -63,10 +64,12 @@ fun OrcaPage(initialWorkspaceId: String? = null, vm: OrcaViewModel = hiltViewMod
         title = stringResource(R.string.orca_page_title),
         navigationIcon = { MochiBackButton(onClick = { nav.popBackStack() }) },
         actions = {
-            MochiBarButton(
-                text = stringResource(R.string.orca_page_new_task), navId = "orca-task",
+            val newTask = stringResource(R.string.orca_page_new_task)
+            MochiBarIconButton(
+                modifier = Modifier.semantics { contentDescription = newTask },
+                navId = "orca-task", contentKey = "plus",
                 onClick = { nav.navigate(Screen.OrcaTask) },
-            )
+            ) { MochiLucideIcon("plus") }
         },
     ) {
         item(key = "cli") {

@@ -1,0 +1,140 @@
+package heizige.kk.khatkit.app.feature.chat
+
+import android.app.Application
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performImeAction
+import androidx.compose.ui.test.performTextInput
+import com.termux.terminal.TerminalEmulator
+import com.termux.terminal.TerminalOutput
+import com.termux.terminal.TerminalSession
+import heizige.kk.khatkit.app.core.data.datastore.Settings
+import heizige.kk.khatkit.app.core.ui.context.LocalNavController
+import heizige.kk.khatkit.app.core.ui.context.LocalSettings
+import heizige.kk.khatkit.app.core.ui.context.Navigator
+import heizige.kk.khatkit.app.core.ui.theme.ProvideMaterial3Theme
+import heizige.kk.khatkit.app.feature.workspace.data.WorkspaceTerminalTab
+import heizige.kk.khatkit.app.feature.workspace.data.WorkspaceTerminalTabsState
+import heizige.kk.khatkit.app.feature.workspace.helper.TerminalChatSession
+import heizige.kk.khatkit.app.feature.workspace.helper.WorkspaceTerminalSessionClient
+import heizige.kk.khatkit.app.feature.workspace.helper.chatFrame
+import kotlinx.coroutines.flow.MutableStateFlow
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertSame
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import ui.feice.mochi.effect.overscroll.ProvideMochiOverscroll
+import ui.feice.mochi.theme.MochiTheme
+import ui.feice.mochi.theme.lightColorScheme
+
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@RunWith(RobolectricTestRunner::class)
+@Config(application = Application::class, sdk = [35], qualifiers = "zh-w390dp-h844dp-xhdpi")
+class TerminalChatPageTest {
+    @get:Rule val compose = createComposeRule()
+    private val writes = StringBuilder()
+    private val output = object : TerminalOutput() {
+        override fun write(bytes: ByteArray, offset: Int, count: Int) {
+            writes.append(String(bytes, offset, count, Charsets.UTF_8))
+        }
+        override fun titleChanged(old: String?, new: String?) = Unit
+        override fun onCopyTextToClipboard(text: String?) = Unit
+        override fun onPasteTextFromClipboard() = Unit
+        override fun onBell() = Unit
+        override fun onColorsChanged() = Unit
+    }
+    private val emulator by lazy {
+        val client = WorkspaceTerminalSessionClient(RuntimeEnvironment.getApplication(), {}, {})
+        TerminalEmulator(output, 80, 24, 1000, client)
+    }
+    private val revision = MutableStateFlow(0L)
+    private fun emit(text: String) {
+        val bytes = text.toByteArray()
+        emulator.append(bytes, bytes.size)
+        revision.value++
+    }
+
+    @Test fun switchingViewsPreservesTheSessionAndDoesNotEnableChatForShellTabs() {
+        val client = WorkspaceTerminalSessionClient(RuntimeEnvironment.getApplication(), {}, {})
+        // No updateSize: construct the Java handle without starting a native process.
+        fun session() = TerminalSession("unused", "/", emptyArray(), emptyArray(), 1000, client)
+        val handle = session()
+        val chat = TerminalChatSession(handle)
+        val agent = WorkspaceTerminalTab(1, 1, handle, client, agent = "codex", chat = chat)
+        val shell = WorkspaceTerminalTab(2, 2, session(), client)
+        chat.edit("keep draft")
+        val active = WorkspaceTerminalTabsState(listOf(agent, shell)).select(1, asChat = true)
+        assertTrue(active.isChatSelected(1))
+        val other = active.select(2, asChat = true)
+        assertFalse(other.isChatSelected(1))
+        assertFalse(other.tabs.last().showChat)
+        assertTrue(other.select(1).isChatSelected(1))
+        val restored = other.select(1, asChat = false)
+        assertFalse(restored.isChatSelected(1))
+        assertSame(handle, restored.tabs.first().session)
+        assertSame(chat, restored.tabs.first().chat)
+        assertEquals("keep draft", chat.state.value.draft)
+        assertFalse(active.copy(tabs = listOf(active.tabs.first().copy(finished = true))).isChatSelected(1))
+    }
+
+    @Test fun renderedCellsDistinguishPlaceholderFromUnsentTerminalInput() {
+        emit("\u001b[32m› Explain this codebase\u001b[0m\u001b[3G")
+        assertEquals("", emulator.chatFrame().input)
+        emit("\u001b[Kmanual draft")
+        assertEquals("manual draft", emulator.chatFrame().input)
+        emit("\r\u001b[2K› \u001b[2K\r❯ ")
+        assertEquals("", emulator.chatFrame().input)
+    }
+
+    @Test fun realComposerSendsToEmulatorAndConfirmationReturnsToTerminal() {
+        emit("\u001b[?2004h› first\r\n\u001b[32m**plain**\u001b[0m\r\n› ")
+        val chat = TerminalChatSession({ emulator.chatFrame() }, { true }, emulator::paste, { output.write("\r") })
+        var switched = false
+        compose.setContent {
+            MochiTheme(colors = lightColorScheme(), systemBarAppearance = false) {
+                ProvideMochiOverscroll {
+                    CompositionLocalProvider(
+                        LocalNavController provides remember { Navigator(mutableListOf()) },
+                        LocalSettings provides remember { Settings() },
+                    ) {
+                        ProvideMaterial3Theme(amoled = false) {
+                            TerminalChatPage(chat, revision, "codex", false, "sample", { switched = true }, { true })
+                        }
+                    }
+                }
+            }
+        }
+        compose.onNodeWithText("first").assertIsDisplayed()
+        compose.onNodeWithText("**plain**").assertIsDisplayed()
+        compose.onNode(hasSetTextAction()).performTextInput("你好")
+        compose.onNode(hasSetTextAction()).performImeAction()
+        compose.mainClock.advanceTimeBy(400)
+        compose.runOnIdle {
+            assertEquals("\u001b[200~你好\u001b[201~\r", writes.toString())
+            emit("你好\r\nreply\r\n› ")
+        }
+        compose.mainClock.advanceTimeBy(400)
+        compose.onAllNodesWithText("你好").assertCountEquals(1)
+        compose.onNodeWithText("reply").assertIsDisplayed()
+        compose.runOnIdle { emit("\r\u001b[2KWould you like to proceed?\r\n[y/n]") }
+        compose.mainClock.advanceTimeBy(400)
+        compose.onNode(hasSetTextAction()).assertDoesNotExist()
+        compose.onNodeWithContentDescription("终端").performClick()
+        compose.runOnIdle { assertTrue(switched) }
+    }
+}

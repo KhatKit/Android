@@ -18,6 +18,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import heizige.kk.khatkit.app.AppScope
+import heizige.kk.khatkit.app.feature.orca.data.OrcaCli
 import heizige.kk.khatkit.workspace.WorkspaceManager
 import java.util.concurrent.atomic.AtomicLong
 import heizige.kk.khatkit.app.feature.workspace.data.WorkspaceTerminalReadiness
@@ -56,15 +57,15 @@ class WorkspaceTerminalSessionManager internal constructor(
         launchCreateTab(root = root, onlyIfEmpty = false, shellCompatibilityMode = shellCompatibilityMode)
     }
 
-    internal fun startAgent(root: String, shellCompatibilityMode: Boolean, executable: String) {
-        launchCreateTab(root, onlyIfEmpty = false, shellCompatibilityMode, agent = executable)
+    internal fun startAgent(root: String, shellCompatibilityMode: Boolean, executable: String, asChat: Boolean = false) {
+        launchCreateTab(root, onlyIfEmpty = false, shellCompatibilityMode, agent = executable, asChat = asChat)
     }
 
-    internal fun selectTab(root: String, tabId: Long) {
-        updateState(root) { state ->
-            if (state.tabs.none { it.id == tabId }) state else state.copy(selectedTabId = tabId)
-        }
+    internal fun selectTab(root: String, tabId: Long, asChat: Boolean? = null) {
+        updateState(root) { it.select(tabId, asChat) }
     }
+
+    internal fun isChatSelected(root: String, tabId: Long): Boolean = currentState(root).isChatSelected(tabId)
 
     internal fun closeTab(root: String, tabId: Long) {
         var closedTab: WorkspaceTerminalTab? = null
@@ -110,13 +111,13 @@ class WorkspaceTerminalSessionManager internal constructor(
         }
     }
 
-    private fun launchCreateTab(root: String, onlyIfEmpty: Boolean, shellCompatibilityMode: Boolean, agent: String? = null) {
+    private fun launchCreateTab(root: String, onlyIfEmpty: Boolean, shellCompatibilityMode: Boolean, agent: String? = null, asChat: Boolean = false) {
         if (root in creationJobs) return
 
         lateinit var job: Job
         job = appScope.launch(start = CoroutineStart.LAZY) {
             try {
-                createTab(root, onlyIfEmpty, shellCompatibilityMode, agent)
+                createTab(root, onlyIfEmpty, shellCompatibilityMode, agent, asChat)
             } finally {
                 creationJobs.remove(root, job)
             }
@@ -125,7 +126,7 @@ class WorkspaceTerminalSessionManager internal constructor(
         job.start()
     }
 
-    private suspend fun createTab(root: String, onlyIfEmpty: Boolean, shellCompatibilityMode: Boolean, agent: String? = null) = withContext(Dispatchers.Main.immediate) {
+    private suspend fun createTab(root: String, onlyIfEmpty: Boolean, shellCompatibilityMode: Boolean, agent: String? = null, asChat: Boolean = false) = withContext(Dispatchers.Main.immediate) {
         val initialState = currentState(root)
         if (initialState.isCreating || (onlyIfEmpty && initialState.tabs.isNotEmpty())) {
             return@withContext
@@ -191,12 +192,16 @@ class WorkspaceTerminalSessionManager internal constructor(
             return@withContext
         }
 
+        // Never put a natural-language composer in front of an arbitrary shell.
+        val chat = if (OrcaCli.entries.any { it.executable == agent }) TerminalChatSession(session) else null
         val tab = WorkspaceTerminalTab(
             id = tabId,
             number = tabNumber,
             session = session,
             agent = agent,
             title = agent,
+            chat = chat,
+            showChat = asChat && chat != null,
             client = client,
         )
         updateState(root) { state ->

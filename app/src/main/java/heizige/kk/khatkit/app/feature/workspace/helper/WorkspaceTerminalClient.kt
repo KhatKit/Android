@@ -15,6 +15,8 @@ import com.termux.terminal.TerminalSession
 import com.termux.terminal.TerminalSessionClient
 import com.termux.view.TerminalView
 import com.termux.view.TerminalViewClient
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
 
 
 class WorkspaceTerminalSessionClient(
@@ -24,7 +26,11 @@ class WorkspaceTerminalSessionClient(
 ) : TerminalSessionClient {
     var terminalView: TerminalView? = null
 
+    private val revision = MutableStateFlow(0L)
+    internal val screenChanges = revision.asStateFlow()
+
     override fun onTextChanged(changedSession: TerminalSession) {
+        revision.value++
         terminalView?.onScreenUpdated()
     }
 
@@ -33,6 +39,7 @@ class WorkspaceTerminalSessionClient(
     }
 
     override fun onSessionFinished(finishedSession: TerminalSession) {
+        revision.value++
         terminalView?.onScreenUpdated()
         onFinished()
     }

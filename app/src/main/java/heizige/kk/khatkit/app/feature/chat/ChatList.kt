@@ -163,6 +163,8 @@ fun ChatList(
      * 旧群聊按类型归档，即使配置缺失也不能修改消息。
      */
     groupChat: Boolean = conversation.isArchivedGroupConversation(),
+    /** Live PTY projection: follow output without model actions or a loading indicator. */
+    terminalTranscript: Boolean = false,
 ) {
     MochiBlurCrossfade(targetState = previewMode) { target ->
         if (target) {
@@ -178,6 +180,7 @@ fun ChatList(
             )
         } else {
             ChatListNormal(
+                terminalTranscript = terminalTranscript,
                 innerPadding = innerPadding,
                 conversation = conversation,
                 state = state,
@@ -335,6 +338,7 @@ internal fun resolveScrollbarProgress(
 
 @Composable
 private fun ChatListNormal(
+    terminalTranscript: Boolean,
     innerPadding: PaddingValues,
     conversation: Conversation,
     state: LazyListState,
@@ -444,7 +448,7 @@ private fun ChatListNormal(
         // 贴底之后立刻又不贴底，flow 不会再发 true，于是整段生成期间列表都不跟随（生成完才落底）。
         // 改成粘性跟随：用户往上滚就脱钩，滚回底部再挂钩；挂钩期间每次布局都重新贴底。
         if (scrollAnchor.followReply) {
-            val loadingNow by rememberUpdatedState(loadingState)
+            val loadingNow by rememberUpdatedState(loadingState || terminalTranscript)
             val lastIndexNow by rememberUpdatedState(conversationUpdated.messageNodes.lastIndex)
             var followBottom by remember(state) { mutableStateOf(true) }
             LaunchedEffect(scrollAnchor.scrollRequest) {
@@ -551,10 +555,11 @@ private fun ChatListNormal(
                                 )
                             }
                             ChatMessage(
+                                terminalTranscript = terminalTranscript,
                                 node = node,
                                 animateEntry = node.id !in initialMessageIds && currentMessage.role == MessageRole.USER,
                                 model = messageModel,
-                                assistant = messageAssistant,
+                                assistant = if (terminalTranscript) null else messageAssistant,
                                 loading = loading && index == lastMessageIndex,
                                 speakerName = speaker?.displayName,
                                 speakerBadge = speaker?.badge,
@@ -671,8 +676,8 @@ private fun ChatListNormal(
                 }
             }
 
-            // 导出对话框
-            ChatExportSheet(
+            // Live CLI output is not a saved conversation and must not enter the export flow.
+            if (!terminalTranscript) ChatExportSheet(
                 visible = showExportSheet,
                 onDismissRequest = {
                     showExportSheet = false

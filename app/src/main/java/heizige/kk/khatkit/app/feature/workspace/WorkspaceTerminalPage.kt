@@ -42,6 +42,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import heizige.kk.khatkit.app.LocalKkNavController
+import heizige.kk.khatkit.app.Screen
+import heizige.kk.khatkit.app.feature.chat.TerminalChatPage
+import ui.feice.mochi.icons.MochiLucideIcon
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -99,6 +105,27 @@ fun WorkspaceTerminalPage(id: String) {
         root?.let { sessionManager.ensureSession(it, shellCompatibilityMode) }
     }
 
+    val keyboard = LocalSoftwareKeyboardController.current
+    DisposableEffect(root) { onDispose { keyboard?.hide() } }
+    val active = terminalState.tabs.find { it.id == terminalState.selectedTabId }
+    if (root != null && active?.showChat == true && active.chat != null) {
+        val navigator = LocalKkNavController.current
+        key(active.id) {
+            TerminalChatPage(
+                chat = active.chat,
+                screenChanges = active.client.screenChanges,
+                agent = active.agent.orEmpty(),
+                finished = active.finished,
+                workspace = state.workspace?.name.orEmpty(),
+                onTerminal = { sessionManager.selectTab(root, active.id, asChat = false) },
+                stillSelected = {
+                    navigator?.current == Screen.WorkspaceTerminal(id) && sessionManager.isChatSelected(root, active.id)
+                },
+            )
+        }
+        return
+    }
+
     KhatKitTheme(colorMode = ColorMode.DARK) {
         Scaffold { innerPadding ->
             WorkspaceTerminalContent(
@@ -106,6 +133,10 @@ fun WorkspaceTerminalPage(id: String) {
                 state = terminalState,
                 contentPadding = innerPadding,
                 onCreateTab = { root?.let { sessionManager.createTab(it, shellCompatibilityMode) } },
+                onChat = { tabId ->
+                    keyboard?.hide()
+                    root?.let { sessionManager.selectTab(it, tabId, asChat = true) }
+                },
                 onSelectTab = { tabId ->
                     root?.let { sessionManager.selectTab(it, tabId) }
                 },
@@ -158,6 +189,7 @@ private fun WorkspaceTerminalContent(
     state: WorkspaceTerminalTabsState,
     contentPadding: PaddingValues,
     onCreateTab: () -> Unit,
+    onChat: (Long) -> Unit,
     onSelectTab: (Long) -> Unit,
     onCloseTab: (Long) -> Unit,
 ) {
@@ -262,6 +294,13 @@ private fun WorkspaceTerminalContent(
                         }
 
                     }
+                }
+                if (selectedTab?.chat != null) {
+                    val chat = stringResource(R.string.orca_page_chat_with, selectedTab.agent.orEmpty())
+                    ui.feice.mochi.basic.MochiIconButton(
+                        onClick = { onChat(selectedTab.id) }, size = 48.dp,
+                        modifier = Modifier.semantics { contentDescription = chat },
+                    ) { MochiLucideIcon("message-circle") }
                 }
                 val newTabDescription = stringResource(R.string.workspace_terminal_new_tab)
                 MochiIconButton(
