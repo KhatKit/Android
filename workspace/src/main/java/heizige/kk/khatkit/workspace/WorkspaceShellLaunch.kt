@@ -8,6 +8,23 @@ data class WorkspaceShellLaunch(val argv: List<String>, val environment: Map<Str
 private val executableName = Regex("[a-zA-Z0-9_][a-zA-Z0-9_.+-]{0,254}")
 fun isAgentExecutable(name: String): Boolean = executableName.matches(name)
 
+// Login profiles can reset PATH. Resolve the same programs for inventory and PTY launches,
+// without searching the mounted project or relative directories during automatic probes.
+private const val SYSTEM_PATH = "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+private const val AGENT_BIN_PATH = "/root/.local/share/khatkit/cli/bin:/root/.local/share/khatkit/cli/node/bin"
+val agentShellPath = $$"""
+    IFS=: read -ra dirs <<< "$PATH"
+    PATH=$$AGENT_BIN_PATH
+    for dir in "${dirs[@]}"; do
+        case "$dir" in /workspace|/workspace/*) ;; /*) PATH+=":$dir" ;; esac
+    done
+    PATH+=":/root/.local/bin:/root/.npm-global/bin:/root/.opencode/bin:/root/.bun/bin:/root/.cargo/bin"
+    for dir in /root/.nvm/versions/node/*/bin; do
+        if [[ -d $dir ]]; then PATH+=":$dir"; fi
+    done
+    export PATH
+""".trimIndent()
+
 fun workspaceShellLaunch(
     nativeLibraryDir: File,
     linuxDir: File,
@@ -50,7 +67,7 @@ fun workspaceShellLaunch(
         if (!legacy) add("--")
         addAll(listOf(
             "/usr/bin/env", "-i", "HOME=/root", "USER=root", "SHELL=/bin/bash",
-            "PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
+            "PATH=" + if (command == null && agent == null) "$AGENT_BIN_PATH:$SYSTEM_PATH" else SYSTEM_PATH,
             "TERM=xterm-256color", "LANG=C.UTF-8", "LC_ALL=C.UTF-8",
         ))
         when {
@@ -61,7 +78,9 @@ fun workspaceShellLaunch(
             agent != null -> {
                 // The executable is a positional parameter, never interpolated as shell text.
                 require(isAgentExecutable(agent))
-                addAll(listOf("/bin/bash", "-ilc", "cd -- \"\$1\" && exec -- \"\$2\"", "khatkit", cwd, agent))
+                addAll(listOf(
+                    "/bin/bash", "-lc", "$agentShellPath\ncd -- \"\$1\" && exec -- \"\$2\"", "khatkit", cwd, agent,
+                ))
             }
             else -> add("/bin/bash")
         }

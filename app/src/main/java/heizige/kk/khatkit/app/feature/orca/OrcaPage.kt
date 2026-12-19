@@ -2,6 +2,7 @@ package heizige.kk.khatkit.app.feature.orca
 
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -21,9 +22,7 @@ import heizige.kk.khatkit.app.Screen
 import heizige.kk.khatkit.app.core.data.datastore.findModelById
 import heizige.kk.khatkit.app.core.data.datastore.getAssistantById
 import heizige.kk.khatkit.app.core.ui.context.LocalNavController
-import heizige.kk.khatkit.app.feature.extensions.TerminalPluginPage
-import heizige.kk.khatkit.app.feature.workspace.data.WorkspaceTerminalReadiness
-import heizige.kk.khatkit.workspace.isAgentExecutable
+import heizige.kk.khatkit.app.feature.orca.data.selectedWorkspace
 import heizige.kk.khatkit.workspace.WorkspaceShellStatus
 import kotlinx.collections.immutable.persistentListOf
 import ui.feice.mochi.basic.MochiBarButton
@@ -41,36 +40,40 @@ import ui.feice.mochi.navigation.MochiBackButton
 import ui.feice.mochi.navigation.MochiLazyCompactTitleScaffold
 
 @Composable
-fun OrcaPage(vm: OrcaViewModel = hiltViewModel()) {
+fun OrcaPage(initialWorkspaceId: String? = null, vm: OrcaViewModel = hiltViewModel()) {
     val nav = LocalNavController.current
     val settings by vm.settings.collectAsStateWithLifecycle()
     val sessions by vm.sessions.collectAsStateWithLifecycle()
     val spaces by vm.spaces.collectAsStateWithLifecycle()
     val terminals by vm.terminals.allSessions.collectAsStateWithLifecycle()
+    val inventories by vm.cli.inventories.collectAsStateWithLifecycle()
+    var selectedId by rememberSaveable { mutableStateOf(initialWorkspaceId ?: vm.cli.lastWorkspaceId) }
+    val space = selectedWorkspace(spaces, selectedId)
+    LaunchedEffect(space?.id, space?.shellStatus, space?.shellCompatibilityMode) {
+        if (space != null) {
+            selectedId = space.id
+            vm.cli.lastWorkspaceId = space.id
+            if (space.shellStatus == WorkspaceShellStatus.READY.name) vm.cli.refresh(space.id, automatic = true)
+        }
+    }
     val recent = stringResource(R.string.orca_page_chats)
     var closing by remember { mutableStateOf<Pair<String, Long>?>(null) }
     val stop = stringResource(R.string.stop)
     MochiLazyCompactTitleScaffold(
         title = stringResource(R.string.orca_page_title),
         navigationIcon = { MochiBackButton(onClick = { nav.popBackStack() }) },
+        actions = {
+            MochiBarButton(
+                text = stringResource(R.string.orca_page_new_task), navId = "orca-task",
+                onClick = { nav.navigate(Screen.OrcaTask) },
+            )
+        },
     ) {
-        item(key = "dispatch") {
-            MochiListSection {
-                MochiListRow(
-                    title = stringResource(R.string.orca_page_new_task),
-                    subtitle = stringResource(R.string.orca_page_new_task_hint),
-                    leading = { MochiLucideIcon("send") },
-                    chevron = true,
-                    onClick = { nav.navigate(Screen.OrcaTask) },
-                )
-                MochiListRow(
-                    title = stringResource(R.string.orca_page_cli),
-                    subtitle = stringResource(R.string.orca_page_cli_hint),
-                    leading = { MochiLucideIcon("terminal") },
-                    chevron = true,
-                    onClick = { nav.navigate(Screen.OrcaCli("")) },
-                )
-            }
+        item(key = "cli") {
+            OrcaCliPanel(
+                spaces, space, inventories[space?.id], terminals[space?.root], vm,
+                onSelect = { selectedId = it },
+            )
         }
         for (space in spaces) {
             val state = terminals[space.root] ?: continue
@@ -207,99 +210,6 @@ fun OrcaTaskPage(vm: OrcaViewModel = hiltViewModel()) {
                     title = stringResource(R.string.orca_page_manage_assistants), chevron = true,
                     onClick = { nav.navigate(Screen.Assistant) },
                 )
-            }
-        }
-    }
-}
-
-@Composable
-fun OrcaCliPage(workspaceId: String, vm: OrcaViewModel = hiltViewModel()) {
-    val nav = LocalNavController.current
-    val spaces by vm.spaces.collectAsStateWithLifecycle()
-    val terminals by vm.terminals.allSessions.collectAsStateWithLifecycle()
-    val sessionsHeader = stringResource(R.string.orca_page_sessions)
-    val selected = spaces.firstOrNull { it.id == workspaceId }
-    if (selected == null) {
-        TerminalPluginPage(title = stringResource(R.string.orca_page_cli), readyScreen = { Screen.OrcaCli(it) })
-        return
-    }
-    val state = terminals[selected.root]
-    val ready = selected.shellStatus == WorkspaceShellStatus.READY.name
-    var custom by rememberSaveable { mutableStateOf("") }
-    var editing by rememberSaveable { mutableStateOf(false) }
-    fun launch(agent: String) {
-        vm.terminals.startAgent(selected.root, selected.shellCompatibilityMode, agent)
-        nav.navigate(Screen.WorkspaceTerminal(selected.id))
-    }
-    MochiDialog(
-        visible = editing,
-        title = stringResource(R.string.orca_page_custom_cli),
-        onDismissRequest = { editing = false },
-        actions = persistentListOf(
-            MochiDialogAction(stringResource(R.string.common_cancel), role = MochiDialogActionRole.Cancel),
-            MochiDialogAction(
-                label = stringResource(R.string.orca_page_cli), role = MochiDialogActionRole.Primary,
-                enabled = ready && isAgentExecutable(custom.trim()) && state?.isCreating != true,
-                onClick = { editing = false; launch(custom.trim()) },
-            ),
-        ),
-    ) {
-        MochiTextField(
-            value = custom, onValueChange = { custom = it }, modifier = Modifier.fillMaxWidth(),
-            placeholder = stringResource(R.string.orca_page_executable), singleLine = true,
-        )
-    }
-    MochiLazyCompactTitleScaffold(
-        title = selected.name,
-        navigationIcon = { MochiBackButton(onClick = { nav.popBackStack() }) },
-    ) {
-        item(key = "cli") {
-            MochiListSection(
-                header = stringResource(R.string.orca_page_cli),
-                footer = stringResource(when {
-                    state?.readiness == WorkspaceTerminalReadiness.Failed -> R.string.workspace_terminal_launch_failed
-                    state?.readiness == WorkspaceTerminalReadiness.NotInstalled || !ready -> R.string.workspace_terminal_not_installed
-                    else -> R.string.orca_page_cli_notice
-                }),
-            ) {
-                for (agent in listOf("claude", "codex", "gemini", "opencode", "aider")) {
-                    MochiListRow(
-                        title = agent, leading = { MochiLucideIcon("play") },
-                        enabled = ready && state?.isCreating != true,
-                        onClick = { launch(agent) },
-                    )
-                }
-                MochiListRow(
-                    title = stringResource(R.string.orca_page_custom_cli),
-                    leading = { MochiLucideIcon("terminal") },
-                    enabled = ready && state?.isCreating != true,
-                    onClick = { editing = true },
-                )
-            }
-        }
-        item(key = "terminal") {
-            MochiListSection {
-                MochiListRow(
-                    title = stringResource(if (ready) R.string.workspace_terminal_title else R.string.workspace_detail_install_rootfs),
-                    leading = { MochiLucideIcon("terminal") }, chevron = true,
-                    onClick = { nav.navigate(if (ready) Screen.WorkspaceTerminal(selected.id) else Screen.WorkspaceDetail(selected.id)) },
-                )
-            }
-        }
-        if (state != null && state.tabs.isNotEmpty()) {
-            mochiListSection(key = "sessions", header = sessionsHeader) {
-                rows(state.tabs.reversed(), key = { it.id }) { tab ->
-                    MochiListRow(
-                        title = tab.agent ?: tab.title ?: stringResource(R.string.workspace_terminal_tab, tab.number),
-                        subtitle = if (tab.finished) stringResource(R.string.orca_page_exited, tab.session.exitStatus)
-                            else stringResource(R.string.workspace_terminal_tab, tab.number),
-                        chevron = true,
-                        onClick = {
-                            vm.terminals.selectTab(selected.root, tab.id)
-                            nav.navigate(Screen.WorkspaceTerminal(selected.id))
-                        },
-                    )
-                }
             }
         }
     }

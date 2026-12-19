@@ -120,7 +120,6 @@ import heizige.kk.khatkit.app.feature.chat.CardInteractionPage
 import heizige.kk.khatkit.app.feature.debug.DebugPage
 import heizige.kk.khatkit.app.feature.orca.OrcaPage
 import heizige.kk.khatkit.app.feature.orca.OrcaTaskPage
-import heizige.kk.khatkit.app.feature.orca.OrcaCliPage
 import heizige.kk.khatkit.app.feature.extensions.ExtensionsPage
 import heizige.kk.khatkit.app.feature.extensions.PromptPage
 import heizige.kk.khatkit.app.feature.extensions.QuickMessagesPage
@@ -576,7 +575,7 @@ class RouteActivity : ComponentActivity() {
                             is Screen.Log -> LogPage()
                             Screen.Orca -> OrcaPage()
                             Screen.OrcaTask -> OrcaTaskPage()
-                            is Screen.OrcaCli -> OrcaCliPage(screen.workspaceId)
+                            is Screen.OrcaCli -> OrcaPage(initialWorkspaceId = screen.workspaceId)
                             is Screen.Extensions -> ExtensionsPage()
                             is Screen.Plugin -> PluginHostPage(screen.pluginId)
                             is Screen.QuickMessages -> QuickMessagesPage()

@@ -35,6 +35,14 @@ class WorkspaceShellLaunchTest {
         assertEquals(listOf("/workspace/a b", "codex"), launch(agent = "codex").argv.takeLast(2))
     }
 
+    @Test fun managedToolsAreVisibleInNormalTerminalsAndAgentLaunches() {
+        temp.newFile("libuproot.so")
+        val prefix = "/root/.local/share/khatkit/cli/bin"
+        assertTrue(launch().argv.any { it.startsWith("PATH=$prefix:") })
+        assertTrue(launch(agent = "claude").argv.any { it.startsWith(agentShellPath) && prefix in it })
+        assertFalse(launch(command = "true").argv.any { prefix in it })
+    }
+
     @Test(expected = IllegalArgumentException::class) fun agentMustBeASingleExecutable() {
         temp.newFile("libuproot.so")
         launch(agent = "codex; exit")

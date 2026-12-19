@@ -9,6 +9,7 @@ import heizige.kk.khatkit.app.core.data.model.GroupChat
 import heizige.kk.khatkit.app.core.data.repository.ConversationRepository
 import heizige.kk.khatkit.app.core.data.repository.WorkspaceRepository
 import heizige.kk.khatkit.app.feature.chat.helper.ChatManager
+import heizige.kk.khatkit.app.feature.orca.helper.OrcaCliManager
 import heizige.kk.khatkit.app.feature.workspace.helper.WorkspaceTerminalSessionManager
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -26,6 +27,7 @@ class OrcaViewModel @Inject constructor(
     conversations: ConversationRepository,
     private val chat: ChatManager,
     internal val terminals: WorkspaceTerminalSessionManager,
+    internal val cli: OrcaCliManager,
 ) : ViewModel() {
     val settings = settingsRepository.settingsFlow
     val spaces = workspaces.listFlow().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
