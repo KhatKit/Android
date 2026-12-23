@@ -52,13 +52,46 @@ private val bootstrap = $$"""
     deps=()
     [[ -s /etc/ssl/certs/ca-certificates.crt ]] || deps+=(ca-certificates)
     type -P git >/dev/null || deps+=(git)
-    install_deps() {
-        if (( ${#deps[@]} )); then
-            type -P apt-get >/dev/null || exit 41
-            apt-get -o Acquire::Retries=2 update || exit 41
-            apt-get install -y --no-install-recommends "${deps[@]}" || exit 41
-        fi
+    try_source() {
+        local apt=(apt-get -o Acquire::Retries=1 -o Acquire::http::Timeout=12 -o Acquire::https::Timeout=12
+                   -o Acquire::Languages=none "$@")
+        timeout -k 5s 90s "${apt[@]}" -o APT::Update::Error-Mode=any update || return 1
+        local packages=(install -y --no-install-recommends "${deps[@]}")
+        timeout -k 5s 120s "${apt[@]}" --download-only "${packages[@]}" || return 1
+        # Never interrupt dpkg or retry a failed package configuration against another mirror.
+        "${apt[@]}" --no-download "${packages[@]}" || exit 41
     }
+    install_deps() (
+        (( ${#deps[@]} )) || exit 0
+        type -P apt-get >/dev/null || exit 41
+        try_source && exit 0
+
+        # Only the stock Ubuntu Base release. Keep the guest's source files and indexes intact.
+        keyring=/usr/share/keyrings/ubuntu-archive-keyring.gpg
+        [[ -s $keyring ]] && grep -qx 'ID=ubuntu' /etc/os-release &&
+            grep -qx 'VERSION_CODENAME=noble' /etc/os-release || exit 41
+        case "$(dpkg --print-architecture)" in
+            arm64) archive=ubuntu-ports ;;
+            amd64) archive=ubuntu ;;
+            *) exit 41 ;;
+        esac
+        work=$(mktemp -d) || exit 41
+        trap 'rm -rf -- "$work"' EXIT
+        chmod 755 "$work" || exit 41
+        mkdir "$work/lists" || exit 41
+        # Fresh Ubuntu Base has no TLS roots yet. As with its default HTTP source, require
+        # Ubuntu archive signatures and package hashes even when bootstrapping ca-certificates.
+        scheme=https
+        [[ -s /etc/ssl/certs/ca-certificates.crt ]] || scheme=http
+        for host in mirrors.aliyun.com mirrors.ustc.edu.cn; do
+            printf '%s\n' 'Types: deb' "URIs: $scheme://$host/$archive/" \
+                'Suites: noble noble-updates noble-security' 'Components: main universe' \
+                "Signed-By: $keyring" > "$work/ubuntu.sources" || exit 41
+            try_source -o "Dir::Etc::sourcelist=$work/ubuntu.sources" -o Dir::Etc::sourceparts=- \
+                -o "Dir::State::lists=$work/lists" && exit 0
+        done
+        exit 41
+    )
 """.trimIndent()
 
 // SHA-256 from https://nodejs.org/dist/v24.24.0/SHASUMS256.txt. No curl | sh.
