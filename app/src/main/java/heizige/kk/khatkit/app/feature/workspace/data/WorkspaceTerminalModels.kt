@@ -21,6 +21,10 @@ internal data class WorkspaceTerminalTabsState(
         )
     }
 
+    fun runningAgent(executable: String): WorkspaceTerminalTab? =
+        tabs.firstOrNull { it.id == selectedTabId && it.agent == executable && !it.finished }
+            ?: tabs.lastOrNull { it.agent == executable && !it.finished }
+
     fun isChatSelected(tabId: Long): Boolean = !isCreating && selectedTabId == tabId &&
         tabs.any { it.id == tabId && it.showChat && it.chat != null && !it.finished }
 }

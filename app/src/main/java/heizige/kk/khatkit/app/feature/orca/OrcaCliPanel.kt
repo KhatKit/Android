@@ -129,7 +129,7 @@ internal fun OrcaCliPanel(
                 )
             } else for (cli in OrcaCli.entries) {
                 val program = status.programs[cli]
-                val running = tabs?.tabs?.lastOrNull { it.agent == cli.executable && !it.finished }
+                val running = tabs?.runningAgent(cli.executable)
                 val installing = status.installing == cli
                 val failed = status.failedInstall == cli
                 val available = program != null && !program.versionFailed

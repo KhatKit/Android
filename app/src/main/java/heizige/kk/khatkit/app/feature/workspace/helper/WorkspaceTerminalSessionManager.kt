@@ -96,6 +96,7 @@ class WorkspaceTerminalSessionManager internal constructor(
     }
 
     private fun stopTab(root: String, tab: WorkspaceTerminalTab) {
+        tab.chat?.stopSync()
         tab.client.terminalView = null
         val session = tab.session
         val pid = session.pid
@@ -221,6 +222,7 @@ class WorkspaceTerminalSessionManager internal constructor(
 
         // Never put a natural-language composer in front of an arbitrary shell.
         val chat = if (OrcaCli.entries.any { it.executable == agent }) TerminalChatSession(session) else null
+        chat?.startSync(appScope, client.screenChanges)
         val tab = WorkspaceTerminalTab(
             id = tabId,
             number = tabNumber,
@@ -257,6 +259,10 @@ class WorkspaceTerminalSessionManager internal constructor(
     }
 
     private fun markFinished(root: String, tabId: Long) {
+        currentState(root).tabs.find { it.id == tabId }?.chat?.let {
+            it.stopSync()
+            it.refresh()
+        }
         workspaceStates.update { states ->
             val state = states[root] ?: return@update states
             if (state.tabs.none { it.id == tabId }) return@update states

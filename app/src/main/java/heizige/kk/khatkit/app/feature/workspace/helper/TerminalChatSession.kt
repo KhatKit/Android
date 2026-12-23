@@ -8,10 +8,14 @@ import heizige.kk.khatkit.ai.ui.UIMessagePart
 import heizige.kk.khatkit.app.core.data.model.Conversation
 import heizige.kk.khatkit.app.core.data.model.MessageNode
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
 import kotlin.uuid.Uuid
 
 /** A live view of one PTY, not an assistant conversation or a second model request. Main thread only. */
@@ -31,6 +35,24 @@ internal class TerminalChatSession(
     private val mutable = MutableStateFlow(TerminalChatState())
     val state = mutable.asStateFlow()
     private val transcript = TerminalTranscript()
+    private var reader: Job? = null
+
+    // Full-screen CLIs can replace their entire buffer before the chat page is ever opened.
+    // Observe one conflated stream per CLI tab, never one reader per screen or per token.
+    fun startSync(scope: CoroutineScope, changes: StateFlow<Long>) {
+        if (reader != null) return
+        reader = scope.launch {
+            changes.collect {
+                refresh()
+                delay(120)
+            }
+        }
+    }
+
+    fun stopSync() {
+        reader?.cancel()
+        reader = null
+    }
 
     fun edit(text: String) {
         mutable.update { it.copy(draft = text, interrupted = false) }
@@ -162,31 +184,22 @@ internal class TerminalTranscript {
     private var previous = emptyList<String>()
     private var submitted: String? = null
     private var baseline = emptyList<String>()
-    private var history = emptyList<MessageNode>()
+    private data class Turn(val question: String, val reply: String)
 
     fun sent(body: String) {
         submitted = body
         baseline = previous
-        history = (nodes + MessageNode(messages = listOf(UIMessage.user(body)))).takeLast(80)
+        nodes = (nodes + MessageNode.of(UIMessage.user(body))).takeLast(80)
     }
 
     fun render(frame: String): List<MessageNode> {
         val lines = frame.takeLast(48_000).lineSequence().map { it.trimEnd() }
             .filterNot { divider.matches(it) || footer.containsMatchIn(it.trimStart()) || it.trim() in markers }
             .toList().dropLastWhile(String::isBlank)
+        if (lines == previous) return nodes
         previous = lines
         val body = submitted
-        // Before the first question the PTY contains launch warnings, welcome panels,
-        // model pickers and tips, not an assistant reply. Keep the raw baseline above:
-        // some CLIs append a reply without echoing our submitted question.
-        val output = if (body == null) {
-            val firstTurn = lines.indexOfFirst { promptText(it) != null }
-            when {
-                firstTurn >= 0 -> lines.drop(firstTurn)
-                nodes.isNotEmpty() -> lines // the question may have scrolled out of the buffer
-                else -> emptyList()
-            }
-        } else {
+        if (body != null) {
             // Scrollback is a sliding window. Its new start may be a suffix of the
             // baseline rather than its first line, especially on repeated questions.
             val common = lines.indices.firstOrNull { lines[it] != baseline.getOrNull(it) } ?: lines.size
@@ -195,32 +208,107 @@ internal class TerminalTranscript {
             } ?: 0
             val fresh = lines.drop(overlap)
             val echo = fresh.indexOfFirst { (promptText(it) ?: it.trim()) == body.trim() }
-            if (echo < 0) fresh else fresh.drop(echo + 1)
-        }
-        val result = history.toMutableList()
-        fun add(user: Boolean, text: String) {
-            if (text.isBlank()) return
-            val role = if (user) MessageRole.USER else MessageRole.ASSISTANT
-            val prior = nodes.getOrNull(result.size)?.takeIf { it.currentMessage.role == role }
-            result += when {
-                prior == null -> MessageNode(messages = listOf(if (user) UIMessage.user(text) else UIMessage.assistant(text)))
-                prior.currentMessage.toText() == text -> prior
-                else -> prior.copy(messages = listOf(prior.currentMessage.copy(parts = listOf(UIMessagePart.Text(text)))))
+            val afterEcho = if (echo < 0) fresh else fresh.drop(echo + 1)
+            if (fresh.any { promptText(it) != null }) {
+                // A real prompt lets us switch back to the same window merge as terminal input.
+                submitted = null
+                baseline = emptyList()
+            }
+            if (echo >= 0 || submitted != null) {
+                if (afterEcho.isEmpty()) return nodes
+                val turns = parse(afterEcho, body)
+                return merge(turns, fromSubmitted = true)
             }
         }
+        val turns = parse(lines)
+        return if (turns.isEmpty()) continueReply(lines) else merge(turns)
+    }
+
+    private fun parse(lines: List<String>, initial: String? = null): List<Turn> = buildList {
+        var question = initial
         val reply = StringBuilder()
-        for (line in output) {
-            val question = promptText(line)
-            if (question == null) {
-                reply.appendLine(line)
-            } else {
-                add(false, reply.toString().trim())
-                reply.clear()
-                add(true, question)
+        fun finish() {
+            question?.let { add(Turn(it, reply.toString().trim())) }
+            reply.clear()
+        }
+        for (line in lines) {
+            val next = promptText(line)
+            if (next != null) {
+                finish()
+                question = next
+            } else if (question != null) reply.appendLine(line)
+        }
+        finish()
+    }.takeLast(80)
+
+    private fun merge(turns: List<Turn>, fromSubmitted: Boolean = false): List<MessageNode> {
+        val users = nodes.indices.filter { nodes[it].role == MessageRole.USER }
+        fun answer(index: Int) = nodes.getOrNull(index + 1)?.takeIf { it.role == MessageRole.ASSISTANT }
+        val known = users.map { Turn(nodes[it].currentMessage.toText(), answer(it)?.currentMessage?.toText().orEmpty()) }
+        val offset = if (fromSubmitted) users.lastIndex else align(known, turns)
+        if (offset + turns.size < known.size) return nodes // incomplete repaint
+        val result = nodes.take(users.getOrNull(offset.coerceAtLeast(0)) ?: nodes.size).toMutableList()
+        turns.forEachIndexed { index, turn ->
+            val existing = users.getOrNull(index + offset)
+            result += if (existing == null) MessageNode.of(UIMessage.user(turn.question)) else nodes[existing]
+            val prior = existing?.let { answer(it) }
+            when {
+                prior != null && (turn.reply.isEmpty() || prior.currentMessage.toText() == turn.reply) -> result += prior
+                prior != null -> result += prior.copy(messages = listOf(
+                    prior.currentMessage.copy(parts = listOf(UIMessagePart.Text(turn.reply))),
+                ))
+                turn.reply.isNotEmpty() -> result += MessageNode.of(UIMessage.assistant(turn.reply))
             }
         }
-        add(false, reply.toString().trim())
-        nodes = result
+        nodes = result.takeLast(80)
+        return nodes
+    }
+
+    // Return the position of the first visible turn in our retained window. Negative offsets
+    // mean a resize revealed older turns. Matching replies disambiguate repeated questions.
+    private fun align(known: List<Turn>, turns: List<Turn>): Int {
+        if (known.isEmpty()) return 0
+        var best = known.size
+        var score = 0
+        for (offset in (1 - turns.size)..known.lastIndex) {
+            val start = maxOf(0, -offset)
+            val end = minOf(turns.size, known.size - offset)
+            if (offset != 0 && end + offset < known.size) continue
+            var matches = 0
+            for (i in start until end) {
+                val prior = known[i + offset]
+                if (prior.question != turns[i].question) {
+                    matches = 0
+                    break
+                }
+                matches++
+                if (prior.reply.isNotEmpty() && prior.reply == turns[i].reply) matches += 2
+            }
+            if (matches > score || matches == score && matches > 0 && offset == 0) {
+                score = matches
+                best = offset
+            }
+        }
+        return best
+    }
+
+    // Ignore empty redraws, welcome screens and menus. A reply can still grow after its
+    // question has scrolled away, but only stitch text when the two windows overlap.
+    private fun continueReply(lines: List<String>): List<MessageNode> {
+        val last = nodes.lastOrNull() ?: return nodes
+        if (lines.isEmpty() || last.currentMessage.role != MessageRole.ASSISTANT) return nodes
+        val old = last.currentMessage.toText()
+        val tail = old.lines()
+        val start = lines.indexOfFirst { it.isNotBlank() }
+        if (start < 0) return nodes
+        val overlap = (minOf(tail.size, lines.size - start) downTo 1).firstOrNull { n ->
+            tail.subList(tail.size - n, tail.size) == lines.subList(start, start + n)
+        } ?: return nodes
+        val extra = lines.drop(start + overlap)
+        if (extra.isEmpty()) return nodes
+        val text = (old + "\n" + extra.joinToString("\n")).takeLast(48_000)
+        val updated = last.currentMessage.copy(parts = listOf(UIMessagePart.Text(text)))
+        nodes = nodes.dropLast(1) + last.copy(messages = listOf(updated))
         return nodes
     }
 

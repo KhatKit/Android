@@ -114,7 +114,6 @@ fun WorkspaceTerminalPage(id: String) {
         key(active.id) {
             TerminalChatPage(
                 chat = active.chat,
-                screenChanges = active.client.screenChanges,
                 agent = active.agent.orEmpty(),
                 finished = active.finished,
                 workspace = state.workspace?.name.orEmpty(),

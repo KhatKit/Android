@@ -101,6 +101,95 @@ class TerminalChatSessionTest {
         assertEquals(listOf("first", "answer", "second", "complete"), messages.map { it.toText() })
     }
 
+    @Test fun redrawDoesNotEraseHistoryOrTreatEmptyPromptAsAReply() {
+        frame = "› 第一个问题\n• 第一个回答\n› "
+        chat.refresh()
+        val ids = messages.map { it.id }
+        for (blank in listOf("", "› ", "$codexStartup\n› ")) {
+            frame = blank
+            chat.refresh()
+            assertEquals(ids, messages.map { it.id })
+        }
+        frame = "› 第二个问题\n• 第二个回答\n› "
+        repeat(3) { chat.refresh() }
+        assertEquals(listOf("第一个问题", "• 第一个回答", "第二个问题", "• 第二个回答"), messages.map { it.toText() })
+        assertEquals(ids, messages.take(2).map { it.id })
+    }
+
+    @Test fun overlappingTerminalWindowUpdatesInPlaceAndKeepsEarlierTurns() {
+        frame = "❯ first\nanswer\n❯ second\npart\n❯ "
+        chat.refresh()
+        val ids = messages.map { it.id }
+        frame = "answer\n❯ second\npartial reply\n❯ "
+        chat.refresh()
+        assertEquals(ids, messages.map { it.id })
+        frame = "❯ second\npartial reply\n❯ third\nnew reply\n❯ "
+        chat.refresh()
+        assertEquals(listOf("first", "answer", "second", "partial reply", "third", "new reply"), messages.map { it.toText() })
+    }
+
+    @Test fun questionLeavingScreenDoesNotReplaceUserWithAssistant() {
+        frame = "› long task\nstart\nline two\n› "
+        chat.refresh()
+        frame = "line two\nline three\n› "
+        chat.refresh()
+        assertEquals(listOf("long task", "start\nline two\nline three"), messages.map { it.toText() })
+        assertEquals(MessageRole.USER, messages.first().role)
+    }
+
+    @Test fun terminalTurnSurvivesAfterAChatSendAndFullScreenRedraw() = runBlocking {
+        chat.edit("first")
+        chat.send { true }
+        frame = "› first\nanswer\n› "
+        chat.refresh()
+        frame = "› second\nreply\n› "
+        repeat(2) { chat.refresh() }
+        assertEquals(listOf("first", "answer", "second", "reply"), messages.map { it.toText() })
+    }
+
+    @Test fun historyExpandingAfterResizeDoesNotDuplicateTrackedQuestions() {
+        frame = "› first\nanswer\n› next\npart\n› "
+        chat.refresh()
+        val ids = messages.map { it.id }
+        frame = "› first\nanswer\n› next\n› "
+        chat.refresh()
+        assertEquals(ids, messages.map { it.id })
+        frame = "› earlier\nold\n› first\nanswer\n› next\npartial reply\n› "
+        chat.refresh()
+        assertEquals(listOf("earlier", "old", "first", "answer", "next", "partial reply"), messages.map { it.toText() })
+        assertEquals(ids, messages.takeLast(4).map { it.id })
+    }
+
+    @Test fun echoedChatQuestionCanScrollOutWhileAnswerIsStreaming() = runBlocking {
+        chat.edit("long")
+        chat.send { true }
+        frame = "› long\nfirst line\nsecond line\n› "
+        chat.refresh()
+        val ids = messages.map { it.id }
+        frame = "second line\nthird line\n› "
+        chat.refresh()
+        assertEquals(listOf("long", "first line\nsecond line\nthird line"), messages.map { it.toText() })
+        assertEquals(ids, messages.map { it.id })
+    }
+
+    @Test fun identicalQuestionsInScrollingWindowRemainDistinct() {
+        frame = "› same\none\n› same\ntwo\n› "
+        chat.refresh()
+        val ids = messages.map { it.id }
+        frame = "› same\ntwo\n› same\nthree\n› "
+        chat.refresh()
+        assertEquals(listOf("same", "one", "same", "two", "same", "three"), messages.map { it.toText() })
+        assertEquals(ids, messages.take(4).map { it.id })
+    }
+
+    @Test fun multiTurnTranscriptRemainsBounded() {
+        frame = (1..60).joinToString("\n") { "› turn $it\nanswer $it" } + "\n› "
+        repeat(2) { chat.refresh() }
+        assertEquals(80, messages.size)
+        assertEquals("turn 21", messages.first().toText())
+        assertEquals("answer 60", messages.last().toText())
+    }
+
     @Test fun repeatedPromptAfterScrollAndTerminalContinuation() = runBlocking {
         frame = "› earlier\nprevious\n› "
         repeat(2) { index ->

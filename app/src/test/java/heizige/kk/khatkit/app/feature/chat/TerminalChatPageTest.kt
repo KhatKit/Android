@@ -2,7 +2,10 @@ package heizige.kk.khatkit.app.feature.chat
 
 import android.app.Application
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasSetTextAction
@@ -92,6 +95,20 @@ class TerminalChatPageTest {
         assertFalse(active.copy(tabs = listOf(active.tabs.first().copy(finished = true))).isChatSelected(1))
     }
 
+    @Test fun panelReopensSelectedCliInsteadOfADifferentNewerSession() {
+        val client = WorkspaceTerminalSessionClient(RuntimeEnvironment.getApplication(), {}, {})
+        fun tab(id: Long): WorkspaceTerminalTab {
+            val handle = TerminalSession("unused", "/", emptyArray(), emptyArray(), 1000, client)
+            return WorkspaceTerminalTab(id, id.toInt(), handle, client, agent = "codex", chat = TerminalChatSession(handle))
+        }
+        val first = tab(1)
+        val second = tab(2)
+        val tabs = WorkspaceTerminalTabsState(listOf(first, second), selectedTabId = first.id)
+        assertSame(first, tabs.runningAgent("codex"))
+        assertSame(second, tabs.copy(tabs = listOf(first.copy(finished = true), second)).runningAgent("codex"))
+        assertEquals(null, tabs.runningAgent("aider"))
+    }
+
     @Test fun renderedCellsDistinguishPlaceholderFromUnsentTerminalInput() {
         emit("\u001b[32m› Explain this codebase\u001b[0m\u001b[3G")
         assertEquals("", emulator.chatFrame().input)
@@ -101,11 +118,14 @@ class TerminalChatPageTest {
         assertEquals("", emulator.chatFrame().input)
     }
 
-    @Test fun realComposerSendsToEmulatorAndConfirmationReturnsToTerminal() {
-        emit("\u001b[?2004h› first\r\n\u001b[32m**plain**\u001b[0m\r\n› ")
-        val chat = TerminalChatSession({ emulator.chatFrame() }, { true }, emulator::paste, { output.write("\r") })
-        var switched = false
+    private fun showSession(chat: TerminalChatSession, visible: () -> Boolean, onTerminal: () -> Unit) {
         compose.setContent {
+            val scope = rememberCoroutineScope()
+            DisposableEffect(chat) {
+                chat.startSync(scope, revision)
+                onDispose { chat.stopSync() }
+            }
+            if (!visible()) return@setContent
             MochiTheme(colors = lightColorScheme(), systemBarAppearance = false) {
                 ProvideMochiOverscroll {
                     CompositionLocalProvider(
@@ -113,12 +133,44 @@ class TerminalChatPageTest {
                         LocalSettings provides remember { Settings() },
                     ) {
                         ProvideMaterial3Theme(amoled = false) {
-                            TerminalChatPage(chat, revision, "codex", false, "sample", { switched = true }, { true })
+                            TerminalChatPage(chat, "codex", false, "sample", onTerminal, { true })
                         }
                     }
                 }
             }
         }
+    }
+
+    @Test fun terminalOnlyTurnsSurviveScreenReplacementBeforeChatOpens() {
+        val visible = mutableStateOf(false)
+        val chat = TerminalChatSession({ emulator.chatFrame() }, { true }, emulator::paste, { output.write("\r") })
+        showSession(chat, { visible.value }, {})
+        compose.runOnIdle { emit("› terminal one\r\nfirst reply\r\n› ") }
+        compose.mainClock.advanceTimeBy(400)
+        compose.runOnIdle {
+            assertEquals(2, chat.state.value.conversation.messageNodes.size)
+            emit("\u001b[2J\u001b[H› terminal two\r\nsecond reply\r\n› ")
+        }
+        compose.mainClock.advanceTimeBy(400)
+        compose.runOnIdle { visible.value = true }
+        compose.onAllNodesWithText("terminal one").assertCountEquals(1)
+        compose.onNodeWithText("first reply").assertIsDisplayed()
+        compose.onNodeWithText("terminal two").assertIsDisplayed()
+        compose.onNodeWithText("second reply").assertIsDisplayed()
+        compose.runOnIdle {
+            assertTrue(writes.isEmpty())
+            chat.stopSync()
+            emit("after close\r\n› ")
+        }
+        compose.mainClock.advanceTimeBy(400)
+        compose.runOnIdle { assertEquals(4, chat.state.value.conversation.messageNodes.size) }
+    }
+
+    @Test fun realComposerSendsToEmulatorAndConfirmationReturnsToTerminal() {
+        emit("\u001b[?2004h› first\r\n\u001b[32m**plain**\u001b[0m\r\n› ")
+        val chat = TerminalChatSession({ emulator.chatFrame() }, { true }, emulator::paste, { output.write("\r") })
+        var switched = false
+        showSession(chat, { true }, { switched = true })
         compose.onNodeWithText("first").assertIsDisplayed()
         compose.onNodeWithText("**plain**").assertIsDisplayed()
         compose.onNode(hasSetTextAction()).performTextInput("你好")

@@ -23,13 +23,10 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.repeatOnLifecycle
 import heizige.kk.khatkit.app.R
 import heizige.kk.khatkit.app.core.ui.context.LocalNavController
 import heizige.kk.khatkit.app.core.ui.context.LocalSettings
 import heizige.kk.khatkit.app.feature.workspace.helper.TerminalChatSession
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import ui.feice.mochi.basic.MochiBarIconButton
 import ui.feice.mochi.basic.MochiComposerBar
@@ -43,7 +40,6 @@ import ui.feice.mochi.navigation.MochiTitleBar
 @Composable
 internal fun TerminalChatPage(
     chat: TerminalChatSession,
-    screenChanges: StateFlow<Long>,
     agent: String,
     finished: Boolean,
     workspace: String,
@@ -67,20 +63,10 @@ internal fun TerminalChatPage(
     val terminal = stringResource(R.string.workspace_terminal_title)
     val listState = rememberLazyListState()
     val anchor = remember { ChatScrollAnchorState(followReply = true) }
-    DisposableEffect(chat, lifecycle) {
-        val reader = scope.launch {
-            lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
-                // Conflated revisions: don't copy a whole screen on every token or in the background.
-                screenChanges.collect {
-                    chat.refresh()
-                    delay(120)
-                }
-            }
-        }
-        onDispose {
-            reader.cancel()
-            keyboard?.hide()
-        }
+    DisposableEffect(chat) {
+        // Catch up immediately even if we switched in the middle of a throttled redraw.
+        chat.refresh()
+        onDispose { keyboard?.hide() }
     }
     Column(Modifier.fillMaxSize().navigationBarsPadding().imePadding()) {
         MochiTitleBar(
