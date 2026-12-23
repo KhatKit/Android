@@ -34,6 +34,7 @@ import heizige.kk.khatkit.app.core.data.repository.MemoryExtractor
 import heizige.kk.khatkit.app.core.data.repository.MemoryRepository
 import heizige.kk.khatkit.app.core.data.repository.WorkspaceRepository
 import heizige.kk.khatkit.workspace.ProotShellRunner
+import heizige.kk.khatkit.workspace.activeDnsServers
 import heizige.kk.khatkit.workspace.RootfsInstaller
 import heizige.kk.khatkit.workspace.WorkspaceBindMount
 import heizige.kk.khatkit.workspace.WorkspaceManager
@@ -124,6 +125,7 @@ object RepositoryHiltModule {
         baseDir = File(context.filesDir, "workspaces"),
         shellRunner = ProotShellRunner(
             nativeLibraryDir = File(context.applicationInfo.nativeLibraryDir),
+            nameservers = { context.activeDnsServers() },
         ),
         // 同一份挂载表既用于 PRoot 的 -b 参数, 也用于文件工具的路径解析, 避免两处漂移
         bindMounts = listOf(

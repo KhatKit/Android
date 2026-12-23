@@ -3,6 +3,7 @@ import android.content.Context
 import com.termux.terminal.TerminalSession
 import com.termux.terminal.TerminalSessionClient
 import heizige.kk.khatkit.workspace.WorkspaceBindMount
+import heizige.kk.khatkit.workspace.activeDnsServers
 import heizige.kk.khatkit.workspace.workspaceShellLaunch
 import heizige.kk.khatkit.app.core.data.files.FileFolders
 import heizige.kk.khatkit.workspace.RootfsPatchOptions

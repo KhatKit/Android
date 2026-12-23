@@ -14,6 +14,7 @@ data class WorkspaceBindMount(
 class ProotShellRunner(
     private val nativeLibraryDir: File,
     private val patcher: RootfsPatcher = RootfsPatcher(),
+    private val nameservers: () -> List<String> = { emptyList() },
 ) : WorkspaceShellRunner {
     override fun execute(context: WorkspaceShellContext): WorkspaceCommandResult {
         val process = try {
@@ -43,7 +44,7 @@ class ProotShellRunner(
             context.bindMounts, context.shellCompatibilityMode,
             cwd = context.prootCwd(), command = context.command,
         )
-        patcher.patch(context.linuxDir)
+        patcher.patch(context.linuxDir, RootfsPatchOptions(nameservers = nameservers()))
         return ProcessBuilder(isolatedWorkspaceCommand(launch.argv))
             .directory(context.filesDir)
             .redirectErrorStream(false)
