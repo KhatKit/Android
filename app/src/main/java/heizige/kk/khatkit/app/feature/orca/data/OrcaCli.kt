@@ -13,7 +13,9 @@ internal enum class OrcaCli(val executable: String, val packageName: String) {
 
 internal data class CliProgram(val version: String? = null, val versionFailed: Boolean = false)
 
-internal enum class CliFailure { Busy, Probe, Dependencies, Download, Timeout, Verification }
+internal enum class CliFailure {
+    Busy, Probe, Dependencies, AptIndex, AptFetch, AptInstall, Dns, Storage, Signature, Download, Timeout, Verification,
+}
 
 internal data class CliInventory(
     val programs: Map<OrcaCli, CliProgram>? = null,

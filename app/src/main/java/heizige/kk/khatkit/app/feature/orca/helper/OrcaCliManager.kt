@@ -16,6 +16,33 @@ import kotlinx.coroutines.launch
 import javax.inject.Inject
 import javax.inject.Singleton
 
+/** Report only known reasons: apt stderr can include authenticated URLs from custom sources. */
+internal fun WorkspaceCommandResult.installFailure(): CliFailure? {
+    if (timedOut) return CliFailure.Timeout
+    if (exitCode == 0 && failure == null) return null
+    if ("No space left on device" in stderr || "not enough free space" in stderr || "ENOSPC" in stderr) {
+        return CliFailure.Storage
+    }
+    if (exitCode == 42 || exitCode == 43) {
+        val reason = stderr.lineSequence().mapNotNull { line ->
+            when {
+                "Temporary failure resolving" in line || "Could not resolve" in line -> CliFailure.Dns
+                "NO_PUBKEY" in line || "BADSIG" in line || "Hash Sum mismatch" in line ||
+                    "not valid yet" in line || "invalid signature" in line -> CliFailure.Signature
+                else -> null
+            }
+        }.lastOrNull()
+        if (reason != null) return reason
+    }
+    return when (exitCode) {
+        41 -> CliFailure.Dependencies
+        42 -> CliFailure.AptIndex
+        43 -> CliFailure.AptFetch
+        44 -> CliFailure.AptInstall
+        else -> CliFailure.Download
+    }
+}
+
 /** Owns installs across navigation. Only the selected workspace is probed, never the host. */
 @Singleton
 class OrcaCliManager internal constructor(
@@ -47,12 +74,7 @@ class OrcaCliManager internal constructor(
             try {
                 if (install != null) {
                     val result = execute(id, installCommand(install), 900_000)
-                    failure = when {
-                        result.timedOut -> CliFailure.Timeout
-                        result.exitCode == 41 -> CliFailure.Dependencies
-                        result.exitCode != 0 || result.failure != null -> CliFailure.Download
-                        else -> null
-                    }
+                    failure = result.installFailure()
                 }
                 // Publish executable hits immediately; a cold Node or Python startup can take seconds.
                 val found = scan(id, versions = false)

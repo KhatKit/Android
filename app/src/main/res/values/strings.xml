@@ -3443,7 +3443,13 @@
   <string name="orca_page_busy">Workspace busy. Rescan when the command finishes.</string>
   <string name="orca_page_probe_failed">Cannot check tools. Check Linux and rescan.</string>
   <string name="orca_page_bad_version">Version check failed. Tap + to try running it.</string>
-  <string name="orca_page_dependencies_failed">Check apt sources and runtime support, then retry.</string>
+  <string name="orca_page_dependencies_failed">Cannot prepare the Linux runtime. Check apt, Node.js or Python.</string>
+  <string name="orca_page_apt_index_failed">APT index update failed. Check network access to the mirrors.</string>
+  <string name="orca_page_apt_fetch_failed">APT could not download the required packages. Check your connection and sources.</string>
+  <string name="orca_page_apt_install_failed">Packages downloaded, but installation failed. Check dpkg in the terminal.</string>
+  <string name="orca_page_dns_failed">Linux could not resolve the repository host. Switch networks and retry.</string>
+  <string name="orca_page_storage_failed">Not enough storage. Free up space and retry.</string>
+  <string name="orca_page_signature_failed">APT verification failed. Check the device clock and repository settings.</string>
   <string name="orca_page_download_failed">Installation failed. Check network and free space, then retry.</string>
   <string name="orca_page_timeout">Installation timed out. Tap to retry.</string>
   <string name="orca_page_verify_failed">Tool unavailable after installation. Check the terminal.</string>

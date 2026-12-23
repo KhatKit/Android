@@ -238,6 +238,12 @@ private fun CliFailure.message() = when (this) {
     CliFailure.Busy -> R.string.orca_page_busy
     CliFailure.Probe -> R.string.orca_page_probe_failed
     CliFailure.Dependencies -> R.string.orca_page_dependencies_failed
+    CliFailure.AptIndex -> R.string.orca_page_apt_index_failed
+    CliFailure.AptFetch -> R.string.orca_page_apt_fetch_failed
+    CliFailure.AptInstall -> R.string.orca_page_apt_install_failed
+    CliFailure.Dns -> R.string.orca_page_dns_failed
+    CliFailure.Storage -> R.string.orca_page_storage_failed
+    CliFailure.Signature -> R.string.orca_page_signature_failed
     CliFailure.Download -> R.string.orca_page_download_failed
     CliFailure.Timeout -> R.string.orca_page_timeout
     CliFailure.Verification -> R.string.orca_page_verify_failed

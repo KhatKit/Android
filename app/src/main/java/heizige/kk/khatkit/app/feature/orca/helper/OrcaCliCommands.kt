@@ -53,28 +53,45 @@ private val bootstrap = $$"""
     [[ -s /etc/ssl/certs/ca-certificates.crt ]] || deps+=(ca-certificates)
     type -P git >/dev/null || deps+=(git)
     try_source() {
-        local apt=(apt-get -o Acquire::Retries=1 -o Acquire::http::Timeout=12 -o Acquire::https::Timeout=12
+        local apt=(apt-get -o Acquire::Retries=0 -o Acquire::http::Timeout=8 -o Acquire::https::Timeout=8
                    -o Acquire::Languages=none "$@")
-        timeout -k 5s 90s "${apt[@]}" -o APT::Update::Error-Mode=any update || return 1
+        timeout -k 5s 60s "${apt[@]}" -o APT::Update::Error-Mode=any update || return 1
+        # Preserve the furthest stage reached if a later source also fails.
+        failure=43
         local packages=(install -y --no-install-recommends "${deps[@]}")
         timeout -k 5s 120s "${apt[@]}" --download-only "${packages[@]}" || return 1
         # Never interrupt dpkg or retry a failed package configuration against another mirror.
-        "${apt[@]}" --no-download "${packages[@]}" || exit 41
+        "${apt[@]}" --no-download "${packages[@]}" || exit 44
+    }
+    stock_sources() {
+        # Match only Ubuntu Base 24.04.3's untouched sources. Extra repositories take priority.
+        local sources=(/etc/apt/sources.list.d/*.sources) lists=(/etc/apt/sources.list.d/*.list)
+        [[ ${#sources[@]} == 1 && ${sources[0]} == /etc/apt/sources.list.d/ubuntu.sources ]] || return 1
+        [[ ! -e ${lists[0]} && -f /etc/apt/sources.list ]] || return 1
+        [[ $(sha256sum /etc/apt/sources.list) == 8ce6407d5487bed332b5fcb4aab26dacf3f516d811c26792efb0c67f06f1958b\ * ]] || return 1
+        [[ $(sha256sum "${sources[0]}") == "$stock_hash "* ]]
     }
     install_deps() (
         (( ${#deps[@]} )) || exit 0
         type -P apt-get >/dev/null || exit 41
-        try_source && exit 0
-
-        # Only the stock Ubuntu Base release. Keep the guest's source files and indexes intact.
+        failure=42
         keyring=/usr/share/keyrings/ubuntu-archive-keyring.gpg
-        [[ -s $keyring ]] && grep -qx 'ID=ubuntu' /etc/os-release &&
-            grep -qx 'VERSION_CODENAME=noble' /etc/os-release || exit 41
-        case "$(dpkg --print-architecture)" in
-            arm64) archive=ubuntu-ports ;;
-            amd64) archive=ubuntu ;;
-            *) exit 41 ;;
-        esac
+        archive=
+        if [[ -s $keyring ]] && grep -qx 'ID=ubuntu' /etc/os-release && grep -qx 'VERSION_CODENAME=noble' /etc/os-release; then
+            case "$(dpkg --print-architecture)" in
+                arm64) archive=ubuntu-ports; stock_hash=9fcfc0471807af385108d77aa63d0bdc3cc4f8e276a89f2bd9681f4bf8467a3f ;;
+                amd64) archive=ubuntu; stock_hash=9a4af756e974a7a6b0a447705d1d12366cfa4d860d8722b652d69d8e1b44e34f ;;
+            esac
+        fi
+        stock=false
+        if [[ -n $archive ]] && stock_sources; then
+            stock=true
+        else
+            try_source && exit 0
+            [[ -n $archive ]] || exit "$failure"
+        fi
+        components=main
+        [[ " ${deps[*]} " != *' python3-venv '* ]] || components='main universe'
         work=$(mktemp -d) || exit 41
         trap 'rm -rf -- "$work"' EXIT
         chmod 755 "$work" || exit 41
@@ -85,12 +102,13 @@ private val bootstrap = $$"""
         [[ -s /etc/ssl/certs/ca-certificates.crt ]] || scheme=http
         for host in mirrors.aliyun.com mirrors.ustc.edu.cn; do
             printf '%s\n' 'Types: deb' "URIs: $scheme://$host/$archive/" \
-                'Suites: noble noble-updates noble-security' 'Components: main universe' \
+                'Suites: noble noble-updates noble-security' "Components: $components" \
                 "Signed-By: $keyring" > "$work/ubuntu.sources" || exit 41
             try_source -o "Dir::Etc::sourcelist=$work/ubuntu.sources" -o Dir::Etc::sourceparts=- \
                 -o "Dir::State::lists=$work/lists" && exit 0
         done
-        exit 41
+        if $stock; then try_source && exit 0; fi
+        exit "$failure"
     )
 """.trimIndent()
 
