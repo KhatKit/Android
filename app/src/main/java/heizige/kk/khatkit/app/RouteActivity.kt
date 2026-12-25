@@ -501,6 +501,7 @@ class RouteActivity : ComponentActivity() {
                                     files = screen.files.map { it.toUri() },
                                     nodeId = screen.nodeId?.let { Uuid.parse(it) },
                                     messageId = screen.messageId?.let { Uuid.parse(it) },
+                                    cliTarget = screen.cli,
                                 )
                             is Screen.ShareHandler -> ShareHandlerPage(
                                     text = screen.text,
@@ -745,6 +746,10 @@ private fun PageBackGuard(
     }
 }
 
+/** A CLI is a ChatPage backend, never an assistant database key or an executable command. */
+@Serializable
+data class CliChatTarget(val workspaceId: String, val agent: String, val sessionId: String? = null)
+
 sealed interface Screen : NavKey {
     @Serializable
     data object Greeting : Screen
@@ -756,6 +761,7 @@ sealed interface Screen : NavKey {
         val files: List<String> = emptyList(),
         val nodeId: String? = null,
         val messageId: String? = null,
+        val cli: CliChatTarget? = null,
     ) : Screen
 
     @Serializable

@@ -28,6 +28,11 @@ class RoleChatSelectionTest {
         assertEquals(old.id, selectRoleChat(b, current, listOf(recent, old), setOf(old.id)))
     }
 
+    @Test fun `switching from a CLI never treats the transient CLI UUID as a saved assistant chat`() {
+        assertEquals(recent.id, selectRoleChat(b, null, listOf(recent, old), emptySet()))
+        assertNull(selectRoleChat(a, null, listOf(recent, old), emptySet()))
+    }
+
     @Test fun `other roles and groups are never mistaken for the role direct chat`() {
         assertNull(selectRoleChat(b, current, listOf(current, recent.copy(type = GroupChat.TYPE_GROUP)), emptySet()))
     }

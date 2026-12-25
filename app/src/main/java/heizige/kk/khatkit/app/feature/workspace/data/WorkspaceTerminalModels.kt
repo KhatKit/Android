@@ -11,22 +11,15 @@ internal data class WorkspaceTerminalTabsState(
     val isCreating: Boolean = false,
     val nextTabNumber: Int = 1,
 ) {
-    fun select(tabId: Long, asChat: Boolean? = null): WorkspaceTerminalTabsState {
-        if (tabs.none { it.id == tabId }) return this
-        return copy(
-            selectedTabId = tabId,
-            tabs = if (asChat == null) tabs else tabs.map { tab ->
-                if (tab.id == tabId && tab.chat != null) tab.copy(showChat = asChat) else tab
-            },
-        )
-    }
+    fun select(tabId: Long): WorkspaceTerminalTabsState =
+        if (tabs.any { it.id == tabId }) copy(selectedTabId = tabId) else this
 
     fun runningAgent(executable: String): WorkspaceTerminalTab? =
         tabs.firstOrNull { it.id == selectedTabId && it.agent == executable && !it.finished }
             ?: tabs.lastOrNull { it.agent == executable && !it.finished }
 
     fun isChatSelected(tabId: Long): Boolean = !isCreating && selectedTabId == tabId &&
-        tabs.any { it.id == tabId && it.showChat && it.chat != null && !it.finished }
+        tabs.any { it.id == tabId && it.chat != null && !it.finished }
 }
 
 internal data class WorkspaceTerminalTab(
@@ -38,7 +31,6 @@ internal data class WorkspaceTerminalTab(
     val agent: String? = null,
     val finished: Boolean = false,
     val chat: TerminalChatSession? = null,
-    val showChat: Boolean = false,
 )
 
 internal enum class WorkspaceTerminalReadiness {

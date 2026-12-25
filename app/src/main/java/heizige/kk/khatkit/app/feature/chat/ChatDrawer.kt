@@ -97,9 +97,9 @@ import ui.feice.mochi.list.rows
 @Composable
 fun ChatDrawerContent(
     navController: Navigator,
-    vm: ChatViewModel,
+    vm: ChatViewModel?,
     settings: Settings,
-    current: Conversation,
+    current: Conversation?,
     sidebarState: MochiSidebarState? = null,
 ) {
     val scope = rememberCoroutineScope()
@@ -116,9 +116,9 @@ fun ChatDrawerContent(
 
     // 侧栏的「当前角色」和角色 sheet 同源：跟当前会话的角色走（会话角色缺失时才退回全局当前角色）。
     // 以前这里直接用 settings.assistantId：打开别的角色的老会话时，侧栏勾的是 A、角色 sheet 勾的是 B。
-    val currentRoleId = settings.getAssistantById(current.assistantId)?.id ?: settings.assistantId
+    val currentRoleId = current?.let { settings.getAssistantById(it.assistantId) }?.id ?: settings.assistantId
 
-    val conversationJobs by vm.conversationJobs.collectAsStateWithLifecycle(initialValue = emptyMap())
+    val conversationJobs by drawerVm.jobs.collectAsStateWithLifecycle()
 
     // 侧栏搜索（MochiSidebarHeader 的搜索框）
     //
@@ -212,7 +212,7 @@ fun ChatDrawerContent(
                         keyword = searchKeyword,
                         contentPadding = DrawerListPadding,
                         onRole = { role ->
-                            vm.switchRole(role.id) { target ->
+                            drawerVm.switchRole(role.id, current) { target ->
                                 sidebarState?.close()
                                 navigateToChatPage(navController, target)
                             }
@@ -226,7 +226,7 @@ fun ChatDrawerContent(
                         header = {
                             // lazy item 里多个根节点会叠在一起画，这里显式竖排
                             Column {
-                                if (updateChecksEnabled && !isPlayStore) UpdateCard(vm)
+                                if (vm != null && updateChecksEnabled && !isPlayStore) UpdateCard(vm)
                                 BackupReminderCard(settings = settings, onClick = { navController.navigate(Screen.Backup) })
                                 // 照 Mochi 侧栏示例：功能入口作为列表顶部的普通行（胶囊高亮），
                                 // 不再挤在底栏一排图标里
@@ -253,9 +253,9 @@ fun ChatDrawerContent(
                                         title = stringResource(R.string.orca_page_chat_shortcut, cli.agent, cli.number, cli.workspaceName),
                                         leading = { MochiLucideIcon("terminal") },
                                         onClick = {
-                                            if (drawerVm.openCliChat(cli)) {
+                                            drawerVm.cliRoute(cli)?.let { route ->
                                                 sidebarState?.close()
-                                                navController.navigate(Screen.WorkspaceTerminal(cli.workspaceId))
+                                                navController.clearAndNavigate(route)
                                             }
                                         },
                                     )
@@ -334,7 +334,7 @@ fun ChatDrawerContent(
                                 else assistant.description.takeIf { it.isNotBlank() },
                             onClick = {
                                 conversationToMove?.let { conversation ->
-                                    vm.moveConversationToAssistant(conversation, assistant.id)
+                                    drawerVm.move(conversation, assistant.id, current?.id)
                                     dismiss()
                                 }
                             },

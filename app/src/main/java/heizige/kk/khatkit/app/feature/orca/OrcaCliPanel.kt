@@ -14,6 +14,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import heizige.kk.khatkit.app.R
 import heizige.kk.khatkit.app.Screen
+import heizige.kk.khatkit.app.CliChatTarget
+import heizige.kk.khatkit.app.feature.chat.cliChatRoute
 import heizige.kk.khatkit.app.core.data.db.entity.WorkspaceEntity
 import heizige.kk.khatkit.app.core.ui.context.LocalNavController
 import heizige.kk.khatkit.app.feature.orca.data.CliFailure
@@ -64,8 +66,8 @@ internal fun OrcaCliPanel(
     var confirm by remember(space.id) { mutableStateOf<OrcaCli?>(null) }
     val terminal = Screen.WorkspaceTerminal(space.id)
     fun launch(executable: String, asChat: Boolean = false) {
-        vm.terminals.startAgent(space.root, space.shellCompatibilityMode, executable, asChat)
-        nav.navigate(terminal)
+        val id = vm.terminals.startAgent(space.root, space.shellCompatibilityMode, executable) ?: return
+        nav.navigate(if (asChat) Screen.Chat(id.toString(), cli = CliChatTarget(space.id, executable)) else terminal)
     }
     val status = inventory ?: CliInventory(scanning = true)
     val failure = status.failure?.let { stringResource(it.message()) }
@@ -111,7 +113,6 @@ internal fun OrcaCliPanel(
                 title = stringResource(R.string.workspace_terminal_title),
                 leading = { MochiLucideIcon("terminal") },
                 onClick = {
-                    tabs?.selectedTabId?.let { vm.terminals.selectTab(space.root, it, asChat = false) }
                     nav.navigate(terminal)
                 },
                 trailing = {
@@ -155,8 +156,7 @@ internal fun OrcaCliPanel(
                                 onClick = {
                                     if (running == null) launch(cli.executable, asChat = true)
                                     else {
-                                        vm.terminals.selectTab(space.root, running.id, asChat = true)
-                                        nav.navigate(terminal)
+                                        running.cliChatRoute(space.id)?.let { nav.navigate(it) }
                                     }
                                 },
                                 enabled = running != null || tabs?.isCreating != true,
@@ -175,7 +175,7 @@ internal fun OrcaCliPanel(
                     onClick = {
                         when {
                             running != null -> {
-                                vm.terminals.selectTab(space.root, running.id, asChat = false)
+                                vm.terminals.selectTab(space.root, running.id)
                                 nav.navigate(terminal)
                             }
                             available -> launch(cli.executable)

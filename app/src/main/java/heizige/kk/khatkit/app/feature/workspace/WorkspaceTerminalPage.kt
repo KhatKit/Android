@@ -44,10 +44,9 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
-import heizige.kk.khatkit.app.LocalKkNavController
 import heizige.kk.khatkit.app.Screen
-import heizige.kk.khatkit.app.feature.chat.TerminalChatPage
-import heizige.kk.khatkit.app.feature.orca.helper.cliModels
+import heizige.kk.khatkit.app.LocalKkNavController
+import heizige.kk.khatkit.app.feature.chat.cliChatRoute
 import ui.feice.mochi.icons.MochiLucideIcon
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -109,31 +108,8 @@ fun WorkspaceTerminalPage(id: String) {
 
     val keyboard = LocalSoftwareKeyboardController.current
     DisposableEffect(root) { onDispose { keyboard?.hide() } }
-    val active = terminalState.tabs.find { it.id == terminalState.selectedTabId }
-    if (root != null && active?.showChat == true && active.chat != null) {
-        val navigator = LocalKkNavController.current
-        val workspaces = rememberAppEntryPoint().workspaceRepository()
-        key(active.id) {
-            // No TerminalView is attached while chatting. Restore a stable, wide viewport for
-            // the CLI so that its status and selected model do not wrap into neighbouring cells.
-            LaunchedEffect(active.id) {
-                if (!active.finished) active.session.updateSize(104, 32)
-            }
-            TerminalChatPage(
-                chat = active.chat,
-                loadModels = { cli -> workspaces.cliModels(id, cli) },
-                agent = active.agent.orEmpty(),
-                finished = active.finished,
-                workspace = state.workspace?.name.orEmpty(),
-                onTerminal = { sessionManager.selectTab(root, active.id, asChat = false) },
-                stillSelected = {
-                    navigator?.current == Screen.WorkspaceTerminal(id) && sessionManager.isChatSelected(root, active.id)
-                },
-            )
-        }
-        return
-    }
-
+    val nav = LocalNavController.current
+    val controller = LocalKkNavController.current
     KhatKitTheme(colorMode = ColorMode.DARK) {
         Scaffold { innerPadding ->
             WorkspaceTerminalContent(
@@ -143,7 +119,13 @@ fun WorkspaceTerminalPage(id: String) {
                 onCreateTab = { root?.let { sessionManager.createTab(it, shellCompatibilityMode) } },
                 onChat = { tabId ->
                     keyboard?.hide()
-                    root?.let { sessionManager.selectTab(it, tabId, asChat = true) }
+                    val tab = terminalState.tabs.find { it.id == tabId }
+                    tab?.cliChatRoute(id)?.let { route ->
+                        val previous = controller?.backStack?.dropLast(1)?.lastOrNull() as? Screen.Chat
+                        if (previous?.cli?.workspaceId == id && previous.cli.agent == route.cli?.agent &&
+                            (previous.id == route.id || previous.cli.sessionId != null && previous.cli.sessionId == route.cli?.sessionId)
+                        ) nav.popBackStack() else nav.navigate(route)
+                    }
                 },
                 onSelectTab = { tabId ->
                     root?.let { sessionManager.selectTab(it, tabId) }

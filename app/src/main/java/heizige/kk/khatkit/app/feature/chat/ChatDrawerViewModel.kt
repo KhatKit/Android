@@ -34,6 +34,8 @@ import heizige.kk.khatkit.app.core.data.repository.WorkspaceRepository
 import heizige.kk.khatkit.app.feature.workspace.helper.WorkspaceTerminalSessionManager
 import heizige.kk.khatkit.app.core.data.repository.FolderRepository
 import heizige.kk.khatkit.app.feature.chat.helper.ChatManager
+import heizige.kk.khatkit.app.feature.chat.data.selectRoleChat
+import heizige.kk.khatkit.app.Screen
 import kotlin.uuid.Uuid
 import heizige.kk.khatkit.app.feature.chat.data.DrawerMessageSearchState
 
@@ -44,6 +46,7 @@ class ChatDrawerViewModel @Inject constructor(
     private val settingsStore: SettingsRepository,
     private val conversationRepo: ConversationRepository,
     private val terminals: WorkspaceTerminalSessionManager,
+    private val chat: ChatManager,
     workspaces: WorkspaceRepository,
 ) : ViewModel() {
     internal val cliChats = combine(terminals.allSessions, workspaces.listFlow()) { sessions, spaces ->
@@ -55,13 +58,24 @@ class ChatDrawerViewModel @Inject constructor(
         }.sortedByDescending { it.tabId }.take(4)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
-    internal fun openCliChat(shortcut: CliShortcut): Boolean {
-        val tab = terminals.allSessions.value[shortcut.root]?.tabs?.find { it.id == shortcut.tabId }
-        if (tab?.chat == null || tab.finished) return false
-        terminals.selectTab(shortcut.root, shortcut.tabId, asChat = true)
-        return true
+    internal fun cliRoute(shortcut: CliShortcut): Screen.Chat? = terminals.allSessions.value[shortcut.root]?.tabs
+        ?.find { it.id == shortcut.tabId && !it.finished && it.agent == shortcut.agent }
+        ?.cliChatRoute(shortcut.workspaceId)
+
+    val jobs = chat.getConversationJobs().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyMap())
+
+    fun switchRole(roleId: Uuid, current: Conversation?, ready: (Uuid) -> Unit) = viewModelScope.launch {
+        if (settingsStore.settingsFlow.value.assistants.none { it.id == roleId }) return@launch
+        val id = selectRoleChat(roleId, current, conversationRepo.getRoleConversationSummaries().first(),
+            jobs.value.filterValues { it?.isActive == true }.keys) ?: Uuid.random()
+        settingsStore.update { it.copy(assistantId = roleId) }
+        ready(id)
     }
 
+    fun move(conversation: Conversation, roleId: Uuid, currentId: Uuid?) = viewModelScope.launch {
+        chat.moveConversationToAssistant(conversation.id, roleId)
+        if (currentId == conversation.id) settingsStore.updateAssistant(roleId)
+    }
 
     private val assistantIdFlow = settingsStore.settingsFlow
         .map { it.assistantId }

@@ -26,6 +26,7 @@ import heizige.kk.khatkit.app.feature.orca.data.resumeArguments
 import heizige.kk.khatkit.workspace.WorkspaceManager
 import heizige.kk.khatkit.workspace.terminateTerminalTree
 import java.util.concurrent.atomic.AtomicLong
+import kotlin.uuid.Uuid
 import heizige.kk.khatkit.app.feature.workspace.data.WorkspaceTerminalReadiness
 import heizige.kk.khatkit.app.feature.workspace.data.WorkspaceTerminalTab
 import heizige.kk.khatkit.app.feature.workspace.data.WorkspaceTerminalTabsState
@@ -64,8 +65,11 @@ class WorkspaceTerminalSessionManager internal constructor(
         launchCreateTab(root = root, onlyIfEmpty = false, shellCompatibilityMode = shellCompatibilityMode)
     }
 
-    internal fun startAgent(root: String, shellCompatibilityMode: Boolean, executable: String, asChat: Boolean = false) {
-        launchCreateTab(root, onlyIfEmpty = false, shellCompatibilityMode, agent = executable, asChat = asChat)
+    internal fun startAgent(root: String, shellCompatibilityMode: Boolean, executable: String): Uuid? {
+        if (root in creationJobs) return null
+        val id = Uuid.random()
+        launchCreateTab(root, onlyIfEmpty = false, shellCompatibilityMode, agent = executable, chatId = id)
+        return id
     }
 
     internal fun resumeChat(root: String, compatibilityMode: Boolean, entry: CliHistoryEntry): Boolean {
@@ -73,16 +77,16 @@ class WorkspaceTerminalSessionManager internal constructor(
             !it.finished && it.agent == entry.cli.executable && it.chat?.sessionId?.value == entry.id
         }
         if (active != null) {
-            selectTab(root, active.id, asChat = true)
+            selectTab(root, active.id)
         } else {
             if (entry.resumeArguments() == null || root in creationJobs) return false
-            launchCreateTab(root, false, compatibilityMode, entry.cli.executable, asChat = true, resume = entry)
+            launchCreateTab(root, false, compatibilityMode, entry.cli.executable, resume = entry)
         }
         return true
     }
 
-    internal fun selectTab(root: String, tabId: Long, asChat: Boolean? = null) {
-        updateState(root) { it.select(tabId, asChat) }
+    internal fun selectTab(root: String, tabId: Long) {
+        updateState(root) { it.select(tabId) }
     }
 
     internal fun isChatSelected(root: String, tabId: Long): Boolean = currentState(root).isChatSelected(tabId)
@@ -158,14 +162,14 @@ class WorkspaceTerminalSessionManager internal constructor(
 
     private fun launchCreateTab(
         root: String, onlyIfEmpty: Boolean, shellCompatibilityMode: Boolean,
-        agent: String? = null, asChat: Boolean = false, resume: CliHistoryEntry? = null,
+        agent: String? = null, chatId: Uuid = Uuid.random(), resume: CliHistoryEntry? = null,
     ) {
         if (root in creationJobs) return
 
         lateinit var job: Job
         job = appScope.launch(start = CoroutineStart.LAZY) {
             try {
-                createTab(root, onlyIfEmpty, shellCompatibilityMode, agent, asChat, resume)
+                createTab(root, onlyIfEmpty, shellCompatibilityMode, agent, chatId, resume)
             } finally {
                 creationJobs.remove(root, job)
             }
@@ -176,7 +180,7 @@ class WorkspaceTerminalSessionManager internal constructor(
 
     private suspend fun createTab(
         root: String, onlyIfEmpty: Boolean, shellCompatibilityMode: Boolean,
-        agent: String?, asChat: Boolean, resume: CliHistoryEntry?,
+        agent: String?, chatId: Uuid, resume: CliHistoryEntry?,
     ) = withContext(Dispatchers.Main.immediate) {
         val initialState = currentState(root)
         if (initialState.isCreating || (onlyIfEmpty && initialState.tabs.isNotEmpty())) {
@@ -247,7 +251,7 @@ class WorkspaceTerminalSessionManager internal constructor(
 
         // Never put a natural-language composer in front of an arbitrary shell.
         val chat = OrcaCli.entries.find { it.executable == agent }?.let { cli ->
-            val live = TerminalChatSession(session, cli)
+            val live = TerminalChatSession(session, cli, chatId)
             if (resume != null) live.restore(resume)
             live.startSync(
                 appScope, client.screenChanges,
@@ -271,7 +275,6 @@ class WorkspaceTerminalSessionManager internal constructor(
             agent = agent,
             title = agent,
             chat = chat,
-            showChat = asChat && chat != null,
             client = client,
         )
         updateState(root) { state ->

@@ -24,6 +24,9 @@ import ui.feice.mochi.effect.glass.LocalMochiBackdrop
 import ui.feice.mochi.effect.glass.mochiBackdropSource
 import ui.feice.mochi.effect.glass.rememberMochiBackdrop
 import heizige.kk.khatkit.app.Screen
+import heizige.kk.khatkit.app.CliChatTarget
+import heizige.kk.khatkit.app.core.ui.context.LocalSettings
+import heizige.kk.khatkit.app.core.ui.icons.utility.terminal
 import heizige.kk.khatkit.app.core.ui.icons.utility.search
 import heizige.kk.khatkit.app.core.ui.theme.CustomColors
 import heizige.kk.khatkit.app.core.ui.shell.LocalKkBarBackdrop
@@ -162,24 +165,24 @@ import heizige.kk.khatkit.app.PageBackInterceptor
 
 
 @Composable
-fun ChatPage(id: Uuid, text: String?, files: List<Uri>, nodeId: Uuid? = null, messageId: Uuid? = null) {
-    // key 必须带会话 id：MochiNavHost 不给每个导航条目自己的 ViewModelStoreOwner，
-    // 默认 owner 是 Activity、默认 key 是类名 —— 不加 key 的话所有 Chat 路由复用同一个
-    // ChatViewModel（首次进入那个会话），点历史记录会打开旧对话/空白欢迎页。
-    val vm: ChatViewModel = hiltViewModel<ChatViewModel, ChatViewModel.Factory>(
-        key = "chat-${id}",
-        creationCallback = { it.create(id.toString()) },
-    )
+fun ChatPage(
+    id: Uuid, text: String?, files: List<Uri>, nodeId: Uuid? = null, messageId: Uuid? = null,
+    cliTarget: CliChatTarget? = null,
+) {
+    // Both transports use the same page and navigation stack. An ephemeral CLI id must never
+    // initialize a role conversation, restore its Room draft or start a provider request.
+    val cli = cliTarget?.let { rememberCliBackend(id, it, hiltViewModel()) }
+    val vm = if (cli == null) hiltViewModel<ChatViewModel, ChatViewModel.Factory>(
+        key = "chat-${id}", creationCallback = { it.create(id.toString()) },
+    ) else null
     val navController = LocalNavController.current
-    val scope = rememberCoroutineScope()
-
-    val setting by vm.settings.collectAsStateWithLifecycle()
-    val conversation by vm.conversation.collectAsStateWithLifecycle()
-    val loadingJob by vm.conversationJob.collectAsStateWithLifecycle()
-    val processingStatus by vm.processingStatus.collectAsStateWithLifecycle()
-    val currentChatModel by vm.currentChatModel.collectAsStateWithLifecycle()
-    val enableWebSearch by vm.enableWebSearch.collectAsStateWithLifecycle()
-    val errors by vm.errors.collectAsStateWithLifecycle()
+    val setting = vm?.settings?.collectAsStateWithLifecycle()?.value ?: LocalSettings.current
+    val conversation = cli?.state?.conversation ?: requireNotNull(vm).conversation.collectAsStateWithLifecycle().value
+    val loadingJob = vm?.conversationJob?.collectAsStateWithLifecycle()?.value
+    val processingStatus = vm?.processingStatus?.collectAsStateWithLifecycle()?.value
+    val currentChatModel = vm?.currentChatModel?.collectAsStateWithLifecycle()?.value
+    val enableWebSearch = vm?.enableWebSearch?.collectAsStateWithLifecycle()?.value ?: false
+    val errors = vm?.errors?.collectAsStateWithLifecycle()?.value.orEmpty()
 
     // SIDE1：侧边栏状态交给 Mochi（开合/遮罩/跟手拖拽/预测性返回都在 MochiSidebarLayout 里）
     val sidebarState = rememberMochiSidebarState()
@@ -211,13 +214,12 @@ fun ChatPage(id: Uuid, text: String?, files: List<Uri>, nodeId: Uuid? = null, me
         }
     }
 
-    val startVoiceMode = rememberVoiceModeStarter(vm, setting)
-
-    val inputState = vm.inputState
+    val startVoiceMode: () -> Unit = if (vm != null) rememberVoiceModeStarter(vm, setting) else ({})
+    val inputState = if (cli != null) rememberCliEditor(cli) else requireNotNull(vm).inputState
 
     // 初始化输入状态（处理传入的 files 和 text 参数）
     LaunchedEffect(files, text) {
-        vm.importDraft(text, files)
+        vm?.importDraft(text, files)
     }
 
     val chatListState = rememberLazyListState()
@@ -225,7 +227,7 @@ fun ChatPage(id: Uuid, text: String?, files: List<Uri>, nodeId: Uuid? = null, me
     LaunchedEffect(messageId, conversation.messageNodes.size) {
         val target = messageId ?: return@LaunchedEffect
         if (conversation.messageNodes.isEmpty()) return@LaunchedEffect
-        vm.focusMessage(target)
+        vm?.focusMessage(target)
     }
 
     LaunchedEffect(nodeId, conversation.messageNodes.size) {
@@ -260,8 +262,9 @@ fun ChatPage(id: Uuid, text: String?, files: List<Uri>, nodeId: Uuid? = null, me
             currentChatModel = currentChatModel,
             bigScreen = bigScreen,
             errors = errors,
-            onDismissError = { vm.dismissError(it) },
-            onClearAllErrors = { vm.clearAllErrors() },
+            cli = cli,
+            onDismissError = { vm?.dismissError(it) },
+            onClearAllErrors = { vm?.clearAllErrors() },
             archived = archived,
         )
     }
@@ -281,7 +284,7 @@ fun ChatPage(id: Uuid, text: String?, files: List<Uri>, nodeId: Uuid? = null, me
                 ) {
                     ChatDrawerContent(
                         navController = navController,
-                        current = conversation,
+                        current = conversation.takeIf { cli == null },
                         vm = vm,
                         settings = setting,
                     )
@@ -300,7 +303,7 @@ fun ChatPage(id: Uuid, text: String?, files: List<Uri>, nodeId: Uuid? = null, me
                 sidebar = {
                     ChatDrawerContent(
                         navController = navController,
-                        current = conversation,
+                        current = conversation.takeIf { cli == null },
                         vm = vm,
                         settings = setting,
                         sidebarState = sidebarState,
@@ -380,8 +383,9 @@ internal fun ChatScaffold(
     conversation: Conversation,
     sidebarState: MochiSidebarState,
     navController: Navigator,
-    vm: ChatViewModel,
+    vm: ChatViewModel?,
     chatListState: LazyListState,
+    cli: CliChatBackend? = null,
     enableWebSearch: Boolean,
     currentChatModel: Model?,
     errors: List<ChatError>,
@@ -392,10 +396,10 @@ internal fun ChatScaffold(
     val context = LocalContext.current
     val resources = LocalResources.current
     val scope = rememberCoroutineScope()
-    val workspaceRepository: WorkspaceRepository = rememberAppEntryPoint().workspaceRepository()
+    val workspaceRepository = if (vm != null) rememberAppEntryPoint().workspaceRepository() else null
     var previewMode by rememberSaveable { mutableStateOf(false) }
     var previewSearchQuery by rememberSaveable { mutableStateOf("") }
-    val assistant = setting.getAssistantById(conversation.assistantId) ?: setting.getCurrentAssistant()
+    val assistant = if (cli != null) setting.getCurrentAssistant() else setting.getAssistantById(conversation.assistantId) ?: setting.getCurrentAssistant()
     val messageSelection = remember(conversation.id) { ChatMessageSelectionManager() }
     val chatScrollAnchor = rememberChatScrollAnchor(conversation, setting)
     LaunchedEffect(previewMode, sidebarState.isOpen) { messageSelection.hide() }
@@ -407,22 +411,24 @@ internal fun ChatScaffold(
     // U7b-6：state 由这里持有，去 if 门控。
     val roleSheet = rememberMochiSheetState()
     val skillSheet = rememberMochiSheetState()
-    androidx.compose.runtime.key(inputState) { ChatSkillSheet(skillSheet, inputState::appendText) }
-    LaunchedEffect(showRolePicker) { if (showRolePicker) roleSheet.show() else roleSheet.hide() }
-    AssistantPickerSheet(
-            sheetState = roleSheet,
-            settings = setting,
-            currentAssistant = assistant,
-            conversationId = conversation.id.takeIf { conversation.type == GroupChat.TYPE_DIRECT },
-            onAssistantSelected = {
-                showRolePicker = false
-                vm.switchRole(it.id) { target ->
-                    navigateToChatPage(navController, target)
-                }
-            },
-            onDismiss = { showRolePicker = false },
-        )
-    val attachmentPickerActions = rememberChatAttachmentPickerActions(
+    if (vm != null) {
+        androidx.compose.runtime.key(inputState) { ChatSkillSheet(skillSheet, inputState::appendText) }
+        LaunchedEffect(showRolePicker) { if (showRolePicker) roleSheet.show() else roleSheet.hide() }
+        AssistantPickerSheet(
+                sheetState = roleSheet,
+                settings = setting,
+                currentAssistant = assistant,
+                conversationId = conversation.id.takeIf { conversation.type == GroupChat.TYPE_DIRECT },
+                onAssistantSelected = {
+                    showRolePicker = false
+                    vm.switchRole(it.id) { target ->
+                        navigateToChatPage(navController, target)
+                    }
+                },
+                onDismiss = { showRolePicker = false },
+            )
+    }
+    val attachmentPickerActions = if (vm == null) null else rememberChatAttachmentPickerActions(
         inputState = inputState,
         setting = setting,
         onAttachmentAdded = { showFilesSheet = false },
@@ -433,11 +439,11 @@ internal fun ChatScaffold(
         conversation.workspaceCwd,
         workspaceRepository,
     ) {
-        val workspace = assistant.workspaceId?.let { workspaceId ->
+        val workspace = assistant.workspaceId?.takeIf { workspaceRepository != null }?.let { workspaceId ->
             listOf(
                 WorkspaceCompletionProvider(
                     workspaceId = workspaceId.toString(),
-                    repository = workspaceRepository,
+                    repository = requireNotNull(workspaceRepository),
                     currentCwd = conversation.workspaceCwd,
                 )
             )
@@ -445,7 +451,7 @@ internal fun ChatScaffold(
         workspace
     }
 
-    TTSAutoPlay(vm = vm, setting = setting, conversation = conversation)
+    if (vm != null) TTSAutoPlay(vm = vm, setting = setting, conversation = conversation)
 
     KkSurface(
         color = androidx.compose.material3.MaterialTheme.colorScheme.surface,
@@ -458,7 +464,12 @@ internal fun ChatScaffold(
         // 助手背景要画在**内容槽里面**（见下面），不能留在 Scaffold 外面：
         // backdrop 只录制内容槽那棵子树，画在槽外就不在模糊源里，顶栏会糊不到它。
         // U3b：输入栏改悬浮层，不再占 scaffold bottomBar 的纵向位置。
-        val inputBarOverlay: @Composable () -> Unit = {
+        val inputBarOverlay: @Composable () -> Unit = composer@{
+            if (cli != null) {
+                CliInputActions(cli, inputState, chatScrollAnchor, sidebarState.isOpen || previewMode)
+                return@composer
+            }
+            requireNotNull(vm)
             val messageQueue by vm.messageQueue.collectAsStateWithLifecycle()
             val voiceState by vm.voiceSession.state.collectAsStateWithLifecycle()
             if (archived) {
@@ -591,7 +602,7 @@ internal fun ChatScaffold(
         }
         val previewListState = rememberLazyListState()
         val welcomeListState = rememberLazyListState()
-        val showWelcome = !archived && !previewMode && conversation.messageNodes.isEmpty()
+        val showWelcome = cli == null && !archived && !previewMode && conversation.messageNodes.isEmpty()
         ChatPageLayout(
             settings = setting,
             scrollState = when {
@@ -600,10 +611,11 @@ internal fun ChatScaffold(
                 else -> chatListState
             },
             composer = inputBarOverlay,
-            overlay = if (previewMode) null else ({ ErrorCardsDisplay(errors, onDismissError, onClearAllErrors) }),
+            overlay = if (previewMode || vm == null) null else ({ ErrorCardsDisplay(errors, onDismissError, onClearAllErrors) }),
             topBar = {
                 TopBar(
                     settings = setting,
+                    cli = cli,
                     // 顶栏角色与正文背景**同一个对象**：:315 已经按
                     // getAssistantById(conversation.assistantId) ?: getCurrentAssistant()
                     // 解析过，这里不再让顶栏自己解析一遍（两处各解析一次正是历史 bug 的温床）。
@@ -621,7 +633,8 @@ internal fun ChatScaffold(
                         previewMode = !previewMode
                     },
                     onRoleClick = {
-                        showRolePicker = true
+                        if (cli == null) showRolePicker = true
+                        else navController.navigate(Screen.OrcaHistory(cli.workspaceId, cli.agent))
                     },
                 )
             },
@@ -630,13 +643,14 @@ internal fun ChatScaffold(
             // 传入，与顶栏、ChatInput 全部同源。背景图/流光不再自己解析全局 currentAssistant。
             AssistantBackground(assistant = assistant, modifier = Modifier)
             CompositionLocalProvider(
-                LocalChatMessageSelectionManager provides messageSelection.takeUnless { archived || previewMode },
+                LocalChatMessageSelectionManager provides messageSelection.takeUnless { cli != null || archived || previewMode },
                 LocalGenerativeUiAction provides
-                    if (archived || previewMode || loadingJob != null) null else vm::handleGenerativeUiAction,
+                    if (vm == null || archived || previewMode || loadingJob != null) null else vm::handleGenerativeUiAction,
                 LocalGenerativeUiRetry provides
-                    if (archived || previewMode || loadingJob != null) null else vm::retryGenerativeUi,
+                    if (vm == null || archived || previewMode || loadingJob != null) null else vm::retryGenerativeUi,
             ) {
                 ChatList(
+                    terminalTranscript = cli != null,
                     innerPadding = innerPadding,
                     conversation = conversation,
                     state = chatListState,
@@ -650,29 +664,29 @@ internal fun ChatScaffold(
                     settings = setting,
                     onRegenerate = {
                         chatScrollAnchor.anchorTurnOf(conversation.messageNodes, it.id)
-                        vm.regenerateAtMessage(it)
+                        vm?.regenerateAtMessage(it)
                     },
                     onEdit = { message ->
-                        if (!archived) {
+                        if (!archived && vm != null) {
                             inputState.editingMessage = message.id
                             inputState.setContents(message.parts)
                         }
                     },
                     onForkMessage = {
-                        scope.launch {
+                        if (vm != null) scope.launch {
                             val fork = vm.forkMessage(message = it)
                             navigateToChatPage(navController, chatId = fork.id)
                         }
                     },
                     onDelete = {
                         if (loadingJob != null) {
-                            vm.showDeleteBlockedWhileGeneratingError()
+                            vm?.showDeleteBlockedWhileGeneratingError()
                         } else {
-                            vm.deleteMessage(it)
+                            vm?.deleteMessage(it)
                         }
                     },
                     onUpdateMessage = { newNode ->
-                        vm.updateConversation(
+                        vm?.updateConversation(
                             conversation.copy(
                                 messageNodes = conversation.messageNodes.map { node ->
                                     if (node.id == newNode.id) {
@@ -682,13 +696,13 @@ internal fun ChatScaffold(
                                     }
                                 }
                             ))
-                        vm.saveConversationAsync()
+                        vm?.saveConversationAsync()
                     },
                     onTranslate = { message, locale ->
-                        vm.translateMessage(message, locale)
+                        vm?.translateMessage(message, locale)
                     },
                     onClearTranslation = { message ->
-                        vm.clearTranslationField(message.id)
+                        vm?.clearTranslationField(message.id)
                     },
                     onJumpToMessage = { index ->
                         previewMode = false
@@ -697,10 +711,10 @@ internal fun ChatScaffold(
                         }
                     },
                     onToolApproval = { toolCallId, approved, reason, messageId, branchId ->
-                        vm.handleToolApproval(toolCallId, approved, reason, sourceMessage = messageId, sourceBranch = branchId)
+                        vm?.handleToolApproval(toolCallId, approved, reason, sourceMessage = messageId, sourceBranch = branchId)
                     },
                     onToolAnswer = { toolCallId, answer, messageId, branchId ->
-                        vm.handleToolAnswer(toolCallId, answer, sourceMessage = messageId, sourceBranch = branchId)
+                        vm?.handleToolAnswer(toolCallId, answer, sourceMessage = messageId, sourceBranch = branchId)
                     },
                 )
             }
@@ -709,7 +723,7 @@ internal fun ChatScaffold(
             // 盖在 ChatList 之上，而不是塞进它的 LazyColumn 当一个 item ——
             // 列表为空时本来没有项，塞进去会让 item 数凭空 +1，滚动条比例、
             // 「滚到底部」的目标索引、自动跟随这几套算术都得跟着改口径。
-            ChatWelcomeHost(
+            if (attachmentPickerActions != null) ChatWelcomeHost(
                 visible = showWelcome,
                 model = currentChatModel,
                 greetingName = setting.displaySetting.userNickname.ifBlank { assistant.name },
@@ -724,6 +738,7 @@ internal fun ChatScaffold(
             )
         }
 
+        if (vm == null || attachmentPickerActions == null) return@KkSurface
         LaunchedEffect(showFilesSheet) { if (showFilesSheet) filesSheet.show() else filesSheet.hide() }
         ChatFilesPickerSheet(
             sheetState = filesSheet,
@@ -866,6 +881,7 @@ private fun ChatFilesPickerSheet(
 @Composable
 private fun TopBar(
     settings: Settings,
+    cli: CliChatBackend?,
     /**
      * 本会话的角色，由 [ChatScaffold] 用
      * `getAssistantById(conversation.assistantId) ?: getCurrentAssistant()` 解析后传入。
@@ -901,8 +917,8 @@ private fun TopBar(
     // 标题是角色名、副标题是模型名；会话标题不上顶栏，改名入口在角色聊天面板（ChatRolePanelPage）。
     val topBarRole = role
     val topBarModel = settings.findModelById(topBarRole.chatModelId ?: settings.chatModelId)
-    val roleName = if (settings.init) "" else topBarRole.name.ifBlank { stringResource(R.string.assistant_page_default_assistant) }
-    val roleModelName = topBarModel?.displayName.orEmpty()
+    val roleName = cli?.agent ?: if (settings.init) "" else topBarRole.name.ifBlank { stringResource(R.string.assistant_page_default_assistant) }
+    val roleModelName = cli?.workspace ?: topBarModel?.displayName.orEmpty()
 
     // 自定义助手背景透到顶栏。
     val cs = MochiTheme.colorScheme
@@ -1011,6 +1027,15 @@ private fun TopBar(
                 KkBarIconScope {
                 // 和设置页顶栏同一套图标按钮（MochiIconButton + shapes），不再单独用栏里的圆钮
                 val searching = searchProgress.value >= 0.5f
+                val toTerminal = cli?.terminal
+                if (!searching && toTerminal != null) {
+                    val focus = LocalFocusManager.current
+                    val keyboard = LocalSoftwareKeyboardController.current
+                    MochiBarIconButton(
+                        onClick = { focus.clearFocus(force = true); keyboard?.hide(); toTerminal() },
+                        colors = barColors, navId = "cli-terminal", contentKey = "terminal",
+                    ) { Icon(terminal, stringResource(R.string.workspace_terminal_title)) }
+                }
                 MochiBarIconButton(
                     onClick = if (searching) onCollapseSearch else onClickMenu,
                     colors = barColors,

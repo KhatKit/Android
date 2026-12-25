@@ -6,11 +6,12 @@
 
 ## 2026-12-25：Orca 原生对话、CLI 历史和会话控制
 
-**改动点**：`ChatPage.kt:320` 与 `TerminalChatPage.kt:53` 共用列表布局、浮动编辑区和滚动策略；`TerminalChatSession.kt:80` 按标签匹配原生历史；`OrcaHistoryPage.kt:62` 分工作区浏览；`CliChatControls.kt:47` 和 `CliModelCatalog.kt:23` 使用工具返回的模型目录与推理档位。
+**改动点**：`ChatPage.kt:168,376` 统一角色、CLI、CLI 历史的侧栏、顶栏、搜索和列表；`ChatInput.kt:425` 共用输入栏；`CliChatBackend.kt:71` 按工作区和会话 ID 绑定终端；`TerminalChatSession.kt:80` 按标签匹配原生历史；`OrcaHistoryPage.kt:51` 分工作区浏览；`CliChatControls.kt:47` 和 `CliModelCatalog.kt:23` 使用工具返回的模型目录与推理档位。
 
 **复现路径**：侧栏 → Orca → 已安装并登录的 CLI（Claude、Codex、Gemini、OpenCode、Aider），在终端发 `hi` 后点气泡，不碰输入框。切模式、换模型后继续对话。退出应用再从侧栏 → 聊天历史 → 终端图标，或 Orca 顶栏历史图标，打开原记录。
 
 **预期结果**：
+- [ ] 从侧栏 CLI 快捷方式、Orca、终端气泡和 CLI 历史进入均是主聊天页。左上角可展开消息侧栏，右上角可搜索本会话；原生终端按钮仅在有对应标签时出现。搜索和切回终端前后的草稿独立且不触发发送。
 - [ ] 不发空格也能读到问题和回答；`+ Thought`、菜单、状态栏、回显和工具输出不落入消息。终端本身保留原输出。Markdown 可读，CLI 里的图片、链接、HTML 不自动加载或执行。
 - [ ] 模型列表只展示本工作区 CLI 的模型，有多个提供商时分组。点一行应用，既不发送聊天消息也不清除草稿。无档位的模型不显示思考设置，支持的档位以 CLI 上报为准。模式、模型变化后在同一终端检查结果。
 - [ ] 打开旧记录不会自动执行命令；“回到会话”优先重用相同工作区、工具和原生 ID 的标签，或原生续接。追问上一句验证上下文。Aider 共用日志的非活跃段只读，不把整份日志当作单个会话载入。

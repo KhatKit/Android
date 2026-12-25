@@ -18,6 +18,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import heizige.kk.khatkit.app.R
 import heizige.kk.khatkit.ai.ui.UIMessagePart
 import heizige.kk.khatkit.app.feature.chat.helper.hasActivePendingTools
+import heizige.kk.khatkit.app.feature.chat.cliChatRoute
 import heizige.kk.khatkit.app.Screen
 import heizige.kk.khatkit.app.core.data.datastore.findModelById
 import heizige.kk.khatkit.app.core.data.datastore.getAssistantById
@@ -99,7 +100,7 @@ fun OrcaPage(initialWorkspaceId: String? = null, vm: OrcaViewModel = hiltViewMod
                             leading = { MochiLucideIcon("terminal") },
                             onClick = {
                                 vm.terminals.selectTab(space.root, tab.id)
-                                nav.navigate(Screen.WorkspaceTerminal(space.id))
+                                nav.navigate(tab.cliChatRoute(space.id) ?: Screen.WorkspaceTerminal(space.id))
                             },
                             trailing = {
                                 val close = stringResource(R.string.workspace_terminal_close_tab, tab.number)

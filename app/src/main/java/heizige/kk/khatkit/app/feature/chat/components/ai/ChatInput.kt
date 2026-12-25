@@ -280,9 +280,8 @@ fun ChatInput(
         if (voiceState.phase != VoicePhase.Off) {
             VoiceModeRow(state = voiceState, onStop = onStopVoiceMode, onRetry = { onStartVoiceMode?.invoke() })
         }
-        MochiComposerBar(
-            value = state.textContent.text.toString(),
-            onValueChange = state::setMessageText,
+        ChatInputBar(
+            state = state,
             onSend = ::sendMessage,
             canSend = !state.isEmpty(),
             placeholder = stringResource(R.string.chat_input_placeholder),
@@ -418,6 +417,42 @@ fun ChatInput(
             PermissionChecklist(compact = true)
         }
 
+}
+
+/** One editor and floating composer for both the provider and terminal transports. Only the
+ * provider supplies attachment, voice, command-completion and message-queue controls. */
+@Composable
+internal fun ChatInputBar(
+    state: ChatInputState,
+    canSend: Boolean,
+    placeholder: String,
+    onSend: () -> Unit,
+    enabled: Boolean = true,
+    trayExpanded: Boolean = false,
+    onTrayExpandedChange: ((Boolean) -> Unit)? = null,
+    replyBanner: (@Composable () -> Unit)? = null,
+    attachmentsRow: (@Composable () -> Unit)? = null,
+    trailingAction: (@Composable () -> Unit)? = null,
+    attachmentTray: (@Composable () -> Unit)? = null,
+    textField: (@Composable (androidx.compose.ui.text.TextStyle, Color) -> Unit)? = null,
+) {
+    MochiComposerBar(
+        value = state.textContent.text.toString(), onValueChange = state::setMessageText,
+        onSend = onSend, canSend = canSend, enabled = enabled, placeholder = placeholder,
+        trayExpanded = trayExpanded, onTrayExpandedChange = onTrayExpandedChange,
+        replyBanner = replyBanner, attachmentsRow = attachmentsRow,
+        trailingAction = trailingAction, attachmentTray = attachmentTray,
+        textField = textField ?: { style, color ->
+            var focused by remember { mutableStateOf(false) }
+            ChatInputTextField(
+                state = state, enabled = enabled,
+                modifier = Modifier.fillMaxWidth().testTag("chat_input").onFocusChanged { focused = it.isFocused },
+                placeholder = placeholder, keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
+                onSendMessage = onSend, sendOnEnter = true, textStyle = style,
+                placeholderColor = color, focused = focused,
+            )
+        },
+    )
 }
 
 private enum class SendButtonState { Idle, Send, Stop, Recording }
@@ -668,7 +703,7 @@ private fun TextInputRow(
 }
 
 @Composable
-internal fun ChatInputTextField(
+private fun ChatInputTextField(
     state: ChatInputState,
     enabled: Boolean = true,
     modifier: Modifier = Modifier,

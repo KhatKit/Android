@@ -1,6 +1,7 @@
 package heizige.kk.khatkit.app.navigation
 
 import heizige.kk.khatkit.app.Screen
+import heizige.kk.khatkit.app.CliChatTarget
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
@@ -124,6 +125,19 @@ class ScreenRoutesTest {
     @Test
     fun retiredSubscriptionRouteNoLongerOpens() {
         assertNull(ScreenRoutes.screenOf("setting-package"))
+    }
+
+    @Test
+    fun cliAndRoleUseTheSameChatRouteWithoutLosingSessionIdentity() {
+        for (session in listOf(null, "native_123")) {
+            val screen = Screen.Chat("chat-id", cli = CliChatTarget("中文 workspace /", "opencode", session))
+            val route = ScreenRoutes.routeOf(screen)
+            assertEquals("chat", route.substringBefore('?'))
+            assertEquals(screen, ScreenRoutes.screenOf(route))
+            assertNotEquals(ScreenRoutes.routeOf(Screen.Chat("chat-id")), route)
+        }
+        assertNull(ScreenRoutes.screenOf("chat?id=id&agent=codex"))
+        assertNull(ScreenRoutes.screenOf("chat?id=id&session=native"))
     }
 
     @Test

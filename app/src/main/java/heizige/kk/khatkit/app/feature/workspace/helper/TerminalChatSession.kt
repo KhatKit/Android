@@ -33,18 +33,20 @@ internal class TerminalChatSession(
     private val paste: (String) -> Unit,
     private val enter: () -> Unit,
     val cli: OrcaCli? = null,
+    val conversationId: Uuid = Uuid.random(),
     private val keys: (String) -> Unit = {},
 ) {
-    constructor(session: TerminalSession, cli: OrcaCli? = null) : this(
+    constructor(session: TerminalSession, cli: OrcaCli? = null, id: Uuid = Uuid.random()) : this(
         screen = { session.emulator?.chatFrame(cli) ?: TerminalFrame("") },
         running = { session.isRunning && session.emulator != null },
         paste = { session.emulator.paste(it) },
         enter = { session.write("\r") },
         cli = cli,
+        conversationId = id,
         keys = { session.write(it) },
     )
 
-    private val mutable = MutableStateFlow(TerminalChatState())
+    private val mutable = MutableStateFlow(TerminalChatState(conversation = Conversation.ofId(conversationId)))
     val state = mutable.asStateFlow()
     private val transcript = TerminalTranscript(cli)
     private var reader: Job? = null

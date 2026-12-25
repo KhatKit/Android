@@ -1,6 +1,7 @@
 package heizige.kk.khatkit.app.navigation
 
 import heizige.kk.khatkit.app.Screen
+import heizige.kk.khatkit.app.CliChatTarget
 import java.io.ByteArrayOutputStream
 import heizige.kk.khatkit.app.core.data.model.Assistant
 import heizige.kk.khatkit.app.core.data.model.AssistantMemory
@@ -53,6 +54,9 @@ object ScreenRoutes {
             list("files", screen.files)
             str("nodeId", screen.nodeId)
             str("messageId", screen.messageId)
+            str("workspace", screen.cli?.workspaceId)
+            str("agent", screen.cli?.agent)
+            str("session", screen.cli?.sessionId)
         }.build()
         is Screen.ShareHandler -> Route("share-handler").apply {
             str("text", screen.text)
@@ -163,6 +167,12 @@ object ScreenRoutes {
                 files = params.list("files"),
                 nodeId = params.str("nodeId"),
                 messageId = params.str("messageId"),
+                cli = if (params.str("workspace") == null && params.str("agent") == null && params.str("session") == null) null
+                    else CliChatTarget(
+                        workspaceId = params.str("workspace")?.takeIf(String::isNotBlank) ?: return null,
+                        agent = params.str("agent")?.takeIf(String::isNotBlank) ?: return null,
+                        sessionId = params.str("session"),
+                    ),
             )
             "share-handler" -> Screen.ShareHandler(
                 text = params.str("text") ?: return null,

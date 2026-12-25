@@ -2,6 +2,9 @@ package heizige.kk.khatkit.app.feature.chat
 
 import android.app.Application
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import ui.feice.mochi.navigation.rememberMochiSidebarState
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -9,6 +12,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -48,7 +52,7 @@ import ui.feice.mochi.theme.lightColorScheme
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @RunWith(RobolectricTestRunner::class)
 @Config(application = Application::class, sdk = [35], qualifiers = "zh-w390dp-h844dp-xhdpi")
-class TerminalChatPageTest {
+class TerminalChatIntegrationTest {
     @get:Rule val compose = createComposeRule()
     private val writes = StringBuilder()
     private val output = object : TerminalOutput() {
@@ -81,14 +85,17 @@ class TerminalChatPageTest {
         val agent = WorkspaceTerminalTab(1, 1, handle, client, agent = "codex", chat = chat)
         val shell = WorkspaceTerminalTab(2, 2, session(), client)
         chat.edit("keep draft")
-        val active = WorkspaceTerminalTabsState(listOf(agent, shell)).select(1, asChat = true)
+        val active = WorkspaceTerminalTabsState(listOf(agent, shell)).select(1)
         assertTrue(active.isChatSelected(1))
-        val other = active.select(2, asChat = true)
+        val other = active.select(2)
         assertFalse(other.isChatSelected(1))
-        assertFalse(other.tabs.last().showChat)
+        assertEquals(null, other.tabs.last().cliChatRoute("workspace"))
+        val route = requireNotNull(agent.cliChatRoute("workspace"))
+        assertEquals(chat.conversationId.toString(), route.id)
+        assertEquals("codex", route.cli?.agent)
         assertTrue(other.select(1).isChatSelected(1))
-        val restored = other.select(1, asChat = false)
-        assertFalse(restored.isChatSelected(1))
+        val restored = other.select(1)
+        assertTrue(restored.isChatSelected(1))
         assertSame(handle, restored.tabs.first().session)
         assertSame(chat, restored.tabs.first().chat)
         assertEquals("keep draft", chat.state.value.draft)
@@ -105,6 +112,7 @@ class TerminalChatPageTest {
         val second = tab(2)
         val tabs = WorkspaceTerminalTabsState(listOf(first, second), selectedTabId = first.id)
         assertSame(first, tabs.runningAgent("codex"))
+        assertFalse(first.cliChatRoute("workspace") == second.cliChatRoute("workspace"))
         assertSame(second, tabs.copy(tabs = listOf(first.copy(finished = true), second)).runningAgent("codex"))
         assertEquals(null, tabs.runningAgent("aider"))
     }
@@ -133,7 +141,16 @@ class TerminalChatPageTest {
                         LocalSettings provides remember { Settings() },
                     ) {
                         ProvideMaterial3Theme(amoled = false) {
-                            TerminalChatPage(chat, "codex", false, "sample", onTerminal, { true })
+                            val state = chat.state.collectAsStateWithLifecycle().value
+                            val backend = CliChatBackend("codex", "sample", state, session = chat,
+                                terminal = onTerminal, selected = { true })
+                            ChatScaffold(
+                                onStartVoiceMode = {}, inputState = rememberCliEditor(backend), loadingJob = null,
+                                setting = LocalSettings.current, bigScreen = false, conversation = state.conversation,
+                                sidebarState = rememberMochiSidebarState(), navController = LocalNavController.current,
+                                vm = null, cli = backend, chatListState = rememberLazyListState(), enableWebSearch = false,
+                                currentChatModel = null, errors = emptyList(), onDismissError = {}, onClearAllErrors = {},
+                            )
                         }
                     }
                 }
@@ -166,11 +183,36 @@ class TerminalChatPageTest {
         compose.runOnIdle { assertEquals(4, chat.state.value.conversation.messageNodes.size) }
     }
 
+    @Test fun mainSearchNeverSendsTheQueryOrConsumesTheCliDraft() {
+        emit("› first\r\nprevious reply\r\n› second\r\nnew reply\r\n› ")
+        val chat = TerminalChatSession({ emulator.chatFrame() }, { true }, emulator::paste, { output.write("\r") })
+        val visible = mutableStateOf(true)
+        showSession(chat, { visible.value }, {})
+        compose.onNode(hasSetTextAction()).performTextInput("draft")
+        compose.onNodeWithContentDescription("搜索消息").performClick()
+        compose.mainClock.advanceTimeBy(600)
+        compose.onNode(hasSetTextAction() and isFocused()).performTextInput("previous")
+        compose.mainClock.advanceTimeBy(400)
+        compose.onNodeWithContentDescription("取消搜索").performClick()
+        compose.mainClock.advanceTimeBy(500)
+        compose.onNodeWithText("draft").assertIsDisplayed()
+        compose.runOnIdle { visible.value = false }
+        compose.waitForIdle()
+        compose.runOnIdle { visible.value = true }
+        compose.onNodeWithText("draft").assertIsDisplayed()
+        compose.runOnIdle {
+            assertEquals("draft", chat.state.value.draft)
+            assertTrue(writes.isEmpty())
+        }
+    }
+
     @Test fun realComposerSendsToEmulatorAndConfirmationReturnsToTerminal() {
         emit("\u001b[?2004h› first\r\n\u001b[32m**plain**\u001b[0m\r\n› ")
         val chat = TerminalChatSession({ emulator.chatFrame() }, { true }, emulator::paste, { output.write("\r") })
         var switched = false
         showSession(chat, { true }, { switched = true })
+        compose.onNodeWithContentDescription("消息").assertIsDisplayed()
+        compose.onNodeWithContentDescription("搜索消息").assertIsDisplayed()
         compose.onNodeWithText("first").assertIsDisplayed()
         compose.onNodeWithText("plain").assertIsDisplayed()
         compose.onNode(hasSetTextAction()).performTextInput("你好")
