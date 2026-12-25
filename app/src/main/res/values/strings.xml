@@ -3434,6 +3434,10 @@
   <string name="orca_history_loading">Reading CLI history…</string>
   <string name="orca_history_read_only">Read-only history</string>
   <string name="orca_switch_mode">Switch mode</string>
+  <string name="orca_image_invalid">Could not prepare images. Choose up to four PNG, JPEG, WebP or GIF images under 20 MB each and check storage and prompt length. Your draft was kept.</string>
+  <string name="orca_image_unknown">This model does not report image support. Send a temporary local path to this CLI? If the CLI reads the image it may send it to the model provider.</string>
+  <string name="orca_image_unsupported">This model does not support images. Switch to a vision model or remove the images. Nothing was sent.</string>
+  <string name="orca_image_send_path">Send local path</string>
   <string name="orca_catalog_retry">Could not read the model list. Tap to retry.</string>
   <string name="orca_control_failed">The CLI did not confirm the selection. Check the terminal.</string>
   <string name="orca_compact_hint">Ask the CLI to compact the context of this session?</string>

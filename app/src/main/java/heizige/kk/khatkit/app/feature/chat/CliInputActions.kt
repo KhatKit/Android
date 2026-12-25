@@ -5,18 +5,30 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import heizige.kk.khatkit.ai.ui.UIMessagePart
 import heizige.kk.khatkit.app.R
+import heizige.kk.khatkit.app.core.data.datastore.Settings
+import heizige.kk.khatkit.app.feature.chat.components.ai.ChatAttachmentPickerActions
+import heizige.kk.khatkit.app.feature.chat.components.ai.ChatInput
 import heizige.kk.khatkit.app.feature.chat.components.ai.ChatInputBar
 import heizige.kk.khatkit.app.feature.chat.hooks.ChatInputState
+import heizige.kk.khatkit.app.feature.workspace.helper.ImageSupport
+import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.launch
+import ui.feice.mochi.basic.MochiDialog
+import ui.feice.mochi.basic.MochiDialogAction
+import ui.feice.mochi.basic.MochiDialogActionRole
 import ui.feice.mochi.list.MochiListRow
 import ui.feice.mochi.list.MochiListSection
 
@@ -27,6 +39,9 @@ internal fun CliInputActions(
     input: ChatInputState,
     anchor: ChatScrollAnchorState,
     obscured: Boolean,
+    attachments: ChatAttachmentPickerActions?,
+    settings: Settings,
+    configureVoice: () -> Unit,
 ) {
     val scope = rememberCoroutineScope()
     val keyboard = LocalSoftwareKeyboardController.current
@@ -58,26 +73,68 @@ internal fun CliInputActions(
                 chat = chat, state = cli.state, selected = selected,
                 dismissInput = ::dismiss, loadModels = cli.loadModels,
             )
-            ChatInputBar(
-                state = input,
-                canSend = cli.state.canSend && !obscured,
-                enabled = !cli.state.sending,
-                placeholder = stringResource(R.string.orca_page_message_cli, cli.agent),
-                onSend = {
-                    val text = input.textContent.text.toString()
-                    if (text != chat.state.value.draft) chat.edit(text)
-                    if (selected() && chat.state.value.canSend) {
-                        dismiss()
-                        scope.launch {
-                            val before = chat.state.value.conversation.messageNodes
-                            chat.send(selected)
-                            if (chat.state.value.draft.isEmpty()) {
-                                anchor.anchorNextUserMessage(before)
-                                if (input.textContent.text.toString() == text) input.clearInput()
-                            }
-                        }
+            var warning by remember(chat, cli.state.model, cli.state.modelId, input.messageContent) { mutableStateOf<Int?>(null) }
+            fun submit(allowUnknown: Boolean = false) {
+                if (!selected() || chat.state.value.sending) return
+                val text = input.textContent.text.toString()
+                if (text != chat.state.value.draft) chat.edit(text)
+                val parts = input.messageContent
+                val images = parts.filterIsInstance<UIMessagePart.Image>()
+                if (parts.size != images.size || images.size > 4) {
+                    warning = R.string.orca_image_invalid
+                    return
+                }
+                if (images.isNotEmpty()) {
+                    when (chat.imageSupport) {
+                        ImageSupport.Unsupported -> { warning = R.string.orca_image_unsupported; return }
+                        ImageSupport.Unknown -> if (!allowUnknown) { warning = R.string.orca_image_unknown; return }
+                        ImageSupport.Supported -> Unit
                     }
-                },
+                }
+                if (!chat.state.value.canControl || chat.state.value.invalidInput || input.isEmpty()) return
+                dismiss()
+                scope.launch {
+                    val before = chat.state.value.conversation.messageNodes
+                    val sent = chat.sendWithImages(images, allowUnknown) {
+                        selected() && input.messageContent == parts && input.textContent.text.toString() == text
+                    }
+                    if (sent) {
+                        anchor.anchorNextUserMessage(before)
+                        if (input.messageContent == parts && input.textContent.text.toString() == text) input.clearInput()
+                    } else if (images.isNotEmpty() && !chat.state.value.interrupted) {
+                        warning = R.string.orca_image_invalid
+                    }
+                }
+            }
+            if (attachments != null) {
+                ChatInput(
+                    state = input, loading = false, settings = settings,
+                    terminalAgent = cli.agent, inputEnabled = !cli.state.sending,
+                    terminalSelected = selected, attachmentActions = attachments,
+                    onSendClick = { submit() }, onConfigureVoice = configureVoice,
+                    enableSearch = false, onUpdateSearchMode = {}, onUpdateAssistant = {},
+                    onUpdateSearchRepository = {}, onMoreClick = {}, onCancelClick = {}, onLongSendClick = {},
+                )
+            } else {
+                // A read-only or unavailable cache must not prevent text-only PTY transport.
+                ChatInputBar(
+                    state = input, canSend = cli.state.canSend && !obscured, enabled = !cli.state.sending,
+                    placeholder = stringResource(R.string.orca_page_message_cli, cli.agent), onSend = { submit() },
+                )
+            }
+            val unknown = warning == R.string.orca_image_unknown
+            MochiDialog(
+                visible = warning != null, title = stringResource(R.string.chat_input_photo),
+                message = warning?.let { stringResource(it) }, onDismissRequest = { warning = null },
+                actions = if (unknown) persistentListOf(
+                    MochiDialogAction(stringResource(R.string.common_cancel), role = MochiDialogActionRole.Cancel),
+                    MochiDialogAction(stringResource(R.string.orca_image_send_path), role = MochiDialogActionRole.Primary) {
+                        warning = null
+                        submit(allowUnknown = true)
+                    },
+                ) else persistentListOf(
+                    MochiDialogAction(stringResource(R.string.common_confirm), role = MochiDialogActionRole.Primary),
+                ),
             )
         }
     }

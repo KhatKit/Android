@@ -3417,6 +3417,10 @@
   <string name="orca_history_loading">正在读取 CLI 聊天记录…</string>
   <string name="orca_history_read_only">只读历史记录</string>
   <string name="orca_switch_mode">切换模式</string>
+  <string name="orca_image_invalid">图片准备失败，草稿已保留。最多 4 张 PNG、JPEG、WebP 或 GIF，每张不超过 20 MB。请检查剩余空间和输入长度。</string>
+  <string name="orca_image_unknown">无法确认当前模型是否支持图片。是否把临时本地路径交给当前 CLI？CLI 读取后可能将图片发给模型供应商。</string>
+  <string name="orca_image_unsupported">当前模型不支持图片。请切换到支持图片的模型或移除图片。本次没有发送。</string>
+  <string name="orca_image_send_path">发送本地路径</string>
   <string name="orca_catalog_retry">无法读取模型列表，点此重试</string>
   <string name="orca_control_failed">CLI 未确认切换，请在终端检查</string>
   <string name="orca_compact_hint">要让 CLI 压缩当前会话的上下文吗？</string>

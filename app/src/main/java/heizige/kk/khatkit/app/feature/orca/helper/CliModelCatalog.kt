@@ -14,8 +14,9 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.booleanOrNull
 
-internal data class CliModel(val id: String, val label: String, val provider: String, val efforts: List<String> = emptyList())
+internal data class CliModel(val id: String, val label: String, val provider: String, val efforts: List<String> = emptyList(), val imageInput: Boolean? = null)
 
 /** Probe the configured CLI in this workspace, never KhatKit's assistant or the host account.
  * Only names, IDs and advertised variants cross the output pipe for OpenCode. Its raw verbose
@@ -46,7 +47,7 @@ internal fun cliModelCommand(cli: OrcaCli): String {
               if (line !== "}" && line !== "{}") return;
               try {
                 const m = JSON.parse(text);
-                console.log(JSON.stringify({id, name:m.name, variants:Object.keys(m.variants || {})}));
+                console.log(JSON.stringify({id, name:m.name, variants:Object.keys(m.variants || {}), image:m.capabilities?.input?.image ?? m.modalities?.input?.includes("image")}));
               } catch {}
               id = null;
             });'
@@ -67,7 +68,7 @@ internal fun cliModelCommand(cli: OrcaCli): String {
               if (msg.id === 1) {send({method:"initialized"}); list(null)}
               if (msg.id !== 2) return;
               for (const m of msg.result.data) if (!m.hidden) console.log(JSON.stringify({id:m.model || m.id, name:m.displayName,
-                variants:(m.supportedReasoningEfforts || []).map(v=>v.reasoningEffort)}));
+                image:m.inputModalities?.includes("image"), variants:(m.supportedReasoningEfforts || []).map(v=>v.reasoningEffort)}));
               const next = msg.result.nextCursor;
               if (next && !cursors.has(next) && cursors.size < 32) {cursors.add(next); list(next)} else child.stdin.end();
             });
@@ -84,21 +85,21 @@ private val variantName = Regex("""[a-zA-Z0-9_-]{1,32}""")
 
 /** Strictly typed catalog records only. No terminal rows, key legends or menu captions. */
 internal fun parseCliModels(cli: OrcaCli, output: String): List<CliModel> = buildList {
-    fun entry(id: String?, name: String?, variants: JsonArray? = null) {
+    fun entry(id: String?, name: String?, variants: JsonArray? = null, image: Boolean? = null) {
         if (id == null || !modelId.matches(id)) return
         val group = id.substringBefore('/', "")
         if (cli == OrcaCli.OpenCode && (group.isEmpty() || !name.isNullOrBlank() && name.length > 128)) return
         val label = name?.trim()?.takeIf { it.isNotEmpty() && it.length <= 128 && it.none(Char::isISOControl) }
             ?: id.substringAfter('/')
         val levels = variants.orEmpty().mapNotNull { (it as? JsonPrimitive)?.content?.takeIf(variantName::matches) }.distinct()
-        add(CliModel(id, label, group, levels))
+        add(CliModel(id, label, group, levels, image))
     }
     for (line in output.lineSequence()) {
         when (cli) {
             OrcaCli.OpenCode, OrcaCli.Codex -> {
                 val row = line.historyJson() ?: continue
                 if (row["variants"] !is JsonArray) continue
-                entry(row.str("id"), row.str("name"), row["variants"] as JsonArray)
+                entry(row.str("id"), row.str("name"), row["variants"] as JsonArray, (row["image"] as? JsonPrimitive)?.booleanOrNull)
             }
             OrcaCli.Claude -> {
                 val reply = line.historyJson()?.takeIf { it.str("type") == "control_response" }?.obj("response") ?: continue
@@ -107,7 +108,8 @@ internal fun parseCliModels(cli: OrcaCli, output: String): List<CliModel> = buil
                 for (model in models.filterIsInstance<JsonObject>()) {
                     if (model.flag("disabled")) continue
                     entry(model.str("value"), model.str("displayName"),
-                        if (model.flag("supportsEffort")) model["supportedEffortLevels"] as? JsonArray else null)
+                        if (model.flag("supportsEffort")) model["supportedEffortLevels"] as? JsonArray else null,
+                        (model["supportsImages"] as? JsonPrimitive)?.booleanOrNull)
                 }
             }
             OrcaCli.Gemini -> geminiRow.matchEntire(line)?.let { entry(it.groupValues[1], it.groupValues[2]) }

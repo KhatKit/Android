@@ -19,6 +19,7 @@ internal fun createWorkspaceTerminalSession(
     shellCompatibilityMode: Boolean,
     agent: String? = null,
     agentArgs: List<String> = emptyList(),
+    images: CliImageBridge? = null,
 ): TerminalSession {
     val appContext = context.applicationContext
     workspaceManager.ensureWorkspace(root)
@@ -30,7 +31,8 @@ internal fun createWorkspaceTerminalSession(
     val nativeLibraryDir = File(appContext.applicationInfo.nativeLibraryDir)
     val launch = workspaceShellLaunch(
         nativeLibraryDir, linuxDir, filesDir, tempDir,
-        bindMounts = listOf(
+        bindMounts = listOfNotNull(
+            images?.let { WorkspaceBindMount(it.directory, CLI_IMAGE_MOUNT) },
             WorkspaceBindMount(skillsDir, SKILLS_DIR),
             WorkspaceBindMount(builtinSkillsDir, BUILTIN_SKILLS_DIR),
         ),

@@ -187,14 +187,17 @@ fun ChatMessage(
         ProvideTextStyle(textStyle) {
             val partsContent: @Composable () -> Unit = {
                 key(message.id) {
-                    // Keep typography, paragraph bubbles, code and selection. A CLI transcript
-                    // is text, never a source of interactive tools or external resources.
+                    // Only the local attachment bridge can add user images. CLI output and
+                    // history are always text, never a source of links, tools or remote images.
                     CompositionLocalProvider(LocalPassiveMarkdown provides terminalTranscript) {
                         MessagePartsBlock(
                             assistant = assistant,
                             quoteSender = speakerName?.takeIf { it.isNotBlank() },
                             role = message.role,
-                            parts = if (terminalTranscript) message.parts.filterIsInstance<UIMessagePart.Text>() else message.parts,
+                            parts = if (!terminalTranscript) message.parts else message.parts.filter { part ->
+                                part is UIMessagePart.Text || message.role == MessageRole.USER &&
+                                    part is UIMessagePart.Image && part.url.startsWith("file:///")
+                            },
                             annotations = message.annotations,
                             loading = streaming,
                             streamingHistory = streamingHistory,

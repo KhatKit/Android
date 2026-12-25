@@ -43,6 +43,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -171,9 +173,16 @@ fun ChatInput(
     onStartVoiceMode: (() -> Unit)? = null,
     voiceState: VoiceSessionState = VoiceSessionState(),
     onStopVoiceMode: () -> Unit = {},
+    terminalAgent: String? = null,
+    inputEnabled: Boolean = true,
+    terminalSelected: () -> Boolean = { true },
 ) {
 
     val assistant = settings.getCurrentAssistant()
+    val terminal = terminalAgent != null
+    val stillSelected by rememberUpdatedState(terminalSelected)
+    val placeholder = if (terminalAgent != null) stringResource(R.string.orca_page_message_cli, terminalAgent)
+        else stringResource(R.string.chat_input_placeholder)
 
     val keyboardController = LocalSoftwareKeyboardController.current
     val focusManager = LocalFocusManager.current
@@ -196,7 +205,7 @@ fun ChatInput(
     }
 
     fun sendMessage() {
-        if (runTypedCommand()) return
+        if (!inputEnabled || !stillSelected() || runTypedCommand()) return
         focusManager.clearFocus(force = true)
         keyboardController?.hide()
         if (loading && state.isEmpty()) onCancelClick() else onSendClick()
@@ -218,7 +227,24 @@ fun ChatInput(
     }
     val asrPermission = rememberPermissionState(PermissionRecordAudio)
     PermissionManager(permissionState = asrPermission)
-    var asrBaseText by remember { mutableStateOf("") }
+    // Some ASR providers dispatch the final transcript after returning to Idle. Invalidate
+    // callbacks on navigation or a new recording, never just because the status is Idle.
+    var recording by remember(state) { mutableStateOf<Any?>(null) }
+    DisposableEffect(state, asr) {
+        onDispose {
+            if (terminal && recording != null && asr.state.value.status in listOf(ASRStatus.Listening, ASRStatus.Connecting)) asr.stop()
+            recording = null
+        }
+    }
+    // The navigation host retains underlying pages. Losing the active CLI must also end
+    // recording; disposing the page alone is not sufficient on a terminal/role switch.
+    val voiceTargetActive = !terminal || stillSelected()
+    LaunchedEffect(voiceTargetActive, asrState.isRecording) {
+        if (terminal && recording != null && !voiceTargetActive) {
+            recording = null
+            if (asr.state.value.status == ASRStatus.Listening || asr.state.value.status == ASRStatus.Connecting) asr.stop()
+        }
+    }
     LaunchedEffect(asrState.status) {
         when (asrState.status) {
             ASRStatus.Listening -> {
@@ -250,7 +276,7 @@ fun ChatInput(
      * 没配语音识别模型（[ASRState.isAvailable] == false）时不进录音，只弹「去配置」提示。
      */
     fun startVoiceInput() {
-        if (asrState.isRecording) return
+        if (!inputEnabled || !stillSelected() || asrState.isRecording) return
         // 同时检查设置中的选中项和控制器状态：空白 API key / 本地模型路径会被视为未配置。
         if (selectedAsrProvider == null || !asrState.isAvailable) {
             asrSetupSheetVisible = true
@@ -260,10 +286,14 @@ fun ChatInput(
             asrPermission.requestPermissions()
             return
         }
-        asrBaseText = state.textContent.text.toString()
+        val base = state.textContent.text.toString()
+        val token = Any()
+        recording = token
+        var lastText = base
         asr.start { transcript ->
-            val spacer = if (asrBaseText.isBlank() || transcript.isBlank()) "" else " "
-            state.setMessageText(asrBaseText + spacer + transcript)
+            if (terminal && (recording !== token || !stillSelected() || state.textContent.text.toString() != lastText)) return@start
+            lastText = voiceDraftText(base, transcript, terminal)
+            state.setMessageText(lastText)
         }
     }
 
@@ -283,8 +313,8 @@ fun ChatInput(
         ChatInputBar(
             state = state,
             onSend = ::sendMessage,
-            canSend = !state.isEmpty(),
-            placeholder = stringResource(R.string.chat_input_placeholder),
+            canSend = inputEnabled && !state.isEmpty(), enabled = inputEnabled,
+            placeholder = placeholder,
             trayExpanded = trayExpanded,
             onTrayExpandedChange = { trayExpanded = it },
             replyBanner = if (state.isEditing()) ({
@@ -303,7 +333,7 @@ fun ChatInput(
             attachmentsRow = if (state.messageContent.isNotEmpty()) ({ MediaFileInputRow(state = state) }) else null,
             textField = { textStyle, placeholderColor ->
                 TextInputRow(
-                    state = state,
+                    state = state, terminal = terminal, enabled = inputEnabled, placeholder = placeholder,
                     completionProviders = completionProviders,
                     commands = commands,
                     onRunCommand = ::runCommand,
@@ -337,20 +367,20 @@ fun ChatInput(
             attachmentTray = {
                 val model = settings.getCurrentChatModel()
                 val hasReasoning = model?.abilities?.contains(ModelAbility.REASONING) == true
-                val pickerCount = if (hasReasoning) 2 else 1
+                val pickerCount = if (terminal) 0 else if (hasReasoning) 2 else 1
                 val tiles = buildList {
                     attachmentActions?.let { actions ->
                         add(PanelTile(image, stringResource(R.string.chat_input_photo), PanelTone.Primary) { trayExpanded = false; actions.onPickImage() })
                         add(PanelTile(photoCamera, stringResource(R.string.chat_input_camera), PanelTone.Secondary) { trayExpanded = false; actions.onTakePicture() })
-                        add(PanelTile(insertDriveFile, stringResource(R.string.chat_input_file), PanelTone.Tertiary) { trayExpanded = false; actions.onPickFile() })
+                        if (!terminal) add(PanelTile(insertDriveFile, stringResource(R.string.chat_input_file), PanelTone.Tertiary) { trayExpanded = false; actions.onPickFile() })
                     }
                     add(PanelTile(mic, stringResource(R.string.chat_input_voice), PanelTone.Secondary) { trayExpanded = false; startVoiceInput() })
                     onStartVoiceMode?.let { start ->
                         add(PanelTile(videocam, stringResource(R.string.chat_input_voice_mode), PanelTone.Primary) { trayExpanded = false; start() })
                     }
-                    add(PanelTile(moreVert, stringResource(R.string.more_options), PanelTone.Tertiary) { trayExpanded = false; onMoreClick() })
-                    add(PanelTile(verifiedUser, stringResource(R.string.chat_input_permissions), PanelTone.Secondary) { permissionSheetVisible = true })
-                    if (!state.isEmpty()) {
+                    if (!terminal) add(PanelTile(moreVert, stringResource(R.string.more_options), PanelTone.Tertiary) { trayExpanded = false; onMoreClick() })
+                    if (!terminal) add(PanelTile(verifiedUser, stringResource(R.string.chat_input_permissions), PanelTone.Secondary) { permissionSheetVisible = true })
+                    if (!terminal && !state.isEmpty()) {
                         add(PanelTile(arrowUpward, stringResource(R.string.chat_input_send_without_reply), PanelTone.Primary) { trayExpanded = false; sendMessageWithoutAnswer() })
                     }
                 }
@@ -419,8 +449,16 @@ fun ChatInput(
 
 }
 
-/** One editor and floating composer for both the provider and terminal transports. Only the
- * provider supplies attachment, voice, command-completion and message-queue controls. */
+/** Dictation edits the draft only. Newlines/control keys must never become PTY submissions. */
+internal fun voiceDraftText(base: String, transcript: String, terminal: Boolean): String {
+    val spacer = if (base.isBlank() || transcript.isBlank()) "" else " "
+    val value = if (terminal) transcript.replace(terminalVoiceControls, " ") else transcript
+    return base + spacer + value
+}
+
+private val terminalVoiceControls = Regex("""[\x00-\x1f\x7f-\x9f]+""")
+
+/** Shared editor and floating composer. The transport determines which actions are available. */
 @Composable
 internal fun ChatInputBar(
     state: ChatInputState,
@@ -543,6 +581,9 @@ private fun SendButton(
 @Composable
 private fun TextInputRow(
     state: ChatInputState,
+    terminal: Boolean,
+    enabled: Boolean,
+    placeholder: String,
     completionProviders: List<ChatCompletionProvider>,
     commands: List<ChatInputCommand>,
     onRunCommand: (ChatInputCommand) -> Unit,
@@ -566,7 +607,7 @@ private fun TextInputRow(
         var isFocused by remember { mutableStateOf(false) }
         var completionList by remember { mutableStateOf<ChatCompletionList?>(null) }
         val receiveContentListener = remember(
-            settings.displaySetting.pasteLongTextAsFile, settings.displaySetting.pasteLongTextThreshold
+            state, terminal, settings.displaySetting.pasteLongTextAsFile, settings.displaySetting.pasteLongTextThreshold
         ) {
             ReceiveContentListener { transferableContent ->
                 when {
@@ -584,7 +625,7 @@ private fun TextInputRow(
                         }
                     }
 
-                    settings.displaySetting.pasteLongTextAsFile && transferableContent.hasMediaType(MediaType.Text) -> {
+                    !terminal && settings.displaySetting.pasteLongTextAsFile && transferableContent.hasMediaType(MediaType.Text) -> {
                         transferableContent.consume { item ->
                             val text = item.text?.toString()
                             if (text != null && text.length > settings.displaySetting.pasteLongTextThreshold) {
@@ -674,7 +715,7 @@ private fun TextInputRow(
         }
 
         ChatInputTextField(
-            state = state,
+            state = state, enabled = enabled,
             modifier = Modifier
                 .fillMaxWidth()
                 .testTag("chat_input")
@@ -683,13 +724,13 @@ private fun TextInputRow(
                     isFocused = it.isFocused
                     if (it.isFocused) onFocused()
                 },
-            placeholder = stringResource(R.string.chat_input_placeholder),
+            placeholder = placeholder,
             keyboardOptions = KeyboardOptions(
                 capitalization = KeyboardCapitalization.Sentences,
-                imeAction = if (settings.displaySetting.sendOnEnter) ImeAction.Send else ImeAction.Default
+                imeAction = if (terminal || settings.displaySetting.sendOnEnter) ImeAction.Send else ImeAction.Default
             ),
             onSendMessage = onSendMessage,
-            sendOnEnter = settings.displaySetting.sendOnEnter,
+            sendOnEnter = terminal || settings.displaySetting.sendOnEnter,
             textStyle = textStyle,
             placeholderColor = placeholderColor,
             focused = isFocused,

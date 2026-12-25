@@ -428,7 +428,7 @@ internal fun ChatScaffold(
                 onDismiss = { showRolePicker = false },
             )
     }
-    val attachmentPickerActions = if (vm == null) null else rememberChatAttachmentPickerActions(
+    val attachmentPickerActions = if (vm == null && cli?.session?.images == null) null else rememberChatAttachmentPickerActions(
         inputState = inputState,
         setting = setting,
         onAttachmentAdded = { showFilesSheet = false },
@@ -466,7 +466,11 @@ internal fun ChatScaffold(
         // U3b：输入栏改悬浮层，不再占 scaffold bottomBar 的纵向位置。
         val inputBarOverlay: @Composable () -> Unit = composer@{
             if (cli != null) {
-                CliInputActions(cli, inputState, chatScrollAnchor, sidebarState.isOpen || previewMode)
+                CliInputActions(
+                    cli, inputState, chatScrollAnchor, sidebarState.isOpen || previewMode,
+                    attachments = attachmentPickerActions, settings = setting,
+                    configureVoice = { navController.navigate(Screen.SettingSpeech) },
+                )
                 return@composer
             }
             requireNotNull(vm)
@@ -723,7 +727,7 @@ internal fun ChatScaffold(
             // 盖在 ChatList 之上，而不是塞进它的 LazyColumn 当一个 item ——
             // 列表为空时本来没有项，塞进去会让 item 数凭空 +1，滚动条比例、
             // 「滚到底部」的目标索引、自动跟随这几套算术都得跟着改口径。
-            if (attachmentPickerActions != null) ChatWelcomeHost(
+            if (vm != null && attachmentPickerActions != null) ChatWelcomeHost(
                 visible = showWelcome,
                 model = currentChatModel,
                 greetingName = setting.displaySetting.userNickname.ifBlank { assistant.name },

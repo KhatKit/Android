@@ -1,5 +1,6 @@
 package heizige.kk.khatkit.app.feature.orca.data
 
+import heizige.kk.khatkit.app.feature.workspace.helper.cliDisplayQuestion
 import java.io.File
 import java.nio.ByteBuffer
 import java.nio.channels.FileChannel
@@ -157,7 +158,7 @@ internal class CliTranscript(var id: String, var title: String? = null) {
 
     fun ask(text: String) {
         if (text.isBlank()) return
-        firstQuestion = firstQuestion ?: text.take(96)
+        firstQuestion = firstQuestion ?: cliDisplayQuestion(text).take(96)
         if (turns.size == 40) turns.removeFirst()
         turns.addLast(CliHistoryTurn(text.take(MESSAGE_LIMIT), ""))
     }

@@ -12,6 +12,10 @@ import heizige.kk.khatkit.app.feature.orca.helper.CliModel
 import heizige.kk.khatkit.app.feature.orca.data.control
 import heizige.kk.khatkit.app.feature.orca.data.CliHistoryEntry
 import heizige.kk.khatkit.app.feature.orca.data.CliHistoryTurn as Turn
+import heizige.kk.khatkit.app.feature.chat.hooks.ChatInputState
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -34,20 +38,27 @@ internal class TerminalChatSession(
     private val enter: () -> Unit,
     val cli: OrcaCli? = null,
     val conversationId: Uuid = Uuid.random(),
+    val images: CliImageBridge? = null,
     private val keys: (String) -> Unit = {},
 ) {
-    constructor(session: TerminalSession, cli: OrcaCli? = null, id: Uuid = Uuid.random()) : this(
+    constructor(
+        session: TerminalSession, cli: OrcaCli? = null, id: Uuid = Uuid.random(), images: CliImageBridge? = null,
+    ) : this(
         screen = { session.emulator?.chatFrame(cli) ?: TerminalFrame("") },
         running = { session.isRunning && session.emulator != null },
         paste = { session.emulator.paste(it) },
         enter = { session.write("\r") },
         cli = cli,
         conversationId = id,
+        images = images,
         keys = { session.write(it) },
     )
 
     private val mutable = MutableStateFlow(TerminalChatState(conversation = Conversation.ofId(conversationId)))
     val state = mutable.asStateFlow()
+    // Attachments and voice edits belong to the tab, not to the currently visible route.
+    val editor by lazy { ChatInputState().apply { setMessageText(state.value.draft) } }
+    val imageSupport get() = models.imageSupport(state.value.modelId, state.value.model)
     private val transcript = TerminalTranscript(cli)
     private var reader: Job? = null
     private val historyRequests = MutableStateFlow(0L)
@@ -74,8 +85,7 @@ internal class TerminalChatSession(
         mutable.update { it.copy(conversation = it.conversation.copy(messageNodes = nodes)) }
     }
 
-    fun questions() = state.value.conversation.messageNodes.filter { it.role == MessageRole.USER }
-        .map { it.currentMessage.toText().trim() }
+    fun questions() = transcript.questions()
 
     // Full-screen CLIs can replace their entire buffer before the chat page is ever opened.
     // Observe one conflated stream per CLI tab, never one reader per screen or per token.
@@ -177,7 +187,7 @@ internal class TerminalChatSession(
                 model = if (blocked) old.model else catalogModel?.label ?: frame.model ?: old.model,
                 modelId = if (blocked || frame.model == null) old.modelId else catalogModel?.id,
                 effort = if (blocked || frame.model == null) old.effort else catalogModel?.efforts?.firstOrNull { level ->
-                    frame.model?.endsWith("· $level", ignoreCase = true) == true || frame.model?.endsWith("·$level", ignoreCase = true) == true
+                    frame.model.endsWith("· $level", ignoreCase = true) || frame.model.endsWith("·$level", ignoreCase = true)
                 },
                 busy = frame.busy,
                 needsTerminal = frame.dialog,
@@ -328,43 +338,70 @@ internal class TerminalChatSession(
     }
 
     suspend fun send(stillSelected: () -> Boolean) {
-        if (state.value.sending || !stillSelected()) return
+        sendWithImages(emptyList(), false, stillSelected)
+    }
+
+    suspend fun sendWithImages(
+        attachments: List<UIMessagePart.Image>,
+        confirmedUnknown: Boolean,
+        stillSelected: () -> Boolean,
+    ): Boolean {
+        if (state.value.sending || !stillSelected()) return false
         val original = screen()
         refresh(original)
         val before = state.value
-        if (!before.canSend) return
-        val body = before.draft
+        if (!before.canControl || before.invalidInput || before.draft.isBlank() && attachments.isEmpty()) return false
+        fun permitsImages() = attachments.isEmpty() || when (imageSupport) {
+            ImageSupport.Supported -> true
+            ImageSupport.Unsupported -> false
+            ImageSupport.Unknown -> confirmedUnknown
+        }
+        if (!permitsImages()) return false
         mutable.update { it.copy(sending = true) }
         var submitted = false
+        var batch: CliImageBatch? = null
+        var pasted = false
         try {
-            // Termux negotiates bracketed paste. Check the editor again before the
-            // delayed Enter: a modal or another tab may have taken over in the meantime.
+            if (attachments.isNotEmpty()) {
+                val bridge = images ?: return false
+                val tool = cli ?: return false
+                withContext(Dispatchers.IO) { batch = bridge.prepare(tool, attachments, before.draft) }
+                if (!stillSelected() || !running() || state.value.draft != before.draft || !permitsImages()) return false
+                val check = screen()
+                if (check.model != original.model || check.mode != original.mode || check.marker != original.marker ||
+                    check.dialog || check.busy || check.overlay || check.input != "") return false
+            }
+            val body = batch?.wire ?: before.draft
+            // Keep the original no-late-Enter guarantee across file copying and bracketed paste.
             paste(body)
+            pasted = true
             delay(120)
-            if (!stillSelected() || !running()) return
+            if (!stillSelected() || !running()) return false
             val frame = screen()
             if (frame.marker != original.marker || frame.mode != original.mode || frame.input == null ||
                 frame.overlay || frame.busy || frame.dialogOutsideEditor
-            ) return
-            // The pasted question itself can mention sign-in, passwords or confirmations.
-            if (frame.dialog && frame.input != body.trim()) return
-            if (frame.input.isBlank() && frame.output != original.output) return
-            if (frame.input.isNotBlank() && frame.input != body.trim()) return
+            ) return false
+            if (frame.dialog && frame.input != body.trim()) return false
+            if (frame.input.isBlank() && frame.output != original.output) return false
+            if (frame.input.isNotBlank() && frame.input != body.trim()) return false
+            if (batch != null && (frame.model != original.model || !permitsImages())) return false
             enter()
             submitted = true
-            val nodes = transcript.sent(body)
+            val nodes = transcript.sent(body, batch)
             if (sessionId.value != null) pending = body.trim()
             mutable.update { it.copy(conversation = it.conversation.copy(messageNodes = nodes)) }
+            return true
         } catch (cancelled: CancellationException) {
             throw cancelled
-        } catch (_: RuntimeException) {
-            // A closing PTY can reject a write. Never retry a possibly partial paste.
+        } catch (_: Exception) {
+            return false
         } finally {
+            if (!submitted && batch != null) withContext(NonCancellable + Dispatchers.IO) { batch.discard() }
             mutable.update {
                 it.copy(
                     sending = false,
-                    draft = if (submitted && it.draft == body) "" else it.draft,
-                    interrupted = !submitted,
+                    draft = if (submitted && it.draft == before.draft) "" else it.draft,
+                    interrupted = !submitted && (pasted || attachments.isEmpty()),
                 )
             }
             refresh()
@@ -409,22 +446,45 @@ internal class TerminalTranscript(cli: OrcaCli? = null) {
     private var submitted: String? = null
     private var baseline = emptyList<String>()
     private val nativeReplies = mutableSetOf<Uuid>()
+    private val sentImages = linkedMapOf<String, CliImageBatch>()
+
+    // Keep transport text for matching native echoes, but never expose it in the message list.
+    fun questions() = nodes.filter { it.role == MessageRole.USER }.map { it.currentMessage.toText().trim() }
+
+    private fun display(raw: List<MessageNode>): List<MessageNode> = raw.map { node ->
+        if (node.role != MessageRole.USER) return@map node
+        val wire = node.currentMessage.toText()
+        val batch = sentImages[wire]
+        val text = batch?.caption ?: cliDisplayQuestion(wire)
+        if (batch == null && text == wire) return@map node
+        val parts = buildList<UIMessagePart> {
+            if (text.isNotBlank()) add(UIMessagePart.Text(text))
+            if (batch != null) addAll(batch.images)
+        }
+        node.copy(messages = listOf(node.currentMessage.copy(parts = parts)))
+    }
 
     // While writing, a CLI can save a user record before its answer, or repaint the
     // rendered (wrapped, de-formatted) version after saving the final Markdown.
     fun history(turns: List<Turn>): List<MessageNode> {
-        if (turns.isEmpty()) return nodes
-        return merge(turns, native = true)
+        if (turns.isEmpty()) return display(nodes)
+        return display(merge(turns, native = true))
     }
 
-    fun sent(body: String): List<MessageNode> {
+    fun sent(body: String, batch: CliImageBatch? = null): List<MessageNode> {
+        if (batch != null) {
+            sentImages[body] = batch
+            if (sentImages.size > 80) sentImages.remove(sentImages.keys.first())
+        }
         submitted = body
         baseline = previous
         nodes = (nodes + MessageNode.of(UIMessage.user(body))).takeLast(80)
-        return nodes
+        return display(nodes)
     }
 
-    fun render(frame: String): List<MessageNode> {
+    fun render(frame: String): List<MessageNode> = display(renderRaw(frame))
+
+    private fun renderRaw(frame: String): List<MessageNode> {
         val lines = parser.lines(frame)
         if (lines == previous) return nodes
         previous = lines

@@ -100,7 +100,7 @@ internal fun rememberCliBackend(id: Uuid, target: CliChatTarget, vm: OrcaHistory
             failed = true
         }
     }
-    if (live == null || space == null || tab == null) {
+    if (live == null || space == null) {
         val history = target.sessionId != null
         val available = space != null && space.shellStatus == WorkspaceShellStatus.READY.name &&
             tool != null && tool != OrcaCli.Aider && !saved?.messageNodes.isNullOrEmpty()
@@ -115,13 +115,13 @@ internal fun rememberCliBackend(id: Uuid, target: CliChatTarget, vm: OrcaHistory
             else -> R.string.orca_history_read_only
         }
         val scope = androidx.compose.runtime.rememberCoroutineScope()
-        val resume: (() -> Unit)? = if (!available || opening || space == null || tool == null || target.sessionId == null) null else ({
+        val resume: (() -> Unit)? = if (!available || opening || target.sessionId == null) null else ({
             if (controller?.current == route && !opening) {
                 failed = false
                 opening = true
                 scope.launch {
                     val entry = vm.history.read(space.root, tool, sessionId = target.sessionId, limit = 1).singleOrNull()
-                    if (controller?.current != route || entry?.resumeArguments() == null ||
+                    if (controller.current != route || entry?.resumeArguments() == null ||
                         !vm.terminals.resumeChat(space.root, space.shellCompatibilityMode, entry)) {
                         opening = false
                         failed = true
@@ -156,7 +156,7 @@ internal fun rememberCliBackend(id: Uuid, target: CliChatTarget, vm: OrcaHistory
 @Composable
 internal fun rememberCliEditor(backend: CliChatBackend): ChatInputState {
     val live = backend.session
-    val editor = remember(live) { ChatInputState().apply { setMessageText(live?.state?.value?.draft.orEmpty()) } }
+    val editor = live?.editor ?: remember { ChatInputState() }
     LaunchedEffect(live) {
         if (live != null) snapshotFlow { editor.textContent.text.toString() }.collect {
             if (it != live.state.value.draft) live.edit(it)

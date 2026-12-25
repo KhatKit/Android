@@ -27,6 +27,7 @@ import heizige.kk.khatkit.workspace.WorkspaceManager
 import heizige.kk.khatkit.workspace.terminateTerminalTree
 import java.util.concurrent.atomic.AtomicLong
 import kotlin.uuid.Uuid
+import heizige.kk.khatkit.app.core.data.files.FileFolders
 import heizige.kk.khatkit.app.feature.workspace.data.WorkspaceTerminalReadiness
 import heizige.kk.khatkit.app.feature.workspace.data.WorkspaceTerminalTab
 import heizige.kk.khatkit.app.feature.workspace.data.WorkspaceTerminalTabsState
@@ -118,6 +119,13 @@ class WorkspaceTerminalSessionManager internal constructor(
 
     private fun stopTab(root: String, tab: WorkspaceTerminalTab) {
         tab.chat?.stopSync()
+        tab.chat?.images?.directory?.let { dir ->
+            appScope.launch(Dispatchers.IO) {
+                // Do not recursively follow directories a CLI may have created inside its mount.
+                dir.listFiles()?.forEach { it.delete() }
+                dir.delete()
+            }
+        }
         tab.client.terminalView = null
         val session = tab.session
         val pid = session.pid
@@ -225,6 +233,11 @@ class WorkspaceTerminalSessionManager internal constructor(
             onTitleUpdated = { title -> updateTitle(root, tabId, title) },
             onFinished = { markFinished(root = root, tabId = tabId) },
         )
+        val cli = OrcaCli.entries.find { it.executable == agent }
+        val images = if (cli == null) null else withContext(Dispatchers.IO) {
+            val directory = appContext.cacheDir.resolve("cli-images/$chatId")
+            if (directory.mkdirs()) CliImageBridge(appContext.filesDir.resolve(FileFolders.UPLOAD), directory) else null
+        }
         val startedAt = System.currentTimeMillis()
         val session = runCatching {
             createWorkspaceTerminalSession(
@@ -235,6 +248,7 @@ class WorkspaceTerminalSessionManager internal constructor(
                 shellCompatibilityMode = shellCompatibilityMode,
                 agent = agent,
                 agentArgs = resume?.resumeArguments().orEmpty(),
+                images = images,
             ).also {
                 // Termux starts the child on its first resize. Agents must run even before
                 // a TerminalView is attached, including when the user stays on the panel.
@@ -245,13 +259,14 @@ class WorkspaceTerminalSessionManager internal constructor(
         }.getOrNull()
 
         if (session == null) {
+            images?.directory?.delete()
             updateState(root) { it.copy(isCreating = false, readiness = WorkspaceTerminalReadiness.Failed) }
             return@withContext
         }
 
         // Never put a natural-language composer in front of an arbitrary shell.
-        val chat = OrcaCli.entries.find { it.executable == agent }?.let { cli ->
-            val live = TerminalChatSession(session, cli, chatId)
+        val chat = cli?.let {
+            val live = TerminalChatSession(session, cli, chatId, images)
             if (resume != null) live.restore(resume)
             live.startSync(
                 appScope, client.screenChanges,
