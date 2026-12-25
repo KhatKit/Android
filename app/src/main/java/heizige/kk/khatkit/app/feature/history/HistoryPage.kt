@@ -1,6 +1,7 @@
 package heizige.kk.khatkit.app.feature.history;
 
 import ui.feice.mochi.basic.MochiBarIconButton
+import ui.feice.mochi.icons.MochiLucideIcon
 
 import ui.feice.mochi.effect.overscroll.MochiScrollDefaults
 import ui.feice.mochi.effect.scroll.mochiVelocityBlur
@@ -81,6 +82,10 @@ fun HistoryPage(vm: HistoryViewModel = hiltViewModel()) {
             // 栏底色仍然跟滚动走：滚动时淡入，停下时透明。
             titleProgress = { 1f },
             actions = {
+                MochiBarIconButton(
+                    navId = "history.cli", contentKey = "terminal",
+                    onClick = { navController.navigate(Screen.OrcaHistory()) },
+                ) { MochiLucideIcon("terminal", contentDescription = stringResource(R.string.orca_history_title)) }
                 MochiBarIconButton(
                     navId = "search",
                     contentKey = travelExplore.name,

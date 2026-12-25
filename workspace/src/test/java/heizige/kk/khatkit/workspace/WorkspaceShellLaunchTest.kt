@@ -10,12 +10,12 @@ import org.junit.rules.TemporaryFolder
 class WorkspaceShellLaunchTest {
     @get:Rule val temp = TemporaryFolder()
 
-    private fun launch(legacy: Boolean = false, command: String? = null, agent: String? = null): WorkspaceShellLaunch {
+    private fun launch(legacy: Boolean = false, command: String? = null, agent: String? = null, args: List<String> = emptyList()): WorkspaceShellLaunch {
         val base = temp.root
         return workspaceShellLaunch(
             base, base.resolve("linux"), base.resolve("files with spaces"), base.resolve("temp"),
             listOf(WorkspaceBindMount(base, "/skills")), legacy,
-            cwd = "/workspace/a b", command = command, agent = agent,
+            cwd = "/workspace/a b", command = command, agent = agent, agentArgs = args,
         )
     }
 
@@ -46,6 +46,14 @@ class WorkspaceShellLaunchTest {
     @Test(expected = IllegalArgumentException::class) fun agentMustBeASingleExecutable() {
         temp.newFile("libuproot.so")
         launch(agent = "codex; exit")
+    }
+
+    @Test fun sessionArgumentsRemainSeparateFromTheShellProgram() {
+        temp.newFile("libuproot.so")
+        val args = listOf("resume", "one argument; still data")
+        val argv = launch(agent = "codex", args = args).argv
+        assertEquals(listOf("/workspace/a b", "codex") + args, argv.takeLast(4))
+        assertTrue(argv.any { "shift && exec -- \"\$@\"" in it && args.last() !in it })
     }
 
     @Test fun compatibilityModeRetainsOldLoader() {

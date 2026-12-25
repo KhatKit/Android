@@ -38,7 +38,7 @@ object ScreenRoutes {
         "setting-speech", "setting-mcp", "explore-market", "explore-cards", "explore-local", "explore-card-detail", "card-widget", "card-interaction",
         "tool-catalogue", "tool-migration", "lan-share", "tool-api-health", "card-runs", "setting-donate", "setting-files", "setting-memory", "setting-web",
         "setting-triggers", "create-workflow", "debug", "log", "extensions",
-        "plugin", "orca", "orca-task", "orca-cli",
+        "plugin", "orca", "orca-task", "orca-cli", "orca-history",
         "quick-messages", "prompts", "skills", "workspaces", "workspace-detail",
         "workspace-terminal", "workspace-file-editor", "skill-detail", "message-search",
         "download-center", "stats", "history",
@@ -124,6 +124,11 @@ object ScreenRoutes {
         Screen.Debug -> "debug"
         Screen.Log -> "log"
         Screen.Orca -> "orca"
+        is Screen.OrcaHistory -> Route("orca-history").apply {
+            str("id", screen.workspaceId)
+            str("cli", screen.cli)
+            str("session", screen.sessionId)
+        }.build()
         Screen.OrcaTask -> "orca-task"
         is Screen.OrcaCli -> Route("orca-cli").str("id", screen.workspaceId).build()
         Screen.Extensions -> "extensions"
@@ -229,6 +234,13 @@ object ScreenRoutes {
             "debug" -> Screen.Debug
             "log" -> Screen.Log
             "orca" -> Screen.Orca
+            "orca-history" -> {
+                val workspace = params.str("id")
+                val cli = params.str("cli")
+                val session = params.str("session")
+                if (session != null && (workspace == null || cli == null)) return null
+                Screen.OrcaHistory(workspace, cli, session)
+            }
             "orca-task" -> Screen.OrcaTask
             "orca-cli" -> Screen.OrcaCli(params.str("id") ?: return null)
             "extensions" -> Screen.Extensions

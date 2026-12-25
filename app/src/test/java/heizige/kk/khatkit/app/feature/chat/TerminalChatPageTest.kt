@@ -172,7 +172,7 @@ class TerminalChatPageTest {
         var switched = false
         showSession(chat, { true }, { switched = true })
         compose.onNodeWithText("first").assertIsDisplayed()
-        compose.onNodeWithText("**plain**").assertIsDisplayed()
+        compose.onNodeWithText("plain").assertIsDisplayed()
         compose.onNode(hasSetTextAction()).performTextInput("你好")
         compose.onNode(hasSetTextAction()).performImeAction()
         compose.mainClock.advanceTimeBy(400)

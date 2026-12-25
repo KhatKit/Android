@@ -47,6 +47,7 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import heizige.kk.khatkit.app.LocalKkNavController
 import heizige.kk.khatkit.app.Screen
 import heizige.kk.khatkit.app.feature.chat.TerminalChatPage
+import heizige.kk.khatkit.app.feature.orca.helper.cliModels
 import ui.feice.mochi.icons.MochiLucideIcon
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -111,9 +112,16 @@ fun WorkspaceTerminalPage(id: String) {
     val active = terminalState.tabs.find { it.id == terminalState.selectedTabId }
     if (root != null && active?.showChat == true && active.chat != null) {
         val navigator = LocalKkNavController.current
+        val workspaces = rememberAppEntryPoint().workspaceRepository()
         key(active.id) {
+            // No TerminalView is attached while chatting. Restore a stable, wide viewport for
+            // the CLI so that its status and selected model do not wrap into neighbouring cells.
+            LaunchedEffect(active.id) {
+                if (!active.finished) active.session.updateSize(104, 32)
+            }
             TerminalChatPage(
                 chat = active.chat,
+                loadModels = { cli -> workspaces.cliModels(id, cli) },
                 agent = active.agent.orEmpty(),
                 finished = active.finished,
                 workspace = state.workspace?.name.orEmpty(),

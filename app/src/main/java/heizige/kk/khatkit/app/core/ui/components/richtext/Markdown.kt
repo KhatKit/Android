@@ -223,6 +223,9 @@ private fun parseMarkdown(content: String): MarkdownParseResult {
     return MarkdownParseResult(preprocessed, astTree, astTree.containsHtml())
 }
 
+/** Never resolve external resources or activate HTML, previews or links from a CLI. */
+internal val LocalPassiveMarkdown = staticCompositionLocalOf { false }
+
 /**
  * 仅当前生成块允许追加文字进场；已读正文和历史消息保持静止。
  */
@@ -243,7 +246,8 @@ fun MarkdownBlock(
 ) {
     val history = streamingHistory ?: rememberStreamingTextHistory()
     // 单独成行的本机图片路径 → Markdown 图片语法，模型回复里的结果图直接渲染
-    val renderedContent = remember(content) { expandLocalImagePathLines(content) }
+    val passive = LocalPassiveMarkdown.current
+    val renderedContent = remember(content, passive) { if (passive) content else expandLocalImagePathLines(content) }
     var (data, setData) = remember { mutableStateOf(parseMarkdown(renderedContent)) }
 
     // 监听内容变化，重新解析AST树
@@ -258,7 +262,7 @@ fun MarkdownBlock(
             .collect { setData(it) }
     }
 
-    if (data.hasHtml) {
+    if (data.hasHtml && !passive) {
         MarkdownNew(
             content = renderedContent,
             modifier = modifier,
@@ -349,6 +353,10 @@ private fun MarkdownNode(
     onClickCitation: (String) -> Unit = {},
     listLevel: Int = 0
 ) {
+    if (LocalPassiveMarkdown.current && node.type in passiveTextNodes) {
+        Text(node.getTextInNode(content), modifier = modifier)
+        return
+    }
     when (node.type) {
         // 文件根节点
         MarkdownElementTypes.MARKDOWN_FILE -> {
@@ -607,7 +615,7 @@ private fun MarkdownNode(
                 modifier = Modifier
                     .padding(bottom = 4.dp)
                     .fillMaxWidth(),
-                completeCodeBlock = hasEnd
+                completeCodeBlock = hasEnd && !LocalPassiveMarkdown.current
             )
         }
 
@@ -773,6 +781,7 @@ private fun Paragraph(
         return
     }
 
+    val passive = LocalPassiveMarkdown.current
     val colorScheme = MochiTheme.colorScheme
     val hasInlineMath = remember(node) {
         node.findChildOfTypeRecursive(GFMElementTypes.INLINE_MATH) != null
@@ -790,7 +799,7 @@ private fun Paragraph(
     ) {
         val (annotatedString, inlineContents) = remember(
             node, content, trim, colorScheme, textStyle, density,
-            enableLatexRendering, latexColorArgb, onClickCitation,
+            enableLatexRendering, latexColorArgb, onClickCitation, passive,
         ) {
             val contents = mutableMapOf<String, InlineTextContent>()
             val text = buildAnnotatedString {
@@ -804,6 +813,7 @@ private fun Paragraph(
                         style = textStyle,
                         density = density,
                         trim = trim,
+                        passive = passive,
                         enableLatexRendering = enableLatexRendering,
                         latexColorArgb = latexColorArgb,
                     )
@@ -892,10 +902,17 @@ private fun TableNode(node: ASTNode, content: String, modifier: Modifier = Modif
     )
 }
 
+// Keep link destinations, HTML and image syntax readable without resolving any of them.
+private val passiveTextNodes = setOf(
+    MarkdownElementTypes.IMAGE, MarkdownElementTypes.HTML_BLOCK, MarkdownTokenTypes.HTML_TAG,
+    MarkdownElementTypes.INLINE_LINK, MarkdownElementTypes.AUTOLINK, GFMTokenTypes.GFM_AUTOLINK,
+)
+
 private fun AnnotatedString.Builder.appendMarkdownNodeContent(
     node: ASTNode,
     content: String,
     trim: Boolean = false,
+    passive: Boolean,
     inlineContents: MutableMap<String, InlineTextContent>,
     colorScheme: MochiColorScheme,
     density: Density,
@@ -905,6 +922,7 @@ private fun AnnotatedString.Builder.appendMarkdownNodeContent(
     onClickCitation: (String) -> Unit = {},
 ) {
     when {
+        passive && node.type in passiveTextNodes -> append(node.getTextInNode(content))
         node.type == MarkdownTokenTypes.BLOCK_QUOTE -> {}
 
         node.type == GFMTokenTypes.GFM_AUTOLINK -> {
@@ -941,6 +959,7 @@ private fun AnnotatedString.Builder.appendMarkdownNodeContent(
                         style = style,
                         enableLatexRendering = enableLatexRendering,
                         latexColorArgb = latexColorArgb,
+                        passive = passive,
                         onClickCitation = onClickCitation
                     )
                 }
@@ -959,6 +978,7 @@ private fun AnnotatedString.Builder.appendMarkdownNodeContent(
                         style = style,
                         enableLatexRendering = enableLatexRendering,
                         latexColorArgb = latexColorArgb,
+                        passive = passive,
                         onClickCitation = onClickCitation
                     )
                 }
@@ -977,6 +997,7 @@ private fun AnnotatedString.Builder.appendMarkdownNodeContent(
                         style = style,
                         enableLatexRendering = enableLatexRendering,
                         latexColorArgb = latexColorArgb,
+                        passive = passive,
                         onClickCitation = onClickCitation
                     )
                 }
@@ -1146,6 +1167,7 @@ private fun AnnotatedString.Builder.appendMarkdownNodeContent(
                     style = style,
                     enableLatexRendering = enableLatexRendering,
                     latexColorArgb = latexColorArgb,
+                    passive = passive,
                     onClickCitation = onClickCitation
                 )
             }

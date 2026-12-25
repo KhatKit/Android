@@ -18,6 +18,7 @@ internal fun createWorkspaceTerminalSession(
     client: TerminalSessionClient,
     shellCompatibilityMode: Boolean,
     agent: String? = null,
+    agentArgs: List<String> = emptyList(),
 ): TerminalSession {
     val appContext = context.applicationContext
     workspaceManager.ensureWorkspace(root)
@@ -35,6 +36,7 @@ internal fun createWorkspaceTerminalSession(
         ),
         compatibilityMode = shellCompatibilityMode,
         agent = agent,
+        agentArgs = agentArgs,
     )
     return TerminalSession(
         launch.argv.first(),

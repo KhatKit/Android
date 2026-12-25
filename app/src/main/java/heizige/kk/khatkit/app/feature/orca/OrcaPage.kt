@@ -64,6 +64,12 @@ fun OrcaPage(initialWorkspaceId: String? = null, vm: OrcaViewModel = hiltViewMod
         title = stringResource(R.string.orca_page_title),
         navigationIcon = { MochiBackButton(onClick = { nav.popBackStack() }) },
         actions = {
+            val history = stringResource(R.string.orca_history_title)
+            MochiBarIconButton(
+                modifier = Modifier.semantics { contentDescription = history },
+                navId = "orca-history", contentKey = "history",
+                onClick = { nav.navigate(Screen.OrcaHistory(space?.id)) },
+            ) { MochiLucideIcon("history") }
             val newTask = stringResource(R.string.orca_page_new_task)
             MochiBarIconButton(
                 modifier = Modifier.semantics { contentDescription = newTask },

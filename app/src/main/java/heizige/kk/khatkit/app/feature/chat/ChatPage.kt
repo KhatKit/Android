@@ -314,6 +314,57 @@ fun ChatPage(id: Uuid, text: String?, files: List<Uri>, nodeId: Uuid? = null, me
 
 }
 
+/** ChatPage, live CLI and CLI history use the same edge effects and measured, floating composer.
+ * The caller supplies only the actions that its backend actually supports. */
+@Composable
+internal fun ChatPageLayout(
+    settings: Settings,
+    scrollState: LazyListState,
+    topBar: @Composable () -> Unit,
+    composer: @Composable () -> Unit,
+    overlay: (@Composable () -> Unit)? = null,
+    content: @Composable BoxScope.(PaddingValues) -> Unit,
+) {
+    var heightPx by remember { mutableIntStateOf(0) }
+    val height = with(LocalDensity.current) { heightPx.toDp() }
+    // The top bar's blur source is cropped to a strip. Record the entire body separately
+    // for the bottom controls, never including the composer or errors in their own backdrop.
+    val backdrop = rememberMochiBackdrop(background = CustomColors.pageContainerColor)
+        .takeIf { settings.displaySetting.effectsEnabled }
+    MochiPageScaffold(
+        modifier = Modifier.clipToBounds(),
+        scrollUnderTopBar = true,
+        scrollEdgeProgress = MochiScrollEdgeDefaults.progress(scrollState),
+        topBar = topBar,
+        floatingActionButton = {
+            Box(Modifier.fillMaxWidth().onSizeChanged { heightPx = it.height }) {
+                CompositionLocalProvider(LocalMochiBackdrop provides backdrop, content = composer)
+            }
+        },
+        containerColor = CustomColors.pageContainerColor,
+        edgeFade = false, // Fade the list, not the background.
+    ) { insets ->
+        // The measured height already includes IME/navigation bar insets.
+        val padding = PaddingValues(top = insets.calculateTopPadding(), bottom = height)
+        Box(Modifier.fillMaxSize().mochiBackdropSource(backdrop)) { content(padding) }
+        if (overlay != null) {
+            CompositionLocalProvider(LocalMochiBackdrop provides backdrop) {
+                Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.BottomCenter) {
+                    overlay()
+                }
+            }
+        }
+    }
+}
+
+@Composable
+internal fun rememberChatScrollAnchor(conversation: Conversation, settings: Settings): ChatScrollAnchorState {
+    val mode = settings.displaySetting.chatScrollMode
+    return remember(conversation.id, mode) {
+        ChatScrollAnchorState(followReply = mode == heizige.kk.khatkit.app.core.data.datastore.ChatScrollMode.FOLLOW_REPLY)
+    }
+}
+
 /**
  * 角色聊天与历史记录共用的消息界面。
  * @param archived 旧群聊只展示历史和导出，不提供输入与消息修改。
@@ -346,12 +397,7 @@ internal fun ChatScaffold(
     var previewSearchQuery by rememberSaveable { mutableStateOf("") }
     val assistant = setting.getAssistantById(conversation.assistantId) ?: setting.getCurrentAssistant()
     val messageSelection = remember(conversation.id) { ChatMessageSelectionManager() }
-    val chatScrollAnchor = remember(conversation.id, setting.displaySetting.chatScrollMode) {
-        ChatScrollAnchorState(
-            followReply = setting.displaySetting.chatScrollMode ==
-                heizige.kk.khatkit.app.core.data.datastore.ChatScrollMode.FOLLOW_REPLY,
-        )
-    }
+    val chatScrollAnchor = rememberChatScrollAnchor(conversation, setting)
     LaunchedEffect(previewMode, sidebarState.isOpen) { messageSelection.hide() }
     var showRolePicker by remember { mutableStateOf(false) }
     var showFilesSheet by remember { mutableStateOf(false) }
@@ -543,186 +589,139 @@ internal fun ChatScaffold(
             )
             }
         }
-        var inputBarHeightPx by remember { mutableIntStateOf(0) }
-        val inputBarHeight = with(LocalDensity.current) { inputBarHeightPx.toDp() }
-        // 顶栏采样会被 Mochi 的边缘模糊宿主裁成顶部条带，不能给底部控件复用。
-        // 在正文内层单独录完整背景；与外层边缘模糊分属不同布局节点，避免被合并成顶带。
-        val composerBackdrop = rememberMochiBackdrop(background = CustomColors.pageContainerColor)
-            .takeIf { setting.displaySetting.effectsEnabled }
         val previewListState = rememberLazyListState()
         val welcomeListState = rememberLazyListState()
         val showWelcome = !archived && !previewMode && conversation.messageNodes.isEmpty()
-        MochiPageScaffold(
-            modifier = Modifier.clipToBounds(),
-            scrollUnderTopBar = true,
-            scrollEdgeProgress = MochiScrollEdgeDefaults.progress(
-                when {
-                    previewMode -> previewListState
-                    showWelcome -> welcomeListState
-                    else -> chatListState
-                },
-            ),
+        ChatPageLayout(
+            settings = setting,
+            scrollState = when {
+                previewMode -> previewListState
+                showWelcome -> welcomeListState
+                else -> chatListState
+            },
+            composer = inputBarOverlay,
+            overlay = if (previewMode) null else ({ ErrorCardsDisplay(errors, onDismissError, onClearAllErrors) }),
             topBar = {
-                    TopBar(
-                        settings = setting,
-                        // 顶栏角色与正文背景**同一个对象**：:315 已经按
-                        // getAssistantById(conversation.assistantId) ?: getCurrentAssistant()
-                        // 解析过，这里不再让顶栏自己解析一遍（两处各解析一次正是历史 bug 的温床）。
-                        role = assistant,
-                        bigScreen = bigScreen,
-                        sidebarState = sidebarState,
-                        previewMode = previewMode,
-                        searchQuery = previewSearchQuery,
-                        onSearchQueryChange = { previewSearchQuery = it },
-                        onCollapseSearch = {
-                            previewMode = false
-                            previewSearchQuery = ""
-                        },
-                        onClickMenu = {
-                            previewMode = !previewMode
-                        },
-                        onRoleClick = {
-                            showRolePicker = true
-                        },
-                    )
+                TopBar(
+                    settings = setting,
+                    // 顶栏角色与正文背景**同一个对象**：:315 已经按
+                    // getAssistantById(conversation.assistantId) ?: getCurrentAssistant()
+                    // 解析过，这里不再让顶栏自己解析一遍（两处各解析一次正是历史 bug 的温床）。
+                    role = assistant,
+                    bigScreen = bigScreen,
+                    sidebarState = sidebarState,
+                    previewMode = previewMode,
+                    searchQuery = previewSearchQuery,
+                    onSearchQueryChange = { previewSearchQuery = it },
+                    onCollapseSearch = {
+                        previewMode = false
+                        previewSearchQuery = ""
+                    },
+                    onClickMenu = {
+                        previewMode = !previewMode
+                    },
+                    onRoleClick = {
+                        showRolePicker = true
+                    },
+                )
             },
-            // 输入栏是正文录制层的兄弟节点，只采样后方正文，不把自己录进去。
-            floatingActionButton = {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .onSizeChanged { inputBarHeightPx = it.height },
-                ) {
-                    CompositionLocalProvider(LocalMochiBackdrop provides composerBackdrop) {
-                        inputBarOverlay()
-                    }
-                }
-            },
-            containerColor = CustomColors.pageContainerColor,
-            barBackdropColor = CustomColors.pageContainerColor,
-            // 正文里铺着助手背景图，整槽渐隐会把背景一起擦掉：交界过渡由 ChatList 自己加在消息列表上
-            edgeFade = false,
-    ) { innerPadding ->
-            // 助手背景（图片/流光）放在内容槽内的最底层：Miuix 下 backdrop 录制的
-            // 就是这棵子树，画在槽外顶栏的毛玻璃采样不到它 —— 表现是「顶栏没有背景
-            // 模糊」，只有消息列表被糊掉。
-            Box(modifier = Modifier.fillMaxSize().mochiBackdropSource(composerBackdrop)) {
-                // 角色由本函数 :315 解析好的 `assistant`（= getAssistantById(会话角色) ?: 当前角色）
-                // 传入，与顶栏、ChatInput 全部同源。背景图/流光不再自己解析全局 currentAssistant。
-                AssistantBackground(assistant = assistant, modifier = Modifier)
-                CompositionLocalProvider(
-                    LocalChatMessageSelectionManager provides messageSelection.takeUnless { archived || previewMode },
-                    LocalGenerativeUiAction provides
-                        if (archived || previewMode || loadingJob != null) null else vm::handleGenerativeUiAction,
-                    LocalGenerativeUiRetry provides
-                        if (archived || previewMode || loadingJob != null) null else vm::retryGenerativeUi,
-                ) {
-                    ChatList(
-                // U3b：列表底部补输入栏高度，滚到底时最后一条完整可见。
-                // U3b2：底部留白**恰好等于悬浮输入栏实测高度**（onSizeChanged 量出来的值），
-                // 不再叠加 scaffold 的 innerPadding.bottom，否则会多出一份空隙；
-                // 输入栏本身跟随 navigationBarsPadding，键盘弹出时它的高度变化会重新回灌到这里。
-                innerPadding = PaddingValues(
-                    top = innerPadding.calculateTopPadding(),
-                    bottom = inputBarHeight,
-                ),
-                conversation = conversation,
-                state = chatListState,
-                previewState = previewListState,
-                scrollAnchor = chatScrollAnchor,
-                loading = loadingJob != null,
-                processingStatus = processingStatus,
-                previewMode = previewMode,
-                previewSearchQuery = previewSearchQuery,
-                onPreviewSearchQueryChange = { previewSearchQuery = it },
-                settings = setting,
-                onRegenerate = {
-                    chatScrollAnchor.anchorTurnOf(conversation.messageNodes, it.id)
-                    vm.regenerateAtMessage(it)
-                },
-                onEdit = { message ->
-                    if (!archived) {
-                        inputState.editingMessage = message.id
-                        inputState.setContents(message.parts)
-                    }
-                },
-                onForkMessage = {
-                    scope.launch {
-                        val fork = vm.forkMessage(message = it)
-                        navigateToChatPage(navController, chatId = fork.id)
-                    }
-                },
-                onDelete = {
-                    if (loadingJob != null) {
-                        vm.showDeleteBlockedWhileGeneratingError()
-                    } else {
-                        vm.deleteMessage(it)
-                    }
-                },
-                onUpdateMessage = { newNode ->
-                    vm.updateConversation(
-                        conversation.copy(
-                            messageNodes = conversation.messageNodes.map { node ->
-                                if (node.id == newNode.id) {
-                                    newNode
-                                } else {
-                                    node
+        ) { innerPadding ->
+            // 角色由本函数 :315 解析好的 `assistant`（= getAssistantById(会话角色) ?: 当前角色）
+            // 传入，与顶栏、ChatInput 全部同源。背景图/流光不再自己解析全局 currentAssistant。
+            AssistantBackground(assistant = assistant, modifier = Modifier)
+            CompositionLocalProvider(
+                LocalChatMessageSelectionManager provides messageSelection.takeUnless { archived || previewMode },
+                LocalGenerativeUiAction provides
+                    if (archived || previewMode || loadingJob != null) null else vm::handleGenerativeUiAction,
+                LocalGenerativeUiRetry provides
+                    if (archived || previewMode || loadingJob != null) null else vm::retryGenerativeUi,
+            ) {
+                ChatList(
+                    innerPadding = innerPadding,
+                    conversation = conversation,
+                    state = chatListState,
+                    previewState = previewListState,
+                    scrollAnchor = chatScrollAnchor,
+                    loading = loadingJob != null,
+                    processingStatus = processingStatus,
+                    previewMode = previewMode,
+                    previewSearchQuery = previewSearchQuery,
+                    onPreviewSearchQueryChange = { previewSearchQuery = it },
+                    settings = setting,
+                    onRegenerate = {
+                        chatScrollAnchor.anchorTurnOf(conversation.messageNodes, it.id)
+                        vm.regenerateAtMessage(it)
+                    },
+                    onEdit = { message ->
+                        if (!archived) {
+                            inputState.editingMessage = message.id
+                            inputState.setContents(message.parts)
+                        }
+                    },
+                    onForkMessage = {
+                        scope.launch {
+                            val fork = vm.forkMessage(message = it)
+                            navigateToChatPage(navController, chatId = fork.id)
+                        }
+                    },
+                    onDelete = {
+                        if (loadingJob != null) {
+                            vm.showDeleteBlockedWhileGeneratingError()
+                        } else {
+                            vm.deleteMessage(it)
+                        }
+                    },
+                    onUpdateMessage = { newNode ->
+                        vm.updateConversation(
+                            conversation.copy(
+                                messageNodes = conversation.messageNodes.map { node ->
+                                    if (node.id == newNode.id) {
+                                        newNode
+                                    } else {
+                                        node
+                                    }
                                 }
-                            }
-                        ))
-                    vm.saveConversationAsync()
-                },
-                onTranslate = { message, locale ->
-                    vm.translateMessage(message, locale)
-                },
-                onClearTranslation = { message ->
-                    vm.clearTranslationField(message.id)
-                },
-                onJumpToMessage = { index ->
-                    previewMode = false
-                    scope.launch {
-                        chatListState.requestScrollToItem(index)
-                    }
-                },
-                onToolApproval = { toolCallId, approved, reason, messageId, branchId ->
-                    vm.handleToolApproval(toolCallId, approved, reason, sourceMessage = messageId, sourceBranch = branchId)
-                },
-                onToolAnswer = { toolCallId, answer, messageId, branchId ->
-                    vm.handleToolAnswer(toolCallId, answer, sourceMessage = messageId, sourceBranch = branchId)
-                },
+                            ))
+                        vm.saveConversationAsync()
+                    },
+                    onTranslate = { message, locale ->
+                        vm.translateMessage(message, locale)
+                    },
+                    onClearTranslation = { message ->
+                        vm.clearTranslationField(message.id)
+                    },
+                    onJumpToMessage = { index ->
+                        previewMode = false
+                        scope.launch {
+                            chatListState.requestScrollToItem(index)
+                        }
+                    },
+                    onToolApproval = { toolCallId, approved, reason, messageId, branchId ->
+                        vm.handleToolApproval(toolCallId, approved, reason, sourceMessage = messageId, sourceBranch = branchId)
+                    },
+                    onToolAnswer = { toolCallId, answer, messageId, branchId ->
+                        vm.handleToolAnswer(toolCallId, answer, sourceMessage = messageId, sourceBranch = branchId)
+                    },
                 )
-                }
+            }
 
-                // 空会话欢迎层：发出第一条消息（messageNodes 变非空）就整层淡出。
-                // 盖在 ChatList 之上，而不是塞进它的 LazyColumn 当一个 item ——
-                // 列表为空时本来没有项，塞进去会让 item 数凭空 +1，滚动条比例、
-                // 「滚到底部」的目标索引、自动跟随这几套算术都得跟着改口径。
-                ChatWelcomeHost(
-                    visible = showWelcome,
-                    model = currentChatModel,
-                    greetingName = setting.displaySetting.userNickname.ifBlank { assistant.name },
-                    onConnectModel = { navController.navigate(Screen.SettingProvider) },
-                    onDraft = inputState::appendText,
-                    onPickDocument = attachmentPickerActions.onPickFile,
-                    onPickImage = attachmentPickerActions.onPickImage,
-                    inputBarHeight = inputBarHeight,
-                    topInset = innerPadding.calculateTopPadding(),
-                    listState = welcomeListState,
-                    modifier = Modifier.fillMaxSize(),
-                )
-            }
-            // 错误条与输入栏共用正文采样，放在录制层外以免采到自身。
-            if (!previewMode) {
-                CompositionLocalProvider(LocalMochiBackdrop provides composerBackdrop) {
-                    Box(
-                        modifier = Modifier.fillMaxSize()
-                            .padding(top = innerPadding.calculateTopPadding(), bottom = inputBarHeight),
-                        contentAlignment = Alignment.BottomCenter,
-                    ) {
-                        ErrorCardsDisplay(errors, onDismissError, onClearAllErrors)
-                    }
-                }
-            }
+            // 空会话欢迎层：发出第一条消息（messageNodes 变非空）就整层淡出。
+            // 盖在 ChatList 之上，而不是塞进它的 LazyColumn 当一个 item ——
+            // 列表为空时本来没有项，塞进去会让 item 数凭空 +1，滚动条比例、
+            // 「滚到底部」的目标索引、自动跟随这几套算术都得跟着改口径。
+            ChatWelcomeHost(
+                visible = showWelcome,
+                model = currentChatModel,
+                greetingName = setting.displaySetting.userNickname.ifBlank { assistant.name },
+                onConnectModel = { navController.navigate(Screen.SettingProvider) },
+                onDraft = inputState::appendText,
+                onPickDocument = attachmentPickerActions.onPickFile,
+                onPickImage = attachmentPickerActions.onPickImage,
+                inputBarHeight = innerPadding.calculateBottomPadding(),
+                topInset = innerPadding.calculateTopPadding(),
+                listState = welcomeListState,
+                modifier = Modifier.fillMaxSize(),
+            )
         }
 
         LaunchedEffect(showFilesSheet) { if (showFilesSheet) filesSheet.show() else filesSheet.hide() }

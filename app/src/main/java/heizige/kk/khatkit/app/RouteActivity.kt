@@ -119,6 +119,7 @@ import heizige.kk.khatkit.app.feature.tools.helper.ToolShortcutHelper
 import heizige.kk.khatkit.app.feature.chat.CardInteractionPage
 import heizige.kk.khatkit.app.feature.debug.DebugPage
 import heizige.kk.khatkit.app.feature.orca.OrcaPage
+import heizige.kk.khatkit.app.feature.orca.OrcaHistoryPage
 import heizige.kk.khatkit.app.feature.orca.OrcaTaskPage
 import heizige.kk.khatkit.app.feature.extensions.ExtensionsPage
 import heizige.kk.khatkit.app.feature.extensions.PromptPage
@@ -574,6 +575,7 @@ class RouteActivity : ComponentActivity() {
                             is Screen.Debug -> DebugPage()
                             is Screen.Log -> LogPage()
                             Screen.Orca -> OrcaPage()
+                            is Screen.OrcaHistory -> OrcaHistoryPage(screen)
                             Screen.OrcaTask -> OrcaTaskPage()
                             is Screen.OrcaCli -> OrcaPage(initialWorkspaceId = screen.workspaceId)
                             is Screen.Extensions -> ExtensionsPage()
@@ -965,6 +967,11 @@ sealed interface Screen : NavKey {
 
     @Serializable
     data class OrcaCli(val workspaceId: String) : Screen
+
+    @Serializable
+    data class OrcaHistory(
+        val workspaceId: String? = null, val cli: String? = null, val sessionId: String? = null,
+    ) : Screen
 
     @Serializable
     data object Extensions : Screen

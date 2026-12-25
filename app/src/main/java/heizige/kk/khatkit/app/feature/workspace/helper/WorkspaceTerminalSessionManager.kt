@@ -20,6 +20,9 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import heizige.kk.khatkit.app.AppScope
 import heizige.kk.khatkit.app.feature.orca.data.OrcaCli
+import heizige.kk.khatkit.app.feature.orca.data.CliHistoryEntry
+import heizige.kk.khatkit.app.feature.orca.data.CliHistoryRepository
+import heizige.kk.khatkit.app.feature.orca.data.resumeArguments
 import heizige.kk.khatkit.workspace.WorkspaceManager
 import heizige.kk.khatkit.workspace.terminateTerminalTree
 import java.util.concurrent.atomic.AtomicLong
@@ -41,6 +44,7 @@ class WorkspaceTerminalSessionManager internal constructor(
     private val workspaceManager: WorkspaceManager,
 ) {
     private val appContext = context.applicationContext
+    private val history = CliHistoryRepository(workspaceManager)
     private val workspaceStates = MutableStateFlow<Map<String, WorkspaceTerminalTabsState>>(emptyMap())
     internal val allSessions = workspaceStates.asStateFlow()
     private val nextTabId = AtomicLong(1)
@@ -62,6 +66,19 @@ class WorkspaceTerminalSessionManager internal constructor(
 
     internal fun startAgent(root: String, shellCompatibilityMode: Boolean, executable: String, asChat: Boolean = false) {
         launchCreateTab(root, onlyIfEmpty = false, shellCompatibilityMode, agent = executable, asChat = asChat)
+    }
+
+    internal fun resumeChat(root: String, compatibilityMode: Boolean, entry: CliHistoryEntry): Boolean {
+        val active = currentState(root).tabs.find {
+            !it.finished && it.agent == entry.cli.executable && it.chat?.sessionId?.value == entry.id
+        }
+        if (active != null) {
+            selectTab(root, active.id, asChat = true)
+        } else {
+            if (entry.resumeArguments() == null || root in creationJobs) return false
+            launchCreateTab(root, false, compatibilityMode, entry.cli.executable, asChat = true, resume = entry)
+        }
+        return true
     }
 
     internal fun selectTab(root: String, tabId: Long, asChat: Boolean? = null) {
@@ -139,13 +156,16 @@ class WorkspaceTerminalSessionManager internal constructor(
         Unit
     }
 
-    private fun launchCreateTab(root: String, onlyIfEmpty: Boolean, shellCompatibilityMode: Boolean, agent: String? = null, asChat: Boolean = false) {
+    private fun launchCreateTab(
+        root: String, onlyIfEmpty: Boolean, shellCompatibilityMode: Boolean,
+        agent: String? = null, asChat: Boolean = false, resume: CliHistoryEntry? = null,
+    ) {
         if (root in creationJobs) return
 
         lateinit var job: Job
         job = appScope.launch(start = CoroutineStart.LAZY) {
             try {
-                createTab(root, onlyIfEmpty, shellCompatibilityMode, agent, asChat)
+                createTab(root, onlyIfEmpty, shellCompatibilityMode, agent, asChat, resume)
             } finally {
                 creationJobs.remove(root, job)
             }
@@ -154,7 +174,10 @@ class WorkspaceTerminalSessionManager internal constructor(
         job.start()
     }
 
-    private suspend fun createTab(root: String, onlyIfEmpty: Boolean, shellCompatibilityMode: Boolean, agent: String? = null, asChat: Boolean = false) = withContext(Dispatchers.Main.immediate) {
+    private suspend fun createTab(
+        root: String, onlyIfEmpty: Boolean, shellCompatibilityMode: Boolean,
+        agent: String?, asChat: Boolean, resume: CliHistoryEntry?,
+    ) = withContext(Dispatchers.Main.immediate) {
         val initialState = currentState(root)
         if (initialState.isCreating || (onlyIfEmpty && initialState.tabs.isNotEmpty())) {
             return@withContext
@@ -198,6 +221,7 @@ class WorkspaceTerminalSessionManager internal constructor(
             onTitleUpdated = { title -> updateTitle(root, tabId, title) },
             onFinished = { markFinished(root = root, tabId = tabId) },
         )
+        val startedAt = System.currentTimeMillis()
         val session = runCatching {
             createWorkspaceTerminalSession(
                 context = appContext,
@@ -206,6 +230,7 @@ class WorkspaceTerminalSessionManager internal constructor(
                 client = client,
                 shellCompatibilityMode = shellCompatibilityMode,
                 agent = agent,
+                agentArgs = resume?.resumeArguments().orEmpty(),
             ).also {
                 // Termux starts the child on its first resize. Agents must run even before
                 // a TerminalView is attached, including when the user stays on the panel.
@@ -221,8 +246,24 @@ class WorkspaceTerminalSessionManager internal constructor(
         }
 
         // Never put a natural-language composer in front of an arbitrary shell.
-        val chat = if (OrcaCli.entries.any { it.executable == agent }) TerminalChatSession(session) else null
-        chat?.startSync(appScope, client.screenChanges)
+        val chat = OrcaCli.entries.find { it.executable == agent }?.let { cli ->
+            val live = TerminalChatSession(session, cli)
+            if (resume != null) live.restore(resume)
+            live.startSync(
+                appScope, client.screenChanges,
+                readHistory = { id ->
+                    history.read(root, cli, since = if (id == null) startedAt else 0L, limit = if (id == null) 8 else 1, sessionId = id)
+                },
+                available = { entry ->
+                    currentState(root).tabs.none { other ->
+                        val peer = other.chat
+                        if (peer == null || peer === live || other.agent != agent || other.finished) false
+                        else peer.sessionId.value == entry.id || peer.sessionId.value == null && entry.matchesQuestions(peer.questions())
+                    }
+                },
+            )
+            live
+        }
         val tab = WorkspaceTerminalTab(
             id = tabId,
             number = tabNumber,

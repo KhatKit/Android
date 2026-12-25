@@ -668,8 +668,9 @@ private fun TextInputRow(
 }
 
 @Composable
-private fun ChatInputTextField(
+internal fun ChatInputTextField(
     state: ChatInputState,
+    enabled: Boolean = true,
     modifier: Modifier = Modifier,
     placeholder: String,
     keyboardOptions: KeyboardOptions,
@@ -695,6 +696,7 @@ private fun ChatInputTextField(
     val typingEffect = rememberChatInputTypingEffect(state.textContent, focused, singleLine)
     BasicTextField(
         state = state.textContent,
+        enabled = enabled,
         scrollState = fieldScroll,
         modifier = modifier,
         textStyle = textStyle,

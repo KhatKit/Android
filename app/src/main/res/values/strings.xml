@@ -3428,6 +3428,17 @@
   <string name="orca_page_resume">Resume</string>
   <string name="orca_page_chat_with">Chat with %1$s</string>
   <string name="orca_page_chat_shortcut">%1$s #%2$d — %3$s</string>
+  <string name="orca_history_title">CLI chat history</string>
+  <string name="orca_history_empty">No saved CLI conversations in this workspace.</string>
+  <string name="orca_history_missing">This CLI history is no longer available.</string>
+  <string name="orca_history_loading">Reading CLI history…</string>
+  <string name="orca_history_read_only">Read-only history</string>
+  <string name="orca_switch_mode">Switch mode</string>
+  <string name="orca_catalog_retry">Could not read the model list. Tap to retry.</string>
+  <string name="orca_control_failed">The CLI did not confirm the selection. Check the terminal.</string>
+  <string name="orca_compact_hint">Ask the CLI to compact the context of this session?</string>
+  <string name="orca_mode_hint">Cycle to the next mode with Shift+Tab? This can change whether file edits need approval.</string>
+  <string name="orca_page_cli_mode">%1$s — %2$s</string>
   <string name="orca_page_message_cli">Send to %1$s in Terminal</string>
   <string name="orca_page_terminal_required">Continue in Terminal for sign-in or confirmation</string>
   <string name="orca_page_pending_input">Finish your input in Terminal first</string>

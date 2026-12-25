@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.PaddingValues
@@ -67,6 +66,7 @@ import heizige.kk.khatkit.app.core.data.model.AssistantAffectScope
 import heizige.kk.khatkit.app.core.data.model.MessageNode
 import heizige.kk.khatkit.app.core.data.model.replaceRegexes
 import heizige.kk.khatkit.app.core.ui.components.richtext.MarkdownBlock
+import heizige.kk.khatkit.app.core.ui.components.richtext.LocalPassiveMarkdown
 import heizige.kk.khatkit.app.core.ui.components.richtext.rememberMarkdownPreviewBuilder
 import heizige.kk.khatkit.app.core.ui.components.webview.WebViewContentCache
 import heizige.kk.khatkit.app.core.ui.components.ui.Favicon
@@ -186,27 +186,23 @@ fun ChatMessage(
     val messageBody: @Composable () -> Unit = {
         ProvideTextStyle(textStyle) {
             val partsContent: @Composable () -> Unit = {
-                if (terminalTranscript) {
-                    // PTY text is not assistant markup. Do not resolve links, widgets or remote images.
-                    SelectionContainer {
-                        Text(
-                            text = message.toText(),
-                            modifier = if (message.role == MessageRole.USER) Modifier.padding(10.dp, 5.dp) else Modifier,
+                key(message.id) {
+                    // Keep typography, paragraph bubbles, code and selection. A CLI transcript
+                    // is text, never a source of interactive tools or external resources.
+                    CompositionLocalProvider(LocalPassiveMarkdown provides terminalTranscript) {
+                        MessagePartsBlock(
+                            assistant = assistant,
+                            quoteSender = speakerName?.takeIf { it.isNotBlank() },
+                            role = message.role,
+                            parts = if (terminalTranscript) message.parts.filterIsInstance<UIMessagePart.Text>() else message.parts,
+                            annotations = message.annotations,
+                            loading = streaming,
+                            streamingHistory = streamingHistory,
+                            model = model,
+                            onToolApproval = onToolApproval,
+                            onToolAnswer = onToolAnswer,
                         )
                     }
-                } else key(message.id) {
-                    MessagePartsBlock(
-                        assistant = assistant,
-                        quoteSender = speakerName?.takeIf { it.isNotBlank() },
-                        role = message.role,
-                        parts = message.parts,
-                        annotations = message.annotations,
-                        loading = streaming,
-                        streamingHistory = streamingHistory,
-                        model = model,
-                        onToolApproval = onToolApproval,
-                        onToolAnswer = onToolAnswer,
-                    )
                 }
             }
             if (message.role == MessageRole.USER) {

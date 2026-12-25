@@ -35,6 +35,7 @@ fun workspaceShellLaunch(
     cwd: String = WorkspaceManager.ROOTFS_WORKSPACE_DIR,
     command: String? = null,
     agent: String? = null,
+    agentArgs: List<String> = emptyList(),
 ): WorkspaceShellLaunch {
     val uproot = File(nativeLibraryDir, "libuproot.so")
     val legacy = compatibilityMode || !uproot.isFile
@@ -79,8 +80,9 @@ fun workspaceShellLaunch(
                 // The executable is a positional parameter, never interpolated as shell text.
                 require(isAgentExecutable(agent))
                 addAll(listOf(
-                    "/bin/bash", "-lc", "$agentShellPath\ncd -- \"\$1\" && exec -- \"\$2\"", "khatkit", cwd, agent,
+                    "/bin/bash", "-lc", "$agentShellPath\ncd -- \"\$1\" && shift && exec -- \"\$@\"", "khatkit", cwd, agent,
                 ))
+                addAll(agentArgs)
             }
             else -> add("/bin/bash")
         }
