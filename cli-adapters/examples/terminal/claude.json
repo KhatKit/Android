@@ -1,0 +1,8 @@
+{
+  "markers": "❯>",
+  "replyPrefix": "⏺ ",
+  "modelInBody": true,
+  "model": "(?im)^\\s*[▛▜▝▘▐▀█ ▀]*((?:Opus|Sonnet|Haiku|Fable)\\s+[\\d.]+)",
+  "mode": "(?i)(plan mode|accept edits|bypass permissions|auto mode|delegate mode)\\s+on\\b",
+  "status": "(?i)^(?:[✳✶✻✽✢✦·*]\\s*[^ ]+(?:…|\\.\\.\\.| for \\d)|⏵⏵|⎿|[⏺●]\\s*(?:Read|Edit|Write|Bash|Fetch|Grep|Glob|Search|Task|Agent)\\(|.*\\(shift\\+tab to cycle\\)|Welcome to Claude Code)"
+}

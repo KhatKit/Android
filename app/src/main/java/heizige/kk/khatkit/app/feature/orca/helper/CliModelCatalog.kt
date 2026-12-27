@@ -2,31 +2,35 @@ package heizige.kk.khatkit.app.feature.orca.helper
 
 import heizige.kk.khatkit.app.core.data.repository.WorkspaceRepository
 import heizige.kk.khatkit.app.feature.orca.data.OrcaCli
-import heizige.kk.khatkit.app.feature.orca.data.flag
-import heizige.kk.khatkit.app.feature.orca.data.historyJson
+import heizige.kk.khatkit.app.feature.orca.data.CliAdapterRepository
+import heizige.kk.khatkit.app.feature.orca.data.CliRelease
 import heizige.kk.khatkit.app.feature.orca.data.modelId
-import heizige.kk.khatkit.app.feature.orca.data.obj
 import heizige.kk.khatkit.app.feature.orca.data.str
+import heizige.kk.khatkit.engine.WasmScriptEngine
 import heizige.kk.khatkit.workspace.agentShellPath
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import kotlinx.serialization.json.JsonArray
-import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.booleanOrNull
+import kotlinx.serialization.json.*
 
 internal data class CliModel(val id: String, val label: String, val provider: String, val efforts: List<String> = emptyList(), val imageInput: Boolean? = null)
 
 /** Probe the configured CLI in this workspace, never KhatKit's assistant or the host account.
  * Only names, IDs and advertised variants cross the output pipe for OpenCode. Its raw verbose
  * listing is often larger than the workspace output limit and can include provider configuration. */
-internal suspend fun WorkspaceRepository.cliModels(workspace: String, cli: OrcaCli): List<CliModel> =
+internal suspend fun WorkspaceRepository.cliModels(
+    workspace: String, cli: OrcaCli, release: CliRelease?, adapters: CliAdapterRepository,
+): List<CliModel> =
     withContext(Dispatchers.IO) {
         try {
-            val result = executeCommand(workspace, cliModelCommand(cli), timeoutMillis = 30_000)
-            if (result.timedOut || result.failure != null || result.exitCode != 0 || result.truncated) emptyList()
-            else parseCliModels(cli, result.stdout)
+            if (release?.manifest?.id != cli.executable || "catalog" !in release.manifest.capabilities)
+                return@withContext emptyList()
+            WasmScriptEngine.Parser(adapters.load(release)).use { parser ->
+                val result = executeCommand(workspace, cliModelCommand(cli), timeoutMillis = 30_000)
+                if (result.timedOut || result.failure != null || result.exitCode != 0 ||
+                    result.truncated || adapters.isRevoked(release)) emptyList()
+                else parseCliModels(result.stdout, parser::handle)
+            }
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (_: Exception) {
@@ -80,40 +84,35 @@ internal fun cliModelCommand(cli: OrcaCli): String {
     return "cd -- \"\$HOME\" || exit 1\n$agentShellPath\nset -o pipefail\n$command"
 }
 
-private val geminiRow = Regex("""^(auto|gemini-[\w.-]+)\s+\(([^()]+)\)$""")
 private val variantName = Regex("""[a-zA-Z0-9_-]{1,32}""")
 
-/** Strictly typed catalog records only. No terminal rows, key legends or menu captions. */
-internal fun parseCliModels(cli: OrcaCli, output: String): List<CliModel> = buildList {
-    fun entry(id: String?, name: String?, variants: JsonArray? = null, image: Boolean? = null) {
-        if (id == null || !modelId.matches(id)) return
-        val group = id.substringBefore('/', "")
-        if (cli == OrcaCli.OpenCode && (group.isEmpty() || !name.isNullOrBlank() && name.length > 128)) return
-        val label = name?.trim()?.takeIf { it.isNotEmpty() && it.length <= 128 && it.none(Char::isISOControl) }
-            ?: id.substringAfter('/')
-        val levels = variants.orEmpty().mapNotNull { (it as? JsonPrimitive)?.content?.takeIf(variantName::matches) }.distinct()
-        add(CliModel(id, label, group, levels, image))
+/** Only validated identifiers may flow back into the terminal controls. */
+internal fun parseCliModels(output: String, parse: (String) -> String): List<CliModel> = buildList {
+    val lines = mutableListOf<JsonPrimitive>()
+    var size = 0
+    fun flush() {
+        if (lines.isEmpty()) return
+        val event = buildJsonObject { put("type", "catalog"); put("lines", JsonArray(lines)) }
+        val reply = Json.parseToJsonElement(parse(event.toString())).jsonObject
+        for (row in reply.getValue("models").jsonArray.filterIsInstance<JsonObject>()) {
+            val id = row.str("id")?.takeIf(modelId::matches) ?: continue
+            val label = row.str("name")?.trim()?.takeIf { it.isNotEmpty() && it.length <= 128 && it.none(Char::isISOControl) }
+                ?: id.substringAfter('/')
+            val levels = (row["variants"] as? JsonArray).orEmpty().mapNotNull {
+                (it as? JsonPrimitive)?.takeIf { v -> v.isString }?.content?.takeIf(variantName::matches)
+            }.distinct()
+            add(CliModel(id, label, id.substringBefore('/', ""), levels, (row["image"] as? JsonPrimitive)?.booleanOrNull))
+        }
+        lines.clear()
+        size = 0
     }
     for (line in output.lineSequence()) {
-        when (cli) {
-            OrcaCli.OpenCode, OrcaCli.Codex -> {
-                val row = line.historyJson() ?: continue
-                if (row["variants"] !is JsonArray) continue
-                entry(row.str("id"), row.str("name"), row["variants"] as JsonArray, (row["image"] as? JsonPrimitive)?.booleanOrNull)
-            }
-            OrcaCli.Claude -> {
-                val reply = line.historyJson()?.takeIf { it.str("type") == "control_response" }?.obj("response") ?: continue
-                if (reply.str("subtype") != "success") continue
-                val models = reply.obj("response")?.get("models") as? JsonArray ?: continue
-                for (model in models.filterIsInstance<JsonObject>()) {
-                    if (model.flag("disabled")) continue
-                    entry(model.str("value"), model.str("displayName"),
-                        if (model.flag("supportsEffort")) model["supportedEffortLevels"] as? JsonArray else null,
-                        (model["supportsImages"] as? JsonPrimitive)?.booleanOrNull)
-                }
-            }
-            OrcaCli.Gemini -> geminiRow.matchEntire(line)?.let { entry(it.groupValues[1], it.groupValues[2]) }
-            OrcaCli.Aider -> if (line.startsWith("- ") && '/' in line) entry(line.drop(2).trim(), null)
-        }
+        val value = JsonPrimitive(line)
+        val bytes = value.toString().toByteArray().size
+        if (bytes > 256 * 1024) continue
+        if (size + bytes > 96 * 1024 || lines.size >= 256) flush()
+        lines.add(value)
+        size += bytes
     }
+    flush()
 }.distinctBy { it.id }.sortedBy { it.provider }

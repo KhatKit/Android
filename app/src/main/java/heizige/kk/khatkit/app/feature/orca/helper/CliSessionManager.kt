@@ -70,7 +70,7 @@ class CliSessionManager @Inject constructor(
                 try {
                     val bridge = dir?.let { CliImageBridge(context.filesDir.resolve(FileFolders.UPLOAD), it) }
                     WasmScriptEngine.Parser(bytes).use { parser ->
-                        if (history == null) session.ptyFallback =
+                        if (history == null && "profile" in release.manifest.capabilities) session.ptyFallback =
                             Json.parseToJsonElement(parser.handle("""{"type":"probe"}""")).jsonObject["pty"]?.jsonPrimitive?.booleanOrNull == true
                         val process = workspaces.openCli(workspace, session.agent, args, dir)
                         try {
@@ -115,7 +115,7 @@ internal class CliChatSession(
     val editor by lazy { ChatInputState() }
     lateinit var job: Job
     private val initial = Conversation.ofId(id).copy(messageNodes = history?.let {
-        TerminalTranscript(it.cli).history(it.turns)
+        TerminalTranscript().history(it.turns)
     }.orEmpty())
     private val current = MutableStateFlow(CliLiveState(TerminalChatState(initial), history?.id))
     val state = current.asStateFlow()

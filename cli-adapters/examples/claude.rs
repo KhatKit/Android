@@ -1,9 +1,27 @@
 use cli_adapters::*;
+#[path = "history/claude.rs"]
+mod archive_reader;
 adapter!(handle);
-fn handle(e: &Value) -> Value {
+pub fn handle(e: &Value) -> Value {
+    if e["type"] == "catalog" {
+        return catalog(e, |line| {
+            let Ok(msg) = from_str::<Value>(line) else {
+                return vec![];
+            };
+            if msg["type"] != "control_response" || msg["response"]["subtype"] != "success" {
+                return vec![];
+            }
+            msg["response"]["response"]["models"].as_array().into_iter().flatten()
+            .filter(|m|m["disabled"]!=true)
+            .map(|m|json!({"id":m["value"],"name":m["displayName"],"image":m["supportsImages"],
+                "variants":if m["supportsEffort"]==true {&m["supportedEffortLevels"]} else {&Value::Null}})).collect()
+        });
+    }
+    history!(e, archive_reader::History);
     let m = &e["line"];
     match e["type"].as_str().unwrap_or("") {
-        "frame" => return frame(e, "❯>", &["Welcome to Claude Code", "? for shortcuts"]),
+        "profile" => return from_str(include_str!("terminal/claude.json")).unwrap(),
+        "frame" => return frame(e),
         "probe" => return json!({"pty":true}),
         "start" => return json!({"ready":true}),
         "send" => {

@@ -1,6 +1,15 @@
+pub use serde_json::from_str;
 pub use serde_json::{json, Value};
+pub mod archive;
 
 // No imports. State (including unresolved requests) belongs to one host session.
+#[cfg(not(target_arch = "wasm32"))]
+#[macro_export]
+macro_rules! adapter {
+    ($handler:expr) => {};
+}
+
+#[cfg(target_arch = "wasm32")]
 #[macro_export]
 macro_rules! adapter {
     ($handler:expr) => {
@@ -46,20 +55,38 @@ pub fn write(message: Value) -> Value {
     json!({"write":[message]})
 }
 
-pub fn frame(event: &Value, markers: &str, skip: &[&str]) -> Value {
-    let cursor = event["cursor"].as_str().unwrap_or("").trim_start();
-    let ready = event["input"] == "" && cursor.starts_with(|ch| markers.contains(ch));
-    let lines = event["above"]
-        .as_str()
-        .unwrap_or("")
-        .lines()
-        .filter(|line| {
-            !skip
-                .iter()
-                .any(|prefix| line.trim_start().starts_with(prefix))
-        })
+pub fn frame(event: &Value) -> Value {
+    json!({"output":event["above"],"ready":event["input"]==""})
+}
+
+pub fn catalog(event: &Value, parse: impl Fn(&str) -> Vec<Value>) -> Value {
+    let models = event["lines"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(Value::as_str)
+        .flat_map(parse)
+        .take(1024)
         .collect::<Vec<_>>();
-    json!({"output": lines.join("\n"), "ready":ready})
+    json!({"models":models})
+}
+
+pub fn projected(line: &str, require_provider: bool) -> Vec<Value> {
+    let Ok(row) = from_str::<Value>(line) else {
+        return vec![];
+    };
+    if !row["variants"].is_array()
+        || require_provider
+            && (!row["id"]
+                .as_str()
+                .is_some_and(|s| s.contains('/') && !s.starts_with('/'))
+                || row["name"]
+                    .as_str()
+                    .is_some_and(|s| s.chars().count() > 128))
+    {
+        return vec![];
+    }
+    vec![row]
 }
 
 pub fn approval(msg: &Value, description: &Value, yes: Value, no: Value) -> Value {

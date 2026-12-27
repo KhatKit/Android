@@ -1,6 +1,6 @@
 # KhatKit 多 CLI 接入：工作区运行、按需解析、ChatPage 展示
 
-**状态：第一阶段实现，服务端发布前不能从空缓存启动适配器。** `cli-adapters/` 是独立的 Rust 工程，不是 Android 模块或 assets。每个 CLI 产出自己的 `.kkcli`，APK 不携带这五个 WASM。未经发布的包、无法验签的包和任意自定义命令都不能获得聊天输入框。
+**状态：适配器 1.1.0，服务端发布前不能从空缓存启动适配器。** `cli-adapters/` 是独立的 Rust 工程，不是 Android 模块或 assets。每个 CLI 产出自己的 `.kkcli`，APK 不携带这五个 WASM 或终端规则文件。未经发布的包、无法验签的包和任意自定义命令都不能获得聊天输入框。
 
 ## 从旧路径到新路径
 
@@ -49,6 +49,11 @@ ChatPage ◄── CliChatBackend ◄── CliSessionManager ◄──► 进�
 | `line` | `line` 是 CLI 输出对象，宿主附上 `session/turn/model`。返回 `session/turn/ready/models/delta/tool/done`，或 `error/login` |
 | `send` / `cancel` / `model` | 用户输入在 `text`，图片路径在 `images`，选择在 `model`。`send` 必须生成一条 JSON 消息，不能返回 shell 命令 |
 | `frame` | 终端上文 `above`、光标行 `cursor`、当前编辑内容 `input`；返回 `output` 和 `ready`。不能返回按键 |
+| `profile` | PTY 启动前获取 `markers`、可选的 `editor/model/mode/status/overlay` 等识别规则。宿主使用 RE2/J 编译，缺失或无效时不开放 PTY 聊天 |
+| `catalog` | 传入 `lines`，返回 `models:[{id,name,variants,image}]`。宿主再校验 ID、显示名和推理等级。区别于结构化会话的 `model` 操作 |
+| `history` | 每个文件或 SQLite 会话先传 `begin:true,name` 重置状态，再传 `rows` 或分片 `chunk,last`，最后 `finish:true`。每次接收 `events` 数组，`more:true` 时传 `next:true` 取下一页 |
+
+`history` 返回的事件可设置 `id/title`、追加 `ask`、更新当前轮 `answer`、以 `segment/stamp` 分段或以 `exclude:true` 排除整个会话。宿主只接收文本和标识符，不执行适配器提供的文件路径、SQL 或按键。JSONL 保留首行和完整行尾部，单文件最多读取 2 MiB 正文，分批发送；每个会话最多展示最近 40 轮。关联历史时校验原生 ID，隐藏注入上下文，不持久化解析结果。
 
 每个会话仅一个消费者读写协议。握手后 `line` 不可再主动写 stdin。审批返回 `approval:{id,description,allow,deny}`，两种回复是候选 JSON，只有当前界面的用户决定能消费待处理请求一次。并发审批或未知必答请求不能默许。握手限时 30 秒。用户主动打开终端时，只有在没有恢复旧会话、没有发出可能创建会话的后续握手或用户消息、且声明 PTY 支持时才附加解析器；其余情况只开原始终端，不重放提示词。
 
@@ -65,7 +70,7 @@ bash cli-adapters/smoke.sh
 sha256sum cli-adapters/target/*.kkcli
 ```
 
-`smoke.sh` 调用 `package.sh`，再通过仓内 wasmi 执行五个发布产物。打包仅需 `bash cli-adapters/package.sh`。`.kkcli` 是最大 8 MiB 的 ZIP，必含 `manifest.json`、`adapter.wasm`，可选 `icon.png`、`locales/en.json`、`locales/zh.json`。拒绝重复路径、非白名单文件及超限条目。
+`smoke.sh` 调用 `package.sh`，再通过仓内 wasmi 执行五个发布产物，覆盖实时协议、历史、终端配置与模型目录。Android 的历史、模型 JVM 测试需要 Cargo，用 `src/bin/archive_fixture.rs` 调用同一套 Rust 入口，测试程序不进入包。打包仅需 `bash cli-adapters/package.sh`。`.kkcli` 是最大 8 MiB 的 ZIP，必含 `manifest.json`、`adapter.wasm`，可选 `icon.png`、`locales/en.json`、`locales/zh.json`。拒绝重复路径、非白名单文件及超限条目。
 
 1. 部署带签名配置的 Hub，确认公钥与 Android 固定公钥一致。DEVELOPER 或 ADMIN 携带管理端 JWT，`POST /admin/khatkit/cli/upload`，请求体直接传 ZIP 字节。记录响应的 `sha256`，此时为 `pending`，不公开。
 2. 审核源码、安装包名和版本、参数、权限、真实 CLI 协议及哈希；服务端格式校验不会替代人工审核。ADMIN 调用 `POST /admin/khatkit/cli/{id}/{version}/publish?sha256=…`。这里的 `version` 是适配器版本，非 `install.version`。
@@ -74,9 +79,9 @@ sha256sum cli-adapters/target/*.kkcli
 
 ## 迁移边界
 
-**目前外置的是五个实时协议模块，并非所有 CLI 特有逻辑。** 新增一个使用现有安装模板和事件集的 stdio CLI，只需添加 Rust 入口、清单、Cargo example 声明和测试，发布后即可安装并开始新聊天。APK 内仍有旧的 `OrcaCli`、`CliHistoryJson`、OpenCode SQLite 和 Aider Markdown 读取器、`TerminalFrame` 提示符/菜单保护、`CliModelCatalog` 等。它们保留旧会话离线阅读和 PTY 兼容；一个全新 ID 不会自动获得原生归档、专有 TUI 或模型菜单支持。
+每个包由 `examples/<id>.rs` 引入自己的 `history/<id>.rs` 和 `terminal/<id>.json`，只包含该 CLI 的实时协议、历史消息解码、终端规则和模型列表映射。Codex 合并双来源消息，Claude 过滤工具和分支记录，Gemini 应用追加更新与回退，OpenCode 组合消息和分片，Aider 按日志字节位置分段。包版本 `1.1.0` 在 ABI v1 新增 `history/profile/catalog` 能力，不改变 `install.version`。升级时应先发布新版适配器。旧包缺少对应能力时不回退到内置解析；没有历史文件时不会为读历史下载包，离线阅读需要已验证的目录和适配包缓存。活动 PTY 同步历史复用启动时的包，独立创建历史解析实例，并检查撤销状态。
 
-下一阶段应把文件发现和限量读取留在宿主，把记录解释、提示符和模型映射移到独立包。先用现有历史样本对照新旧输出，覆盖截断、子代理过滤、工具结果隐藏和同名会话隔离；切换后再删除对应 Kotlin 分支。不能为了适配新历史格式给 WASM 任意读文件或执行 SQL 的能力。
+新增使用现有安装模板和事件集的 stdio CLI，只需添加 Rust 入口、清单、Cargo example 声明和测试，发布后即可安装并开始新聊天。Android 仍按 `OrcaCli` 限定原生记录位置、旧版文件索引、OpenCode 只读查询、模型探测命令及必要的字段筛选；通用终端防误输入、模型菜单操作和图片路径也由宿主管理。全新 ID 不会自动获得本地历史与专有菜单能力，扩展这些权限必须先修改宿主。
 
 ## 手动验收（待真机执行）
 
@@ -91,6 +96,7 @@ sha256sum cli-adapters/target/*.kkcli
 - [ ] 发中文和多行文本，增量只形成一条回复。审批未点击时无回复，拒绝和允许各只发一次；检查停止、模型切换、Codex 图片。
 - [ ] 切页回来无重复进程。关闭确认取消后继续运行，确认后退出。重进历史只读取指定 ID，显式恢复不重放用户输入。
 - [ ] Aider 重绘不追加重复内容；登录、审批、菜单不自动按回车。自定义命令仅打开终端。
+- [ ] 用已缓存的五个包断网重进历史，核对原生 ID、轮次和代码块；工具结果、内部上下文和子代理会话不出现在正文。无对应包的工作区不显示伪造历史。
 - [ ] 刷新撤销目录后停止受影响会话，其他版本不受影响。验签失败不运行新包。
 
 **边界**：浅/深色、玻璃开关、减弱动效、大字号、窄屏/宽屏、预测性返回取消与完成；安装中切工作区、进程被杀、网络中断、磁盘不足、版本错配、握手超时及发送后断连。真实登录、工具授权和模型调用需要单独验证，协议样本测试不能替代。

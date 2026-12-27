@@ -1,0 +1,7 @@
+{
+  "markers": ">",
+  "replyPrefix": "✦ ",
+  "model": "(?i)\\b(gemini-[\\w.-]+)",
+  "mode": "(?i)\\b(auto[- ]edit|yolo|plan mode|accept edits)\\b",
+  "status": "(?i)^(?:[✦✧✻✽⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏]\\s*.*(?:esc to cancel|esc to interrupt)|(?:[│╭]\\s*)?[✓✔✗⊷]\\s+(?:Shell|ReadFile|WriteFile|Edit|SearchText)\\b|(?:no sandbox|sandbox:|YOLO mode|auto-edit mode)\\b|.*\\d+% context left|Tips for getting started:|Using: )"
+}

@@ -6,7 +6,7 @@ import heizige.kk.khatkit.app.feature.orca.data.CliHistoryEntry
 import heizige.kk.khatkit.app.feature.orca.data.CliHistoryTurn
 import heizige.kk.khatkit.app.feature.orca.data.OrcaCli
 import heizige.kk.khatkit.app.feature.orca.helper.CliModel
-import heizige.kk.khatkit.app.feature.orca.helper.parseCliModels
+import heizige.kk.khatkit.app.feature.orca.data.parseCliModels
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -79,8 +79,9 @@ class TerminalChatImageTest {
 
     private val writes = mutableListOf<String>()
     private var typed = ""
+    private val profile = OrcaCli.OpenCode.fixtureProfile()
     private fun session() = TerminalChatSession(
-        screen = { TerminalFrame("┃ $typed", "┃ $typed", 2, OrcaCli.OpenCode, above = "", below = "┃ Build · Test OpenCode") },
+        screen = { TerminalFrame("┃ $typed", "┃ $typed", 2, profile, above = "", below = "┃ Build · Test OpenCode") },
         running = { true }, paste = { typed = it; writes += it }, enter = { writes += "enter"; typed = "" },
         cli = OrcaCli.OpenCode, images = bridge,
     )
@@ -127,7 +128,7 @@ class TerminalChatImageTest {
     @Test fun changingModelBetweenPasteAndEnterCancelsTheImageAndRetainsDraft() = runBlocking {
         var active = "Test"
         val chat = TerminalChatSession(
-            screen = { TerminalFrame("┃ $typed", "┃ $typed", 2, OrcaCli.OpenCode, above = "", below = "┃ Build · $active OpenCode") },
+            screen = { TerminalFrame("┃ $typed", "┃ $typed", 2, profile, above = "", below = "┃ Build · $active OpenCode") },
             running = { true }, paste = { typed = it; active = "TextOnly" }, enter = { writes += "enter" },
             cli = OrcaCli.OpenCode, images = bridge,
         )

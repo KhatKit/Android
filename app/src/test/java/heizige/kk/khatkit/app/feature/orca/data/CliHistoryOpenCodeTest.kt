@@ -17,7 +17,7 @@ import java.nio.file.Files
 @Config(application = Application::class, sdk = [35])
 class CliHistoryOpenCodeTest {
     @get:Rule val temp = TemporaryFolder()
-    private val reader get() = CliHistoryReader(temp.root, temp.root.resolve("files"))
+    private val reader get() = ArchiveFixture(temp.root, temp.root.resolve("files"))
     private val dbFile get() = temp.root.resolve("root/.local/share/opencode/opencode.db").apply { parentFile!!.mkdirs() }
 
     @Test fun ordersAndBoundsPartsWithoutExposingToolCallsOrChangingDatabase() {

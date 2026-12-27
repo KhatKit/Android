@@ -1,0 +1,9 @@
+{
+  "markers": ">",
+  "editor": "^\\s*((?:ask|architect|code|help|diff|whole|udiff|diff-fenced|editor-diff|editor-whole|context|multi)?(?: multi)?)>\\s*(.*)$",
+  "blockedMode": "multi",
+  "modelInBody": true,
+  "model": "(?im)^(?:Main )?Model:\\s*(\\S+)",
+  "hideUntilAnswer": true,
+  "status": "(?i)^(?:Tokens?:\\s*[\\d.,k]+\\s+(?:sent|in)|Cost:\\s*\\$|Applied edit to |Commit [0-9a-f]+ |You can use /undo|Repo-map:|Git repo:|Aider v\\d|(?:Main |Weak |Editor )?Model: |[─━]{3,})"
+}

@@ -1,0 +1,11 @@
+{
+  "markers": "┃",
+  "rail": true,
+  "requireMode": true,
+  "mode": "(?m)^[┃│▣□▪◉\\s]*([\\p{L}\\d_-]+)\\s*[·•]\\s*.+",
+  "model": "(?m)^[┃│▣□▪◉\\s]*[\\p{L}\\d_-]+\\s*[·•]\\s*(.+)",
+  "modelSuffix": "OpenCode",
+  "modes": ["Build", "Plan"],
+  "overlay": "(?im)\\b(?:commands|switch session|select model|select variant|select agent|connect provider|command palette|session actions|message actions)\\s{2,}esc\\b",
+  "status": "(?i)^(?:[▣□▪◉]\\s*.*[·•]|(?:Build|Plan)\\s+[·•]\\s+|(?:tab|shift\\+tab) agents|/workspace\\s+.*ctrl\\+p|.*ctrl\\+p commands$|[~↳→←⚙]\\s*(?:Read|Write|Edit|Bash|Grep|Glob|WebFetch)\\b)"
+}

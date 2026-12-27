@@ -12,7 +12,7 @@ class CliHistoryReaderTest {
     @get:Rule val temp = TemporaryFolder()
     private val linux get() = temp.root.resolve("linux")
     private val files get() = temp.root.resolve("files")
-    private val reader get() = CliHistoryReader(linux, files)
+    private val reader get() = ArchiveFixture(linux, files)
 
     private fun history(name: String, contents: String): File = linux.resolve("root/$name").apply {
         parentFile!!.mkdirs()
@@ -42,6 +42,15 @@ class CliHistoryReaderTest {
         ), entry.turns)
         file.appendText("\"}}\n")
         assertEquals("writing", reader.read(OrcaCli.Claude, sessionId = entry.id).single().turns.last().reply)
+    }
+
+    @Test fun codexKeepsOnlyTheRealQuestionAcrossMixedContextBlocks() {
+        history(".codex/sessions/rollout-context.jsonl", """
+            {"type":"response_item","payload":{"type":"message","role":"user","content":[{"type":"input_text","text":"<environment_context>internal</environment_context>"},{"type":"input_text","text":"问题"},{"type":"input_text","text":"# AGENTS.md instructions for /workspace"}]}}
+            {"type":"event_msg","payload":{"type":"user_message","message":"问题"}}
+            {"type":"event_msg","payload":{"type":"agent_message","message":"<think>private</think>回答"}}
+        """)
+        assertEquals(listOf(CliHistoryTurn("问题", "回答")), reader.read(OrcaCli.Codex).single().turns)
     }
 
     @Test fun codexFoldsBothRecordOrdersWithoutMergingRealTurnsOrWorkers() {

@@ -1,0 +1,7 @@
+{
+  "markers": "›»",
+  "replyPrefix": "• ",
+  "model": "(?i)\\b(gpt-[\\w.-]+|o[1-9][-\\w.]*)",
+  "mode": "(?i)\\b(plan mode|default mode)\\b",
+  "status": "(?i)^(?:[•◦✶]\\s*(?:Working|Thinking|Waiting for background terminal|Reconnecting)\\b.*(?:\\.\\.\\.|…|esc to interrupt)|─+\\s*(?:Worked for|Context compacted)|gpt-[\\w.-]+\\s+.*[·•].*(?:% left|/workspace|~/)|[•◦]\\s*(?:Explored|Ran .+|Edited .+|Searched (?:for|the web).*)$|[└│] |Tip:)"
+}

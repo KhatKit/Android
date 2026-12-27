@@ -1,13 +1,22 @@
 use cli_adapters::*;
 #[path = "common/acp.rs"]
 mod acp;
+#[path = "history/opencode.rs"]
+mod archive_reader;
 adapter!(handle);
-fn handle(e: &Value) -> Value {
+pub fn handle(e: &Value) -> Value {
+    if e["type"] == "catalog" {
+        return catalog(e, |line| projected(line, true));
+    }
+    history!(e, archive_reader::History);
     if e["type"] == "probe" {
         return json!({"pty":true});
     }
+    if e["type"] == "profile" {
+        return from_str(include_str!("terminal/opencode.json")).unwrap();
+    }
     if e["type"] == "frame" {
-        return frame(e, "┃", &["▀▀", "▄▄"]);
+        return frame(e);
     }
     acp::handle(e)
 }

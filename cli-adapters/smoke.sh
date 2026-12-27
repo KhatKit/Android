@@ -20,3 +20,12 @@ check_event claude '{"type":"send","text":"你好"}' '"content":"你好"'
 check_event opencode '{"type":"start"}' '"protocolVersion":1'
 check_event gemini '{"type":"line","line":{"error":{"code":-32000}}}' '"login":true'
 check_event aider '{"type":"frame","cursor":"ask>","above":"hello"}' '"ready":true'
+check_event codex '{"type":"history","begin":true,"rows":["{\"type\":\"event_msg\",\"payload\":{\"type\":\"user_message\",\"message\":\"hi\"}}"],"finish":true}' '"ask":"hi"'
+check_event claude '{"type":"history","begin":true,"rows":["{\"type\":\"assistant\",\"message\":{\"content\":\"hello\"}}"],"finish":true}' '"answer":"hello"'
+check_event gemini '{"type":"history","begin":true,"rows":["{\"type\":\"user\",\"content\":\"hello\"}"],"finish":true}' '"ask":"hello"'
+check_event opencode '{"type":"history","begin":true,"rows":[{"message":"{\"role\":\"assistant\",\"text\":\"ok\"}"}],"finish":true}' '"answer":"ok"'
+check_event aider '{"type":"history","begin":true,"rows":[{"line":"# aider chat started","offset":42},{"line":"#### test"}],"finish":true}' '"segment":"aider-42"'
+for id in codex opencode claude gemini aider; do
+    check_event "$id" '{"type":"profile"}' '"markers"'
+    check_event "$id" '{"type":"catalog","lines":[]}' '"models":[]'
+done

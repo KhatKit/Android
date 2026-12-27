@@ -41,18 +41,21 @@ internal class TerminalChatSession(
     val cli: OrcaCli? = null,
     val conversationId: Uuid = Uuid.random(),
     val images: CliImageBridge? = null,
+    profile: TerminalProfile? = null,
     private val keys: (String) -> Unit = {},
 ) {
     constructor(
-        session: TerminalSession, cli: OrcaCli? = null, id: Uuid = Uuid.random(), images: CliImageBridge? = null,
+        session: TerminalSession, cli: OrcaCli? = null, id: Uuid = Uuid.random(),
+        images: CliImageBridge? = null, profile: TerminalProfile? = null,
     ) : this(
-        screen = { session.emulator?.chatFrame(cli) ?: TerminalFrame("") },
+        screen = { session.emulator?.chatFrame(cli, profile) ?: TerminalFrame("") },
         running = { session.isRunning && session.emulator != null },
         paste = { session.emulator.paste(it) },
         enter = { session.write("\r") },
         cli = cli,
         conversationId = id,
         images = images,
+        profile = profile,
         keys = { session.write(it) },
     )
 
@@ -61,7 +64,7 @@ internal class TerminalChatSession(
     // Attachments and voice edits belong to the tab, not to the currently visible route.
     val editor by lazy { ChatInputState().apply { setMessageText(state.value.draft) } }
     val imageSupport get() = models.imageSupport(state.value.modelId, state.value.model)
-    private val transcript = TerminalTranscript(cli)
+    private val transcript = TerminalTranscript(profile)
     private var reader: Job? = null
     private val historyRequests = MutableStateFlow(0L)
     private val nativeChanges = MutableStateFlow(0L)
@@ -228,8 +231,7 @@ internal class TerminalChatSession(
                 needsTerminal = frame.dialog,
                 pendingInput = !frame.input.isNullOrBlank(),
                 ready = running() && frame.input != null && !frame.overlay &&
-                    (!dynamic || result?.get("ready")?.jsonPrimitive?.booleanOrNull == true) &&
-                    (cli != OrcaCli.OpenCode || frame.mode != null),
+                    (!dynamic || result?.get("ready")?.jsonPrimitive?.booleanOrNull == true),
             )
         }
         if (changed) {
@@ -475,8 +477,8 @@ internal fun CliHistoryEntry.matchesQuestions(questions: List<String>): Boolean 
 }
 
 /** Full-screen CLIs redraw existing rows. Project the current buffer, never append every repaint. */
-internal class TerminalTranscript(cli: OrcaCli? = null) {
-    private val parser = TerminalChatParser(cli)
+internal class TerminalTranscript(profile: TerminalProfile? = null) {
+    private val parser = TerminalChatParser(profile)
     private var nodes = emptyList<MessageNode>()
     private var previous = emptyList<String>()
     private var submitted: String? = null

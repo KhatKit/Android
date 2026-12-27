@@ -2,7 +2,8 @@ package heizige.kk.khatkit.app.feature.orca.data
 
 import android.database.DatabaseErrorHandler
 import android.database.sqlite.SQLiteDatabase
-import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.longOrNull
@@ -45,9 +46,9 @@ internal fun CliHistoryScan.openCode(dir: File): List<CliHistoryEntry> {
                     while (found < limit && sessions.moveToNext()) {
                         val id = sessions.getString(0) ?: continue
                         if (!accepts(id) || recent.any { it.id == id }) continue
-                        val chat = CliTranscript(id, sessions.getString(1))
-                        db.readMessages(chat, version, parts)
-                        val entry = chat.entry(OrcaCli.OpenCode, sessions.getLong(2)) ?: continue
+                        val entry = decode(OrcaCli.OpenCode, id, sessions.getLong(2), sessions.getString(1)) {
+                            db.readMessages(id, version, parts, this)
+                        }.singleOrNull()?.takeIf { it.id == id } ?: continue
                         recent += entry
                         found++
                     }
@@ -62,10 +63,10 @@ private fun SQLiteDatabase.columns(table: String): Set<String> = rawQuery("PRAGM
     buildSet { while (cursor.moveToNext()) add(cursor.getString(1)) }
 }
 
-private data class OpenMessage(val id: String, val role: String?, val data: JsonObject?, val parts: MutableList<String> = mutableListOf())
+private data class OpenMessage(val role: String?, val data: String?, val parts: MutableList<String> = mutableListOf())
 
 /** No dependency on SQLite JSON1 (not present on every supported Android release). */
-private fun SQLiteDatabase.readMessages(chat: CliTranscript, version: Int, readParts: Boolean) {
+private fun SQLiteDatabase.readMessages(session: String, version: Int, readParts: Boolean, decoder: CliArchiveDecoder) {
     val messages = linkedMapOf<String, OpenMessage>()
     val table = if (version == 2) "session_message" else "message"
     val role = if (version == 2) "type" else "NULL"
@@ -75,14 +76,13 @@ private fun SQLiteDatabase.readMessages(chat: CliTranscript, version: Int, readP
     val sql = "SELECT id, $role, $data FROM $table WHERE session_id = ? AND length(id) <= 192 " +
         "ORDER BY time_created DESC, $order DESC LIMIT $MAX_MESSAGES"
     var remaining = 2 * 1024 * 1024
-    rawQuery(sql, arrayOf(chat.id)).use { cursor ->
+    rawQuery(sql, arrayOf(session)).use { cursor ->
         while (cursor.moveToNext()) {
             val id = cursor.getString(0) ?: continue
             val json = cursor.getString(2)
             remaining -= json?.length ?: 0
             if (remaining < 0) break
-            val info = json?.historyJson()
-            messages[id] = OpenMessage(id, cursor.getString(1) ?: info?.str("role"), info)
+            messages[id] = OpenMessage(cursor.getString(1), json)
         }
     }
     if (readParts && messages.isNotEmpty()) {
@@ -97,28 +97,19 @@ private fun SQLiteDatabase.readMessages(chat: CliTranscript, version: Int, readP
                 val json = cursor.getString(1) ?: continue
                 remaining -= json.length
                 if (remaining < 0) break
-                val part = json.historyJson() ?: continue
-                if (part.str("type") != "text") continue
-                val text = part.body(message.role == "user")
-                if (text.isNotBlank()) message.parts += text
+                message.parts += json
             }
         }
     }
-    for (message in messages.values.toList().asReversed()) chat.openMessage(message)
+    for (message in messages.values.toList().asReversed()) decoder.openMessage(message)
 }
 
-private fun CliTranscript.openMessage(message: OpenMessage) {
-    val data = message.data ?: return
-    val user = message.role == "user"
-    if (!user && message.role != "assistant") return
-    if (data.flag("summary") || data.flag("synthetic") || data.str("finish") == "tool-calls") return
-    val inline = data["content"] ?: data["text"]
-    val text = if (message.parts.isEmpty()) inline.body(user) else message.parts.asReversed().joinToString("\n")
-    if (text.isBlank()) return
-    if (user) ask(text) else answer(text)
+private fun CliArchiveDecoder.openMessage(message: OpenMessage) {
+    row(buildJsonObject { put("message", message.data); put("role", message.role) })
+    for (part in message.parts.asReversed()) row(JsonPrimitive(part))
 }
 
-private fun JsonObject.time(key: String) = (obj("time")?.get(key) as? JsonPrimitive)?.longOrNull
+private fun JsonObject.time(key: String) = ((this["time"] as? JsonObject)?.get(key) as? JsonPrimitive)?.longOrNull
 
 /** Pre-SQLite OpenCode uses storage/{session/<project>,message/<session>,part/<message>}. */
 private fun CliHistoryScan.legacyOpenCode(storage: File): List<CliHistoryEntry> {
@@ -129,24 +120,20 @@ private fun CliHistoryScan.legacyOpenCode(storage: File): List<CliHistoryEntry> 
         val info = json(file) ?: return@mapNotNull null
         val id = info.str("id") ?: file.nameWithoutExtension
         if (!accepts(id) || info.str("parentID") != null) return@mapNotNull null
-        val chat = CliTranscript(id, info.str("title"))
+        val updated = info.time("updated") ?: modified
         val messages = files(storage.resolve("message/$id")).sortedByDescending { it.name }.take(MAX_MESSAGES)
             .mapNotNull { msg -> json(msg)?.let { msg.nameWithoutExtension to it } }
             .sortedWith(compareBy({ it.second.time("created") }, { it.first }))
-        for ((key, data) in messages) {
-            val role = data.str("role")
-            val message = OpenMessage(key, role, data)
-            if (data["content"] == null && data["text"] == null) {
-                for (partFile in files(storage.resolve("part/$key")).sortedByDescending { it.name }.take(64)) {
-                    val part = json(partFile) ?: continue
-                    if (part.str("type") == "text") {
-                        val text = part.body(role == "user")
-                        if (text.isNotBlank()) message.parts += text
+        decode(OrcaCli.OpenCode, id, updated, info.str("title")) {
+            for ((key, data) in messages) {
+                val message = OpenMessage(null, data.toString())
+                if (data["content"] == null && data["text"] == null) {
+                    for (partFile in files(storage.resolve("part/$key")).sortedByDescending { it.name }.take(64)) {
+                        message.parts += json(partFile)?.toString() ?: continue
                     }
                 }
+                openMessage(message)
             }
-            chat.openMessage(message)
-        }
-        chat.entry(OrcaCli.OpenCode, info.time("updated") ?: modified)?.takeIf { it.updatedAt >= since }
+        }.singleOrNull()?.takeIf { it.id == id }
     }.distinctBy { it.id }.take(limit).sortedByDescending { it.updatedAt }.toList()
 }

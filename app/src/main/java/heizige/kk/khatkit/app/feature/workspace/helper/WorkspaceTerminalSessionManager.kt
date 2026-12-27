@@ -21,6 +21,8 @@ import kotlinx.coroutines.withContext
 import heizige.kk.khatkit.app.AppScope
 import heizige.kk.khatkit.app.feature.orca.data.OrcaCli
 import heizige.kk.khatkit.app.feature.orca.data.CliRelease
+import heizige.kk.khatkit.app.feature.orca.data.CliHistoryModule
+import heizige.kk.khatkit.engine.WasmScriptEngine
 import heizige.kk.khatkit.app.feature.orca.data.CliHistoryRepository
 import heizige.kk.khatkit.workspace.WorkspaceManager
 import heizige.kk.khatkit.workspace.terminateTerminalTree
@@ -46,7 +48,7 @@ class WorkspaceTerminalSessionManager internal constructor(
     private val cliSessions: heizige.kk.khatkit.app.feature.orca.helper.CliSessionManager? = null,
 ) {
     private val appContext = context.applicationContext
-    private val history = CliHistoryRepository(workspaceManager)
+    private val history = cliSessions?.let { CliHistoryRepository(workspaceManager, it.adapters) }
     private val workspaceStates = MutableStateFlow<Map<String, WorkspaceTerminalTabsState>>(emptyMap())
     internal val allSessions = workspaceStates.asStateFlow()
     private val nextTabId = AtomicLong(1)
@@ -227,6 +229,20 @@ class WorkspaceTerminalSessionManager internal constructor(
             return@withContext
         }
 
+        val profile = if (parser == null || "profile" !in release?.manifest?.capabilities.orEmpty()) null else try {
+            withContext(Dispatchers.Default) {
+                WasmScriptEngine.Parser(parser).use { TerminalProfile(it.handle("""{"type":"profile"}""")) }
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            null
+        }
+        if (parser != null && (profile == null || release == null || release.manifest.id != agent ||
+                release !in cliSessions?.adapters?.releases?.value.orEmpty())) {
+            updateState(root) { it.copy(isCreating = false, readiness = WorkspaceTerminalReadiness.Failed) }
+            return@withContext
+        }
         val tabId = nextTabId.getAndIncrement()
         val tabNumber = currentState(root).nextTabNumber
         val client = WorkspaceTerminalSessionClient(
@@ -266,12 +282,13 @@ class WorkspaceTerminalSessionManager internal constructor(
         }
 
         // Never put a natural-language composer in front of an arbitrary shell.
-        val chat = if (parser != null && release != null && release in cliSessions?.adapters?.releases?.value.orEmpty()) {
-            TerminalChatSession(session, cli, chatId, images).apply {
+        val chat = if (parser != null && profile != null && release != null && release in cliSessions?.adapters?.releases?.value.orEmpty()) {
+            val active = CliHistoryModule(release, parser)
+            TerminalChatSession(session, cli, chatId, images, profile).apply {
                 startSync(appScope, client.screenChanges, wasm = parser,
                     readHistory = cli?.let { tool -> { id ->
-                        history.read(root, tool, since = if (id == null) startedAt else 0L,
-                            limit = if (id == null) 8 else 1, sessionId = id)
+                        history?.read(root, tool, since = if (id == null) startedAt else 0L,
+                            limit = if (id == null) 8 else 1, sessionId = id, active = active).orEmpty()
                     } },
                     available = { entry ->
                         currentState(root).tabs.none { other ->

@@ -1,13 +1,20 @@
 use cli_adapters::*;
+#[path = "history/codex.rs"]
+mod archive_reader;
 adapter!(handle);
 
-fn handle(e: &Value) -> Value {
+pub fn handle(e: &Value) -> Value {
+    if e["type"] == "catalog" {
+        return catalog(e, |line| projected(line, false));
+    }
+    history!(e, archive_reader::History);
     let session = &e["session"];
     let msg = &e["line"];
     let p = &msg["params"];
     let result = &msg["result"];
     match e["type"].as_str().unwrap_or("") {
-        "frame" => return frame(e, "›»", &["Tip:", "╭─", "╰─"]),
+        "profile" => return from_str(include_str!("terminal/codex.json")).unwrap(),
+        "frame" => return frame(e),
         "probe" => return json!({"pty":true}),
         "start" => {
             return write(rpc(

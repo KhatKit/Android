@@ -1,1 +1,1 @@
-{"id":"aider","executable":"aider","version":"1.0.0","runtime":"wasm","abiVersion":1,"install":{"type":"pip","package":"aider-chat","version":"0.86.2"},"transport":{"primary":"pty","args":[]},"capabilities":["terminal"]}
+{"id":"aider","executable":"aider","version":"1.1.0","runtime":"wasm","abiVersion":1,"install":{"type":"pip","package":"aider-chat","version":"0.86.2"},"transport":{"primary":"pty","args":[]},"capabilities":["terminal","history","profile","catalog"]}

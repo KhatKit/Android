@@ -249,6 +249,10 @@ tasks.withType<org.gradle.api.tasks.testing.Test>().configureEach {
     inputs.dir(layout.projectDirectory.dir("src/main/assets/genui"))
         .withPropertyName("generativeUiAssets")
         .withPathSensitivity(PathSensitivity.RELATIVE)
+    // JVM fixtures execute the guest handlers. Do not cache a passing run across adapter edits.
+    inputs.files(rootProject.fileTree("cli-adapters") {
+        include("Cargo.toml", "Cargo.lock", "examples/**", "src/**")
+    }).withPropertyName("cliAdapterFixtures").withPathSensitivity(PathSensitivity.RELATIVE)
 }
 
 // 手动维护系统启动资源：直接运行当前 Mochi 依赖的取色算法，不在脚本里复制 HCT 实现。

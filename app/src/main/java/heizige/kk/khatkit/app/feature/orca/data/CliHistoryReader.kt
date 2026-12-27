@@ -19,7 +19,11 @@ internal data class CliHistoryEntry(
 )
 
 /** A snapshot of native transcripts only. No prompt index, command history or terminal output. */
-internal class CliHistoryReader(private val linuxDir: File, private val filesDir: File) {
+internal class CliHistoryReader(
+    private val linuxDir: File,
+    private val filesDir: File,
+    private val parse: (String) -> String,
+) {
     fun read(
         cli: OrcaCli,
         since: Long = 0L,
@@ -27,11 +31,16 @@ internal class CliHistoryReader(private val linuxDir: File, private val filesDir
         sessionId: String? = null,
     ): List<CliHistoryEntry> {
         if (limit <= 0 || sessionId != null && !historyId.matches(sessionId)) return emptyList()
-        val scan = CliHistoryScan(since, limit.coerceAtMost(64), sessionId)
+        val scan = CliHistoryScan(since, limit.coerceAtMost(64), sessionId, parse)
         val home = linuxDir.resolve("root")
         return when (cli) {
             OrcaCli.OpenCode -> scan.openCode(home.resolve(".local/share/opencode"))
-            OrcaCli.Aider -> scan.aider(filesDir.resolve(".aider.chat.history.md"))
+            OrcaCli.Aider -> {
+                val file = filesDir.resolve(".aider.chat.history.md")
+                if (!file.direct() || file.lastModified() < since) return emptyList()
+                val chunk = scan.load(file, tail = true) ?: return emptyList()
+                scan.decode(cli, "", file.lastModified()) { lines(chunk, offsets = true) }
+            }
             else -> scan.transcripts(cli, home)
         }
     }
@@ -43,12 +52,21 @@ internal const val RECORD_LIMIT = 256 * 1024
 private const val FILE_LIMIT = 2 * 1024 * 1024
 
 /** One budget per call, including failed candidates. Never descend an arbitrary directory tree. */
-internal class CliHistoryScan(val since: Long, val limit: Int, val sessionId: String?) {
+internal class CliHistoryScan(
+    val since: Long, val limit: Int, val sessionId: String?, private val parse: (String) -> String,
+) {
     private var remainingPaths = 4096
     private var remainingFiles = 1024
     private var remainingBytes = 16 * 1024 * 1024
 
     fun accepts(id: String): Boolean = historyId.matches(id) && (sessionId == null || id == sessionId)
+
+    fun decode(cli: OrcaCli, name: String, time: Long, title: String? = null,
+               feed: CliArchiveDecoder.() -> Unit): List<CliHistoryEntry> {
+        val decoder = CliArchiveDecoder(this, cli, name, time, title, parse)
+        decoder.feed()
+        return decoder.finish()
+    }
 
     fun children(dir: File): List<File> {
         if (remainingPaths <= 0 || !dir.direct(directory = true)) return emptyList()
@@ -117,13 +135,9 @@ internal class CliHistoryScan(val since: Long, val limit: Int, val sessionId: St
         }
         return recent(files).asSequence().mapNotNull { (file, time) ->
             val chunk = load(file, tail = file.extension == "jsonl") ?: return@mapNotNull null
-            val chat = when (cli) {
-                OrcaCli.Claude -> chunk.claude(file.nameWithoutExtension)
-                OrcaCli.Codex -> chunk.codex(file.nameWithoutExtension)
-                OrcaCli.Gemini -> chunk.gemini(file.extension == "jsonl")
-                else -> null
-            }
-            chat?.takeIf { accepts(it.id) }?.entry(cli, time)
+            decode(cli, file.nameWithoutExtension, time) {
+                if (file.extension == "jsonl") lines(chunk) else document(chunk.bytes.decodeToString())
+            }.singleOrNull()
         }.distinctBy { it.id }.take(limit).toList()
     }
 }

@@ -5,7 +5,7 @@ import heizige.kk.khatkit.app.feature.orca.data.CliHistoryEntry
 import heizige.kk.khatkit.app.feature.orca.data.CliHistoryTurn
 import heizige.kk.khatkit.app.feature.orca.data.OrcaCli
 import heizige.kk.khatkit.app.feature.orca.helper.CliModel
-import heizige.kk.khatkit.app.feature.orca.helper.parseCliModels
+import heizige.kk.khatkit.app.feature.orca.data.parseCliModels
 import heizige.kk.khatkit.app.feature.orca.data.control
 import heizige.kk.khatkit.app.feature.orca.data.resumeArguments
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -18,15 +18,19 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
+internal fun OrcaCli.fixtureProfile() =
+    TerminalProfile(java.io.File("../cli-adapters/examples/terminal/$executable.json").readText())
+
 class TerminalChatProfileTest {
     private val exchange = "  ┃\n  ┃  hi\n  ┃\n\n   + Thought: 312ms\n\n   Hi! How can I help?\n\n   ▣ Build · Big Pickle · 6.1s"
     private val open = OrcaCli.OpenCode
+    private val profile = open.fixtureProfile()
     private val history = CliHistoryEntry(open, "ses_123", "Greeting", 1, listOf(
         CliHistoryTurn("before", "earlier"), CliHistoryTurn("hi", "**Hi!** How can I help?"),
     ))
 
     private fun openFrame(editor: String = "", mode: String = "Build") = TerminalFrame(
-        "$exchange\n  ┃\n  ┃  $editor\n  ┃\n  ┃  $mode · Big Pickle OpenCode\n  ┃\n", "  ┃  $editor", 5, open,
+        "$exchange\n  ┃\n  ┃  $editor\n  ┃\n  ┃  $mode · Big Pickle OpenCode\n  ┃\n", "  ┃  $editor", 5, profile,
         above = exchange, below = "  ┃\n  ┃  $mode · Big Pickle OpenCode\n  ┃\n",
     )
 
@@ -35,7 +39,7 @@ class TerminalChatProfileTest {
         assertEquals("", frame.input)
         assertEquals("Build", frame.mode)
         assertEquals("Big Pickle", frame.model)
-        val transcript = TerminalTranscript(open)
+        val transcript = TerminalTranscript(profile)
         assertEquals(listOf("hi", "Hi! How can I help?"), transcript.render(frame.output).map { it.currentMessage.toText() })
         val repeated = exchange + "\n  ┃  hi\n  + Thought: Responding to greeting\n  hi\n\n  Hello again!\n  ▣ Plan · Big Pickle · 1.2s"
         assertEquals(listOf("hi", "Hi! How can I help?", "hi", "Hello again!"), transcript.render(repeated).map { it.currentMessage.toText() })
@@ -50,19 +54,19 @@ class TerminalChatProfileTest {
             OrcaCli.Aider to "architect> hi\n--------------\n► **THINKING**\nnotes\n------------\n► **ANSWER**\nHello\nTokens: 104 sent, 96 received.",
         )
         for ((cli, frame) in samples) {
-            val messages = TerminalTranscript(cli).render(frame)
+            val messages = TerminalTranscript(cli.fixtureProfile()).render(frame)
             assertEquals(cli.name, listOf("hi", "Hello"), messages.map { it.currentMessage.toText() })
         }
     }
 
     @Test fun markdownAndQuotedConsoleSnippetsStayInOneAnswer() {
         val answer = "Here\n```text\n> next\n+ Thought: literal\n│ > example │\nTokens: 104 sent\n```\n> quote"
-        assertEquals(listOf("test", answer), TerminalTranscript(OrcaCli.Codex)
+        assertEquals(listOf("test", answer), TerminalTranscript(OrcaCli.Codex.fixtureProfile())
             .render("› test\n• $answer").map { it.currentMessage.toText() })
     }
 
     @Test fun nativeTranscriptFillsScrolledHistoryAndCannotBeOverwrittenByRepaint() = runBlocking {
-        val chat = TerminalChatSession({ openFrame() }, { true }, { error("no paste") }, { error("no enter") }, open)
+        val chat = TerminalChatSession({ openFrame() }, { true }, { error("no paste") }, { error("no enter") }, open, profile = profile)
         chat.refresh()
         val ids = chat.state.value.conversation.messageNodes.map { it.id }
         chat.startSync(this, MutableStateFlow(0L), readHistory = { listOf(history) })
@@ -130,16 +134,16 @@ class TerminalChatProfileTest {
         val chat = TerminalChatSession({ frame }, { true }, { error("no user paste") }, {
             writes += "enter"
             frame = when (writes.count { it == "enter" }) {
-                1 -> TerminalFrame("Select model    esc", cli = open, picker = CliPicker(false, "Big Pickle"))
-                2 -> TerminalFrame("Select variant   esc", cli = open, picker = CliPicker(true, "Default"))
-                else -> TerminalFrame("┃  hi\n┃ ", "┃ ", 2, open, below = "┃ Build · Flash Free OpenCode · high")
+                1 -> TerminalFrame("Select model    esc", profile = profile, picker = CliPicker(false, "Big Pickle"))
+                2 -> TerminalFrame("Select variant   esc", profile = profile, picker = CliPicker(true, "Default"))
+                else -> TerminalFrame("┃  hi\n┃ ", "┃ ", 2, profile, below = "┃ Build · Flash Free OpenCode · high")
             }
-        }, open) { key ->
+        }, open, profile = profile) { key ->
             writes += key
             frame = when (key) {
                 "/models" -> openFrame(key)
-                "Flash Free" -> TerminalFrame("Select model    esc", cli = open, picker = CliPicker(false, key))
-                "high" -> TerminalFrame("Select variant   esc", cli = open, picker = CliPicker(true, key))
+                "Flash Free" -> TerminalFrame("Select model    esc", profile = profile, picker = CliPicker(false, key))
+                "high" -> TerminalFrame("Select variant   esc", profile = profile, picker = CliPicker(true, key))
                 else -> error("unexpected input")
             }
         }
@@ -155,11 +159,11 @@ class TerminalChatProfileTest {
 
     @Test fun activeNativeSessionRejectsForeignOverlayOnReopen() {
         var frame = openFrame()
-        val chat = TerminalChatSession({ frame }, { true }, { error("no paste") }, { error("no enter") }, open)
+        val chat = TerminalChatSession({ frame }, { true }, { error("no paste") }, { error("no enter") }, open, profile = profile)
         chat.restore(history)
         val messages = chat.state.value.conversation.messageNodes
         for (output in listOf("┃  hi   Commands          esc\n Jump to message", "┃ other\nSelect variant   esc\nSearch\nlow\n", "┃  nCo\n de")) {
-            frame = TerminalFrame("$output\n┃ ", "┃ ", 2, open, below = "┃ Build · TestModel OpenCode")
+            frame = TerminalFrame("$output\n┃ ", "┃ ", 2, profile, below = "┃ Build · TestModel OpenCode")
             chat.refresh()
             assertEquals(messages, chat.state.value.conversation.messageNodes)
         }
@@ -169,9 +173,9 @@ class TerminalChatProfileTest {
         var frame = openFrame()
         val writes = mutableListOf<String>()
         val choice = CliModel("opencode/test", "Test", "opencode")
-        val chat = TerminalChatSession({ frame }, { true }, { error("no paste") }, { error("no enter") }, open) {
+        val chat = TerminalChatSession({ frame }, { true }, { error("no paste") }, { error("no enter") }, open, profile = profile) {
             writes += it
-            frame = TerminalFrame("Allow once\n> ", cli = open)
+            frame = TerminalFrame("Allow once\n> ", profile = profile)
         }
         chat.setModels(listOf(choice))
         chat.chooseModel(choice) { true }
