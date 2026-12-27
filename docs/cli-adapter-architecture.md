@@ -1,6 +1,6 @@
 # KhatKit 多 CLI 接入：工作区运行、按需解析、ChatPage 展示
 
-**状态：适配器 1.1.0，服务端发布前不能从空缓存启动适配器。** `cli-adapters/` 是独立的 Rust 工程，不是 Android 模块或 assets。每个 CLI 产出自己的 `.kkcli`，APK 不携带这五个 WASM 或终端规则文件。未经发布的包、无法验签的包和任意自定义命令都不能获得聊天输入框。
+**状态：Codex、OpenCode、Claude Code、Gemini CLI、Aider 适配器 1.1.0 已于 2026-12-27 发布至 [Hub 签名目录](https://heizige.top/api/khatkit/cli/index.json)。** `cli-adapters/` 是独立的 Rust 工程，不是 Android 模块或 assets。每个 CLI 产出自己的 `.kkcli`，APK 不携带这五个 WASM 或终端规则文件。未经发布的包、无法验签的包和任意自定义命令都不能获得聊天输入框。
 
 ## 从旧路径到新路径
 
@@ -73,9 +73,9 @@ sha256sum cli-adapters/target/*.kkcli
 `smoke.sh` 调用 `package.sh`，再通过仓内 wasmi 执行五个发布产物，覆盖实时协议、历史、终端配置与模型目录。Android 的历史、模型 JVM 测试需要 Cargo，用 `src/bin/archive_fixture.rs` 调用同一套 Rust 入口，测试程序不进入包。打包仅需 `bash cli-adapters/package.sh`。`.kkcli` 是最大 8 MiB 的 ZIP，必含 `manifest.json`、`adapter.wasm`，可选 `icon.png`、`locales/en.json`、`locales/zh.json`。拒绝重复路径、非白名单文件及超限条目。
 
 1. 部署带签名配置的 Hub，确认公钥与 Android 固定公钥一致。DEVELOPER 或 ADMIN 携带管理端 JWT，`POST /admin/khatkit/cli/upload`，请求体直接传 ZIP 字节。记录响应的 `sha256`，此时为 `pending`，不公开。
-2. 审核源码、安装包名和版本、参数、权限、真实 CLI 协议及哈希；服务端格式校验不会替代人工审核。ADMIN 调用 `POST /admin/khatkit/cli/{id}/{version}/publish?sha256=…`。这里的 `version` 是适配器版本，非 `install.version`。
+2. 审核源码、安装包名和版本、参数、权限、真实 CLI 协议及哈希；服务端格式校验不会替代人工审核。ADMIN 或 DEVELOPER 账号携带 JWT 调用 `POST /admin/khatkit/cli/{id}/{version}/publish?sha256=…`。这里的 `version` 是适配器版本，非 `install.version`。
 3. `GET /api/khatkit/cli/index.json` 或 `GET /api/khatkit/cli/{id}` 返回 `{payload,signature}`。先验原始 payload 字符串，再解码 `khatkit-cli-v1`。客户端选各 ID 最新兼容版；`GET /api/khatkit/cli/{id}/{version}/download` 下载。验包签名、SHA-256、清单一致性及 WASM 试载通过才缓存。
-4. ADMIN 调用同路径 `revoke?sha256=…` 代替 `publish` 撤销；下载返回 410。版本不可覆盖或重新发布，修复要升版本。目录保留撤销记录，拒绝早于本机缓存 `issuedAt` 的索引。网络不可用时可复用已验证缓存，离线设备不能即时得知撤销，重新进入面板或刷新后才生效。
+4. ADMIN 或 DEVELOPER 账号调用同路径 `revoke?sha256=…` 代替 `publish` 撤销；下载返回 410。版本不可覆盖或重新发布，修复要升版本。目录保留撤销记录，拒绝早于本机缓存 `issuedAt` 的索引。网络不可用时可复用已验证缓存，离线设备不能即时得知撤销，重新进入面板或刷新后才生效。
 
 ## 迁移边界
 
