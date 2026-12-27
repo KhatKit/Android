@@ -26,7 +26,8 @@ import heizige.kk.khatkit.app.core.ui.context.LocalNavController
 import heizige.kk.khatkit.app.feature.orca.data.selectedWorkspace
 import kotlinx.collections.immutable.persistentListOf
 import ui.feice.mochi.basic.MochiBarButton
-import ui.feice.mochi.basic.MochiBarIconButton
+import ui.feice.mochi.basic.MochiBarGroup
+import ui.feice.mochi.basic.MochiBarGroupItem
 import ui.feice.mochi.basic.MochiDialog
 import ui.feice.mochi.basic.MochiDialogAction
 import ui.feice.mochi.basic.MochiDialogActionRole
@@ -58,30 +59,24 @@ fun OrcaPage(initialWorkspaceId: String? = null, vm: OrcaViewModel = hiltViewMod
     val recent = stringResource(R.string.orca_page_chats)
     var closing by remember { mutableStateOf<Pair<String, Long>?>(null) }
     val stop = stringResource(R.string.stop)
+    val cliSections = orcaCliSections(spaces, space, terminals[space?.root], vm, onSelect = { selectedId = it })
     MochiLazyCompactTitleScaffold(
         title = stringResource(R.string.orca_page_title),
         navigationIcon = { MochiBackButton(onClick = { nav.popBackStack() }) },
         actions = {
-            val history = stringResource(R.string.orca_history_title)
-            MochiBarIconButton(
-                modifier = Modifier.semantics { contentDescription = history },
-                navId = "orca-history", contentKey = "history",
-                onClick = { nav.navigate(Screen.OrcaHistory(space?.id)) },
-            ) { MochiLucideIcon("history") }
-            val newTask = stringResource(R.string.orca_page_new_task)
-            MochiBarIconButton(
-                modifier = Modifier.semantics { contentDescription = newTask },
-                navId = "orca-task", contentKey = "plus",
-                onClick = { nav.navigate(Screen.OrcaTask) },
-            ) { MochiLucideIcon("plus") }
+            MochiBarGroup(navId = "actions") {
+                MochiBarGroupItem(
+                    navId = "orca-history", contentKey = "history",
+                    onClick = { nav.navigate(Screen.OrcaHistory(space?.id)) },
+                ) { MochiLucideIcon("history", contentDescription = stringResource(R.string.orca_history_title)) }
+                MochiBarGroupItem(
+                    navId = "orca-task", contentKey = "plus",
+                    onClick = { nav.navigate(Screen.OrcaTask) },
+                ) { MochiLucideIcon("plus", contentDescription = stringResource(R.string.orca_page_new_task)) }
+            }
         },
     ) {
-        item(key = "cli") {
-            OrcaCliPanel(
-                spaces, space, terminals[space?.root], vm,
-                onSelect = { selectedId = it },
-            )
-        }
+        cliSections()
         for (space in spaces) {
             val state = terminals[space.root] ?: continue
             if (state.tabs.isNotEmpty()) {
@@ -89,10 +84,10 @@ fun OrcaPage(initialWorkspaceId: String? = null, vm: OrcaViewModel = hiltViewMod
                     rows(state.tabs, key = { "pty-${it.id}" }) { tab ->
                         val label = stringResource(R.string.workspace_terminal_tab, tab.number)
                         MochiListRow(
-                            title = tab.agent ?: tab.title ?: label,
+                            title = tab.agent?.let { cliDisplayName(it) } ?: tab.title ?: label,
                             subtitle = if (tab.finished) {
                                 stringResource(R.string.orca_page_exited, tab.session.exitStatus)
-                            } else tab.title?.takeUnless { it == tab.agent } ?: label,
+                            } else if (tab.agent != null) tab.title?.takeUnless { it == tab.agent } ?: label else null,
                             value = if (!tab.finished) stringResource(R.string.card_runs_status_running) else null,
                             leading = { MochiLucideIcon("terminal") },
                             onClick = {

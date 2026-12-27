@@ -1,10 +1,15 @@
 package heizige.kk.khatkit.app.feature.orca
 
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
@@ -23,7 +28,10 @@ import heizige.kk.khatkit.app.feature.orca.data.OrcaCli
 import heizige.kk.khatkit.app.feature.workspace.helper.WorkspaceTerminalSessionManager
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.stateIn
-import ui.feice.mochi.icons.MochiLucideIcon
+import ui.feice.mochi.basic.MochiChip
+import ui.feice.mochi.basic.MochiChipGroup
+import ui.feice.mochi.basic.MochiEmptyState
+import ui.feice.mochi.theme.MochiDefaults
 import ui.feice.mochi.list.MochiListRow
 import ui.feice.mochi.list.MochiListSection
 import ui.feice.mochi.list.mochiListSection
@@ -65,6 +73,7 @@ internal fun OrcaHistoryPage(route: Screen.OrcaHistory, vm: OrcaHistoryViewModel
     val spaces by vm.spaces.collectAsStateWithLifecycle()
     val selected = spaces?.filter { route.workspaceId == null || it.id == route.workspaceId }
     val results by produceState<List<HistoryRow>?>(null, route, selected) {
+        value = null
         val targets = selected ?: return@produceState
         val summaries = mutableListOf<HistoryRow>()
         for (space in targets) {
@@ -79,31 +88,59 @@ internal fun OrcaHistoryPage(route: Screen.OrcaHistory, vm: OrcaHistoryViewModel
         }
         value = summaries.sortedByDescending { it.entry.updatedAt }
     }
-    val time = remember { DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT) }
+    var filter by rememberSaveable(route) { mutableStateOf(route.cli) }
+    val days = remember(results, filter) {
+        val date = DateFormat.getDateInstance(DateFormat.MEDIUM)
+        results.orEmpty().filter { filter == null || it.entry.cli.executable == filter }
+            .groupBy { date.format(Date(it.entry.updatedAt)) }
+    }
+    val time = remember { DateFormat.getTimeInstance(DateFormat.SHORT) }
     MochiLazyCompactTitleScaffold(
         title = stringResource(R.string.orca_history_title),
         navigationIcon = { MochiBackButton(onClick = { nav.popBackStack() }) },
     ) {
-        if (results.isNullOrEmpty()) {
-            item(key = "empty") {
-                MochiListSection {
-                    MochiListRow(
-                        title = stringResource(when {
-                            results == null -> R.string.orca_history_loading
-                            else -> R.string.orca_history_empty
-                        }), loading = results == null,
+        if (route.cli == null && !results.isNullOrEmpty()) {
+            item(key = "filter") {
+                MochiChipGroup(modifier = Modifier.fillMaxWidth(), bleed = MochiDefaults.PageHorizontalPadding) {
+                    MochiChip(
+                        label = stringResource(R.string.tools_scope_all),
+                        selected = filter == null, onClick = { filter = null },
                     )
+                    for (cli in OrcaCli.entries) {
+                        MochiChip(
+                            label = cliDisplayName(cli.executable),
+                            selected = filter == cli.executable, onClick = { filter = cli.executable },
+                        )
+                    }
                 }
             }
         }
-        for ((space, entries) in results.orEmpty().groupBy { it.space }) {
-            mochiListSection(key = space.id, header = space.name) {
-                rows(entries, key = { "${space.id}:${it.entry.cli}:${it.entry.id}" }) { row ->
+        if (results == null) {
+            item(key = "loading") {
+                MochiListSection {
+                    MochiListRow(title = stringResource(R.string.orca_history_loading), loading = true)
+                }
+            }
+        } else if (days.isEmpty()) {
+            item(key = "empty") {
+                MochiEmptyState(
+                    title = filter?.let { stringResource(R.string.orca_history_filtered_empty, cliDisplayName(it)) }
+                        ?: stringResource(R.string.orca_history_empty),
+                    message = selected?.singleOrNull()?.name,
+                )
+            }
+        }
+        for ((day, entries) in days) {
+            mochiListSection(key = day, header = day) {
+                rows(entries, key = { "${it.space.id}:${it.entry.cli}:${it.entry.id}" }) { row ->
                     val entry = row.entry
+                    val space = row.space
+                    val name = cliDisplayName(entry.cli.executable)
                     MochiListRow(
-                        title = entry.title.ifBlank { entry.cli.executable },
-                        subtitle = stringResource(R.string.orca_page_cli_mode, entry.cli.executable, time.format(Date(entry.updatedAt))),
-                        leading = { MochiLucideIcon("terminal") }, chevron = true,
+                        title = entry.title.ifBlank { name },
+                        subtitle = if (entry.title.isBlank()) space.name else stringResource(R.string.orca_history_source, name, space.name),
+                        value = time.format(Date(entry.updatedAt)),
+                        chevron = true,
                         onClick = {
                             nav.navigate(Screen.Chat(
                                 Uuid.random().toString(),

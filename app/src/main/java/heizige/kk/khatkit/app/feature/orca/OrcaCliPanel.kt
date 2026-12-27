@@ -1,29 +1,34 @@
 package heizige.kk.khatkit.app.feature.orca
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import kotlinx.coroutines.launch
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import heizige.kk.khatkit.app.CliChatTarget
 import heizige.kk.khatkit.app.R
 import heizige.kk.khatkit.app.Screen
-import heizige.kk.khatkit.app.CliChatTarget
-import heizige.kk.khatkit.app.feature.chat.cliChatRoute
 import heizige.kk.khatkit.app.core.data.db.entity.WorkspaceEntity
 import heizige.kk.khatkit.app.core.ui.context.LocalNavController
+import heizige.kk.khatkit.app.feature.chat.cliChatRoute
 import heizige.kk.khatkit.app.feature.orca.data.CliFailure
 import heizige.kk.khatkit.app.feature.orca.data.CliRelease
+import heizige.kk.khatkit.app.feature.orca.data.OrcaCli
+import heizige.kk.khatkit.app.feature.orca.data.selectedWorkspace
+import heizige.kk.khatkit.app.feature.orca.helper.CliChatSession
 import heizige.kk.khatkit.app.feature.workspace.data.WorkspaceTerminalReadiness
 import heizige.kk.khatkit.app.feature.workspace.data.WorkspaceTerminalTabsState
 import heizige.kk.khatkit.app.feature.workspace.toShellStatusLabel
@@ -31,43 +36,88 @@ import heizige.kk.khatkit.workspace.WorkspaceShellStatus
 import heizige.kk.khatkit.workspace.isAgentExecutable
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
+import kotlinx.coroutines.launch
 import ui.feice.mochi.basic.MochiDialog
 import ui.feice.mochi.basic.MochiDialogAction
 import ui.feice.mochi.basic.MochiDialogActionRole
-import ui.feice.mochi.basic.MochiDropdown
 import ui.feice.mochi.basic.MochiIconButton
-import ui.feice.mochi.basic.MochiItem
 import ui.feice.mochi.basic.MochiTextField
+import ui.feice.mochi.effect.overscroll.MochiScrollDefaults
 import ui.feice.mochi.icons.MochiLucideIcon
-import ui.feice.mochi.list.MochiListLeadingStyle
+import ui.feice.mochi.list.MochiListDisclosure
+import ui.feice.mochi.list.MochiListPickerRow
 import ui.feice.mochi.list.MochiListRow
 import ui.feice.mochi.list.MochiListSection
+import ui.feice.mochi.theme.MochiDefaults
 
 @Composable
-internal fun OrcaCliPanel(
+internal fun cliDisplayName(id: String): String = when (OrcaCli.entries.find { it.executable == id }) {
+    OrcaCli.Codex -> stringResource(R.string.orca_cli_codex)
+    OrcaCli.Claude -> stringResource(R.string.orca_cli_claude)
+    OrcaCli.OpenCode -> stringResource(R.string.orca_cli_opencode)
+    OrcaCli.Gemini -> stringResource(R.string.orca_cli_gemini)
+    OrcaCli.Aider -> stringResource(R.string.orca_cli_aider)
+    null -> id
+}
+
+@Composable
+internal fun OrcaCliPicker(onDismiss: () -> Unit, vm: OrcaViewModel = hiltViewModel()) {
+    val spaces by vm.spaces.collectAsStateWithLifecycle()
+    val terminals by vm.terminals.allSessions.collectAsStateWithLifecycle()
+    var selectedId by rememberSaveable { mutableStateOf(vm.cli.lastWorkspaceId) }
+    val space = selectedWorkspace(spaces, selectedId)
+    LaunchedEffect(space?.id) {
+        if (space != null) {
+            selectedId = space.id
+            vm.cli.lastWorkspaceId = space.id
+        }
+    }
+    val sections = orcaCliSections(
+        spaces, space, terminals[space?.root], vm,
+        onSelect = { selectedId = it }, dismissPicker = onDismiss,
+    )
+    LazyColumn(
+        verticalArrangement = Arrangement.spacedBy(MochiDefaults.SectionSpacing),
+        flingBehavior = MochiScrollDefaults.flingBehavior(),
+        content = sections,
+    )
+}
+
+// Keep catalog refresh, launches and dialogs outside recycled list items.
+@Composable
+internal fun orcaCliSections(
     spaces: List<WorkspaceEntity>,
     space: WorkspaceEntity?,
     tabs: WorkspaceTerminalTabsState?,
     vm: OrcaViewModel,
     onSelect: (String) -> Unit,
-) {
+    dismissPicker: (() -> Unit)? = null,
+): LazyListScope.() -> Unit {
     val nav = LocalNavController.current
+    fun open(screen: Screen) {
+        dismissPicker?.invoke()
+        nav.navigate(screen)
+    }
     if (space == null) {
-        MochiListSection {
-            MochiListRow(
-                title = stringResource(R.string.workspace_page_create), chevron = true,
-                onClick = { nav.navigate(Screen.Workspaces) },
-            )
+        return {
+            item(key = "workspace") {
+                MochiListSection(header = stringResource(R.string.workspace_page_title)) {
+                    MochiListRow(
+                        title = stringResource(R.string.workspace_page_create), chevron = true,
+                        onClick = { open(Screen.Workspaces) },
+                    )
+                }
+            }
         }
-        return
     }
     val ready = space.shellStatus == WorkspaceShellStatus.READY.name
-    var expanded by remember { mutableStateOf(false) }
+    var advanced by rememberSaveable { mutableStateOf(false) }
     var custom by rememberSaveable(space.id) { mutableStateOf("") }
     var editing by rememberSaveable(space.id) { mutableStateOf(false) }
     var confirm by remember(space.id) { mutableStateOf<CliRelease?>(null) }
-    var stopping by remember(space.id) { mutableStateOf<heizige.kk.khatkit.app.feature.orca.helper.CliChatSession?>(null) }
-    val scope = rememberCoroutineScope()
+    var stopping by remember(space.id) { mutableStateOf<CliChatSession?>(null) }
+    val scope = key(space.id) { rememberCoroutineScope() }
+    var preparing by remember(space.id) { mutableStateOf<String?>(null) }
     val releases by vm.installer.adapters.releases.collectAsStateWithLifecycle()
     val jobs by vm.installer.jobs.collectAsStateWithLifecycle()
     val prepared by vm.installer.ready.collectAsStateWithLifecycle()
@@ -77,75 +127,28 @@ internal fun OrcaCliPanel(
         if (ready) vm.installer.restore(space.id, releases.orEmpty())
     }
     var catalogFailed by remember { mutableStateOf(false) }
+    var refreshing by remember { mutableStateOf(false) }
     var reload by remember { mutableStateOf(0) }
     LaunchedEffect(reload) {
         catalogFailed = false
+        refreshing = true
         try { vm.installer.adapters.refresh() }
         catch (e: kotlinx.coroutines.CancellationException) { throw e }
         catch (_: Exception) { catalogFailed = true }
+        finally { refreshing = false }
     }
     val terminal = Screen.WorkspaceTerminal(space.id)
     fun launch(executable: String) {
         vm.terminals.startAgent(space.root, space.shellCompatibilityMode, executable) ?: return
-        nav.navigate(terminal)
+        open(terminal)
     }
-    val refresh = stringResource(R.string.orca_page_scan)
-    val manage = stringResource(R.string.workspace_page_title)
-    MochiListSection(
-        footer = when {
-            !ready -> null
-            tabs?.readiness == WorkspaceTerminalReadiness.Failed -> stringResource(R.string.workspace_terminal_launch_failed)
-            else -> stringResource(R.string.orca_page_cli_notice)
-        },
-    ) {
-        MochiListRow(
-            title = space.name, subtitle = if (ready) null else space.shellStatus.toShellStatusLabel(),
-            onClick = { expanded = true },
-            leading = { MochiLucideIcon("folder") },
-            trailing = {
-                MochiDropdown(
-                    expanded = expanded, onExpandedChange = { expanded = it },
-                    items = (spaces.map { MochiItem(label = it.name) } + MochiItem(label = manage)).toImmutableList(),
-                    selectedIndex = spaces.indexOf(space),
-                    onItemClick = { index ->
-                        expanded = false
-                        val target = spaces.getOrNull(index)
-                        if (target == null) nav.navigate(Screen.Workspaces) else onSelect(target.id)
-                    },
-                    buttonMinHeight = 44.dp, buttonMinWidth = 44.dp,
-                    modifier = Modifier.semantics { contentDescription = manage },
-                ) { MochiLucideIcon("chevron-down") }
-            },
-        )
-        if (!ready) {
-            MochiListRow(
-                title = stringResource(when (space.shellStatus) {
-                    WorkspaceShellStatus.BROKEN.name -> R.string.workspace_detail_reinstall_rootfs
-                    WorkspaceShellStatus.INSTALLING.name -> R.string.workspace_detail_installing
-                    else -> R.string.workspace_detail_install_rootfs
-                }),
-                chevron = true, onClick = { nav.navigate(Screen.WorkspaceDetail(space.id)) },
-            )
-        } else {
-            MochiListRow(
-                title = stringResource(R.string.workspace_terminal_title),
-                leading = { MochiLucideIcon("terminal") },
-                onClick = {
-                    nav.navigate(terminal)
-                },
-                trailing = {
-                    MochiIconButton(
-                        onClick = { reload++ }, enabled = job?.running != true, size = 44.dp,
-                        modifier = Modifier.semantics { contentDescription = refresh },
-                    ) { MochiLucideIcon("refresh-cw") }
-                },
-            )
-        }
+    val busy = job?.running == true || tabs?.isCreating == true || preparing != null
+    val programs: @Composable () -> Unit = {
         if (catalogFailed || releases?.isEmpty() == true) {
             MochiListRow(title = stringResource(R.string.orca_cli_catalog_error), onClick = { reload++ })
         } else if (releases == null) {
             MochiListRow(title = stringResource(R.string.orca_page_scanning), loading = true)
-        } else if (ready || space.shellStatus == WorkspaceShellStatus.DISABLED.name || job?.running == true) {
+        } else {
             for (release in releases.orEmpty()) {
                 val cli = release.manifest
                 val running = active.values.find { it.workspace == space.id && it.agent == cli.id }
@@ -153,9 +156,9 @@ internal fun OrcaCliPanel(
                 val installing = job?.release == release && job.running
                 val failure = job?.takeIf { it.release == release }?.failure
                 val available = ready && (space.id to release.sha256) in prepared
-                val stop = stringResource(R.string.stop)
+                val name = cliDisplayName(cli.id)
                 MochiListRow(
-                    title = cli.executable,
+                    title = name,
                     subtitle = when {
                         installing -> stringResource(R.string.orca_page_installing)
                         failure == CliFailure.Verification -> stringResource(R.string.orca_cli_version, cli.install.version)
@@ -164,65 +167,61 @@ internal fun OrcaCliPanel(
                     },
                     value = when {
                         running != null || pty != null -> stringResource(R.string.orca_page_resume)
-                        installing -> null
+                        installing || preparing == cli.id -> null
                         available -> stringResource(R.string.orca_page_start)
                         else -> stringResource(R.string.common_install)
                     },
-                    leading = { MochiLucideIcon(if (available) "message-circle" else "download") },
-                    leadingStyle = MochiListLeadingStyle.Tile,
-                    leadingSize = 44.dp,
-                    loading = installing,
-                    enabled = job?.running != true && tabs?.isCreating != true,
+                    loading = installing || preparing == cli.id,
+                    enabled = !busy,
                     onClick = {
                         when {
-                            running != null -> nav.navigate(Screen.Chat(running.id.toString(), cli = CliChatTarget(space.id, cli.id)))
-                            pty != null -> pty.cliChatRoute(space.id)?.let { nav.navigate(it) }
+                            running != null -> open(Screen.Chat(running.id.toString(), cli = CliChatTarget(space.id, cli.id)))
+                            pty != null -> pty.cliChatRoute(space.id)?.let(::open)
                             !available -> confirm = release
                             cli.transport.primary == "stdio" -> {
                                 val session = vm.live.start(space.id, space.root, release)
-                                nav.navigate(Screen.Chat(session.id.toString(), cli = CliChatTarget(space.id, cli.id)))
+                                open(Screen.Chat(session.id.toString(), cli = CliChatTarget(space.id, cli.id)))
                             }
                             else -> scope.launch {
+                                if (preparing != null) return@launch
+                                preparing = cli.id
                                 val wasm = try { vm.installer.preparePty(space.id, release) ?: return@launch }
                                 catch (e: kotlinx.coroutines.CancellationException) { throw e }
                                 catch (_: Exception) { catalogFailed = true; return@launch }
+                                finally { preparing = null }
                                 val id = vm.terminals.startAgent(space.root, space.shellCompatibilityMode, cli.id,
                                     wasm, release)
-                                if (id != null) nav.navigate(Screen.Chat(id.toString(), cli = CliChatTarget(space.id, cli.id)))
+                                if (id != null) open(Screen.Chat(id.toString(), cli = CliChatTarget(space.id, cli.id)))
                             }
                         }
                     },
-                    trailing = if (running != null) ({
-                        MochiIconButton(onClick = { stopping = running }, size = 44.dp,
-                            modifier = Modifier.semantics { contentDescription = stop }) { MochiLucideIcon("x") }
+                    trailing = if (dismissPicker != null) null else if (running != null) ({
+                        MochiIconButton(onClick = { stopping = running }, size = 44.dp, enabled = !busy) {
+                            MochiLucideIcon("square", contentDescription = stringResource(R.string.orca_page_stop_cli, name))
+                        }
                     }) else if (available) ({
                         MochiIconButton(
                             onClick = { if (pty == null) launch(cli.id) else {
                                 vm.terminals.selectTab(space.root, pty.id)
-                                nav.navigate(terminal)
-                            } }, size = 44.dp, enabled = tabs?.isCreating != true,
-                            modifier = Modifier.semantics { contentDescription = manage },
-                        ) { MochiLucideIcon("terminal") }
+                                open(terminal)
+                            } }, size = 44.dp, enabled = !busy,
+                        ) {
+                            MochiLucideIcon("terminal", contentDescription = stringResource(R.string.orca_page_open_terminal, name))
+                        }
                     }) else null,
                 )
             }
-        }
-        if (ready) {
-            MochiListRow(
-                title = stringResource(R.string.orca_page_custom_cli), chevron = true,
-                enabled = tabs?.isCreating != true, onClick = { editing = true },
-            )
         }
     }
     val target = confirm
     val stopTarget = stopping
     MochiDialog(
         visible = stopTarget != null, title = stringResource(R.string.stop),
-        message = stringResource(R.string.orca_cli_stop, stopTarget?.agent.orEmpty()),
+        message = stringResource(R.string.orca_cli_stop, cliDisplayName(stopTarget?.agent.orEmpty())),
         onDismissRequest = { stopping = null },
         actions = persistentListOf(
             MochiDialogAction(stringResource(R.string.common_cancel), role = MochiDialogActionRole.Cancel),
-            MochiDialogAction(stringResource(R.string.stop), role = MochiDialogActionRole.Primary) {
+            MochiDialogAction(stringResource(R.string.stop), role = MochiDialogActionRole.Destructive) {
                 stopping = null
                 if (stopTarget != null && active[stopTarget.id] === stopTarget) vm.live.close(stopTarget)
             },
@@ -230,14 +229,17 @@ internal fun OrcaCliPanel(
     )
     MochiDialog(
         visible = target != null,
-        title = stringResource(R.string.orca_page_install_title, target?.manifest?.id.orEmpty()),
-        message = stringResource(R.string.orca_cli_prepare, target?.manifest?.install?.`package`.orEmpty(), space.name),
+        title = stringResource(R.string.orca_page_install_title, cliDisplayName(target?.manifest?.id.orEmpty())),
+        message = stringResource(
+            R.string.orca_cli_prepare, target?.manifest?.install?.`package`.orEmpty(),
+            target?.manifest?.install?.version.orEmpty(), space.name,
+        ),
         onDismissRequest = { confirm = null },
         actions = persistentListOf(
             MochiDialogAction(stringResource(R.string.common_cancel), role = MochiDialogActionRole.Cancel),
             MochiDialogAction(stringResource(R.string.common_install), role = MochiDialogActionRole.Primary) {
                 confirm = null
-                if (target != null) vm.installer.install(space.id, target)
+                if (target != null && target in releases.orEmpty()) vm.installer.install(space.id, target)
             },
         ),
     )
@@ -258,6 +260,71 @@ internal fun OrcaCliPanel(
             value = custom, onValueChange = { custom = it }, modifier = Modifier.fillMaxWidth(),
             placeholder = stringResource(R.string.orca_page_executable), singleLine = true,
         )
+    }
+    return {
+        item(key = "workspace") {
+            MochiListSection(
+                footer = if (tabs?.readiness == WorkspaceTerminalReadiness.Failed)
+                    stringResource(R.string.workspace_terminal_launch_failed) else null,
+            ) {
+                MochiListPickerRow(
+                    title = stringResource(R.string.orca_page_current_workspace),
+                    options = spaces.map { it.name }.toImmutableList(),
+                    selectedIndex = spaces.indexOf(space),
+                    onSelect = { onSelect(spaces[it].id) },
+                )
+                if (!ready) {
+                    MochiListRow(
+                        title = stringResource(when (space.shellStatus) {
+                            WorkspaceShellStatus.BROKEN.name -> R.string.workspace_detail_reinstall_rootfs
+                            WorkspaceShellStatus.INSTALLING.name -> R.string.workspace_detail_installing
+                            else -> R.string.workspace_detail_install_rootfs
+                        }),
+                        subtitle = space.shellStatus.toShellStatusLabel(),
+                        chevron = true, onClick = { open(Screen.WorkspaceDetail(space.id)) },
+                    )
+                } else if (dismissPicker == null) {
+                    MochiListRow(
+                        title = stringResource(R.string.chat_welcome_open_terminal),
+                        chevron = true, onClick = { open(terminal) },
+                    )
+                }
+                if (dismissPicker == null) {
+                    MochiListRow(
+                        title = stringResource(R.string.workspace_manage),
+                        chevron = true, onClick = { open(Screen.Workspaces) },
+                    )
+                }
+            }
+        }
+        if (ready || space.shellStatus == WorkspaceShellStatus.DISABLED.name || job?.running == true) {
+            item(key = "cli") {
+                MochiListSection(
+                    header = if (dismissPicker == null) stringResource(R.string.orca_page_external_cli) else null,
+                    footer = stringResource(R.string.orca_page_cli_notice),
+                ) { programs() }
+            }
+        }
+        if (dismissPicker == null) {
+            item(key = "advanced") {
+                MochiListSection {
+                    MochiListDisclosure(
+                        title = stringResource(R.string.setting_provider_page_advanced_settings),
+                        expanded = advanced, onExpandedChange = { advanced = it },
+                    ) {
+                        MochiListRow(
+                            title = stringResource(R.string.orca_page_scan),
+                            enabled = !refreshing && !busy, loading = refreshing, onClick = { reload++ },
+                        )
+                        if (ready) MochiListRow(
+                            title = stringResource(R.string.orca_page_custom_cli),
+                            subtitle = stringResource(R.string.orca_page_custom_hint),
+                            enabled = !busy, onClick = { editing = true },
+                        )
+                    }
+                }
+            }
+        }
     }
 }
 

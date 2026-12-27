@@ -6,6 +6,8 @@ import ui.feice.mochi.shape.MochiCapsule
 import heizige.kk.khatkit.uikit.mochi.MochiIconButton
 import ui.feice.mochi.effect.overscroll.MochiScrollDefaults
 import ui.feice.mochi.basic.MochiSheetState
+import ui.feice.mochi.basic.MochiSegmentedControl
+import kotlinx.collections.immutable.persistentListOf
 import ui.feice.mochi.basic.rememberMochiSheetState
 import androidx.compose.runtime.LaunchedEffect
 import heizige.kk.khatkit.uikit.mochi.KkSurface
@@ -140,8 +142,10 @@ fun AssistantPickerSheet(
     onAssistantSelected: (Assistant) -> Unit,
     onDismiss: () -> Unit,
     conversationId: Uuid? = null,
+    externalCli: (@Composable () -> Unit)? = null,
 ) {
     val defaultAssistantName = stringResource(R.string.assistant_page_default_assistant)
+    var showingCli by remember { mutableStateOf(false) }
 
     // 标签过滤状态
     var selectedTagIds by remember { mutableStateOf(emptySet<Uuid>()) }
@@ -158,23 +162,41 @@ fun AssistantPickerSheet(
 
     val navController = LocalNavController.current
 
-    // 管理动作保留在共享 header 右侧，列表独占剩余高度。
-    val manageAssistants = {
+    val manage = {
         onDismiss()
         navController.navigate(
-            conversationId?.let { Screen.RoleChatPanel(currentAssistant.id.toString(), it.toString()) } ?: Screen.Assistant
+            when {
+                showingCli -> Screen.Orca
+                conversationId != null -> Screen.RoleChatPanel(currentAssistant.id.toString(), conversationId.toString())
+                else -> Screen.Assistant
+            }
         )
     }
     PrimaryBottomSheet(
         state = sheetState,
-        title = stringResource(R.string.assistant_page_title),
+        title = stringResource(if (showingCli) R.string.orca_page_external_cli else R.string.assistant_page_title),
         imageVector = groups,
         confirmText = stringResource(R.string.assistant_page_manage),
-        onConfirm = manageAssistants,
+        onConfirm = manage,
         onDismiss = onDismiss,
         scrollable = false,
     ) { _ ->
         Column(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (externalCli != null) {
+                MochiSegmentedControl(
+                    selectedIndex = if (showingCli) 1 else 0,
+                    onSelect = { showingCli = it == 1 },
+                    items = persistentListOf(
+                        stringResource(R.string.orca_page_assistants),
+                        stringResource(R.string.orca_page_external_cli),
+                    ),
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp),
+                )
+                if (showingCli) {
+                    externalCli()
+                    return@Column
+                }
+            }
             // 标签过滤器
             if (settings.assistantTags.isNotEmpty()) {
                 val horizontalListState = rememberLazyListState()

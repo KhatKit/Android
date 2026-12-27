@@ -7,6 +7,8 @@ import ui.feice.mochi.effect.content.mochiBlurReveal
 import androidx.compose.ui.draw.clipToBounds
 import ui.feice.mochi.navigation.MochiTitleBarDefaults
 import ui.feice.mochi.navigation.MochiScrollEdgeDefaults
+import ui.feice.mochi.basic.MochiBarGroup
+import ui.feice.mochi.basic.MochiBarGroupItem
 import ui.feice.mochi.basic.MochiBarIconButton
 import ui.feice.mochi.basic.MochiButtonDefaults
 import ui.feice.mochi.effect.content.MochiBlurCrossfade
@@ -121,6 +123,8 @@ import heizige.kk.khatkit.app.feature.chat.components.ui.ErrorCardsDisplay
 import heizige.kk.khatkit.app.feature.chat.components.ai.ChatAttachmentPickerActions
 import heizige.kk.khatkit.app.feature.chat.components.ai.ChatInput
 import heizige.kk.khatkit.app.core.ui.components.ai.AssistantPickerSheet
+import heizige.kk.khatkit.app.feature.orca.OrcaCliPicker
+import heizige.kk.khatkit.app.feature.orca.cliDisplayName
 import heizige.kk.khatkit.app.core.data.datastore.getAssistantById
 import heizige.kk.khatkit.app.core.data.datastore.findModelById
 import heizige.kk.khatkit.app.core.data.datastore.findModelProviderName
@@ -426,6 +430,7 @@ internal fun ChatScaffold(
                     }
                 },
                 onDismiss = { showRolePicker = false },
+                externalCli = { OrcaCliPicker(onDismiss = { showRolePicker = false }) },
             )
     }
     val attachmentPickerActions = if (vm == null && cli?.session?.images == null &&
@@ -923,8 +928,12 @@ private fun TopBar(
     // 标题是角色名、副标题是模型名；会话标题不上顶栏，改名入口在角色聊天面板（ChatRolePanelPage）。
     val topBarRole = role
     val topBarModel = settings.findModelById(topBarRole.chatModelId ?: settings.chatModelId)
-    val roleName = cli?.agent ?: if (settings.init) "" else topBarRole.name.ifBlank { stringResource(R.string.assistant_page_default_assistant) }
-    val roleModelName = cli?.workspace ?: topBarModel?.displayName.orEmpty()
+    val roleName = cli?.let { cliDisplayName(it.agent) }
+        ?: if (settings.init) "" else topBarRole.name.ifBlank { stringResource(R.string.assistant_page_default_assistant) }
+    val roleModelName = if (cli == null) topBarModel?.displayName.orEmpty() else {
+        val model = cli.state.model
+        if (model.isNullOrBlank()) cli.workspace else stringResource(R.string.orca_cli_workspace_model, cli.workspace, model)
+    }
 
     // 自定义助手背景透到顶栏。
     val cs = MochiTheme.colorScheme
@@ -1031,33 +1040,39 @@ private fun TopBar(
             },
             actions = {
                 KkBarIconScope {
-                // 和设置页顶栏同一套图标按钮（MochiIconButton + shapes），不再单独用栏里的圆钮
-                val searching = searchProgress.value >= 0.5f
-                val toTerminal = cli?.terminal
-                if (!searching && toTerminal != null) {
-                    val focus = LocalFocusManager.current
-                    val keyboard = LocalSoftwareKeyboardController.current
+                    val searching = searchProgress.value >= 0.5f
+                    // Only PTY sessions can switch views without starting another process.
+                    val toTerminal = cli?.takeIf { it.session != null }?.terminal
+                    if (!searching && toTerminal != null) {
+                        val focus = LocalFocusManager.current
+                        val keyboard = LocalSoftwareKeyboardController.current
+                        MochiBarGroup(navId = "actions", colors = barColors) {
+                            MochiBarGroupItem(
+                                onClick = { focus.clearFocus(force = true); keyboard?.hide(); toTerminal() },
+                                navId = "cli-terminal", contentKey = "terminal",
+                            ) { Icon(terminal, stringResource(R.string.workspace_terminal_title)) }
+                            MochiBarGroupItem(navId = "search", contentKey = "search", onClick = onClickMenu) {
+                                Icon(search, stringResource(R.string.chat_page_search_messages))
+                            }
+                        }
+                        return@KkBarIconScope
+                    }
                     MochiBarIconButton(
-                        onClick = { focus.clearFocus(force = true); keyboard?.hide(); toTerminal() },
-                        colors = barColors, navId = "cli-terminal", contentKey = "terminal",
-                    ) { Icon(terminal, stringResource(R.string.workspace_terminal_title)) }
-                }
-                MochiBarIconButton(
-                    onClick = if (searching) onCollapseSearch else onClickMenu,
-                    colors = barColors,
-                    navId = "search",
-                    contentKey = if (searching) "close" else "search",
-                ) {
-                    // 搜索 ↔ 取消：Mochi 模糊交叉淡化保持按钮位置不变，取消时同时收起并清空搜索。
-                    MochiBlurCrossfade(
-                        if (searching) 1 else 0,
-                    ) { icon ->
-                        when (icon) {
-                            0 -> Icon(search, stringResource(R.string.chat_page_search_messages))
-                            else -> Icon(close, stringResource(R.string.chat_page_cancel_search))
+                        onClick = if (searching) onCollapseSearch else onClickMenu,
+                        colors = barColors,
+                        navId = "search",
+                        contentKey = if (searching) "close" else "search",
+                    ) {
+                        // 搜索 ↔ 取消：Mochi 模糊交叉淡化保持按钮位置不变，取消时同时收起并清空搜索。
+                        MochiBlurCrossfade(
+                            if (searching) 1 else 0,
+                        ) { icon ->
+                            when (icon) {
+                                0 -> Icon(search, stringResource(R.string.chat_page_search_messages))
+                                else -> Icon(close, stringResource(R.string.chat_page_cancel_search))
+                            }
                         }
                     }
-                }
                 }
             },
         )

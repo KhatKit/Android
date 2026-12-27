@@ -1,7 +1,10 @@
 package heizige.kk.khatkit.app.feature.chat
 
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -14,13 +17,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import kotlinx.collections.immutable.toImmutableList
-import ui.feice.mochi.basic.MochiDropdown
-import ui.feice.mochi.basic.MochiItem
-import ui.feice.mochi.icons.MochiLucideIcon
 import heizige.kk.khatkit.ai.ui.UIMessagePart
 import heizige.kk.khatkit.app.R
 import heizige.kk.khatkit.app.core.data.datastore.Settings
@@ -28,14 +28,28 @@ import heizige.kk.khatkit.app.feature.chat.components.ai.ChatAttachmentPickerAct
 import heizige.kk.khatkit.app.feature.chat.components.ai.ChatInput
 import heizige.kk.khatkit.app.feature.chat.components.ai.ChatInputBar
 import heizige.kk.khatkit.app.feature.chat.hooks.ChatInputState
+import heizige.kk.khatkit.app.feature.orca.cliDisplayName
+import heizige.kk.khatkit.app.feature.orca.helper.CliChatSession
+import heizige.kk.khatkit.app.feature.orca.helper.CliLiveState
 import heizige.kk.khatkit.app.feature.workspace.helper.ImageSupport
+import heizige.kk.khatkit.uikit.mochi.KkActivityIndicator
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.launch
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import ui.feice.mochi.basic.MochiChip
+import ui.feice.mochi.basic.MochiChipGroup
 import ui.feice.mochi.basic.MochiDialog
 import ui.feice.mochi.basic.MochiDialogAction
 import ui.feice.mochi.basic.MochiDialogActionRole
+import ui.feice.mochi.basic.MochiIconButton
+import ui.feice.mochi.basic.rememberMochiSheetState
+import ui.feice.mochi.icons.MochiLucideIcon
 import ui.feice.mochi.list.MochiListRow
 import ui.feice.mochi.list.MochiListSection
+import ui.feice.mochi.list.mochiListSection
+import ui.feice.mochi.list.rows
+import ui.feice.mochi.theme.MochiDefaults
 
 /** Only the controls and delivery policy differ; the page, list and input bar belong to ChatPage. */
 @Composable
@@ -59,60 +73,31 @@ internal fun CliInputActions(
         keyboard?.hide()
     }
     val chat = cli.session
+    val agentName = cliDisplayName(cli.agent)
     DisposableEffect(chat) { onDispose { keyboard?.hide() } }
     Column(if (cli.canCompose) Modifier else Modifier.navigationBarsPadding()) {
         cli.inputNotice?.let { message ->
             val action = cli.resume ?: cli.terminal
-            MochiListSection {
+            val loading = message == R.string.orca_history_loading || message == R.string.workspace_terminal_loading ||
+                message == R.string.orca_page_wait_prompt
+            MochiListSection(modifier = Modifier.padding(horizontal = MochiDefaults.PageHorizontalPadding)) {
                 MochiListRow(
-                    title = stringResource(message),
-                    value = if (cli.terminal != null) stringResource(R.string.workspace_terminal_title) else null,
-                    chevron = cli.resume != null,
-                    enabled = action != null,
-                    onClick = { dismiss(); action?.invoke() },
+                    title = when {
+                        cli.structured != null && cli.terminal != null -> stringResource(R.string.orca_page_new_session, agentName)
+                        cli.terminal != null -> stringResource(R.string.workspace_terminal_title)
+                        else -> stringResource(message)
+                    },
+                    subtitle = if (cli.terminal != null) stringResource(message) else null,
+                    loading = loading,
+                    chevron = action != null && !loading,
+                    onClick = action?.let { { dismiss(); it() } },
                 )
             }
         }
         val structured = cli.structured
         if (structured != null && cli.canCompose) {
             val live by structured.state.collectAsStateWithLifecycle()
-            val request = live.approval
-            if (request != null) {
-                MochiDialog(
-                    visible = true, title = stringResource(R.string.orca_cli_approval, cli.agent),
-                    message = request["description"].toString(),
-                    onDismissRequest = { if (selected()) structured.decide(request, false) },
-                    actions = persistentListOf(
-                        MochiDialogAction(stringResource(R.string.chat_message_tool_deny), role = MochiDialogActionRole.Cancel) {
-                            if (selected()) structured.decide(request, false)
-                        },
-                        MochiDialogAction(stringResource(R.string.chat_message_tool_approve), role = MochiDialogActionRole.Primary) {
-                            if (selected()) structured.decide(request, true)
-                        },
-                    ),
-                )
-            }
-            if (live.chat.busy || live.models.isNotEmpty()) {
-                var expanded by remember(structured) { mutableStateOf(false) }
-                MochiListSection {
-                    if (live.chat.busy) {
-                        MochiListRow(title = live.tool ?: cli.agent, value = stringResource(R.string.stop),
-                            enabled = "cancel" in structured.release.manifest.capabilities,
-                            onClick = { if (selected()) structured.cancel() })
-                    } else {
-                        MochiListRow(title = live.chat.model ?: stringResource(R.string.model_list_select_model),
-                            onClick = { expanded = true }, trailing = {
-                                MochiDropdown(expanded = expanded, onExpandedChange = { expanded = it },
-                                    items = live.models.map { MochiItem(label = it) }.toImmutableList(),
-                                    selectedIndex = live.models.indexOf(live.chat.model),
-                                    onItemClick = {
-                                        expanded = false
-                                        if (selected()) structured.model(live.models[it])
-                                    }) { MochiLucideIcon("chevron-down") }
-                            })
-                    }
-                }
-            }
+            StructuredCliControls(structured, live, selected, ::dismiss)
             fun submit() {
                 val photos = input.messageContent.filterIsInstance<UIMessagePart.Image>()
                 if (!selected() || photos.size != input.messageContent.size) return
@@ -125,13 +110,13 @@ internal fun CliInputActions(
             }
             if (attachments != null) {
                 ChatInput(state = input, loading = false, settings = settings,
-                    terminalAgent = cli.agent, inputEnabled = live.chat.canControl, terminalSelected = selected,
+                    terminalAgent = agentName, inputEnabled = live.chat.canControl, terminalSelected = selected,
                     attachmentActions = attachments, onSendClick = { submit() }, onConfigureVoice = configureVoice,
                     enableSearch = false, onUpdateSearchMode = {}, onUpdateAssistant = {},
                     onUpdateSearchRepository = {}, onMoreClick = {}, onCancelClick = {}, onLongSendClick = {})
             } else {
                 ChatInputBar(state = input, canSend = live.chat.canControl && !obscured && !input.isEmpty(),
-                    enabled = live.chat.ready, placeholder = stringResource(R.string.orca_page_message_cli, cli.agent),
+                    enabled = live.chat.ready, placeholder = stringResource(R.string.orca_page_message_cli, agentName),
                     onSend = { submit() })
             }
         } else if (chat != null && cli.canCompose) {
@@ -175,7 +160,7 @@ internal fun CliInputActions(
             if (attachments != null) {
                 ChatInput(
                     state = input, loading = false, settings = settings,
-                    terminalAgent = cli.agent, inputEnabled = !cli.state.sending,
+                    terminalAgent = agentName, inputEnabled = !cli.state.sending,
                     terminalSelected = selected, attachmentActions = attachments,
                     onSendClick = { submit() }, onConfigureVoice = configureVoice,
                     enableSearch = false, onUpdateSearchMode = {}, onUpdateAssistant = {},
@@ -185,7 +170,7 @@ internal fun CliInputActions(
                 // A read-only or unavailable cache must not prevent text-only PTY transport.
                 ChatInputBar(
                     state = input, canSend = cli.state.canSend && !obscured, enabled = !cli.state.sending,
-                    placeholder = stringResource(R.string.orca_page_message_cli, cli.agent), onSend = { submit() },
+                    placeholder = stringResource(R.string.orca_page_message_cli, agentName), onSend = { submit() },
                 )
             }
             val unknown = warning == R.string.orca_image_unknown
@@ -204,4 +189,92 @@ internal fun CliInputActions(
             )
         }
     }
+}
+
+@Composable
+private fun StructuredCliControls(
+    session: CliChatSession,
+    live: CliLiveState,
+    selected: () -> Boolean,
+    dismissInput: () -> Unit,
+) {
+    if (live.chat.busy) {
+        val request = live.approval
+        CliRunStatus(
+            name = cliDisplayName(session.agent),
+            tool = live.tool,
+            approval = request,
+            onDecision = { allow -> if (request != null && selected()) session.decide(request, allow) },
+            onStop = if ("cancel" in session.release.manifest.capabilities) ({
+                if (selected()) session.cancel()
+            }) else null,
+        )
+    } else if (live.models.isNotEmpty()) {
+        val title = stringResource(R.string.model_list_select_model)
+        val sheet = rememberMochiSheetState()
+        MochiChipGroup(modifier = Modifier.fillMaxWidth()) {
+            MochiChip(
+                label = live.chat.model ?: title, selected = false, enabled = live.chat.canControl,
+                modifier = Modifier.widthIn(max = 240.dp),
+                leadingIcon = { MochiLucideIcon("cpu", size = 16.dp) },
+                onClick = { dismissInput(); sheet.show() },
+            )
+        }
+        CliChoiceSheet(state = sheet, title = title) {
+            mochiListSection(key = "models") {
+                rows(live.models.distinct(), key = { it }) { model ->
+                    val current = model == live.chat.model
+                    MochiListRow(
+                        title = model, selected = current, checked = current, enabled = live.chat.canControl,
+                        onClick = {
+                            sheet.hide()
+                            if (!current && selected()) session.model(model)
+                        },
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+internal fun CliRunStatus(
+    name: String,
+    tool: String?,
+    approval: JsonObject?,
+    onDecision: (Boolean) -> Unit,
+    onStop: (() -> Unit)?,
+) {
+    var reviewing by remember(approval) { mutableStateOf(approval != null) }
+    MochiListSection(modifier = Modifier.padding(horizontal = MochiDefaults.PageHorizontalPadding)) {
+        MochiListRow(
+            title = if (approval == null) tool ?: name else stringResource(R.string.workspace_detail_tool_approval),
+            subtitle = if (approval != null) tool ?: name else null,
+            leading = {
+                if (approval == null) KkActivityIndicator() else MochiLucideIcon("shield")
+            },
+            onClick = if (approval == null) null else ({ reviewing = true }),
+            trailing = if (onStop != null) ({
+                MochiIconButton(size = 44.dp, onClick = onStop) {
+                    MochiLucideIcon("square", contentDescription = stringResource(R.string.stop))
+                }
+            }) else null,
+        )
+    }
+    if (approval == null) return
+    val description = approval.getValue("description")
+    // Mochi also dismisses after an action. Only explicit decisions answer the CLI.
+    MochiDialog(
+        visible = reviewing, title = stringResource(R.string.orca_cli_approval, name),
+        message = (description as? JsonPrimitive)?.content ?: description.toString(),
+        onDismissRequest = { reviewing = false },
+        actions = persistentListOf(
+            MochiDialogAction(stringResource(R.string.approval_deny), role = MochiDialogActionRole.Cancel) {
+                onDecision(false)
+            },
+            MochiDialogAction(stringResource(R.string.approval_allow_once), role = MochiDialogActionRole.Primary) {
+                onDecision(true)
+            },
+        ),
+    )
 }
