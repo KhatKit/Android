@@ -8,13 +8,13 @@ import heizige.kk.khatkit.app.core.ui.context.LocalNavController
 import ui.feice.mochi.list.MochiListRow
 import ui.feice.mochi.list.MochiListSection
 import ui.feice.mochi.navigation.MochiBackButton
-import ui.feice.mochi.navigation.MochiLazyLargeTitleScaffold
+import ui.feice.mochi.navigation.MochiLazyCompactTitleScaffold
 
 /** Legacy catalogue and pinned shortcuts explain their destination without executing a card. */
 @Composable
 fun ToolMigrationPage(name: String = "") {
     val nav = LocalNavController.current
-    MochiLazyLargeTitleScaffold(
+    MochiLazyCompactTitleScaffold(
         title = stringResource(R.string.tool_migration_title),
         navigationIcon = { MochiBackButton(onClick = { nav.popBackStack() }) },
     ) {

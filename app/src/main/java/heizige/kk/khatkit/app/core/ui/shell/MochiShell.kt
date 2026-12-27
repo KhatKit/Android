@@ -341,8 +341,8 @@ fun MochiPageScaffold(
     /** 非空时由骨架提供标题和适合普通 Column 内容的滚动容器。 */
     title: String? = null,
     subtitle: String? = null,
-    /** true = 大标题页（可折叠）；false = 紧凑标题页（正文自带分组小标题时用）。 */
-    largeTitle: Boolean = true,
+    /** 子页与分组页使用紧凑标题，仅无分组标题的根页可选择大标题。 */
+    largeTitle: Boolean = false,
     navigationIcon: (@Composable () -> Unit)? = null,
     actions: (@Composable RowScope.() -> Unit)? = null,
     /**

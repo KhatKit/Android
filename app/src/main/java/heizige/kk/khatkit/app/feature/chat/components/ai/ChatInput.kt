@@ -508,7 +508,6 @@ private fun SendButton(
     modifier: Modifier = Modifier,
 ) {
     val cs = MochiTheme.colorScheme
-    val feedback = MochiTheme.feedback
     if (state == SendButtonState.Idle) {
         MochiComposerIconButton(
             onClick = onClick,
@@ -532,10 +531,7 @@ private fun SendButton(
             .combinedClickable(
                 interactionSource = null,
                 indication = null,
-                onClick = {
-                    feedback.perform(ui.feice.mochi.sound.MochiSoundCue.Settle)
-                    onClick()
-                },
+                onClick = onClick,
                 onLongClick = onLongClick,
             ),
         contentAlignment = Alignment.Center,

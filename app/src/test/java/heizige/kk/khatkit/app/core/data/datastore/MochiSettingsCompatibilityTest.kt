@@ -6,11 +6,23 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import ui.feice.mochi.haptic.MochiHapticBackend
 import ui.feice.mochi.theme.MochiGlassStyle
 import ui.feice.mochi.utils.MochiHapticProfile
 
 class MochiSettingsCompatibilityTest {
+    @Test
+    fun `legacy backend names still load after Mochi removed hardware selection`() {
+        val legacy = listOf("Auto", "XiaomiCrisp", "RichTap", "Android16Envelope", "AndroidComposition", "SystemView")
+        legacy.forEach { backend ->
+            val restored = Json.decodeFromString<DisplaySetting>(
+                """{"mochiHapticBackend":"$backend","mochiHapticProfile":"Off","mochiSoundEnabled":false}""",
+            )
+            assertEquals(backend, restored.mochiHapticBackend.name)
+            assertEquals(MochiHapticProfile.Off, restored.mochiHapticProfile)
+            assertFalse(restored.mochiSoundEnabled)
+        }
+    }
+
     @Test
     fun `legacy display JSON preserves choices and supplies new demo defaults`() {
         val restored = Json.decodeFromString<DisplaySetting>(

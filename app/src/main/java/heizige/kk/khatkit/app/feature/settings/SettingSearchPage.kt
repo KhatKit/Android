@@ -1,6 +1,5 @@
 package heizige.kk.khatkit.app.feature.settings
 
-import androidx.compose.runtime.CompositionLocalProvider
 
 import ui.feice.mochi.basic.MochiBarIconButton
 
@@ -89,14 +88,11 @@ import heizige.kk.khatkit.app.feature.settings.helper.addSearchService
 import heizige.kk.khatkit.app.feature.settings.helper.moveSearchService
 import heizige.kk.khatkit.app.feature.settings.helper.removeSearchService
 import heizige.kk.khatkit.app.core.ui.hooks.SearchBackInterceptor
-import ui.feice.mochi.basic.MochiSearchOverlay
-import ui.feice.mochi.effect.glass.mochiBackdropSource
-import ui.feice.mochi.effect.glass.rememberMochiBackdrop
+import heizige.kk.khatkit.app.core.ui.components.ui.KkSearchOverlay
 import ui.feice.mochi.effect.overscroll.MochiScrollDefaults
 import ui.feice.mochi.list.MochiListRow
 import ui.feice.mochi.list.mochiListSection
 import ui.feice.mochi.list.rows
-import ui.feice.mochi.effect.glass.LocalMochiBackdrop
 import heizige.kk.khatkit.app.core.ui.components.ui.KkSearchBarLayout
 
 @Composable
@@ -113,7 +109,6 @@ fun SettingSearchPage(vm: SettingViewModel = hiltViewModel()) {
     var showAddSheet by remember { mutableStateOf(false) }
     var searchQuery by remember { mutableStateOf("") }
     var searchExpanded by remember { mutableStateOf(false) }
-    val searchBackdrop = rememberMochiBackdrop()
     val searchListState = rememberLazyListState()
     val dismissSearch = {
         searchExpanded = false
@@ -148,7 +143,6 @@ fun SettingSearchPage(vm: SettingViewModel = hiltViewModel()) {
         MochiSettingsPageScaffold(
             scrollEdgeProgress = MochiScrollEdgeDefaults.progress(lazyListState),
             modifier = Modifier
-                .mochiBackdropSource(searchBackdrop)
                 .focusProperties {
                     onEnter = { if (searchExpanded) cancelFocusChange() }
                 }
@@ -205,15 +199,12 @@ fun SettingSearchPage(vm: SettingViewModel = hiltViewModel()) {
                     ),
                 )
         }
-        CompositionLocalProvider(LocalMochiBackdrop provides searchBackdrop) {
-        MochiSearchOverlay(
+        KkSearchOverlay(
             expanded = searchExpanded,
-            enabled = searchExpanded,
-            onExpandedChange = { if (!it) dismissSearch() },
+            onDismiss = dismissSearch,
             query = searchQuery,
             onQueryChange = { searchQuery = it },
             placeholder = stringResource(R.string.setting_page_search_search_engine),
-            backdrop = searchBackdrop,
         ) {
             if (searchQuery.isNotBlank()) {
                 NoHeroTransition {
@@ -236,7 +227,6 @@ fun SettingSearchPage(vm: SettingViewModel = hiltViewModel()) {
                     )
                 }
             }
-        }
         }
     }
 

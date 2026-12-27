@@ -22,10 +22,9 @@ import ui.feice.mochi.anim.LocalMochiReduceMotion
 import ui.feice.mochi.theme.DefaultKeyColor
 import ui.feice.mochi.theme.MochiMaterials
 import ui.feice.mochi.theme.MochiScrollEdge
-import ui.feice.mochi.haptic.MochiHapticSpec
-import ui.feice.mochi.sound.MochiSoundSpec
-import ui.feice.mochi.theme.LocalMochiLiquidThumbs
-import ui.feice.mochi.navigation.LocalMochiFloatingTopBarControls
+import ui.feice.mochi.basic.LocalMochiSheetPresentation
+import ui.feice.mochi.basic.MochiSheetPresentation
+import ui.feice.mochi.utils.LocalMochiHapticProfile
 import ui.feice.mochi.theme.LocalMochiControlPalette
 import ui.feice.mochi.theme.LocalMochiIconProvider
 import ui.feice.mochi.icons.MochiLucide
@@ -275,26 +274,14 @@ fun KhatKitTheme(
     CompositionLocalProvider(
         LocalMochiIconProvider provides MochiLucide.Provider,
         LocalMochiControlPalette provides controlPalette,
-        LocalMochiLiquidThumbs provides (appearance == MochiAppearance.IOS),
-        LocalMochiFloatingTopBarControls provides display.mochiFloatingControlsOnly,
+        LocalMochiHapticProfile provides display.mochiHapticProfile,
+        LocalMochiSheetPresentation provides MochiSheetPresentation.Adaptive,
     ) {
     MochiTheme(
         colors = animateMochiColorScheme(colors, animate = !reveal.isRevealing),
         textStyles = textStyles,
         systemBarAppearance = !darkTheme,
         materials = componentMaterials,
-        hapticSpec = MochiHapticSpec(
-            profile = display.mochiHapticProfile,
-            intensityScale = display.mochiHapticIntensity,
-            sharpnessBias = if (appearance == MochiAppearance.NOTHING) 0.18f else 0f,
-            liquidTension = display.mochiHapticLiquidTension,
-            continuousTexture = display.mochiHapticContinuousTexture,
-            backendPolicy = display.mochiHapticBackend,
-        ),
-        soundSpec = MochiSoundSpec(
-            enabled = display.mochiSoundEnabled,
-            volumeScale = display.mochiSoundVolume,
-        ),
     ) {
         CompositionLocalProvider(
             LocalDarkMode provides darkTheme,

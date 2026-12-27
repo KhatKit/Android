@@ -17,7 +17,7 @@ val LocalSharedTransitionScope = compositionLocalOf<SharedTransitionScope?> { nu
  * 让一段内容不参与 shared element 转场。
  *
  * 搜索结果与独立窗口中的条目只做普通导航，不让头像等内容与底层页面重复配对。
- * MochiSearchOverlay 自己拥有浮层进退场，结果条目无需再叠加 hero 转场。
+ * KkSearchOverlay 自己拥有浮层进退场，结果条目无需再叠加 hero 转场。
  */
 @Composable
 fun NoHeroTransition(content: @Composable () -> Unit) {

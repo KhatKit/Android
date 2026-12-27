@@ -56,10 +56,9 @@ import heizige.kk.khatkit.uikit.mochi.kkPressState
 import heizige.kk.khatkit.uikit.mochi.rememberKkReduceMotion
 import java.io.File
 import kotlinx.collections.immutable.toImmutableList
-import ui.feice.mochi.basic.MochiButton
-import ui.feice.mochi.basic.MochiButtonStyle
+import ui.feice.mochi.basic.MochiCardStack
+import ui.feice.mochi.list.MochiListRow
 import ui.feice.mochi.basic.MochiContextMenu
-import ui.feice.mochi.basic.MochiDepthStack
 import ui.feice.mochi.basic.MochiItem
 import ui.feice.mochi.basic.MochiLightboxState
 import ui.feice.mochi.basic.MochiSegmentedControl
@@ -101,7 +100,7 @@ internal fun StorageImageGallery(
     val stackFiles = remember(files) { files.toImmutableList() }
     val reduceMotion = rememberKkReduceMotion()
     var layout by rememberSaveable { mutableIntStateOf(0) }
-    var activeIndex by rememberSaveable { mutableIntStateOf(0) }
+    var expanded by rememberSaveable { mutableStateOf(false) }
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         MochiListSectionHeader(stringResource(R.string.setting_files_page_recent_images))
         MochiSegmentedControl(
@@ -117,44 +116,33 @@ internal fun StorageImageGallery(
             enabled = enabled,
         )
         if (layout == 1 && files.isNotEmpty()) {
-            val active = files[activeIndex.coerceIn(files.indices)]
-            MochiDepthStack(
+            MochiCardStack(
                 items = stackFiles,
-                activeIndex = activeIndex.coerceIn(files.indices),
-                onActiveIndexChange = { activeIndex = it },
+                expanded = expanded,
+                onExpandedChange = { expanded = it },
+                collapseLabel = stringResource(R.string.floating_collapse),
+                onCardClick = { onOpen(it, StorageImageSource(it.id, "stack")) },
                 key = { it.id },
                 enabled = enabled,
                 cornerRadius = MochiListDefaults.SectionCorner,
-            ) { file, isTop ->
-                StoragePhoto(
-                    file,
-                    fileOnDisk(file),
-                    Modifier.fillMaxWidth()
-                        .then(
-                            if (isTop)
-                                Modifier.mochiLightboxSource(
-                                    lightbox,
-                                    StorageImageSource(file.id, "stack"),
-                                    MochiListDefaults.SectionCorner,
-                                )
-                            else Modifier
+            ) { file ->
+                Column {
+                    StoragePhoto(
+                        file,
+                        fileOnDisk(file),
+                        Modifier.fillMaxWidth().mochiLightboxSource(
+                            lightbox,
+                            StorageImageSource(file.id, "stack"),
+                            MochiListDefaults.SectionCorner,
                         ),
-                )
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                MochiButton(
-                    onClick = { onOpen(active, StorageImageSource(active.id, "stack")) },
-                    modifier = Modifier.weight(1f),
-                    enabled = enabled,
-                ) {
-                    Text(stringResource(R.string.setting_files_page_open))
-                }
-                MochiButton(
-                    onClick = { onDetails(active) },
-                    style = MochiButtonStyle.Tonal,
-                    enabled = enabled,
-                ) {
-                    Text(stringResource(R.string.setting_files_page_details))
+                    )
+                    MochiListRow(
+                        title = file.displayName,
+                        value = stringResource(R.string.setting_files_page_details),
+                        chevron = true,
+                        enabled = enabled,
+                        onClick = { onDetails(file) },
+                    )
                 }
             }
         } else {

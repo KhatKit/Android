@@ -445,7 +445,9 @@ commit/cancel 由系统阈值判定：业务只在 `onBackCompleted` 里 pop，�
 ## UI 库：mochi-compose（唯一 UI 组件与设计规范来源）
 
 > 本仓**用 Mochi 写界面**，不自己发明样式。写任何 Compose 界面前按顺序读：
-> `../Mochi/llms.txt`（AI 入口）→ `docs/zh_CN/guide/application-integration.md`（接入规范 +
+> 先确认 `../Mochi` 与 `build-mochi.sh` 锁定的提交一致；不一致时从
+> [上游源码](https://github.com/feice11/mochi-compose/tree/e38d3e6124b540bcc628075e4f5abf8f57cc1594)
+> 的同一提交读取文档和示例。顺序：`llms.txt`（AI 入口）→ `docs/zh_CN/guide/application-integration.md`（接入规范 +
 > 「场景 → 组件对照」）→ `docs/zh_CN/guide/design-principles.md`（设计规范）。
 > 规则没写到的情况按 `docs/zh_CN/guide/philosophy.md` 的判断顺序推。
 
@@ -456,9 +458,9 @@ commit/cancel 由系统阈值判定：业务只在 `onBackCompleted` 里 pop，�
 
 - 坐标：`io.github.feice11:mochi-compose`（基础）/ `mochi-ios`（iOS 外观 + 液态玻璃材质）/
   `mochi-nothing`（Nothing 外观）/ `mochi-icons`（Lucide / Ionicons）。
-- 版本唯一来源：`gradle/libs.versions.toml` 的 `mochi = "0.4.0-khatkit.14"`。
+- 版本唯一来源：`gradle/libs.versions.toml` 的 `mochi = "0.8.0-khatkit.2"`。
   `:khatkit-ui` 用 `api(libs.mochi.compose)` 向上暴露；`:app` 再引 ios / nothing / icons。
-- 后缀 `-khatkit.N` = 上游 pin commit（`.github/scripts/build-mochi.sh` 里 `revision=ab16d1a2b…`）
+- 后缀 `-khatkit.N` = 上游 pin commit（`.github/scripts/build-mochi.sh` 里 `revision=e38d3e612…`）
   + 本仓补丁。构建流程：`build-mochi.sh` 按 toml 版本号 fetch 该 commit → 跑
   `.github/scripts/patch-mochi.py` → `publishToMavenLocal`。
 - **改库行为的唯一路径**：改 `patch-mochi.py`（每个补丁锚点断言 `count == 1`，不中就退出）
@@ -466,12 +468,13 @@ commit/cancel 由系统阈值判定：业务只在 `onBackCompleted` 里 pop，�
   vendored 进本仓，也不要绕过脚本手改依赖。
 - 当前补丁包括：头像自定义形状、选择框语义、Chip 内容槽、Dropdown 禁用项、IME 避让、
   overscroll / Sheet 可视视口、颜色选择器内容槽、共享页过渡入口、导航栏收起停靠、
-  推理等级滑块、Composer 的 TextFieldState / 长按语音兼容槽，以及搜索栏焦点 / 禁用状态与
-  搜索浮层本地化、顶栏底部搜索槽、公开 G2 绘图原语及独立四角 / 百分比圆角重载。补丁先全量核对锚点再写入。
-- Sheet 统一复用 demo `BlurFxPage` 的背景毛玻璃与 `SheetHeaderEdgeBlurElement` 渐变模糊，
-  接在 `MochiSheet` 底座以保留独立导航、预测性返回、键盘和有限视口；普通 Sheet、库内选择器、
-  卡片宿主和媒体筛选一并生效。搜索结果通过 `KkSearchBarLayout(scrollFraction = …)` 传真实滚动状态，
-  不在搜索栏外另嵌套滚动容器。无模糊能力时使用上游遮罩降级。
+  推理等级滑块、Composer 的 TextFieldState / 长按语音兼容槽、搜索栏焦点 / 禁用状态、
+  顶栏底部搜索槽、触感档位及 G2 圆角重载。KMP 补丁锚点在 `src/commonMain/kotlin`，先全量核对再写入。
+- 搜索参照 `catalog/CatalogSearch.kt`，使用 `MochiSearchBar` 和独立结果列表，复用 `KkSearchHost`。
+  顶栏搜索通过 `KkSearchBarLayout(scrollFraction = …)` 传实际滚动状态，不另嵌套滚动容器。
+  面板效果与滚动边缘使用库的公开 API；不恢复旧版 `MochiSearchOverlay` 或自绘 Sheet 模糊补丁。
+- 更新色板后运行 `./gradlew :app:exportStartupThemePalettes` 并核对 `values/splash_colors.xml`，
+  以 `StartupThemeResourcesTest` 检查冷启动和 Compose 使用同一组颜色。
 - 库侧环境要求：compileSdk 36+、Kotlin 2.3+。换机器/CI **必须先跑** `build-mochi.sh`，
   否则依赖解析直接失败。
 
@@ -501,7 +504,7 @@ commit/cancel 由系统阈值判定：业务只在 `onBackCompleted` 里 pop，�
 ### 3. 设计规范要点（写界面前过一遍）
 
 1. 圆角用 `MochiRoundedRectangle` / `MochiCapsule` / `MochiSuperellipse`，**不用 `RoundedCornerShape`**；
-   半径从 `MochiTheme.shapes`（卡片/面板 28dp `extraLarge`）。生产源码已清除普通圆角，禁止重新引入。
+   半径从 `MochiTheme.shapes` 或对应组件的默认值获取，分组卡片用 `MochiListDefaults.SectionCorner`。
 2. 同心：圆角容器内贴边元素的圆角 = 容器圆角 − 内边距（`MochiConcentric`）；纯文字行从 16dp 起；
    靠边元素不戳进圆角。
 3. 颜色只从 `MochiTheme.colorScheme` 与 `MochiDefaults`；页面底 `groupedBackground`、卡片 `groupedContainer`；
@@ -524,31 +527,35 @@ commit/cancel 由系统阈值判定：业务只在 `onBackCompleted` 里 pop，�
   系统栏图标对比度由 `MochiTheme(systemBarAppearance=…)` 接管，页面**禁止**写 `isAppearanceLightStatusBars`
   （当前全仓 0 处，保持）。
 - **外观开关必须在主题里**：三档 `MochiAppearance` + 玻璃 `effectsEnabled` /
-  `mochiGlassStyle` / `glassButtons` + 顶栏 `mochiTopBarStyle` / `mochiBlurEffects` /
-  `mochiFloatingControlsOnly`（`glassTint` / `glassBlurOnly` 仅兼容旧配置），在 `Theme.kt`
+  `mochiGlassStyle` / `glassButtons` + 顶栏 `mochiTopBarStyle` / `mochiBlurEffects`，在 `Theme.kt`
   汇成 `MochiMaterials`。页面**不写** `if (glass) / if (ios)` 分支，也不按外观给组件手传颜色。
+  触感由 `LocalMochiHapticProfile` 统一配置；旧浮动控件、硬件后端、强度和音效字段仅用于配置兼容。
 - **导航**：单宿主 `MochiNavHost`；侧推页顶栏用库控件 + 稳定语义 `navId`，图标给稳定 `contentKey`；
   来源打开用 `mochiNavSource` + `push(route, from = sourceKey)` 整页 morph；
   `mochiSharedElement` **已废弃且无效果**，新代码不要用。
 - **返回单点**：`RouteActivity` 的 `MochiNavHost(predictiveBack = …)`；页内浮层走 `PageBackInterceptor` 先消费。
   页面不挂 `BackHandler` / `PredictiveBackHandler`。
-- **标题**：正文有卡片外分组小标题时用 `MochiCompactTitleScaffold`（已有滚动容器用 `MochiTitleBar`），
-  删独立大标题；没有分组小标题才保留大标题。
-- **列表**：`MochiListSection` / `MochiListRow`；行高最小 52dp、左右 16dp、卡片圆角 26/28；
+- **标题**：子页、详情、编辑和带分组小标题的页面一律用 `MochiCompactTitleScaffold` /
+  `MochiLazyCompactTitleScaffold`（已有滚动容器用 `MochiTitleBar`）。仅无分组小标题的首页或标签首页
+  可用大标题，窗口高度不足 480dp 时收为紧凑标题。
+- **列表**：单栏正文居中并遵循 `LocalMochiContentMaxWidth`，组间距用 `MochiDefaults.SectionSpacing`。
+  应用内设置默认纯文字 `MochiListRow`，小标题与说明放进 `MochiListSection` 的 header / footer；
+  行高最小 52dp、左右 16dp、卡片圆角 26dp；
   首末行与中间行同一规则，卡片不给首末行另加白；不用「通用卡片 + 裸 Row + 固定 padding」。
 - **弹层**：`rememberMochiSheetState` 驱动 `show()/hide()`，组合树里不写 `if (visible)`；
-  多页面板用独立导航器，先退子页再关面板。
+  `LocalMochiSheetPresentation` 在根部统一设为 `Adaptive`，窄屏从底部升起、宽屏居中。
+  多页面板用独立导航器，先退子页再关面板。长面板用 `MochiLazySheetScaffold`。
 - **边缘与遮挡**：Activity 使用 `mochiEnableEdgeToEdge()`；自定义浮栏用 `mochiNavOccluder` 登记。
 - **动效减弱 / 无障碍**：`rememberKkReduceMotion()`；可点区域 ≥44dp；系统字号放大不裁字。
 - **HDR**：可选，`DisplaySetting.mochiHdrHighlights` 默认关，别默认开。
 
 ### 5. 参考实例 demo
 
-- `../Mochi/example/`：53 个 kt 的可跑示例。最小骨架
+- `example/`：按上方锁定的上游提交查看。最小骨架
   `example/src/main/java/ui/feice/mochi/starter/MochiAppStarter.kt`（Activity + 主题 + 首页/列表/详情 +
   来源 morph + 共享顶栏，不依赖 demo 私有组件），**新页面直接照它抄结构**。
-- 真实组件用法：`example/.../catalog/Catalog.kt`（组件目录）、`DemoAppearance.kt`（外观切换）、
-  `common/DemoWidgets.kt`（列表行 / 设置分组）。
+- KMP demo 根路径 `example/src/commonMain/kotlin/ui/feice/mochi/demo/`：`DemoRoot.kt`（主题与面板）、
+  `catalog/CatalogSearch.kt`（搜索）、`common/DemoWidgets.kt`（分组）、`pages/SheetPage.kt`（面板）。
 - 文档链：`../Mochi/llms.txt` → `docs/zh_CN/guide/application-integration.md` →
   `design-principles.md` → 组件页 `docs/zh_CN/components/*.md`。
 - 本仓已落地的样板：`ExploreMarketPage.kt` / `ToolCataloguePage.kt`（列表 + 顶栏 + overscroll）、

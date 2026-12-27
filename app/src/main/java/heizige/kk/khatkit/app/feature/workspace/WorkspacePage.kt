@@ -2,7 +2,7 @@ package heizige.kk.khatkit.app.feature.workspace
 
 import androidx.compose.runtime.CompositionLocalProvider
 import ui.feice.mochi.navigation.LocalMochiBottomBarInset
-import ui.feice.mochi.navigation.MochiLazyLargeTitleScaffold
+import ui.feice.mochi.navigation.MochiLazyCompactTitleScaffold
 
 import androidx.compose.foundation.lazy.rememberLazyListState
 import ui.feice.mochi.navigation.MochiScrollEdgeDefaults
@@ -97,7 +97,7 @@ fun WorkspacePage(vm: WorkspaceViewModel = hiltViewModel()) {
     val fabInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + MochiFabDefaults.stackHeight()
     Box(Modifier.fillMaxSize()) {
         CompositionLocalProvider(LocalMochiBottomBarInset provides fabInset) {
-            MochiLazyLargeTitleScaffold(
+            MochiLazyCompactTitleScaffold(
                 title = stringResource(R.string.workspace_page_title),
                 listState = listState,
                 navigationIcon = { BackButton() },

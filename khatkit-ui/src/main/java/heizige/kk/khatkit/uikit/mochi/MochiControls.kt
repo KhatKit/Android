@@ -79,7 +79,7 @@ import ui.feice.mochi.theme.MochiTheme
 import ui.feice.mochi.theme.MochiDefaults
 import ui.feice.mochi.anim.MochiTransition
 import ui.feice.mochi.basic.MochiCheckbox
-import ui.feice.mochi.haptic.rememberMochiFeedback
+import ui.feice.mochi.utils.rememberMochiHaptics
 import androidx.compose.ui.draw.alpha
 
 /**
@@ -530,7 +530,7 @@ fun Md3Checkbox(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
 ) {
-    val feedback = rememberMochiFeedback()
+    val haptics = rememberMochiHaptics()
     Box(
         modifier
             .then(
@@ -543,7 +543,7 @@ fun Md3Checkbox(
                         interactionSource = null,
                         indication = null,
                     ) {
-                        feedback.toggle(it)
+                        haptics.confirm()
                         onCheckedChange(it)
                     },
             ),
@@ -561,7 +561,7 @@ fun Md3RadioButton(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
 ) {
-    val feedback = rememberMochiFeedback()
+    val haptics = rememberMochiHaptics()
     Box(
         modifier.then(
             if (onClick == null) Modifier else Modifier
@@ -573,7 +573,7 @@ fun Md3RadioButton(
                     interactionSource = null,
                     indication = null,
                 ) {
-                    if (!selected) feedback.toggle(true)
+                    if (!selected) haptics.confirm()
                     onClick()
                 },
         ),

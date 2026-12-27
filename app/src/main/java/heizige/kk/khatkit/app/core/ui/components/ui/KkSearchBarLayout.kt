@@ -13,10 +13,10 @@ import ui.feice.mochi.effect.glass.LocalMochiGlassShadow
 import ui.feice.mochi.effect.glass.MochiNoGlassShadow
 import ui.feice.mochi.effect.glass.mochiBackdropSource
 import ui.feice.mochi.effect.glass.rememberMochiBarBackdrop
-import ui.feice.mochi.navigation.mochiNavOccluder
+import ui.feice.mochi.navigation.mochiScrollEdgeFade
 import ui.feice.mochi.theme.MochiDefaults
 import ui.feice.mochi.theme.MochiTheme
-import ui.feice.mochi.basic.mochiBlurSheetHeader
+import ui.feice.mochi.effect.mask.mochiScrollEdgeBlur
 
 /**
  * 没有标题骨架的搜索区域：先画滚动内容，再画搜索栏，二者不会录进同一取样层。
@@ -41,17 +41,13 @@ fun KkSearchBarLayout(
                 LocalMochiBackdrop provides backdrop,
                 LocalMochiGlassShadow provides MochiNoGlassShadow,
             ) {
-                Column(Modifier.mochiNavOccluder()) { searchBar() }
+                Column(Modifier.mochiScrollEdgeFade(headerFallback, alpha = scrollFraction)) { searchBar() }
             }
         }.single().measure(loose)
         val body = subcompose("results") {
             androidx.compose.foundation.layout.Box(
                 Modifier
-                    .mochiBlurSheetHeader(
-                        headerHeightPx = { bar.height.toFloat() },
-                        scrollFraction = scrollFraction,
-                        fallbackColor = headerFallback,
-                    )
+                    .mochiScrollEdgeBlur(bar.height.toDp(), alpha = scrollFraction)
                     .mochiBackdropSource(backdrop)
             ) {
                 content(PaddingValues(top = bar.height.toDp()))

@@ -64,8 +64,9 @@ import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import ui.feice.mochi.basic.MochiBarButton
-import ui.feice.mochi.basic.MochiBarIconButton
-import ui.feice.mochi.basic.MochiCapsuleHudHost
+import ui.feice.mochi.basic.MochiBarGroup
+import ui.feice.mochi.basic.MochiBarGroupItem
+import ui.feice.mochi.basic.MochiToastHost
 import ui.feice.mochi.basic.MochiChip
 import ui.feice.mochi.basic.MochiChipGroup
 import ui.feice.mochi.basic.MochiConfirmationDialogBox
@@ -76,22 +77,17 @@ import ui.feice.mochi.basic.MochiEmptyState
 import ui.feice.mochi.basic.MochiIconDropdown
 import ui.feice.mochi.basic.MochiItem
 import ui.feice.mochi.basic.MochiLightboxState
-import ui.feice.mochi.basic.MochiSearchOverlay
+import heizige.kk.khatkit.app.core.ui.components.ui.KkSearchOverlay
 import ui.feice.mochi.basic.MochiSheet
-import ui.feice.mochi.basic.MochiSpotlightItem
-import ui.feice.mochi.basic.MochiSpotlightStage
-import ui.feice.mochi.basic.MochiSpotlightState
 import ui.feice.mochi.basic.Text
 import ui.feice.mochi.basic.mochiLightboxSource
 import ui.feice.mochi.basic.mochiSheetBackdrop
-import ui.feice.mochi.basic.rememberMochiBlurSheetState
-import ui.feice.mochi.basic.rememberMochiCapsuleHudState
+import ui.feice.mochi.basic.rememberMochiToastState
 import ui.feice.mochi.basic.rememberMochiLightboxState
 import ui.feice.mochi.basic.rememberMochiSheetState
-import ui.feice.mochi.basic.rememberMochiSpotlightState
 import ui.feice.mochi.effect.content.MochiBlurPortal
 import ui.feice.mochi.effect.content.MochiBlurText
-import ui.feice.mochi.effect.content.MochiMotionTicker
+import ui.feice.mochi.effect.content.MochiCounterText
 import ui.feice.mochi.effect.glass.mochiBackdropSource
 import ui.feice.mochi.effect.glass.rememberMochiBackdrop
 import ui.feice.mochi.effect.overscroll.MochiScrollDefaults
@@ -99,10 +95,8 @@ import ui.feice.mochi.effect.scroll.mochiVelocityBlur
 import ui.feice.mochi.icons.MochiIonicon
 import ui.feice.mochi.list.LocalMochiListItemSpacing
 import ui.feice.mochi.list.MochiListDefaults
-import ui.feice.mochi.list.MochiListLeadingStyle
 import ui.feice.mochi.list.MochiListRow
 import ui.feice.mochi.list.MochiListSection
-import ui.feice.mochi.list.MochiListSectionHeader
 import ui.feice.mochi.list.mochiListSection
 import ui.feice.mochi.list.rows
 import ui.feice.mochi.navigation.MochiScrollEdgeDefaults
@@ -132,14 +126,11 @@ fun SettingFilesPage() {
     val lightbox = rememberMochiLightboxState()
     var previewImages by remember { mutableStateOf(emptyList<ManagedFileEntity>()) }
     var fullPreviewId by remember { mutableStateOf<Long?>(null) }
-    val backdrop = rememberMochiBackdrop(MochiDefaults.groupedBackground())
     val contentBackdrop = rememberMochiBackdrop(MochiDefaults.groupedBackground())
-    val searchCapture = remember { StorageBackdropCapture() }
     val overlayCapture = remember { StorageBackdropCapture() }
-    val spotlight = rememberMochiSpotlightState()
-    val detailsSheet = rememberMochiBlurSheetState()
+    val detailsSheet = rememberMochiSheetState()
     var detailsFile by remember { mutableStateOf<ManagedFileEntity?>(null) }
-    val hud = rememberMochiCapsuleHudState()
+    val hud = rememberMochiToastState()
     var searching by rememberSaveable { mutableStateOf(false) }
     var query by rememberSaveable { mutableStateOf("") }
     var searchResults by remember { mutableStateOf(emptyList<ManagedFileEntity>()) }
@@ -155,10 +146,7 @@ fun SettingFilesPage() {
                 } else searchResults = emptyList()
             }
     }
-    val capturePage = searching || searchCapture.required
-    val captureContent =
-        lightbox.activeKey != null || detailsSheet.isVisible ||
-            hud.current != null || overlayCapture.required
+    val captureContent = lightbox.activeKey != null || overlayCapture.required
     val searchListState = rememberLazyListState()
     val motionEnabled = LocalKkEffectsEnabled.current && !rememberKkReduceMotion()
     val listState = rememberLazyListState()
@@ -183,7 +171,6 @@ fun SettingFilesPage() {
     val searchResultsTitle = stringResource(R.string.setting_files_page_search_results)
     val openFile: (ManagedFileEntity, StorageImageSource) -> Unit = { file, source ->
         focusManager.clearFocus()
-        spotlight.dismiss()
         if (StorageFileType.IMAGES.matches(file)) {
             previewImages = images
             lightbox.open(source)
@@ -209,34 +196,22 @@ fun SettingFilesPage() {
     }
     val showDetails: (ManagedFileEntity) -> Unit = { file ->
         focusManager.clearFocus()
-        spotlight.dismiss()
         detailsFile = file
-        detailsSheet.showHalf()
+        detailsSheet.show()
     }
     val showResult: (String, Int, Long, Boolean) -> Unit = { title, count, bytes, success ->
         hud.show(
             title = title,
-            subtitle = bytes.fileSizeToString(),
-            trailingText = count.toString(),
-            leading = {
+            subtitle = context.resources.getQuantityString(
+                R.plurals.setting_files_page_deleted_summary, count, count, bytes.fileSizeToString()
+            ),
+            icon = {
                 MochiIonicon(
                     if (success) "checkmark-circle-outline" else "alert-circle-outline",
                     tint =
                         if (success) MochiTheme.colorScheme.primary
                         else MochiTheme.colorScheme.error,
                 )
-            },
-            expandedContent = {
-                MochiListSection {
-                    MochiListRow(
-                        title = stringResource(R.string.setting_files_page_file_count),
-                        trailing = { StorageCounter(count.toLong()) },
-                    )
-                    MochiListRow(
-                        title = stringResource(R.string.setting_files_page_used_space),
-                        trailing = { StorageCounter(bytes, bytes = true) },
-                    )
-                }
             },
         )
     }
@@ -275,8 +250,7 @@ fun SettingFilesPage() {
         enabled =
             searching ||
                 lightbox.activeKey != null ||
-                detailsSheet.isVisible ||
-                spotlight.activeKey != null,
+                detailsSheet.isVisible,
         onDismiss = {
             when {
                 lightbox.activeKey != null -> lightbox.dismiss()
@@ -285,7 +259,6 @@ fun SettingFilesPage() {
                     searching = false
                     query = ""
                 }
-                else -> spotlight.dismiss()
             }
         },
     )
@@ -336,7 +309,7 @@ fun SettingFilesPage() {
                                                 cleanSheet.hide()
                                                 hud.show(
                                                     title = cleaningText,
-                                                    trailingText = targets.size.toString(),
+                                                    subtitle = targets.size.toString(),
                                                     durationMillis = Long.MAX_VALUE,
                                                 )
                                                 scope.launch {
@@ -407,14 +380,10 @@ fun SettingFilesPage() {
                     MochiListSection {
                         MochiListRow(
                             title = stringResource(R.string.setting_files_page_file_count),
-                            leadingStyle = MochiListLeadingStyle.Symbol,
-                            leading = { MochiIonicon("documents-outline") },
                             trailing = { StorageCounter(preview.fileCount.toLong()) },
                         )
                         MochiListRow(
                             title = stringResource(R.string.setting_files_page_used_space),
-                            leadingStyle = MochiListLeadingStyle.Symbol,
-                            leading = { MochiIonicon("server-outline") },
                             trailing = { StorageCounter(preview.totalBytes, bytes = true) },
                         )
                     }
@@ -438,182 +407,156 @@ fun SettingFilesPage() {
     }
 
     Box(Modifier.fillMaxSize()) {
-        // Search samples the page; media/details sample the page together with search results.
-        Box(Modifier.fillMaxSize().mochiBackdropSource(contentBackdrop.takeIf { captureContent })) {
-            Box(Modifier.fillMaxSize().mochiBackdropSource(backdrop.takeIf { capturePage })) {
-                MochiSpotlightStage(
-                    state = spotlight,
-                    modifier = Modifier.fillMaxSize(),
-                    backgroundColor = MochiDefaults.groupedBackground(),
-                    detail = {
-                        MochiListSection(
-                            footer = stringResource(R.string.setting_files_page_summary_note)
+        Box(
+            Modifier.fillMaxSize()
+                .mochiSheetBackdrop(detailsSheet)
+                .mochiBackdropSource(contentBackdrop.takeIf { captureContent })
+        ) {
+            MochiSettingsPageScaffold(
+                modifier = Modifier.mochiSheetBackdrop(cleanSheet),
+                title = stringResource(R.string.setting_page_chat_storage),
+                largeTitle = false,
+                scrollEdgeProgress = MochiScrollEdgeDefaults.progress(listState),
+                actions = {
+                    MochiBarGroup(navId = "actions", colors = kkBarButtonColors()) {
+                        MochiBarGroupItem(
+                            onClick = { searching = true },
+                            navId = "search",
+                            contentKey = "search-outline",
                         ) {
-                            MochiListRow(
-                                title = stringResource(R.string.setting_files_page_clean_range),
-                                chevron = true,
-                                onClick = {
-                                    spotlight.dismiss()
-                                    cleanReferenceMillis = System.currentTimeMillis()
-                                    cleanSheet.show()
-                                },
-                                enabled = !busy && files.isNotEmpty(),
+                            MochiIonicon(
+                                "search-outline",
+                                contentDescription =
+                                    stringResource(R.string.setting_files_page_search),
                             )
                         }
-                    },
-                ) {
-                    MochiSettingsPageScaffold(
-                        modifier = Modifier.mochiSheetBackdrop(cleanSheet),
-                        title = stringResource(R.string.setting_page_chat_storage),
-                        largeTitle = false,
-                        scrollEdgeProgress = MochiScrollEdgeDefaults.progress(listState),
-                        actions = {
-                            MochiBarIconButton(
-                                onClick = {
-                                    spotlight.dismiss()
-                                    searching = true
-                                },
-                                navId = "storage.search",
-                                contentKey = "search-outline",
-                                colors = kkBarButtonColors(),
-                            ) {
-                                MochiIonicon(
-                                    "search-outline",
-                                    contentDescription =
-                                        stringResource(R.string.setting_files_page_search),
-                                )
-                            }
-                            MochiBarIconButton(
-                                onClick = {
-                                    spotlight.dismiss()
-                                    cleanReferenceMillis = System.currentTimeMillis()
-                                    cleanSheet.show()
-                                },
-                                enabled = !busy && files.isNotEmpty(),
-                                colors = kkBarButtonColors(),
-                                navId = "storage.clean",
-                                contentKey = "trash-outline",
-                            ) {
-                                MochiIonicon(
-                                    "trash-outline",
-                                    contentDescription =
-                                        stringResource(
-                                            R.string.setting_files_page_clean_content_description
-                                        ),
-                                )
-                            }
-                        },
-                    ) { innerPadding ->
-                        CompositionLocalProvider(
-                            LocalMochiListItemSpacing provides MochiListDefaults.SectionSpacing
+                        MochiBarGroupItem(
+                            onClick = {
+                                cleanReferenceMillis = System.currentTimeMillis()
+                                cleanSheet.show()
+                            },
+                            enabled = !busy && files.isNotEmpty(),
+                            navId = "clean",
+                            contentKey = "trash-outline",
                         ) {
-                            LazyColumn(
-                                state = listState,
-                                modifier =
-                                    Modifier.fillMaxSize()
-                                        .mochiVelocityBlur(listState, enabled = motionEnabled),
-                                contentPadding = innerPadding + PaddingValues(16.dp),
-                                verticalArrangement =
-                                    Arrangement.spacedBy(MochiListDefaults.SectionSpacing),
-                                flingBehavior = MochiScrollDefaults.flingBehavior(),
-                            ) {
-                                if (overview == null) {
-                                    item("loading") { KkLoadingSkeleton(rows = 4) }
-                                } else {
-                                    item("usage") {
-                                        StorageUsage(
-                                            fileCount = files.size,
-                                            totalBytes = totalBytes,
-                                            spotlight = spotlight,
+                            MochiIonicon(
+                                "trash-outline",
+                                contentDescription =
+                                    stringResource(
+                                        R.string.setting_files_page_clean_content_description
+                                    ),
+                            )
+                        }
+                    }
+                },
+            ) { innerPadding ->
+                CompositionLocalProvider(
+                    LocalMochiListItemSpacing provides MochiListDefaults.SectionSpacing
+                ) {
+                    LazyColumn(
+                        state = listState,
+                        modifier =
+                            Modifier.fillMaxSize()
+                                .mochiVelocityBlur(listState, enabled = motionEnabled),
+                        contentPadding = innerPadding + PaddingValues(16.dp),
+                        verticalArrangement =
+                            Arrangement.spacedBy(MochiListDefaults.SectionSpacing),
+                        flingBehavior = MochiScrollDefaults.flingBehavior(),
+                    ) {
+                        if (overview == null) {
+                            item("loading") { KkLoadingSkeleton(rows = 4) }
+                        } else {
+                            item("usage") {
+                                StorageUsage(
+                                    fileCount = files.size,
+                                    totalBytes = totalBytes,
+                                    enabled = !busy && files.isNotEmpty(),
+                                    onClean = {
+                                        cleanReferenceMillis = System.currentTimeMillis()
+                                        cleanSheet.show()
+                                    },
+                                )
+                            }
+                            if (images.isNotEmpty()) {
+                                item("recent-images") {
+                                    StorageImageGallery(
+                                        recentImages,
+                                        filesManager::getFile,
+                                        lightbox = lightbox,
+                                        enabled = !busy,
+                                        onOpen = openFile,
+                                        onDetails = showDetails,
+                                    )
+                                }
+                            }
+                            if (files.isNotEmpty()) {
+                                item("file-types") {
+                                    MochiChipGroup(
+                                        contentPadding = PaddingValues(0.dp),
+                                        bleed = 16.dp,
+                                    ) {
+                                        StorageFileType.entries.forEach { type ->
+                                            MochiChip(
+                                                label = storageFileTypeLabel(type),
+                                                selected = type == selectedType,
+                                                onClick = {
+                                                    if (type != selectedType)
+                                                        selectedType = type
+                                                },
+                                                modifier = Modifier.heightIn(min = 44.dp),
+                                                leadingIcon = {
+                                                    MochiIonicon(type.icon, size = 18.dp)
+                                                },
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                            mochiListSection(key = "uploads", header = uploadTitle) {
+                                if (filteredFiles.isEmpty()) {
+                                    row("empty") {
+                                        MochiEmptyState(
+                                            title =
+                                                stringResource(
+                                                    if (files.isEmpty())
+                                                        R.string.setting_files_page_no_files
+                                                    else
+                                                        R.string
+                                                            .setting_files_page_no_matching_files
+                                                ),
+                                            icon = {
+                                                MochiIonicon(selectedType.icon, size = 40.dp)
+                                            },
                                         )
                                     }
-                                    if (images.isNotEmpty()) {
-                                        item("recent-images") {
-                                            StorageImageGallery(
-                                                recentImages,
-                                                filesManager::getFile,
-                                                lightbox = lightbox,
-                                                enabled = !busy,
-                                                onOpen = openFile,
-                                                onDetails = showDetails,
-                                            )
-                                        }
-                                    }
-                                    if (files.isNotEmpty()) {
-                                        item("file-types") {
-                                            MochiChipGroup(
-                                                contentPadding = PaddingValues(0.dp),
-                                                bleed = 16.dp,
-                                            ) {
-                                                StorageFileType.entries.forEach { type ->
-                                                    MochiChip(
-                                                        label = storageFileTypeLabel(type),
-                                                        selected = type == selectedType,
-                                                        onClick = {
-                                                            if (type != selectedType)
-                                                                selectedType = type
-                                                        },
-                                                        modifier = Modifier.heightIn(min = 44.dp),
-                                                        leadingIcon = {
-                                                            MochiIonicon(type.icon, size = 18.dp)
-                                                        },
-                                                    )
-                                                }
-                                            }
-                                        }
-                                    }
-                                    mochiListSection(key = "uploads", header = uploadTitle) {
-                                        if (filteredFiles.isEmpty()) {
-                                            row("empty") {
-                                                MochiEmptyState(
-                                                    title =
-                                                        stringResource(
-                                                            if (files.isEmpty())
-                                                                R.string.setting_files_page_no_files
-                                                            else
-                                                                R.string
-                                                                    .setting_files_page_no_matching_files
-                                                        ),
-                                                    icon = {
-                                                        MochiIonicon(selectedType.icon, size = 40.dp)
-                                                    },
-                                                )
-                                            }
-                                        }
-                                        rows(filteredFiles, key = { it.id }) { file ->
-                                            FileItem(
-                                                file = file,
-                                                fileOnDisk = filesManager.getFile(file),
-                                                enabled = !busy,
-                                                lightbox = lightbox,
-                                                onOpen = {
-                                                    openFile(file, StorageImageSource(file.id, "list"))
-                                                },
-                                                onDetails = { showDetails(file) },
-                                                onDelete = { deleteFile(file) },
-                                            )
-                                        }
-                                    }
+                                }
+                                rows(filteredFiles, key = { it.id }) { file ->
+                                    FileItem(
+                                        file = file,
+                                        fileOnDisk = filesManager.getFile(file),
+                                        enabled = !busy,
+                                        lightbox = lightbox,
+                                        onOpen = {
+                                            openFile(file, StorageImageSource(file.id, "list"))
+                                        },
+                                        onDetails = { showDetails(file) },
+                                        onDelete = { deleteFile(file) },
+                                    )
                                 }
                             }
                         }
                     }
                 }
             }
-            MochiSearchOverlay(
-                modifier = Modifier.storageBackdropConsumer(searchCapture),
+            KkSearchOverlay(
                 expanded = searching,
-                enabled = searching,
-                onExpandedChange = {
-                    if (!it) {
-                        searching = false
-                        query = ""
-                    }
+                onDismiss = {
+                    searching = false
+                    query = ""
                 },
                 query = query,
                 onQueryChange = { query = it },
                 placeholder = stringResource(R.string.setting_files_page_search),
-                backdrop = backdrop,
             ) {
                 LazyColumn(
                     state = searchListState,
@@ -654,8 +597,6 @@ fun SettingFilesPage() {
             detailsFile,
             detailsSheet,
             filesManager::getFile,
-            contentBackdrop,
-            modifier = Modifier.storageBackdropConsumer(overlayCapture),
         )
         StorageImageViewer(
             state = lightbox,
@@ -682,7 +623,7 @@ fun SettingFilesPage() {
                             hud.show(
                                 title = savedText,
                                 subtitle = file.displayName,
-                                leading = { MochiIonicon("checkmark-circle-outline") },
+                                icon = { MochiIonicon("checkmark-circle-outline") },
                             )
                         } catch (e: CancellationException) {
                             hud.dismiss()
@@ -697,11 +638,7 @@ fun SettingFilesPage() {
                 }
             },
         )
-        MochiCapsuleHudHost(
-            state = hud,
-            backdrop = contentBackdrop,
-            modifier = Modifier.storageBackdropConsumer(overlayCapture),
-        )
+        MochiToastHost(state = hud)
         // Preserve the existing pinch-zoom and swipe pager without competing with Lightbox
         // gestures.
         fullPreviewId?.let { fileId ->
@@ -726,45 +663,31 @@ private data class StorageSearchInput(
 )
 
 @Composable
-private fun StorageUsage(fileCount: Int, totalBytes: Long, spotlight: MochiSpotlightState) {
-    Column {
-        MochiListSectionHeader(stringResource(R.string.setting_files_page_summary_title))
-        MochiSpotlightItem(
-            state = spotlight,
-            key = "storage-usage",
-            cornerRadius = MochiListDefaults.SectionCorner,
-        ) {
-            MochiListSection {
-                MochiListRow(
-                    title = stringResource(R.string.setting_files_page_used_space),
-                    leadingStyle = MochiListLeadingStyle.Symbol,
-                    leading = {
-                        MochiIonicon(
-                            "server-outline",
-                            tint = MochiTheme.colorScheme.onSurfaceVariant,
-                        )
-                    },
-                    trailing = { StorageCounter(totalBytes, bytes = true) },
-                )
-                MochiListRow(
-                    title = stringResource(R.string.setting_files_page_file_count),
-                    leadingStyle = MochiListLeadingStyle.Symbol,
-                    leading = {
-                        MochiIonicon(
-                            "documents-outline",
-                            tint = MochiTheme.colorScheme.onSurfaceVariant,
-                        )
-                    },
-                    trailing = { StorageCounter(fileCount.toLong()) },
-                )
-            }
-        }
+private fun StorageUsage(fileCount: Int, totalBytes: Long, enabled: Boolean, onClean: () -> Unit) {
+    MochiListSection(
+        header = stringResource(R.string.setting_files_page_summary_title),
+        footer = stringResource(R.string.setting_files_page_summary_note),
+    ) {
+        MochiListRow(
+            title = stringResource(R.string.setting_files_page_used_space),
+            trailing = { StorageCounter(totalBytes, bytes = true) },
+        )
+        MochiListRow(
+            title = stringResource(R.string.setting_files_page_file_count),
+            trailing = { StorageCounter(fileCount.toLong()) },
+        )
+        MochiListRow(
+            title = stringResource(R.string.setting_files_page_clean_range),
+            chevron = true,
+            enabled = enabled,
+            onClick = onClean,
+        )
     }
 }
 
 @Composable
 private fun StorageCounter(value: Long, bytes: Boolean = false) {
-    MochiMotionTicker(
+    MochiCounterText(
         value = value,
         format = { if (bytes) it.fileSizeToString() else it.toString() },
         style = MochiTheme.textStyles.body,

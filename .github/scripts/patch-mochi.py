@@ -11,7 +11,7 @@ parser.add_argument("--check", action="store_true", help="validate all anchors w
 parser.add_argument("--json", action="store_true", help="print the component registry and anchor report")
 args = parser.parse_args()
 checkout = args.checkout.resolve()
-root = checkout / "mochi-compose/src/main/java/ui/feice/mochi/basic"
+root = checkout / "mochi-compose/src/commonMain/kotlin/ui/feice/mochi/basic"
 pending = {}
 groups = {}
 current_group = None
@@ -101,10 +101,8 @@ patch(
 )
 patch(
     "MochiSelectFrame.kt",
-    "Modifier.matchParentSize().selectable(",
-    """Modifier.matchParentSize().semantics {
-                if (label != null) contentDescription = label
-            }.selectable(""",
+    ".mochiFocusRing(outerShape, inset = (-3).dp)\n                .selectable(",
+    ".mochiFocusRing(outerShape, inset = (-3).dp)\n                .semantics {\n                    if (label != null) contentDescription = label\n                }\n                .selectable(",
 )
 
 component(
@@ -140,18 +138,22 @@ patch(
     behavior: MochiButtonBehavior = MochiButtonDefaults.behavior(),
     content: @Composable () -> Unit,
 ) {
-    val spec = bodyGlassSpec(style, colors, enabled)""",
+    val host = LocalMochiHostControls.current
+    val defaults = if (host != null) hostButtonDefaults(style, colors, behavior, icon = true) else null
+    if (host != null && defaults != null) {""",
     """    size: Dp = MochiButtonDefaults.IconSize,
     behavior: MochiButtonBehavior = MochiButtonDefaults.behavior(),
     shape: Shape? = null,
     content: @Composable () -> Unit,
 ) {
-    val spec = if (shape == null) bodyGlassSpec(style, colors, enabled) else null""",
+    val host = LocalMochiHostControls.current
+    val defaults = if (host != null) hostButtonDefaults(style, colors, behavior, icon = true) else null
+    if (shape == null && host != null && defaults != null) {""",
 )
 patch(
     "MochiButton.kt",
-    "ButtonCore(onClick, enabled, colors, cornerRadius, behavior, modifier.size(size), spec)",
-    "ButtonCore(onClick, enabled, colors, cornerRadius, behavior, modifier.size(size), spec, containerShape = shape)",
+    "    val spec = bodyGlassSpec(style, colors, enabled)\n    CompositionLocalProvider(LocalBarControlGlass provides (bodyGlass(spec) ?: LocalBarControlGlass.current)) {\n        ButtonCore(onClick, enabled, colors, cornerRadius, behavior, modifier.size(size), spec) {",
+    "    val spec = if (shape == null) bodyGlassSpec(style, colors, enabled) else null\n    CompositionLocalProvider(LocalBarControlGlass provides (bodyGlass(spec) ?: LocalBarControlGlass.current)) {\n        ButtonCore(onClick, enabled, colors, cornerRadius, behavior, modifier.size(size), spec, containerShape = shape) {",
 )
 patch(
     "ButtonCore.kt",
@@ -345,22 +347,22 @@ component(
     verification="Compile app; manually open bottom-edge menus with IME open and closed.",
     remove_when="Upstream menu safe-bottom includes IME insets in both dropdown and popover.",
 )
-for path in ("menu/DropdownOverlay.kt", "MochiPopover.kt"):
-    if "import androidx.compose.foundation.layout.ime\n" not in (root / path).read_text(encoding="utf-8"):
-        patch(
-            path,
-            "import androidx.compose.foundation.layout.navigationBars\n",
-            "import androidx.compose.foundation.layout.ime\n"
-            "import androidx.compose.foundation.layout.navigationBars\n",
-        )
-    patch(
-        path,
-        "val safeBottom = WindowInsets.navigationBars.getBottom(density).toFloat()",
-        """val safeBottom = maxOf(
+# Upstream 0.7 popover already uses WindowInsets.safeDrawing (includes IME); only the
+# dropdown overlay still measures navigationBars alone.
+patch(
+    "menu/DropdownOverlay.kt",
+    "import androidx.compose.foundation.layout.navigationBars\n",
+    "import androidx.compose.foundation.layout.ime\n"
+    "import androidx.compose.foundation.layout.navigationBars\n",
+)
+patch(
+    "menu/DropdownOverlay.kt",
+    "val safeBottom = WindowInsets.navigationBars.getBottom(density).toFloat()",
+    """val safeBottom = maxOf(
             WindowInsets.navigationBars.getBottom(density),
             WindowInsets.ime.getBottom(density),
         ).toFloat()""",
-    )
+)
 
 component(
     "sheet-viewport",
@@ -371,15 +373,22 @@ component(
 )
 patch(
     "MochiSheet.kt",
-    """        // 正文的固定测量高度：按最高一档算，铺满至窗口物理底边，换档、拖动都不变（半屏时下面一截被面板裁掉）""",
+    """        // 正文的固定测量高度：底部抽屉按最高一档算并铺满至窗口底边；平板居中面板使用静止面板高度。
+        val fixedContentHeight = remember(state, inset, highestTop, isCentered, centeredRect.height) {""",
     """        // KhatKit uses the visible viewport for lists and nested navigation.
-        val surfaceHeight: () -> Int = remember(state, inset, highestTop) {
+        val surfaceHeight: () -> Int = remember(state, inset, highestTop, isCentered, centeredRect.height) {
             {
-                val frame = sheetFrame(state.width, state.height.roundToInt(), state.top.value, state.largeness, inset)
-                val fixedHeight = (state.height - highestTop()).coerceAtLeast(0f).roundToInt()
-                sheetSurfaceHeight(frame, fixedHeight, state.fillsBottom)
+                if (isCentered) {
+                    centeredRect.height.coerceAtLeast(0)
+                } else {
+                    val frame = sheetFrame(state.width, state.height.roundToInt(), state.top.value, state.largeness, inset)
+                    val fixedHeight = (state.height - highestTop()).coerceAtLeast(0f).roundToInt()
+                    sheetSurfaceHeight(frame, fixedHeight, state.fillsBottom)
+                }
             }
-        }""",
+        }
+        // 正文的固定测量高度：底部抽屉按最高一档算并铺满至窗口底边；平板居中面板使用静止面板高度。
+        val fixedContentHeight = remember(state, inset, highestTop, isCentered, centeredRect.height) {""",
 )
 patch(
     "MochiSheet.kt",
@@ -392,12 +401,16 @@ patch(
 patch(
     "MochiSheet.kt",
     """                height = {
-                    val frame = sheetFrame(state.width, state.height.roundToInt(), state.top.value, state.largeness, inset)
-                    val fixedHeight = (state.height - highestTop()).coerceAtLeast(0f).roundToInt()
-                    sheetSurfaceHeight(frame, fixedHeight, state.fillsBottom)
+                    if (isCentered) {
+                        centeredRect.height.coerceAtLeast(0)
+                    } else {
+                        val frame = sheetFrame(state.width, state.height.roundToInt(), state.top.value, state.largeness, inset)
+                        val fixedHeight = (state.height - highestTop()).coerceAtLeast(0f).roundToInt()
+                        sheetSurfaceHeight(frame, fixedHeight, state.fillsBottom)
+                    }
                 },
                 contentHeight = {
-                    // 正文容器铺满至窗口物理底边，仅扣减键盘遮挡高度；导航栏安全区由各滚动容器内边距承接
+                    // 正文容器铺满至窗口物理底边（或居中面板高度），仅扣减键盘遮挡高度
                     (fixedContentHeight() - keyboardPadding()).coerceAtLeast(0)
                 },""",
     """                height = surfaceHeight,
@@ -507,9 +520,9 @@ public fun MochiSheetContent(
 # IME inset for descendants without adding padding or consuming other system sides.
 patch(
     "MochiSheet.kt",
-    "import androidx.compose.foundation.layout.displayCutout\n",
-    "import androidx.compose.foundation.layout.consumeWindowInsets\n"
-    "import androidx.compose.foundation.layout.displayCutout\n",
+    "import androidx.compose.foundation.layout.WindowInsets\n",
+    "import androidx.compose.foundation.layout.WindowInsets\n"
+    "import androidx.compose.foundation.layout.consumeWindowInsets\n",
 )
 patch(
     "MochiSheet.kt",
@@ -581,7 +594,8 @@ patch(
 patch(
     "../navigation/MochiTabPageTransition.kt",
     "import ui.feice.mochi.utils.smoothstep\n",
-    "import ui.feice.mochi.utils.smoothstep\nimport ui.feice.mochi.theme.MochiDefaults\n",
+    "import ui.feice.mochi.utils.smoothstep\nimport ui.feice.mochi.theme.MochiDefaults\n"
+    "import ui.feice.mochi.theme.MochiTheme\n",
 )
 patch(
     "../navigation/MochiTabPageTransition.kt",
@@ -596,20 +610,26 @@ patch(
 )
 patch(
     "../navigation/MochiTabPageTransition.kt",
-    """        modifier.then(swipe).drawBehind {
-            if (layers.size > 1) drawRect(background)
-        },""",
-    """        modifier.then(swipe).drawBehind {
-            if (layers.size > 1) drawRect(backdrop)
-        },""",
+    """            drawRect(background)
+        },
+    ) {""",
+    """            drawRect(backdrop)
+        },
+    ) {""",
 )
 patch(
     "../navigation/MochiTabPageTransition.kt",
-    """        layers.forEach { retained.add(it.key) }
-        val shown = retained.toList()""",
-    """        if (!retainPages) retained.retainAll(layers.map { it.key }.toSet())
-        layers.forEach { retained.add(it.key) }
-        val shown = retained.toList()""",
+    """        val shown = if (savedPages == null) {
+            // 标签页数量固定，保留其组合以便快速切回。
+            layers.forEach { retained.add(it.key) }
+            retained.toList()
+        } else {""",
+    """        val shown = if (savedPages == null) {
+            if (!retainPages) retained.retainAll(layers.map { it.key }.toSet())
+            // 标签页数量固定，保留其组合以便快速切回。
+            layers.forEach { retained.add(it.key) }
+            retained.toList()
+        } else {""",
 )
 patch(
     "../navigation/MochiTabPageTransition.kt",
@@ -707,10 +727,10 @@ patch(
 )
 patch(
     "MochiComposerBar.kt",
-    """                    ProvideMochiTextToolbar(Modifier.fillMaxWidth()) {""",
+    """                    ComposerTextToolbar(Modifier.fillMaxWidth()) {""",
     """                    if (textField != null) {
-                        ProvideMochiTextToolbar(Modifier.fillMaxWidth()) { textField(resolvedTextStyle, resolvedPlaceholderColor) }
-                    } else ProvideMochiTextToolbar(Modifier.fillMaxWidth()) {""",
+                        ComposerTextToolbar(Modifier.fillMaxWidth()) { textField(resolvedTextStyle, resolvedPlaceholderColor) }
+                    } else ComposerTextToolbar(Modifier.fillMaxWidth()) {""",
 )
 patch(
     "MochiComposerBar.kt",
@@ -751,32 +771,26 @@ patch(
 patch(
     "MochiComposerBarDefaults.kt",
     """                .semantics { role = Role.Button }
-                .clickable(interaction, indication = null, enabled = enabled) {
-                    feedback.tap()
-                    onClick()
-                },
+                .clickable(interaction, indication = null, enabled = enabled, onClick = onClick),
             material = glass,""",
     """                .semantics { role = Role.Button }
                 .combinedClickable(
                     interactionSource = interaction, indication = null, enabled = enabled,
                     onLongClick = onLongClick,
-                    onClick = { feedback.tap(); onClick() },
+                    onClick = onClick,
                 ),
             material = glass,""",
 )
 patch(
     "MochiComposerBarDefaults.kt",
     """                .semantics { role = Role.Button }
-                .clickable(interaction, indication = null, enabled = enabled) {
-                    feedback.tap()
-                    onClick()
-                },
+                .clickable(interaction, indication = null, enabled = enabled, onClick = onClick),
             contentAlignment = Alignment.Center,""",
     """                .semantics { role = Role.Button }
                 .combinedClickable(
                     interactionSource = interaction, indication = null, enabled = enabled,
                     onLongClick = onLongClick,
-                    onClick = { feedback.tap(); onClick() },
+                    onClick = onClick,
                 ),
             contentAlignment = Alignment.Center,""",
 )
@@ -811,7 +825,6 @@ import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.semantics.disabled
 import kotlinx.coroutines.flow.first
-import ui.feice.mochi.anim.mochiReduceMotion
 import ui.feice.mochi.navigation.LocalMochiNavEntry
 import ui.feice.mochi.navigation.LocalMochiNavigator
 import ui.feice.mochi.theme.MochiGraphics
@@ -828,9 +841,8 @@ patch(
 )
 patch(
     "MochiStepSlider.kt",
-    """    LaunchedEffect(value, n) {
-        val target = value.coerceIn(0, n - 1).toFloat()
-        if (!dragging && pos.value != target) pos.animateTo(target, SnapSpring)
+    """    LaunchedEffect(value, n, motion.gesture, reduce) {
+        motion.settle(value.coerceIn(0, n - 1).toFloat(), reduce)
     }""",
     """    val fx = remember(highValueEffects, reduceMotion) { HighEffects() }
     val effectColors = MochiIntensitySliderDefaults.colors()
@@ -843,7 +855,7 @@ patch(
     val navigator = LocalMochiNavigator.current
     val navEntry = LocalMochiNavEntry.current
     val previous = remember { intArrayOf(value) }
-    LaunchedEffect(value, n, reduceMotion, enabled, highValueEffects) {
+    LaunchedEffect(value, n, motion.gesture, reduce, reduceMotion, enabled, highValueEffects) {
         val target = value.coerceIn(0, n - 1)
         if (highValueEffects && enabled && !reduceMotion) {
             if (previous[0] < n - 1 && target == n - 1) fx.burstAt = fx.time
@@ -852,18 +864,13 @@ patch(
             ) fx.revealAt = fx.time
         }
         previous[0] = target
-        if (!dragging) {
-            if (reduceMotion) pos.snapTo(target.toFloat())
-            else pos.animateTo(target.toFloat(), SnapSpring)
-        }
+        motion.settle(target.toFloat(), reduce || reduceMotion)
     }
     LaunchedEffect(highValueEffects, enabled, reduceMotion, n, fx, navigator, navEntry) {
         if (!highValueEffects || !enabled || reduceMotion) return@LaunchedEffect
-        fun shouldTick(): Boolean {
-            val p = if (dragPos.isNaN()) pos.value else dragPos
-            return (high(p / (n - 1f)) > 0f || fx.bursting()) && visibleInWindow &&
+        fun shouldTick(): Boolean =
+            (high(motion.value / (n - 1f)) > 0f || fx.bursting()) && visibleInWindow &&
                 !(navEntry != null && navigator?.isMovingOrCovered(navEntry) == true)
-        }
         while (true) {
             snapshotFlow { shouldTick() }.first { it }
             var previousFrame = 0L
@@ -888,35 +895,6 @@ patch(
 )
 patch(
     "MochiStepSlider.kt",
-    "Modifier.pointerInput(n, rtl) {",
-    "Modifier.pointerInput(n, rtl, reduceMotion) {",
-)
-patch(
-    "MochiStepSlider.kt",
-    "scope.launch { press.animateTo(1f, MochiMotionTokens.PressDown) }",
-    "scope.launch { if (!reduceMotion) press.animateTo(1f, MochiMotionTokens.PressDown) }",
-)
-patch(
-    "MochiStepSlider.kt",
-    "scope.launch { press.animateTo(0f, MochiMotionTokens.PressRelease) }",
-    "scope.launch { if (reduceMotion) press.snapTo(0f) else press.animateTo(0f, MochiMotionTokens.PressRelease) }",
-)
-patch(
-    "MochiStepSlider.kt",
-    "pos.animateTo(current.coerceIn(0, n - 1).toFloat(), SnapSpring)",
-    """if (reduceMotion) pos.snapTo(current.coerceIn(0, n - 1).toFloat())
-                                        else pos.animateTo(current.coerceIn(0, n - 1).toFloat(), SnapSpring)""",
-)
-patch(
-    "MochiStepSlider.kt",
-    """                                    dragPos = Float.NaN
-                                    pos.animateTo(target.toFloat(), SnapSpring)""",
-    """                                    dragPos = Float.NaN
-                                    if (reduceMotion) pos.snapTo(target.toFloat())
-                                    else pos.animateTo(target.toFloat(), SnapSpring)""",
-)
-patch(
-    "MochiStepSlider.kt",
     """            .height(MochiStepSliderDefaults.Height)
             .semantics {""",
     """            .height(MochiStepSliderDefaults.Height)
@@ -928,9 +906,9 @@ patch(
 )
 patch(
     "MochiStepSlider.kt",
-    """            modifier = Modifier.drawBehind {
+    """            .drawBehind {
                 val alpha = if (enabled) 1f else MochiDefaults.DisabledAlpha""",
-    """            modifier = Modifier.drawBehind {
+    """            .drawBehind {
                 @Suppress("UNUSED_EXPRESSION")
                 frame
                 val alpha = if (enabled) 1f else MochiDefaults.DisabledAlpha""",
@@ -941,7 +919,7 @@ patch(
                 // 拇指""",
     """                val filledPath = fillPath.get(fill, h / 2f, ControlSmoothing)
                 drawPath(filledPath, colors.fill, alpha = alpha)
-                val step = if (dragPos.isNaN()) pos.value else dragPos
+                val step = motion.value
                 val intensity = if (highValueEffects) high(step / (n - 1f)) else 0f
                 if (intensity > 0f) {
                     // The original shader fills the same G2 path as the solid track.
@@ -993,33 +971,32 @@ patch(
 )
 patch(
     "../navigation/MochiTitleBar.kt",
-    """                TitleBarRow(title, subtitle, navigationIcon, actions, barHeight, titleProgress, textColor, subColor)
+    """                TitleBarRow(title, subtitle, navigationIcon, actions, barHeight, titleProgress, desktopVis, textColor, subColor)
             }
         } else {
-            TitleBarRow(title, subtitle, null, null, barHeight, titleProgress, textColor, subColor)
+            TitleBarRow(title, subtitle, null, null, barHeight, titleProgress, desktopVis, textColor, subColor)
         }""",
     """                Column {
-                    TitleBarRow(title, subtitle, navigationIcon, actions, barHeight, titleProgress, textColor, subColor)
+                    TitleBarRow(title, subtitle, navigationIcon, actions, barHeight, titleProgress, desktopVis, textColor, subColor)
                     bottomContent?.invoke()
                 }
             }
         } else {
-            TitleBarRow(title, subtitle, null, null, barHeight, titleProgress, textColor, subColor)
+            TitleBarRow(title, subtitle, null, null, barHeight, titleProgress, desktopVis, textColor, subColor)
         }""",
 )
 
-# Search integrations keep focus, disabled state and localization in the real
-# Mochi controls instead of duplicating their layout inside application wrappers.
+# The 0.8 catalog composes its search UI around the public search bar.
 component(
-    "search-focus-and-strings",
-    purpose="Keep search focus, disabled input and localized overlay actions in library controls.",
+    "search-focus",
+    purpose="Keep search focus and disabled input in the library control.",
     callers=[
         "app/core/ui/components/ui/KkSearchBar.kt",
         "app/core/ui/components/ui/KkSearchHost.kt",
         "khatkit-ui/uikit/mochi/MochiSearchAndBar.kt",
     ],
     verification="Compile app and run settings search tests; manually check focus, disabled actions and EN/ZH strings.",
-    remove_when="Upstream search bar/overlay provides focus control, enabled propagation and localized actions.",
+    remove_when="Upstream search bar provides focus control and enabled propagation.",
 )
 patch(
     "MochiSearchBar.kt",
@@ -1080,76 +1057,30 @@ patch(
     "                        enabled = focused,",
     "                        enabled = enabled && focused,",
 )
-patch(
-    "MochiSearchOverlay.kt",
-    "import androidx.compose.ui.geometry.Offset\n",
-    "import androidx.compose.ui.geometry.Offset\n"
-    "import androidx.compose.ui.focus.FocusRequester\n",
+
+component(
+    "haptic-profile",
+    purpose="Respect the root haptic preference even in controls passing an explicit default profile.",
+    callers=["app/core/ui/theme/Theme.kt"],
+    verification="Switch between Off, IosLike and Rich; check switch ticks and menu opening.",
+    remove_when="Upstream provides a theme-wide haptic profile.",
 )
 patch(
-    "MochiSearchOverlay.kt",
-    "import androidx.compose.ui.platform.LocalFocusManager\n",
-    "import androidx.compose.ui.platform.LocalFocusManager\n"
-    "import androidx.compose.ui.res.stringResource\n"
-    "import ui.feice.mochi.R\n",
+    "../utils/MochiHaptics.kt",
+    "private const val TickGapMillis = 24L",
+    """private const val TickGapMillis = 24L
+
+public val LocalMochiHapticProfile: androidx.compose.runtime.ProvidableCompositionLocal<MochiHapticProfile> =
+    androidx.compose.runtime.compositionLocalOf { MochiHapticProfile.IosLike }""",
 )
 patch(
-    "MochiSearchOverlay.kt",
-    '    placeholder: String = "搜索",',
-    "    placeholder: String = stringResource(R.string.mochi_search),",
-)
-patch(
-    "MochiSearchOverlay.kt",
-    """    progressOverride: (() -> Float)? = null,
-    content: @Composable ColumnScope.(pullDismissFraction: Float) -> Unit,""",
-    """    progressOverride: (() -> Float)? = null,
-    collapseText: String = stringResource(R.string.mochi_collapse),
-    cancelText: String = stringResource(R.string.mochi_cancel),
-    requestFocusOnExpand: Boolean = true,
-    content: @Composable ColumnScope.(pullDismissFraction: Float) -> Unit,""",
-)
-patch(
-    "MochiSearchOverlay.kt",
-    "    val focusManager = LocalFocusManager.current\n",
-    "    val focusManager = LocalFocusManager.current\n"
-    "    val requester = remember { FocusRequester() }\n",
-)
-patch(
-    "MochiSearchOverlay.kt",
-    """        if (bodyVis > 0.005f) {
-            Column(""",
-    """        if (bodyVis > 0.005f) {
-            LaunchedEffect(expanded, enabled, requestFocusOnExpand) {
-                if (expanded && enabled && requestFocusOnExpand) requester.requestFocus()
-            }
-            Column(""",
-)
-patch(
-    "MochiSearchOverlay.kt",
-    """                            placeholder = placeholder,
-                            onSearch = onSearch,""",
-    """                            placeholder = placeholder,
-                            cancelText = cancelText,
-                            enabled = enabled,
-                            focusRequester = requester,
-                            onSearch = onSearch,""",
-)
-patch(
-    "MochiSearchOverlay.kt",
-    '                        Text("收起")',
-    "                        Text(collapseText)",
-)
-patch(
-    "../../../../../res/values/mochi_strings.xml",
-    '    <string name="mochi_cancel">Cancel</string>',
-    '    <string name="mochi_cancel">Cancel</string>\n'
-    '    <string name="mochi_collapse">Collapse</string>',
-)
-patch(
-    "../../../../../res/values-zh/mochi_strings.xml",
-    '    <string name="mochi_cancel">取消</string>',
-    '    <string name="mochi_cancel">取消</string>\n'
-    '    <string name="mochi_collapse">收起</string>',
+    "../utils/MochiHaptics.kt",
+    """    return remember(view, profile) {
+        if (profile == MochiHapticProfile.Off || view == null) MochiHaptics.NoOp else MochiHaptics(view, profile)""",
+    """    val root = LocalMochiHapticProfile.current
+    val effective = if (root == MochiHapticProfile.Off || profile == MochiHapticProfile.IosLike) root else profile
+    return remember(view, effective) {
+        if (effective == MochiHapticProfile.Off || view == null) MochiHaptics.NoOp else MochiHaptics(view, effective)""",
 )
 
 # Consumers must be able to use the same G2 drawing primitive as library controls.
@@ -1210,113 +1141,6 @@ public fun MochiRoundedRectangle(
 @Stable
 public fun MochiRoundedRectangle(percent: Int): ContinuousRoundedRectangle =
     ContinuousRoundedRectangle(percent, MochiContinuity)""",
-)
-
-component(
-    "blur-sheets",
-    purpose="Use the BlurFx demo backdrop and header blur for every sheet, including searchable and nested sheets.",
-    callers=["app/core/ui/components/ui/PrimaryBottomSheet.kt", "khatkit-ui/uikit/mochi/MochiSheets.kt"],
-    verification="Compile app and run JVM tests; manually check half/full detents, search IME, nested back and blur fallback.",
-    remove_when="Upstream state-driven blur sheets support navigation, bounded custom bodies, IME and predictive back.",
-)
-patch(
-    "../navigation/MochiNavHost.kt",
-    "windowGlass && surface == null && LocalGlassSources.current.window == null && MochiTheme.materials.anyGlass",
-    # Recording is still demand-driven. A solid theme needs a source too when a
-    # blur sheet is open; windowGlass=false continues to protect live WebViews.
-    "windowGlass && surface == null && LocalGlassSources.current.window == null",
-)
-patch(
-    "MochiSheet.kt",
-    "import ui.feice.mochi.effect.glass.glassOn\n",
-    "import ui.feice.mochi.effect.glass.glassOn\n"
-    "import ui.feice.mochi.effect.glass.mochiBackdropBlur\n",
-)
-patch(
-    "MochiSheet.kt",
-    "val needsBackdrop = glassOn(GlassRole.Sheet)",
-    "val needsBackdrop = MochiGraphics.blur || glassOn(GlassRole.Sheet)",
-)
-patch(
-    "MochiSheet.kt",
-    """        val scrim = MochiDefaults.scrim()
-        Box(""",
-    """        val blurColors = MochiBlurSheetDefaults.colors()
-        val blurSource = LocalGlassSources.current.overlay?.layer
-        val canBlurBackdrop = android.os.Build.VERSION.SDK_INT >= 31 && MochiGraphics.blur && blurSource != null
-        Box(""",
-)
-patch(
-    "MochiSheet.kt",
-    """            // 和对话框、长按预览同一个遮罩色；半屏时浅一些，拉到全屏才到满
-            Spacer(
-                Modifier
-                    .fillMaxSize()
-                    .drawBehind {
-                        val a = 0.7f * state.presence + 0.3f * state.largeness
-                        if (a > 0f) drawRect(scrim, alpha = a.coerceAtMost(1f))
-                    },
-            )""",
-    """            // Same backdrop blur, saturation and height response as BlurFxPage.
-            // Keep this outside the source recording so the sheet never samples itself.
-            if (canBlurBackdrop) {
-                Spacer(
-                    Modifier.fillMaxSize()
-                        .graphicsLayer {
-                            alpha = (state.presence * (0.48f + 0.52f * state.largeness)).coerceIn(0f, 1f)
-                        }
-                        .mochiBackdropBlur(
-                            backdrop = blurSource,
-                            sigma = MochiBlurSheetDefaults.MaxBackdropBlurRadius,
-                            saturation = 1.25f,
-                        ),
-                )
-            }
-            Spacer(
-                Modifier.fillMaxSize().drawBehind {
-                    val a = (state.presence * (0.48f + 0.52f * state.largeness)).coerceIn(0f, 1f)
-                    val tint = if (canBlurBackdrop) blurColors.frostedScrimColor else blurColors.fallbackScrimColor
-                    if (a > 0f) drawRect(tint, alpha = a)
-                },
-            )""",
-)
-patch(
-    "MochiSheet.kt",
-    ".mochiScrollEdgeBlur(linePx = { headerPx.intValue.toFloat() }, progress = progress)",
-    """.mochiBlurSheetHeader(
-                    headerHeightPx = { headerPx.intValue.toFloat() },
-                    expandFraction = {
-                        if (metrics?.hasFloatingDetent == true && metrics.floatInsetPx > 0f) {
-                            (1f - metrics.currentGap() / metrics.floatInsetPx).coerceIn(0f, 1f)
-                        } else 1f
-                    },
-                    scrollFraction = progress,
-                )""",
-)
-patch(
-    "BlurSheetHeaderEdgeBlur.kt",
-    "internal data class SheetHeaderEdgeBlurElement(",
-    """/** BlurFx sheet header band, also usable above caller-owned lazy lists and search results. */
-public fun Modifier.mochiBlurSheetHeader(
-    headerHeightPx: () -> Float,
-    expandFraction: () -> Float = { 1f },
-    scrollFraction: () -> Float,
-    maxSigma: Dp = MochiBlurSheetDefaults.MaxHeaderBlurSigma,
-    fallbackColor: Color,
-): Modifier = this then SheetHeaderEdgeBlurElement(
-    headerHeightPx, expandFraction, scrollFraction, maxSigma, fallbackColor,
-)
-
-internal data class SheetHeaderEdgeBlurElement(""",
-)
-# Resolve the fallback in the themed caller; the draw node itself is non-composable.
-patch(
-    "MochiSheet.kt",
-    """                    scrollFraction = progress,
-                )""",
-    """                    scrollFraction = progress,
-                    fallbackColor = edgeColor,
-                )""",
 )
 
 # No source is touched until every registered patch has checked exactly one anchor.

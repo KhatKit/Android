@@ -3277,7 +3277,7 @@
     <string name="setting_mochi_edge_gradient">Gradient blur</string>
     <string name="setting_mochi_edge_solid">Solid fade</string>
     <string name="setting_mochi_edge_translucent">Translucent fade</string>
-    <string name="setting_mochi_haptics">Haptics and sound</string>
+    <string name="setting_mochi_haptics">Haptics</string>
     <string name="setting_mochi_haptic_profile">Haptic profile</string>
     <string name="setting_mochi_haptic_off">Off</string>
     <string name="setting_mochi_haptic_standard">Standard</string>
@@ -3364,6 +3364,10 @@
   <string name="setting_files_page_open">Open file</string>
   <string name="setting_files_page_open_failed">Unable to open the file</string>
   <string name="setting_files_page_actions">File actions</string>
+  <plurals name="setting_files_page_deleted_summary">
+    <item quantity="one">Deleted %1$d file, freed %2$s</item>
+    <item quantity="other">Deleted %1$d files, freed %2$s</item>
+  </plurals>
   <plurals name="setting_files_page_clean_preview">
     <item quantity="one">%1$d file will be deleted, freeing %2$s.</item>
     <item quantity="other">%1$d files will be deleted, freeing %2$s.</item>

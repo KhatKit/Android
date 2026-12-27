@@ -1,6 +1,6 @@
 package heizige.kk.khatkit.app.feature.favorite
 
-import ui.feice.mochi.navigation.MochiLazyLargeTitleScaffold
+import ui.feice.mochi.navigation.MochiLazyCompactTitleScaffold
 
 import androidx.compose.foundation.lazy.rememberLazyListState
 import ui.feice.mochi.navigation.MochiScrollEdgeDefaults
@@ -65,7 +65,7 @@ fun FavoritePage(vm: FavoriteViewModel = hiltViewModel()) {
     val listState = rememberLazyListState()
 
     Box(Modifier.fillMaxSize()) {
-        MochiLazyLargeTitleScaffold(
+        MochiLazyCompactTitleScaffold(
             title = stringResource(R.string.favorite_page_title),
             listState = listState,
             navigationIcon = { BackButton() },

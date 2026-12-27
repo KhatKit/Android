@@ -20,7 +20,7 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.rememberLazyListState
 import heizige.kk.khatkit.app.core.ui.context.NoHeroTransition
 import androidx.compose.foundation.lazy.LazyListScope
-import ui.feice.mochi.navigation.MochiLazyLargeTitleScaffold
+import ui.feice.mochi.navigation.MochiLazyCompactTitleScaffold
 import androidx.compose.material3.Icon
 import heizige.kk.khatkit.app.core.ui.components.ui.PrimaryBottomSheet // 项目内转发，按风格分流：Miuix 走 MochiPrimaryBottomSheet
 import androidx.compose.material3.Text
@@ -76,11 +76,7 @@ import heizige.kk.khatkit.app.core.ui.icons.utility.contentCopy
 import heizige.kk.khatkit.app.core.ui.icons.utility.delete
 import heizige.kk.khatkit.app.core.ui.icons.ai.neurology
 import heizige.kk.khatkit.app.core.ui.components.ui.KkSearchBar
-import ui.feice.mochi.effect.glass.LocalMochiBackdrop
-import androidx.compose.runtime.CompositionLocalProvider
-import ui.feice.mochi.basic.MochiSearchOverlay
-import ui.feice.mochi.effect.glass.mochiBackdropSource
-import ui.feice.mochi.effect.glass.rememberMochiBackdrop
+import heizige.kk.khatkit.app.core.ui.components.ui.KkSearchOverlay
 import heizige.kk.khatkit.app.core.ui.components.ai.ReasoningSettingRow
 import ui.feice.mochi.basic.MochiListTextFieldRow
 import ui.feice.mochi.list.MochiListSection
@@ -121,7 +117,6 @@ fun AssistantPage(vm: AssistantViewModel = hiltViewModel()) {
         }
     }
 
-    val searchBackdrop = rememberMochiBackdrop()
     val listState = rememberLazyListState()
     val searchListState = rememberLazyListState()
     val dismissSearch = {
@@ -230,7 +225,7 @@ fun AssistantPage(vm: AssistantViewModel = hiltViewModel()) {
     }
 
     Box(Modifier.fillMaxSize()) {
-        MochiLazyLargeTitleScaffold(
+        MochiLazyCompactTitleScaffold(
             title = stringResource(R.string.assistant_page_title),
             listState = listState,
             contentSpacing = 12.dp,
@@ -254,7 +249,6 @@ fun AssistantPage(vm: AssistantViewModel = hiltViewModel()) {
                 }
             },
             modifier = Modifier
-                .mochiBackdropSource(searchBackdrop)
                 .focusProperties {
                     onEnter = { if (searchExpanded) cancelFocusChange() }
                 }
@@ -282,15 +276,12 @@ fun AssistantPage(vm: AssistantViewModel = hiltViewModel()) {
         ) {
             assistantItems(false)
         }
-        CompositionLocalProvider(LocalMochiBackdrop provides searchBackdrop) {
-        MochiSearchOverlay(
+        KkSearchOverlay(
             expanded = searchExpanded,
-            enabled = searchExpanded,
-            onExpandedChange = { if (!it) dismissSearch() },
+            onDismiss = dismissSearch,
             query = searchQuery,
             onQueryChange = { searchQuery = it },
             placeholder = stringResource(R.string.assistant_page_search_placeholder),
-            backdrop = searchBackdrop,
         ) {
             if (searchQuery.isNotBlank()) {
                 NoHeroTransition {
@@ -305,7 +296,6 @@ fun AssistantPage(vm: AssistantViewModel = hiltViewModel()) {
                     }
                 }
             }
-        }
         }
     }
 

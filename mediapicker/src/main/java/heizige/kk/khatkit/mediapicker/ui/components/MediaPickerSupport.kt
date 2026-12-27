@@ -107,9 +107,6 @@ fun Modifier.hapticsCombinedClickable(
         },
         // The library owns feedback; disable the platform's additional long-press pulse.
         hapticFeedbackEnabled = false,
-        onClick = {
-            haptics.lightClick()
-            onClick()
-        },
+        onClick = onClick,
     )
 }

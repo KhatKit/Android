@@ -1,4 +1,6 @@
 import com.android.build.api.dsl.Packaging
+import org.gradle.api.attributes.Attribute
+import org.gradle.api.attributes.Usage
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 import org.jetbrains.kotlin.gradle.tasks.KotlinCompile
 import java.io.FileInputStream
@@ -62,6 +64,12 @@ abstract class GenerateMochiSystemIcons : DefaultTask() {
 val mochiIconAssets by configurations.creating {
     isCanBeConsumed = false
     isTransitive = false
+    // Mochi 0.7 起改为 KMP 发布：根坐标只剩元数据，Android 资源在 `-android` 变体里。
+    // 不带平台属性解析会落到 desktop jar，取不到 assets/mochi-icons/lucide.txt。
+    attributes {
+        attribute(Attribute.of("org.jetbrains.kotlin.platform.type", String::class.java), "androidJvm")
+        attribute(Usage.USAGE_ATTRIBUTE, objects.named(Usage::class.java, Usage.JAVA_RUNTIME))
+    }
 }
 val generateMochiSystemIcons = tasks.register<GenerateMochiSystemIcons>("generateMochiSystemIcons") {
     iconsArchive.set(layout.file(providers.provider { mochiIconAssets.singleFile }))
@@ -433,7 +441,7 @@ dependencies {
     implementation(libs.okhttp)
     implementation(project(":khatkit-ui"))
 
-    // mochi-compose 0.2.0（P1 spike：UI 外壳/组件的目标库）
+    // Mochi KMP：UI、外观与系统图标使用同一版本。
     implementation(libs.mochi.compose)
     implementation(libs.mochi.ios)
     implementation(libs.mochi.nothing)

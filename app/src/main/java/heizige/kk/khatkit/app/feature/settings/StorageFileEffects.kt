@@ -34,8 +34,11 @@ import java.io.File
 import java.text.DateFormat
 import java.util.Date
 import ui.feice.mochi.basic.MochiBarIconButton
-import ui.feice.mochi.basic.MochiBlurSheet
-import ui.feice.mochi.basic.MochiBlurSheetState
+import ui.feice.mochi.basic.MochiLazySheetScaffold
+import ui.feice.mochi.basic.MochiSheet
+import ui.feice.mochi.basic.MochiSheetHeader
+import ui.feice.mochi.basic.MochiSheetPresentation
+import ui.feice.mochi.basic.MochiSheetState
 import ui.feice.mochi.basic.MochiButton
 import ui.feice.mochi.basic.MochiButtonStyle
 import ui.feice.mochi.basic.MochiFocusLens
@@ -128,7 +131,6 @@ internal fun StorageImageViewer(
                             style = MochiButtonStyle.Tonal,
                             enabled = !saving,
                         ) {
-                            MochiIonicon("images-outline")
                             Text(stringResource(R.string.setting_files_page_browse_images))
                         }
                         MochiBarIconButton(
@@ -163,36 +165,23 @@ internal fun StorageImageViewer(
 @Composable
 internal fun StorageFileDetails(
     file: ManagedFileEntity?,
-    state: MochiBlurSheetState,
+    state: MochiSheetState,
     fileOnDisk: (ManagedFileEntity) -> File,
-    backdrop: MochiBackdrop,
-    modifier: Modifier = Modifier,
 ) {
-    MochiBlurSheet(
-        state = state,
-        modifier = modifier,
-        backdrop = backdrop,
-        header = { _, _ ->
-            Row(
-                Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    stringResource(R.string.setting_files_page_details),
-                    style = MochiTheme.textStyles.navTitle,
-                    modifier = Modifier.weight(1f),
+    MochiSheet(state = state, presentation = MochiSheetPresentation.Adaptive) {
+        if (file == null) return@MochiSheet
+        MochiLazySheetScaffold(
+            header = {
+                MochiSheetHeader(
+                    title = stringResource(R.string.setting_files_page_details),
+                    actions = {
+                        MochiBarIconButton(onClick = state::hide) {
+                            MochiIonicon("close", contentDescription = stringResource(R.string.khatkit_close))
+                        }
+                    },
                 )
-                MochiBarIconButton(onClick = state::hide) {
-                    MochiIonicon(
-                        "close",
-                        contentDescription = stringResource(R.string.khatkit_close),
-                    )
-                }
-            }
-        },
-    ) {
-        if (file != null) {
+            },
+        ) {
             item("name") {
                 MochiBlurRevealText(
                     text = file.displayName,

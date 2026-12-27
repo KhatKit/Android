@@ -3261,7 +3261,7 @@
     <string name="setting_mochi_edge_gradient">渐变模糊</string>
     <string name="setting_mochi_edge_solid">实色渐隐</string>
     <string name="setting_mochi_edge_translucent">半透明渐隐</string>
-    <string name="setting_mochi_haptics">触感与音效</string>
+    <string name="setting_mochi_haptics">触感</string>
     <string name="setting_mochi_haptic_profile">触感档位</string>
     <string name="setting_mochi_haptic_off">关闭</string>
     <string name="setting_mochi_haptic_standard">标准</string>
@@ -3348,6 +3348,9 @@
   <string name="setting_files_page_open">打开文件</string>
   <string name="setting_files_page_open_failed">无法打开文件</string>
   <string name="setting_files_page_actions">文件操作</string>
+  <plurals name="setting_files_page_deleted_summary">
+    <item quantity="other">已删除 %1$d 个文件，释放 %2$s</item>
+  </plurals>
   <plurals name="setting_files_page_clean_preview">
     <item quantity="other">将删除 %1$d 个文件，释放 %2$s。</item>
   </plurals>

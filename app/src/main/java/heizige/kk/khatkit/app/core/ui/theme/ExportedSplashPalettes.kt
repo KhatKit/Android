@@ -7,17 +7,17 @@ import ui.feice.mochi.theme.PaletteStyle
 internal val exportedMochiSplashPalettes = listOf(
     ExportedSplashPalette(
         PaletteStyle.TonalSpot,
-        SystemSplashPalette(0xFFF6FAF7.toInt(), 0xFF256A59.toInt(), 0xFF0A0F0D.toInt(), 0xFF9ED1C0.toInt()),
+        SystemSplashPalette(0xFFF6FAF7.toInt(), 0xFF256A59.toInt(), 0xFF101413.toInt(), 0xFF9ED1C0.toInt()),
         SystemSplashThemes(R.style.Theme_KhatKit_Splash_Palette_Default_TonalSpot, R.style.Theme_KhatKit_Splash_Palette_Default_TonalSpot_Light, R.style.Theme_KhatKit_Splash_Palette_Default_TonalSpot_Dark),
     ),
     ExportedSplashPalette(
         PaletteStyle.Expressive,
-        SystemSplashPalette(0xFFE4FFF9.toInt(), 0xFF006C58.toInt(), 0xFF00110F.toInt(), 0xFFE6FFF5.toInt()),
+        SystemSplashPalette(0xFFE4FFF9.toInt(), 0xFF006C58.toInt(), 0xFF031714.toInt(), 0xFFE6FFF5.toInt()),
         SystemSplashThemes(R.style.Theme_KhatKit_Splash_Palette_Default_Expressive, R.style.Theme_KhatKit_Splash_Palette_Default_Expressive_Light, R.style.Theme_KhatKit_Splash_Palette_Default_Expressive_Dark),
     ),
     ExportedSplashPalette(
         PaletteStyle.Vibrant,
-        SystemSplashPalette(0xFFD5FFF7.toInt(), 0xFF006855.toInt(), 0xFF00110F.toInt(), 0xFFB8FFE9.toInt()),
+        SystemSplashPalette(0xFFD5FFF7.toInt(), 0xFF006855.toInt(), 0xFF001714.toInt(), 0xFFB8FFE9.toInt()),
         SystemSplashThemes(R.style.Theme_KhatKit_Splash_Palette_Default_Vibrant, R.style.Theme_KhatKit_Splash_Palette_Default_Vibrant_Light, R.style.Theme_KhatKit_Splash_Palette_Default_Vibrant_Dark),
     ),
     ExportedSplashPalette(
@@ -32,22 +32,22 @@ internal val exportedMochiSplashPalettes = listOf(
     ),
     ExportedSplashPalette(
         PaletteStyle.Neutral,
-        SystemSplashPalette(0xFFFBF9F7.toInt(), 0xFF57605D.toInt(), 0xFF0E0E0E.toInt(), 0xFFBFC9C4.toInt()),
+        SystemSplashPalette(0xFFFBF9F7.toInt(), 0xFF57605D.toInt(), 0xFF131313.toInt(), 0xFFBFC9C4.toInt()),
         SystemSplashThemes(R.style.Theme_KhatKit_Splash_Palette_Default_Neutral, R.style.Theme_KhatKit_Splash_Palette_Default_Neutral_Light, R.style.Theme_KhatKit_Splash_Palette_Default_Neutral_Dark),
     ),
     ExportedSplashPalette(
         PaletteStyle.TonalSpot,
-        SystemSplashPalette(0xFFFDF7FE.toInt(), 0xFF655789.toInt(), 0xFF0F0D12.toInt(), 0xFFCDC0EC.toInt()),
+        SystemSplashPalette(0xFFFDF7FE.toInt(), 0xFF655789.toInt(), 0xFF141317.toInt(), 0xFFCDC0EC.toInt()),
         SystemSplashThemes(R.style.Theme_KhatKit_Splash_Palette_KodePurple_TonalSpot, R.style.Theme_KhatKit_Splash_Palette_KodePurple_TonalSpot_Light, R.style.Theme_KhatKit_Splash_Palette_KodePurple_TonalSpot_Dark),
     ),
     ExportedSplashPalette(
         PaletteStyle.Expressive,
-        SystemSplashPalette(0xFFFFF7FF.toInt(), 0xFF6850A5.toInt(), 0xFF120B1A.toInt(), 0xFFD5C3FF.toInt()),
+        SystemSplashPalette(0xFFFFF7FF.toInt(), 0xFF6850A5.toInt(), 0xFF17101F.toInt(), 0xFFD5C3FF.toInt()),
         SystemSplashThemes(R.style.Theme_KhatKit_Splash_Palette_KodePurple_Expressive, R.style.Theme_KhatKit_Splash_Palette_KodePurple_Expressive_Light, R.style.Theme_KhatKit_Splash_Palette_KodePurple_Expressive_Dark),
     ),
     ExportedSplashPalette(
         PaletteStyle.Vibrant,
-        SystemSplashPalette(0xFFFDF3FF.toInt(), 0xFF6935D8.toInt(), 0xFF16052A.toInt(), 0xFFB99FFF.toInt()),
+        SystemSplashPalette(0xFFFDF3FF.toInt(), 0xFF6935D8.toInt(), 0xFF1C0A2F.toInt(), 0xFFB99FFF.toInt()),
         SystemSplashThemes(R.style.Theme_KhatKit_Splash_Palette_KodePurple_Vibrant, R.style.Theme_KhatKit_Splash_Palette_KodePurple_Vibrant_Light, R.style.Theme_KhatKit_Splash_Palette_KodePurple_Vibrant_Dark),
     ),
     ExportedSplashPalette(
@@ -62,22 +62,22 @@ internal val exportedMochiSplashPalettes = listOf(
     ),
     ExportedSplashPalette(
         PaletteStyle.Neutral,
-        SystemSplashPalette(0xFFFDF8F9.toInt(), 0xFF615D66.toInt(), 0xFF0F0E0F.toInt(), 0xFFCAC4CF.toInt()),
+        SystemSplashPalette(0xFFFDF8F9.toInt(), 0xFF615D66.toInt(), 0xFF141314.toInt(), 0xFFCAC4CF.toInt()),
         SystemSplashThemes(R.style.Theme_KhatKit_Splash_Palette_KodePurple_Neutral, R.style.Theme_KhatKit_Splash_Palette_KodePurple_Neutral_Light, R.style.Theme_KhatKit_Splash_Palette_KodePurple_Neutral_Dark),
     ),
     ExportedSplashPalette(
         PaletteStyle.TonalSpot,
-        SystemSplashPalette(0xFFF6FAF8.toInt(), 0xFF1F6A61.toInt(), 0xFF0A0F0E.toInt(), 0xFF9CD1C7.toInt()),
+        SystemSplashPalette(0xFFF6FAF8.toInt(), 0xFF1F6A61.toInt(), 0xFF0F1413.toInt(), 0xFF9CD1C7.toInt()),
         SystemSplashThemes(R.style.Theme_KhatKit_Splash_Palette_KodeTeal_TonalSpot, R.style.Theme_KhatKit_Splash_Palette_KodeTeal_TonalSpot_Light, R.style.Theme_KhatKit_Splash_Palette_KodeTeal_TonalSpot_Dark),
     ),
     ExportedSplashPalette(
         PaletteStyle.Expressive,
-        SystemSplashPalette(0xFFE3FFFE.toInt(), 0xFF006B61.toInt(), 0xFF001111.toInt(), 0xFFE4FFF9.toInt()),
+        SystemSplashPalette(0xFFE3FFFE.toInt(), 0xFF006B61.toInt(), 0xFF021716.toInt(), 0xFFE4FFF9.toInt()),
         SystemSplashThemes(R.style.Theme_KhatKit_Splash_Palette_KodeTeal_Expressive, R.style.Theme_KhatKit_Splash_Palette_KodeTeal_Expressive_Light, R.style.Theme_KhatKit_Splash_Palette_KodeTeal_Expressive_Dark),
     ),
     ExportedSplashPalette(
         PaletteStyle.Vibrant,
-        SystemSplashPalette(0xFFD3FFFD.toInt(), 0xFF00675D.toInt(), 0xFF001111.toInt(), 0xFFB4FFF2.toInt()),
+        SystemSplashPalette(0xFFD3FFFD.toInt(), 0xFF00675D.toInt(), 0xFF001717.toInt(), 0xFFB4FFF2.toInt()),
         SystemSplashThemes(R.style.Theme_KhatKit_Splash_Palette_KodeTeal_Vibrant, R.style.Theme_KhatKit_Splash_Palette_KodeTeal_Vibrant_Light, R.style.Theme_KhatKit_Splash_Palette_KodeTeal_Vibrant_Dark),
     ),
     ExportedSplashPalette(
@@ -92,22 +92,22 @@ internal val exportedMochiSplashPalettes = listOf(
     ),
     ExportedSplashPalette(
         PaletteStyle.Neutral,
-        SystemSplashPalette(0xFFFBF9F8.toInt(), 0xFF56605E.toInt(), 0xFF0E0E0E.toInt(), 0xFFBEC9C6.toInt()),
+        SystemSplashPalette(0xFFFBF9F8.toInt(), 0xFF56605E.toInt(), 0xFF131313.toInt(), 0xFFBEC9C6.toInt()),
         SystemSplashThemes(R.style.Theme_KhatKit_Splash_Palette_KodeTeal_Neutral, R.style.Theme_KhatKit_Splash_Palette_KodeTeal_Neutral_Light, R.style.Theme_KhatKit_Splash_Palette_KodeTeal_Neutral_Dark),
     ),
     ExportedSplashPalette(
         PaletteStyle.TonalSpot,
-        SystemSplashPalette(0xFFFFF8F8.toInt(), 0xFF884D60.toInt(), 0xFF130D0E.toInt(), 0xFFF3B6C7.toInt()),
+        SystemSplashPalette(0xFFFFF8F8.toInt(), 0xFF884D60.toInt(), 0xFF181213.toInt(), 0xFFF3B6C7.toInt()),
         SystemSplashThemes(R.style.Theme_KhatKit_Splash_Palette_KodeRose_TonalSpot, R.style.Theme_KhatKit_Splash_Palette_KodeRose_TonalSpot_Light, R.style.Theme_KhatKit_Splash_Palette_KodeRose_TonalSpot_Dark),
     ),
     ExportedSplashPalette(
         PaletteStyle.Expressive,
-        SystemSplashPalette(0xFFFFF8F7.toInt(), 0xFF994161.toInt(), 0xFF1B090C.toInt(), 0xFFFFC1D2.toInt()),
+        SystemSplashPalette(0xFFFFF8F7.toInt(), 0xFF994161.toInt(), 0xFF210E11.toInt(), 0xFFFFC1D2.toInt()),
         SystemSplashThemes(R.style.Theme_KhatKit_Splash_Palette_KodeRose_Expressive, R.style.Theme_KhatKit_Splash_Palette_KodeRose_Expressive_Light, R.style.Theme_KhatKit_Splash_Palette_KodeRose_Expressive_Dark),
     ),
     ExportedSplashPalette(
         PaletteStyle.Vibrant,
-        SystemSplashPalette(0xFFFFF4F7.toInt(), 0xFFAD1C5F.toInt(), 0xFF210217.toInt(), 0xFFFF89B0.toInt()),
+        SystemSplashPalette(0xFFFFF4F7.toInt(), 0xFFAD1C5F.toInt(), 0xFF28061D.toInt(), 0xFFFF89B0.toInt()),
         SystemSplashThemes(R.style.Theme_KhatKit_Splash_Palette_KodeRose_Vibrant, R.style.Theme_KhatKit_Splash_Palette_KodeRose_Vibrant_Light, R.style.Theme_KhatKit_Splash_Palette_KodeRose_Vibrant_Dark),
     ),
     ExportedSplashPalette(
@@ -122,22 +122,22 @@ internal val exportedMochiSplashPalettes = listOf(
     ),
     ExportedSplashPalette(
         PaletteStyle.Neutral,
-        SystemSplashPalette(0xFFFFF8F8.toInt(), 0xFF6A5B5E.toInt(), 0xFF100E0E.toInt(), 0xFFD5C2C6.toInt()),
+        SystemSplashPalette(0xFFFFF8F8.toInt(), 0xFF6A5B5E.toInt(), 0xFF151313.toInt(), 0xFFD5C2C6.toInt()),
         SystemSplashThemes(R.style.Theme_KhatKit_Splash_Palette_KodeRose_Neutral, R.style.Theme_KhatKit_Splash_Palette_KodeRose_Neutral_Light, R.style.Theme_KhatKit_Splash_Palette_KodeRose_Neutral_Dark),
     ),
     ExportedSplashPalette(
         PaletteStyle.TonalSpot,
-        SystemSplashPalette(0xFFFFF8F1.toInt(), 0xFF745C1B.toInt(), 0xFF110E08.toInt(), 0xFFDEC487.toInt()),
+        SystemSplashPalette(0xFFFFF8F1.toInt(), 0xFF745C1B.toInt(), 0xFF16130D.toInt(), 0xFFDEC487.toInt()),
         SystemSplashThemes(R.style.Theme_KhatKit_Splash_Palette_KodeEarth_TonalSpot, R.style.Theme_KhatKit_Splash_Palette_KodeEarth_TonalSpot_Light, R.style.Theme_KhatKit_Splash_Palette_KodeEarth_TonalSpot_Dark),
     ),
     ExportedSplashPalette(
         PaletteStyle.Expressive,
-        SystemSplashPalette(0xFFFFF8F1.toInt(), 0xFF775B00.toInt(), 0xFF140D00.toInt(), 0xFFFFE6AD.toInt()),
+        SystemSplashPalette(0xFFFFF8F1.toInt(), 0xFF775B00.toInt(), 0xFF1A1202.toInt(), 0xFFFFE6AD.toInt()),
         SystemSplashThemes(R.style.Theme_KhatKit_Splash_Palette_KodeEarth_Expressive, R.style.Theme_KhatKit_Splash_Palette_KodeEarth_Expressive_Light, R.style.Theme_KhatKit_Splash_Palette_KodeEarth_Expressive_Dark),
     ),
     ExportedSplashPalette(
         PaletteStyle.Vibrant,
-        SystemSplashPalette(0xFFFFF6DC.toInt(), 0xFF725800.toInt(), 0xFF120E00.toInt(), 0xFFFFD979.toInt()),
+        SystemSplashPalette(0xFFFFF6DC.toInt(), 0xFF725800.toInt(), 0xFF181300.toInt(), 0xFFFFD979.toInt()),
         SystemSplashThemes(R.style.Theme_KhatKit_Splash_Palette_KodeEarth_Vibrant, R.style.Theme_KhatKit_Splash_Palette_KodeEarth_Vibrant_Light, R.style.Theme_KhatKit_Splash_Palette_KodeEarth_Vibrant_Dark),
     ),
     ExportedSplashPalette(
@@ -152,22 +152,22 @@ internal val exportedMochiSplashPalettes = listOf(
     ),
     ExportedSplashPalette(
         PaletteStyle.Neutral,
-        SystemSplashPalette(0xFFFEF8F5.toInt(), 0xFF655E4F.toInt(), 0xFF0F0E0C.toInt(), 0xFFCFC5B4.toInt()),
+        SystemSplashPalette(0xFFFEF8F5.toInt(), 0xFF655E4F.toInt(), 0xFF141311.toInt(), 0xFFCFC5B4.toInt()),
         SystemSplashThemes(R.style.Theme_KhatKit_Splash_Palette_KodeEarth_Neutral, R.style.Theme_KhatKit_Splash_Palette_KodeEarth_Neutral_Light, R.style.Theme_KhatKit_Splash_Palette_KodeEarth_Neutral_Dark),
     ),
     ExportedSplashPalette(
         PaletteStyle.TonalSpot,
-        SystemSplashPalette(0xFFFAF9FE.toInt(), 0xFF495F8B.toInt(), 0xFF0D0E12.toInt(), 0xFFB6C6EE.toInt()),
+        SystemSplashPalette(0xFFFAF9FE.toInt(), 0xFF495F8B.toInt(), 0xFF121317.toInt(), 0xFFB6C6EE.toInt()),
         SystemSplashThemes(R.style.Theme_KhatKit_Splash_Palette_KodeBlue_TonalSpot, R.style.Theme_KhatKit_Splash_Palette_KodeBlue_TonalSpot_Light, R.style.Theme_KhatKit_Splash_Palette_KodeBlue_TonalSpot_Dark),
     ),
     ExportedSplashPalette(
         PaletteStyle.Expressive,
-        SystemSplashPalette(0xFFF9F9FF.toInt(), 0xFF325DA9.toInt(), 0xFF080E1B.toInt(), 0xFFB6CCFF.toInt()),
+        SystemSplashPalette(0xFFF9F9FF.toInt(), 0xFF325DA9.toInt(), 0xFF0D1321.toInt(), 0xFFB6CCFF.toInt()),
         SystemSplashThemes(R.style.Theme_KhatKit_Splash_Palette_KodeBlue_Expressive, R.style.Theme_KhatKit_Splash_Palette_KodeBlue_Expressive_Light, R.style.Theme_KhatKit_Splash_Palette_KodeBlue_Expressive_Dark),
     ),
     ExportedSplashPalette(
         PaletteStyle.Vibrant,
-        SystemSplashPalette(0xFFF7F5FF.toInt(), 0xFF0058BB.toInt(), 0xFF020A2F.toInt(), 0xFF85ADFF.toInt()),
+        SystemSplashPalette(0xFFF7F5FF.toInt(), 0xFF0058BB.toInt(), 0xFF061035.toInt(), 0xFF85ADFF.toInt()),
         SystemSplashThemes(R.style.Theme_KhatKit_Splash_Palette_KodeBlue_Vibrant, R.style.Theme_KhatKit_Splash_Palette_KodeBlue_Vibrant_Light, R.style.Theme_KhatKit_Splash_Palette_KodeBlue_Vibrant_Dark),
     ),
     ExportedSplashPalette(
@@ -182,22 +182,22 @@ internal val exportedMochiSplashPalettes = listOf(
     ),
     ExportedSplashPalette(
         PaletteStyle.Neutral,
-        SystemSplashPalette(0xFFFCF8F9.toInt(), 0xFF595E6C.toInt(), 0xFF0E0E0F.toInt(), 0xFFC2C6D6.toInt()),
+        SystemSplashPalette(0xFFFCF8F9.toInt(), 0xFF595E6C.toInt(), 0xFF131314.toInt(), 0xFFC2C6D6.toInt()),
         SystemSplashThemes(R.style.Theme_KhatKit_Splash_Palette_KodeBlue_Neutral, R.style.Theme_KhatKit_Splash_Palette_KodeBlue_Neutral_Light, R.style.Theme_KhatKit_Splash_Palette_KodeBlue_Neutral_Dark),
     ),
     ExportedSplashPalette(
         PaletteStyle.TonalSpot,
-        SystemSplashPalette(0xFFFFF8F7.toInt(), 0xFF8A4D57.toInt(), 0xFF130C0D.toInt(), 0xFFF6B6BE.toInt()),
+        SystemSplashPalette(0xFFFFF8F7.toInt(), 0xFF8A4D57.toInt(), 0xFF191212.toInt(), 0xFFF6B6BE.toInt()),
         SystemSplashThemes(R.style.Theme_KhatKit_Splash_Palette_Sakura_TonalSpot, R.style.Theme_KhatKit_Splash_Palette_Sakura_TonalSpot_Light, R.style.Theme_KhatKit_Splash_Palette_Sakura_TonalSpot_Dark),
     ),
     ExportedSplashPalette(
         PaletteStyle.Expressive,
-        SystemSplashPalette(0xFFFFF8F7.toInt(), 0xFF9C4153.toInt(), 0xFF1B0909.toInt(), 0xFFFFBAC3.toInt()),
+        SystemSplashPalette(0xFFFFF8F7.toInt(), 0xFF9C4153.toInt(), 0xFF210E0E.toInt(), 0xFFFFBAC3.toInt()),
         SystemSplashThemes(R.style.Theme_KhatKit_Splash_Palette_Sakura_Expressive, R.style.Theme_KhatKit_Splash_Palette_Sakura_Expressive_Light, R.style.Theme_KhatKit_Splash_Palette_Sakura_Expressive_Dark),
     ),
     ExportedSplashPalette(
         PaletteStyle.Vibrant,
-        SystemSplashPalette(0xFFFFF4F5.toInt(), 0xFFAF1F49.toInt(), 0xFF230212.toInt(), 0xFFFF8B9F.toInt()),
+        SystemSplashPalette(0xFFFFF4F5.toInt(), 0xFFAF1F49.toInt(), 0xFF290617.toInt(), 0xFFFF8B9F.toInt()),
         SystemSplashThemes(R.style.Theme_KhatKit_Splash_Palette_Sakura_Vibrant, R.style.Theme_KhatKit_Splash_Palette_Sakura_Vibrant_Light, R.style.Theme_KhatKit_Splash_Palette_Sakura_Vibrant_Dark),
     ),
     ExportedSplashPalette(
@@ -212,22 +212,22 @@ internal val exportedMochiSplashPalettes = listOf(
     ),
     ExportedSplashPalette(
         PaletteStyle.Neutral,
-        SystemSplashPalette(0xFFFFF8F7.toInt(), 0xFF6B5A5C.toInt(), 0xFF100E0E.toInt(), 0xFFD7C1C3.toInt()),
+        SystemSplashPalette(0xFFFFF8F7.toInt(), 0xFF6B5A5C.toInt(), 0xFF151313.toInt(), 0xFFD7C1C3.toInt()),
         SystemSplashThemes(R.style.Theme_KhatKit_Splash_Palette_Sakura_Neutral, R.style.Theme_KhatKit_Splash_Palette_Sakura_Neutral_Light, R.style.Theme_KhatKit_Splash_Palette_Sakura_Neutral_Dark),
     ),
     ExportedSplashPalette(
         PaletteStyle.TonalSpot,
-        SystemSplashPalette(0xFFF7FAFC.toInt(), 0xFF28667E.toInt(), 0xFF0B0F11.toInt(), 0xFFA2CDE2.toInt()),
+        SystemSplashPalette(0xFFF7FAFC.toInt(), 0xFF28667E.toInt(), 0xFF101416.toInt(), 0xFFA2CDE2.toInt()),
         SystemSplashThemes(R.style.Theme_KhatKit_Splash_Palette_Ocean_TonalSpot, R.style.Theme_KhatKit_Splash_Palette_Ocean_TonalSpot_Light, R.style.Theme_KhatKit_Splash_Palette_Ocean_TonalSpot_Dark),
     ),
     ExportedSplashPalette(
         PaletteStyle.Expressive,
-        SystemSplashPalette(0xFFF6FAFF.toInt(), 0xFF006785.toInt(), 0xFF021019.toInt(), 0xFFBDE9FF.toInt()),
+        SystemSplashPalette(0xFFF6FAFF.toInt(), 0xFF006785.toInt(), 0xFF06151E.toInt(), 0xFFBDE9FF.toInt()),
         SystemSplashThemes(R.style.Theme_KhatKit_Splash_Palette_Ocean_Expressive, R.style.Theme_KhatKit_Splash_Palette_Ocean_Expressive_Light, R.style.Theme_KhatKit_Splash_Palette_Ocean_Expressive_Dark),
     ),
     ExportedSplashPalette(
         PaletteStyle.Vibrant,
-        SystemSplashPalette(0xFFF0F7FF.toInt(), 0xFF006380.toInt(), 0xFF00101B.toInt(), 0xFF67D3FF.toInt()),
+        SystemSplashPalette(0xFFF0F7FF.toInt(), 0xFF006380.toInt(), 0xFF001522.toInt(), 0xFF67D3FF.toInt()),
         SystemSplashThemes(R.style.Theme_KhatKit_Splash_Palette_Ocean_Vibrant, R.style.Theme_KhatKit_Splash_Palette_Ocean_Vibrant_Light, R.style.Theme_KhatKit_Splash_Palette_Ocean_Vibrant_Dark),
     ),
     ExportedSplashPalette(
@@ -242,22 +242,22 @@ internal val exportedMochiSplashPalettes = listOf(
     ),
     ExportedSplashPalette(
         PaletteStyle.Neutral,
-        SystemSplashPalette(0xFFFBF9F9.toInt(), 0xFF585F64.toInt(), 0xFF0E0E0F.toInt(), 0xFFC0C8CD.toInt()),
+        SystemSplashPalette(0xFFFBF9F9.toInt(), 0xFF585F64.toInt(), 0xFF131314.toInt(), 0xFFC0C8CD.toInt()),
         SystemSplashThemes(R.style.Theme_KhatKit_Splash_Palette_Ocean_Neutral, R.style.Theme_KhatKit_Splash_Palette_Ocean_Neutral_Light, R.style.Theme_KhatKit_Splash_Palette_Ocean_Neutral_Dark),
     ),
     ExportedSplashPalette(
         PaletteStyle.TonalSpot,
-        SystemSplashPalette(0xFFFAFAF0.toInt(), 0xFF4F6632.toInt(), 0xFF0D0F0A.toInt(), 0xFFB9CE9B.toInt()),
+        SystemSplashPalette(0xFFFAFAF0.toInt(), 0xFF4F6632.toInt(), 0xFF12140F.toInt(), 0xFFB9CE9B.toInt()),
         SystemSplashThemes(R.style.Theme_KhatKit_Splash_Palette_Spring_TonalSpot, R.style.Theme_KhatKit_Splash_Palette_Spring_TonalSpot_Light, R.style.Theme_KhatKit_Splash_Palette_Spring_TonalSpot_Dark),
     ),
     ExportedSplashPalette(
         PaletteStyle.Expressive,
-        SystemSplashPalette(0xFFEDFFE1.toInt(), 0xFF456914.toInt(), 0xFF071105.toInt(), 0xFFF0FFD6.toInt()),
+        SystemSplashPalette(0xFFEDFFE1.toInt(), 0xFF456914.toInt(), 0xFF0C1608.toInt(), 0xFFF0FFD6.toInt()),
         SystemSplashThemes(R.style.Theme_KhatKit_Splash_Palette_Spring_Expressive, R.style.Theme_KhatKit_Splash_Palette_Spring_Expressive_Light, R.style.Theme_KhatKit_Splash_Palette_Spring_Expressive_Dark),
     ),
     ExportedSplashPalette(
         PaletteStyle.Vibrant,
-        SystemSplashPalette(0xFFFDFFD9.toInt(), 0xFF457000.toInt(), 0xFF0D1000.toInt(), 0xFFAFF751.toInt()),
+        SystemSplashPalette(0xFFFDFFD9.toInt(), 0xFF457000.toInt(), 0xFF121500.toInt(), 0xFFAFF751.toInt()),
         SystemSplashThemes(R.style.Theme_KhatKit_Splash_Palette_Spring_Vibrant, R.style.Theme_KhatKit_Splash_Palette_Spring_Vibrant_Light, R.style.Theme_KhatKit_Splash_Palette_Spring_Vibrant_Dark),
     ),
     ExportedSplashPalette(
@@ -272,22 +272,22 @@ internal val exportedMochiSplashPalettes = listOf(
     ),
     ExportedSplashPalette(
         PaletteStyle.Neutral,
-        SystemSplashPalette(0xFFFCF9F6.toInt(), 0xFF5C6054.toInt(), 0xFF0E0E0D.toInt(), 0xFFC5C8BA.toInt()),
+        SystemSplashPalette(0xFFFCF9F6.toInt(), 0xFF5C6054.toInt(), 0xFF131312.toInt(), 0xFFC5C8BA.toInt()),
         SystemSplashThemes(R.style.Theme_KhatKit_Splash_Palette_Spring_Neutral, R.style.Theme_KhatKit_Splash_Palette_Spring_Neutral_Light, R.style.Theme_KhatKit_Splash_Palette_Spring_Neutral_Dark),
     ),
     ExportedSplashPalette(
         PaletteStyle.TonalSpot,
-        SystemSplashPalette(0xFFFFF8F0.toInt(), 0xFF725D1B.toInt(), 0xFF100E08.toInt(), 0xFFDCC587.toInt()),
+        SystemSplashPalette(0xFFFFF8F0.toInt(), 0xFF725D1B.toInt(), 0xFF16130D.toInt(), 0xFFDCC587.toInt()),
         SystemSplashThemes(R.style.Theme_KhatKit_Splash_Palette_Autumn_TonalSpot, R.style.Theme_KhatKit_Splash_Palette_Autumn_TonalSpot_Light, R.style.Theme_KhatKit_Splash_Palette_Autumn_TonalSpot_Dark),
     ),
     ExportedSplashPalette(
         PaletteStyle.Expressive,
-        SystemSplashPalette(0xFFFFF8F0.toInt(), 0xFF755C00.toInt(), 0xFF130D00.toInt(), 0xFFFFE9B3.toInt()),
+        SystemSplashPalette(0xFFFFF8F0.toInt(), 0xFF755C00.toInt(), 0xFF191302.toInt(), 0xFFFFE9B3.toInt()),
         SystemSplashThemes(R.style.Theme_KhatKit_Splash_Palette_Autumn_Expressive, R.style.Theme_KhatKit_Splash_Palette_Autumn_Expressive_Light, R.style.Theme_KhatKit_Splash_Palette_Autumn_Expressive_Dark),
     ),
     ExportedSplashPalette(
         PaletteStyle.Vibrant,
-        SystemSplashPalette(0xFFFFF7D7.toInt(), 0xFF705900.toInt(), 0xFF110E00.toInt(), 0xFFFFDD7B.toInt()),
+        SystemSplashPalette(0xFFFFF7D7.toInt(), 0xFF705900.toInt(), 0xFF171300.toInt(), 0xFFFFDD7B.toInt()),
         SystemSplashThemes(R.style.Theme_KhatKit_Splash_Palette_Autumn_Vibrant, R.style.Theme_KhatKit_Splash_Palette_Autumn_Vibrant_Light, R.style.Theme_KhatKit_Splash_Palette_Autumn_Vibrant_Dark),
     ),
     ExportedSplashPalette(
@@ -302,22 +302,22 @@ internal val exportedMochiSplashPalettes = listOf(
     ),
     ExportedSplashPalette(
         PaletteStyle.Neutral,
-        SystemSplashPalette(0xFFFEF8F5.toInt(), 0xFF645E4F.toInt(), 0xFF0F0E0C.toInt(), 0xFFCFC6B4.toInt()),
+        SystemSplashPalette(0xFFFEF8F5.toInt(), 0xFF645E4F.toInt(), 0xFF141312.toInt(), 0xFFCFC6B4.toInt()),
         SystemSplashThemes(R.style.Theme_KhatKit_Splash_Palette_Autumn_Neutral, R.style.Theme_KhatKit_Splash_Palette_Autumn_Neutral_Light, R.style.Theme_KhatKit_Splash_Palette_Autumn_Neutral_Dark),
     ),
     ExportedSplashPalette(
         PaletteStyle.TonalSpot,
-        SystemSplashPalette(0xFFF6FAFB.toInt(), 0xFF1C6872.toInt(), 0xFF0A0F10.toInt(), 0xFF9CCFD8.toInt()),
+        SystemSplashPalette(0xFFF6FAFB.toInt(), 0xFF1C6872.toInt(), 0xFF0F1415.toInt(), 0xFF9CCFD8.toInt()),
         SystemSplashThemes(R.style.Theme_KhatKit_Splash_Palette_Black_TonalSpot, R.style.Theme_KhatKit_Splash_Palette_Black_TonalSpot_Light, R.style.Theme_KhatKit_Splash_Palette_Black_TonalSpot_Dark),
     ),
     ExportedSplashPalette(
         PaletteStyle.Expressive,
-        SystemSplashPalette(0xFFF1FBFF.toInt(), 0xFF006975.toInt(), 0xFF001116.toInt(), 0xFFC5F6FF.toInt()),
+        SystemSplashPalette(0xFFF1FBFF.toInt(), 0xFF006975.toInt(), 0xFF03161B.toInt(), 0xFFC5F6FF.toInt()),
         SystemSplashThemes(R.style.Theme_KhatKit_Splash_Palette_Black_Expressive, R.style.Theme_KhatKit_Splash_Palette_Black_Expressive_Light, R.style.Theme_KhatKit_Splash_Palette_Black_Expressive_Dark),
     ),
     ExportedSplashPalette(
         PaletteStyle.Vibrant,
-        SystemSplashPalette(0xFFEAF9FF.toInt(), 0xFF006570.toInt(), 0xFF001116.toInt(), 0xFF89EFFF.toInt()),
+        SystemSplashPalette(0xFFEAF9FF.toInt(), 0xFF006570.toInt(), 0xFF00161C.toInt(), 0xFF89EFFF.toInt()),
         SystemSplashThemes(R.style.Theme_KhatKit_Splash_Palette_Black_Vibrant, R.style.Theme_KhatKit_Splash_Palette_Black_Vibrant_Light, R.style.Theme_KhatKit_Splash_Palette_Black_Vibrant_Dark),
     ),
     ExportedSplashPalette(
@@ -332,22 +332,22 @@ internal val exportedMochiSplashPalettes = listOf(
     ),
     ExportedSplashPalette(
         PaletteStyle.Neutral,
-        SystemSplashPalette(0xFFFBF9F8.toInt(), 0xFF576062.toInt(), 0xFF0E0E0E.toInt(), 0xFFBFC8CA.toInt()),
+        SystemSplashPalette(0xFFFBF9F8.toInt(), 0xFF576062.toInt(), 0xFF131314.toInt(), 0xFFBFC8CA.toInt()),
         SystemSplashThemes(R.style.Theme_KhatKit_Splash_Palette_Black_Neutral, R.style.Theme_KhatKit_Splash_Palette_Black_Neutral_Light, R.style.Theme_KhatKit_Splash_Palette_Black_Neutral_Dark),
     ),
     ExportedSplashPalette(
         PaletteStyle.TonalSpot,
-        SystemSplashPalette(0xFFFAF8FE.toInt(), 0xFF4F5D8C.toInt(), 0xFF0D0E12.toInt(), 0xFFBAC5EE.toInt()),
+        SystemSplashPalette(0xFFFAF8FE.toInt(), 0xFF4F5D8C.toInt(), 0xFF121317.toInt(), 0xFFBAC5EE.toInt()),
         SystemSplashThemes(R.style.Theme_KhatKit_Splash_Palette_Minimal_TonalSpot, R.style.Theme_KhatKit_Splash_Palette_Minimal_TonalSpot_Light, R.style.Theme_KhatKit_Splash_Palette_Minimal_TonalSpot_Dark),
     ),
     ExportedSplashPalette(
         PaletteStyle.Expressive,
-        SystemSplashPalette(0xFFFAF8FF.toInt(), 0xFF3F5BAA.toInt(), 0xFF090E1B.toInt(), 0xFFB8C8FF.toInt()),
+        SystemSplashPalette(0xFFFAF8FF.toInt(), 0xFF3F5BAA.toInt(), 0xFF0E1321.toInt(), 0xFFB8C8FF.toInt()),
         SystemSplashThemes(R.style.Theme_KhatKit_Splash_Palette_Minimal_Expressive, R.style.Theme_KhatKit_Splash_Palette_Minimal_Expressive_Light, R.style.Theme_KhatKit_Splash_Palette_Minimal_Expressive_Dark),
     ),
     ExportedSplashPalette(
         PaletteStyle.Vibrant,
-        SystemSplashPalette(0xFFF8F5FF.toInt(), 0xFF0050D4.toInt(), 0xFF06092F.toInt(), 0xFF90ABFF.toInt()),
+        SystemSplashPalette(0xFFF8F5FF.toInt(), 0xFF0050D4.toInt(), 0xFF0C0F34.toInt(), 0xFF90ABFF.toInt()),
         SystemSplashThemes(R.style.Theme_KhatKit_Splash_Palette_Minimal_Vibrant, R.style.Theme_KhatKit_Splash_Palette_Minimal_Vibrant_Light, R.style.Theme_KhatKit_Splash_Palette_Minimal_Vibrant_Dark),
     ),
     ExportedSplashPalette(
@@ -362,22 +362,22 @@ internal val exportedMochiSplashPalettes = listOf(
     ),
     ExportedSplashPalette(
         PaletteStyle.Neutral,
-        SystemSplashPalette(0xFFFCF8F9.toInt(), 0xFF5D5E67.toInt(), 0xFF0E0E0F.toInt(), 0xFFC5C6D0.toInt()),
+        SystemSplashPalette(0xFFFCF8F9.toInt(), 0xFF5D5E67.toInt(), 0xFF131314.toInt(), 0xFFC5C6D0.toInt()),
         SystemSplashThemes(R.style.Theme_KhatKit_Splash_Palette_Minimal_Neutral, R.style.Theme_KhatKit_Splash_Palette_Minimal_Neutral_Light, R.style.Theme_KhatKit_Splash_Palette_Minimal_Neutral_Dark),
     ),
     ExportedSplashPalette(
         PaletteStyle.TonalSpot,
-        SystemSplashPalette(0xFFFFF8F6.toInt(), 0xFF8B4F3B.toInt(), 0xFF130D0A.toInt(), 0xFFF9B7A3.toInt()),
+        SystemSplashPalette(0xFFFFF8F6.toInt(), 0xFF8B4F3B.toInt(), 0xFF191210.toInt(), 0xFFF9B7A3.toInt()),
         SystemSplashThemes(R.style.Theme_KhatKit_Splash_Palette_Claude_TonalSpot, R.style.Theme_KhatKit_Splash_Palette_Claude_TonalSpot_Light, R.style.Theme_KhatKit_Splash_Palette_Claude_TonalSpot_Dark),
     ),
     ExportedSplashPalette(
         PaletteStyle.Expressive,
-        SystemSplashPalette(0xFFFFF8F6.toInt(), 0xFF9C4527.toInt(), 0xFF1A0A03.toInt(), 0xFFFFA98D.toInt()),
+        SystemSplashPalette(0xFFFFF8F6.toInt(), 0xFF9C4527.toInt(), 0xFF200F06.toInt(), 0xFFFFA98D.toInt()),
         SystemSplashThemes(R.style.Theme_KhatKit_Splash_Palette_Claude_Expressive, R.style.Theme_KhatKit_Splash_Palette_Claude_Expressive_Light, R.style.Theme_KhatKit_Splash_Palette_Claude_Expressive_Dark),
     ),
     ExportedSplashPalette(
         PaletteStyle.Vibrant,
-        SystemSplashPalette(0xFFFFF4F3.toInt(), 0xFFA73200.toInt(), 0xFF240303.toInt(), 0xFFFF906B.toInt()),
+        SystemSplashPalette(0xFFFFF4F3.toInt(), 0xFFA73200.toInt(), 0xFF2B0606.toInt(), 0xFFFF906B.toInt()),
         SystemSplashThemes(R.style.Theme_KhatKit_Splash_Palette_Claude_Vibrant, R.style.Theme_KhatKit_Splash_Palette_Claude_Vibrant_Light, R.style.Theme_KhatKit_Splash_Palette_Claude_Vibrant_Dark),
     ),
     ExportedSplashPalette(
@@ -392,7 +392,7 @@ internal val exportedMochiSplashPalettes = listOf(
     ),
     ExportedSplashPalette(
         PaletteStyle.Neutral,
-        SystemSplashPalette(0xFFFFF8F6.toInt(), 0xFF6B5B56.toInt(), 0xFF100E0D.toInt(), 0xFFD8C2BB.toInt()),
+        SystemSplashPalette(0xFFFFF8F6.toInt(), 0xFF6B5B56.toInt(), 0xFF151312.toInt(), 0xFFD8C2BB.toInt()),
         SystemSplashThemes(R.style.Theme_KhatKit_Splash_Palette_Claude_Neutral, R.style.Theme_KhatKit_Splash_Palette_Claude_Neutral_Light, R.style.Theme_KhatKit_Splash_Palette_Claude_Neutral_Dark),
     ),
 )

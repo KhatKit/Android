@@ -62,7 +62,6 @@ import heizige.kk.khatkit.uikit.mochi.NavBarLabelStyle
 import ui.feice.mochi.theme.MochiGlassStyle
 import ui.feice.mochi.theme.MochiTopBarStyle
 import ui.feice.mochi.theme.PaletteStyle
-import ui.feice.mochi.haptic.MochiHapticBackend
 import ui.feice.mochi.utils.MochiHapticProfile
 import heizige.kk.khatkit.app.core.ui.theme.PresetThemes
 import heizige.kk.khatkit.app.core.util.JsonInstant
@@ -858,6 +857,10 @@ data class DisplaySetting(
 
 @Serializable
 enum class MochiAppearance { MOCHI, IOS, NOTHING }
+
+/** Mochi 0.8 由系统执行触感；保留旧后端名称以便原样读写已有的设置与备份。 */
+@Serializable
+enum class MochiHapticBackend { Auto, XiaomiCrisp, RichTap, Android16Envelope, AndroidComposition, SystemView }
 
 @Serializable
 data class BrowserSetting(

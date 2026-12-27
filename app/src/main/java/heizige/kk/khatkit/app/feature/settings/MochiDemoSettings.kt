@@ -20,17 +20,14 @@ import heizige.kk.khatkit.app.core.util.getActivity
 import kotlinx.collections.immutable.toImmutableList
 import ui.feice.mochi.basic.MochiSwitch
 import ui.feice.mochi.effect.content.crossfadeOrChange
-import ui.feice.mochi.haptic.MochiHapticBackend
 import ui.feice.mochi.list.MochiListPickerRow
 import ui.feice.mochi.list.MochiListRow
 import ui.feice.mochi.list.MochiListSection
-import ui.feice.mochi.list.MochiListSliderRow
 import ui.feice.mochi.list.MochiListDefaults
 import ui.feice.mochi.shape.MochiRoundedRectangle
 import ui.feice.mochi.theme.MochiTheme
 import ui.feice.mochi.theme.MochiTopBarStyle
 import ui.feice.mochi.utils.MochiHapticProfile
-import kotlin.math.roundToInt
 
 private typealias UpdateSettings = ((Settings) -> Settings) -> Unit
 
@@ -119,19 +116,13 @@ internal fun MochiToolbarSettings(settings: Settings, update: UpdateSettings) {
         MochiTopBarStyle.TranslucentFade to stringResource(R.string.setting_mochi_edge_translucent),
     )
     MochiListSection(header = stringResource(R.string.setting_mochi_toolbar)) {
-        SettingToggle(
-            stringResource(R.string.setting_mochi_floating_controls), display.mochiFloatingControlsOnly,
-            modifier = rowAnchor(settingAnchor(R.string.setting_mochi_floating_controls)),
-        ) {
-            change { d -> d.copy(mochiFloatingControlsOnly = it) }
-        }
         MochiListPickerRow(
             title = stringResource(R.string.setting_mochi_topbar_style),
             modifier = rowAnchor(settingAnchor(R.string.setting_mochi_topbar_style)),
             options = options.map { it.second }.toImmutableList(),
             selectedIndex = options.indexOfFirst { it.first == display.mochiTopBarStyle },
             onSelect = { index -> change { it.copy(mochiTopBarStyle = options[index].first) } },
-            enabled = display.mochiBlurEffects && !display.mochiFloatingControlsOnly,
+            enabled = display.mochiBlurEffects,
         )
         SettingToggle(
             stringResource(R.string.setting_mochi_blur),
@@ -154,14 +145,6 @@ internal fun MochiFeedbackSettings(settings: Settings, update: UpdateSettings) {
         stringResource(R.string.setting_mochi_haptic_standard),
         stringResource(R.string.setting_mochi_haptic_rich),
     ).toImmutableList()
-    val backendLabels = listOf(
-        stringResource(R.string.setting_mochi_backend_auto),
-        stringResource(R.string.setting_mochi_backend_xiaomi),
-        stringResource(R.string.setting_mochi_backend_richtap),
-        stringResource(R.string.setting_mochi_backend_envelope),
-        stringResource(R.string.setting_mochi_backend_composition),
-        stringResource(R.string.setting_mochi_backend_system),
-    ).toImmutableList()
     MochiListSection(header = stringResource(R.string.setting_mochi_haptics)) {
         MochiListPickerRow(
             title = stringResource(R.string.setting_mochi_haptic_profile),
@@ -170,51 +153,6 @@ internal fun MochiFeedbackSettings(settings: Settings, update: UpdateSettings) {
             selectedIndex = profiles.indexOf(d.mochiHapticProfile).coerceAtLeast(0),
             onSelect = { index -> change { it.copy(mochiHapticProfile = profiles[index]) } },
         )
-        if (d.mochiHapticProfile != MochiHapticProfile.Off) {
-            MochiListSliderRow(
-                title = stringResource(R.string.setting_mochi_haptic_intensity),
-                modifier = rowAnchor(settingAnchor(R.string.setting_mochi_haptic_intensity)),
-                value = d.mochiHapticIntensity.coerceIn(0.2f, 1.5f),
-                valueRange = 0.2f..1.5f,
-                valueText = stringResource(R.string.setting_mochi_percent, (d.mochiHapticIntensity * 100).roundToInt()),
-                detents = listOf(1f),
-                onValueChange = { value -> change { it.copy(mochiHapticIntensity = value) } },
-            )
-            SettingToggle(
-                stringResource(R.string.setting_mochi_haptic_tension),
-                d.mochiHapticLiquidTension,
-                stringResource(R.string.setting_mochi_haptic_tension_desc),
-                modifier = rowAnchor(settingAnchor(R.string.setting_mochi_haptic_tension)),
-            ) { value -> change { it.copy(mochiHapticLiquidTension = value) } }
-            SettingToggle(
-                stringResource(R.string.setting_mochi_haptic_texture), d.mochiHapticContinuousTexture,
-                modifier = rowAnchor(settingAnchor(R.string.setting_mochi_haptic_texture)),
-            ) { value ->
-                change { it.copy(mochiHapticContinuousTexture = value) }
-            }
-            MochiListPickerRow(
-                title = stringResource(R.string.setting_mochi_haptic_backend),
-                modifier = rowAnchor(settingAnchor(R.string.setting_mochi_haptic_backend)),
-                options = backendLabels,
-                selectedIndex = MochiHapticBackend.entries.indexOf(d.mochiHapticBackend),
-                onSelect = { index -> change { it.copy(mochiHapticBackend = MochiHapticBackend.entries[index]) } },
-            )
-        }
-        SettingToggle(
-            stringResource(R.string.setting_mochi_sound),
-            d.mochiSoundEnabled,
-            stringResource(R.string.setting_mochi_sound_desc),
-            modifier = rowAnchor(settingAnchor(R.string.setting_mochi_sound)),
-        ) { value -> change { it.copy(mochiSoundEnabled = value) } }
-        if (d.mochiSoundEnabled) {
-            MochiListSliderRow(
-                title = stringResource(R.string.setting_mochi_sound_volume),
-                modifier = rowAnchor(settingAnchor(R.string.setting_mochi_sound_volume)),
-                value = d.mochiSoundVolume.coerceIn(0f, 1f),
-                valueText = stringResource(R.string.setting_mochi_percent, (d.mochiSoundVolume * 100).roundToInt()),
-                onValueChange = { value -> change { it.copy(mochiSoundVolume = value) } },
-            )
-        }
     }
 }
 

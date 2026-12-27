@@ -20,7 +20,7 @@ class MochiPatchTest(unittest.TestCase):
         self.addCleanup(self.temp.cleanup)
         self.checkout = Path(self.temp.name)
         shutil.copytree(source / "mochi-compose/src", self.checkout / "mochi-compose/src")
-        self.basic = self.checkout / "mochi-compose/src/main/java/ui/feice/mochi/basic"
+        self.basic = self.checkout / "mochi-compose/src/commonMain/kotlin/ui/feice/mochi/basic"
 
     def snapshot(self):
         return {
