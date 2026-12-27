@@ -578,6 +578,28 @@ patch(
 /** 12×10 色块网格：内层圆角裁切，外层不裁切以完整承载同心选中框、浅色双衬边与浮起放大镜 */""",
 )
 
+component(
+    "nav-window-backdrop",
+    purpose="Keep navigation entries mounted when RouteActivity resumes window glass after a transition.",
+    callers=["app/RouteActivity.kt"],
+    verification="Run NavigationStateRetentionTest; check fast scrolling, sheets and WebView isolation.",
+    remove_when="Upstream preserves page composition when toggling windowGlass.",
+)
+patch(
+    "../navigation/MochiNavHost.kt",
+    """    val capture = backdrop != null && (
+        demand.hasReaders ||
+            (navigator.hasSlideTransition && glassOn(GlassRole.Control) && navigator.hasSharedBarGlassInSlideChain())
+        )""",
+    """    // Keep the composable read outside the short circuit: when backdrop changes from null
+    // to non-null, inserting its group before the content would remount the navigation entries.
+    val controlGlass = glassOn(GlassRole.Control)
+    val capture = backdrop != null && (
+        demand.hasReaders ||
+            (navigator.hasSlideTransition && controlGlass && navigator.hasSharedBarGlassInSlideChain())
+        )""",
+)
+
 # Expose the exact Depth implementation already used by MochiTabScaffold.
 component(
     "peer-depth-transition",
