@@ -1,5 +1,7 @@
 # KhatKit 多 CLI 接入：工作区运行、按需解析、ChatPage 展示
 
+> 下一阶段开发与验收见 [外部 CLI 深度接入升级规范](cli-chat-upgrade.md)。本文记录现有架构、ABI 与发布流程；升级规范中的目标功能按阶段验收。
+
 **状态：Codex、OpenCode、Claude Code、Gemini CLI、Aider 适配器 1.1.0 已于 2026-12-27 发布至 [Hub 签名目录](https://heizige.top/api/khatkit/cli/index.json)。** `cli-adapters/` 是独立的 Rust 工程，不是 Android 模块或 assets。每个 CLI 产出自己的 `.kkcli`，APK 不携带这五个 WASM 或终端规则文件。未经发布的包、无法验签的包和任意自定义命令都不能获得聊天输入框。
 
 ## 从旧路径到新路径
