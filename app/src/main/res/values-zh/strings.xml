@@ -1769,7 +1769,8 @@
   <string name="workspace_detail_settings_save_failed">保存设置失败</string>
   <!-- Greeting / onboarding -->
   <string name="greeting_welcome_title">欢迎使用 %1$s</string>
-  <string name="greeting_welcome_desc">你的 Android AI 助手。\n同意协议后即可进入对话，先写草稿或按需连接模型。</string>
+  <string name="setting_chat_widget_board">新对话显示小组件看板</string>
+  <string name="greeting_welcome_desc">阅读协议后，你可以按需授权、连接 AI 服务并选择喜欢的外观。</string>
   <string name="greeting_agreement_subtitle">读完并同意后继续</string>
   <string name="greeting_title_agreement">用户协议</string>
   <string name="greeting_title_settings">初始化设置</string>
@@ -1782,7 +1783,7 @@
   <string name="greeting_agreement_accept">我已完整阅读并同意上述全部条款</string>
   <string name="greeting_agreement_text">欢迎使用 KhatKit。\n\n请在使用前完整阅读并理解以下条款。你继续安装、启动或使用本应用，即表示你已阅读、理解并同意全部内容；如不同意，请立即停止使用并卸载本应用。\n\n一、按“现状”提供\n本应用及其全部功能、源代码、卡片、脚本与相关材料均按“现状”和“现有”提供，不附带任何明示或默示的担保，包括但不限于适销性、特定用途适用性、准确性、完整性、不中断、无错误及不侵权的担保。\n\n二、使用风险自负\n你理解并同意：使用本应用的全部风险由你自行承担。AI 生成内容可能错误、过时、有偏见或具有误导性，不构成任何专业意见，须自行核实；因使用或无法使用本应用造成的任何直接或间接损失，开发者不承担责任。\n\n三、你的责任\n你对使用本应用的一切行为及产生的内容负全部责任，包括但不限于提示词、上传的数据、安装的卡片与脚本、以及生成或传播的内容。你承诺遵守所在地区的法律法规，不将其用于任何违法、侵权或危害他人的用途。\n\n四、第三方服务\n本应用可能连接你自行配置的模型、搜索、卡片市场等第三方服务，也可能运行第三方提供的卡片脚本。这些内容由第三方独立提供，开发者无法控制，也不对其可用性、安全性、准确性或合法性承担任何责任。\n\n五、数据与设备风险\n你理解并同意：应用可能出现数据丢失、损坏、同步失败、设备异常、账号受限等风险，相关风险与后果由你自行承担。请自行做好备份。\n\n六、高权限能力\nroot、Shizuku、所有文件访问等高权限能力默认关闭，开启需你明确确认。因开启或使用这些能力造成的一切后果，由你自行承担。\n\n七、责任限制\n在适用法律允许的最大范围内，开发者及其贡献者、许可方不对任何间接、附带、特殊、惩罚性或后果性损害承担责任；即使已被告知可能发生此类损害。若法律强制要求承担责任，开发者的责任总额以你实际支付本应用的费用为限（本应用免费提供时为零）。\n\n八、变更与终止\n开发者保留随时修改本条款、变更或停止本应用及其任何功能的权利，且无需事先通知。条款更新后继续使用即视为接受；如不同意，请停止使用。\n\n九、开源许可\n本应用包含或依赖若干开源组件，其许可条款各自适用；如与开源许可冲突，以开源许可为准。</string>
   <string name="greeting_permissions_subtitle">全部授权后功能完整可用</string>
-  <string name="greeting_ai_subtitle">配置 API Key 后开始对话</string>
+  <string name="greeting_ai_subtitle">连接服务商，或稍后在设置中配置。</string>
   <string name="greeting_permission_notification_title">通知权限</string>
   <string name="greeting_permission_notification_desc">AI 生成完成、卡片下载进度等提醒</string>
   <string name="greeting_permission_battery_title">忽略电池优化</string>
@@ -1845,7 +1846,7 @@
   <string name="khatkit_schema_form_title">%1$s · 补充参数</string>
   <string name="khatkit_schema_form_hint">AI 已填好其余字段，还需你补充 %1$d 项</string>
   <string name="khatkit_schema_form_provided">已提供 · %1$s：%2$s</string>
-  <string name="greeting_settings_subtitle">外观与卡片样式</string>
+  <string name="greeting_settings_subtitle">选择明暗模式与主题配色</string>
   <string name="greeting_permissions_dangerous">高级权限（危险）</string>
   <string name="greeting_permissions_normal">常规权限</string>
   <string name="greeting_permission_root_title">Root</string>
@@ -1853,6 +1854,7 @@
   <string name="greeting_permission_shizuku_title">Shizuku</string>
   <string name="greeting_permission_shizuku_desc">以 adb 权限执行系统级操作</string>
   <string name="greeting_ai_save">保存配置</string>
+  <string name="greeting_ai_discovery_failed">配置已保存，未能加载模型。请检查连接或在设置中添加模型。</string>
   <string name="greeting_ai_api_key">API Key</string>
   <string name="greeting_ai_base_url">Base URL</string>
   <string name="greeting_ai_custom_key">自定义 API Key</string>

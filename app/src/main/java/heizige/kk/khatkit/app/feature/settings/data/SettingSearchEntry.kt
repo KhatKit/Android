@@ -66,6 +66,7 @@ internal object SettingLeafEntries {
         // ── 界面 → 通用 ─────────────────────────────────────────────
         Leaf(R.string.setting_display_page_create_new_conversation_on_start_title, null, R.string.setting_display_page_create_new_conversation_on_start_title_keywords, Screen.SettingPreferencesGeneral),
         Leaf(R.string.setting_display_page_send_on_enter_title, null, R.string.setting_display_page_send_on_enter_title_keywords, Screen.SettingPreferencesGeneral),
+        Leaf(R.string.setting_chat_widget_board, null, R.string.setting_chat_widget_board, Screen.SettingPreferencesGeneral),
         Leaf(R.string.setting_display_page_show_message_jumper_title, null, R.string.setting_display_page_show_message_jumper_title_keywords, Screen.SettingPreferencesGeneral),
         Leaf(R.string.setting_display_page_message_jumper_position_title, null, R.string.setting_display_page_message_jumper_position_title_keywords, Screen.SettingPreferencesGeneral),
         Leaf(R.string.setting_display_page_enable_auto_scroll_title, null, R.string.setting_display_page_enable_auto_scroll_title_keywords, Screen.SettingPreferencesGeneral),

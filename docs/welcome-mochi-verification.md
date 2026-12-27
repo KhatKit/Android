@@ -1,11 +1,49 @@
-# 聊天欢迎页：Mochi 小组件看板验收
+# 首次启动与新对话：Mochi 验收
 
 ## 改动点
 
 路径前缀为 `app/src/main/java/heizige/kk/khatkit/app/`：
 
-- `feature/chat/ChatWelcome.kt:88`：问候与横向快捷操作下方恢复小组件、卡片市场和“试试这些”；
-  页面边距和组间距使用 Mochi token。管理面板（`:214`）使用 `MochiLazySheetScaffold` 和 `mochiListSection`。
+- `feature/onboarding/GreetingPage.kt:75`：恢复欢迎、协议、权限、AI 服务、外观五步，页码点与主按钮共用协议限制。
+- `feature/onboarding/GreetingProviders.kt:53`、`feature/onboarding/GreetingViewModel.kt:38`：服务商表单与保存后发现模型。
+- `feature/settings/SettingThemeSubPages.kt:170`：引导复用配色页。
+- `feature/chat/ChatPage.kt:733`、`feature/chat/ChatWelcome.kt:132`：默认恢复居中问候与底部快捷操作。
+- `feature/settings/SettingPreferencesGeneralPage.kt:108`：小组件看板可选，原布局保留。
+
+## 复现路径
+
+1. 用未完成引导的测试环境启动。进入协议页，点后面的页码点，再阅读、勾选并继续。
+2. 在权限页跳过授权。在 AI 服务页打开一个服务商，试试关闭表单、保存已停用配置或保存可用测试配置。
+3. 在最后一步切换明暗模式和配色，完成。重新打开应用，新建空对话。
+4. 在设置中搜索“新对话显示小组件看板”，打开后返回新对话，调整布局再关闭并重新打开。
+
+## 预期结果
+
+- [ ] 未勾选时无法跳过协议；点击“阅读”只滚动，不代替同意。
+- [ ] 系统返回逐步回退，欢迎页再返回退出；未完成时重启仍需引导。
+- [ ] 权限未授予、未添加服务商时均可继续；不主动弹授权框。
+- [ ] 关闭表单不保存。停用配置不请求模型。启用后保存可拉取模型，失败有提示且保留配置。
+- [ ] 配色预览与设置页一致，完成后重启不再显示引导。
+- [ ] 默认空对话居中显示问候与副标题，快捷操作在输入栏上方，可横滑；发送后进入消息列表。
+- [ ] 看板开启后显示已有布局，关闭后恢复居中样式，再开启仍保留顺序和尺寸。
+
+## 边界
+
+核对浅色/深色、玻璃开关、减弱动效、大字号、横屏/窄屏/宽屏。检查键盘弹起时保存按钮可滚动到，
+系统返回和预测性返回取消不多退一步；从系统权限页返回后授权状态刷新。
+
+---
+
+# 可选功能：聊天欢迎页小组件看板
+
+前置条件：在设置中打开“新对话显示小组件看板”。
+
+## 改动点
+
+路径前缀为 `app/src/main/java/heizige/kk/khatkit/app/`：
+
+- `feature/chat/ChatWelcome.kt:90`：问候与横向快捷操作下方恢复小组件、卡片市场和“试试这些”；
+  页面边距和组间距使用 Mochi token。管理面板（`:252`）使用 `MochiLazySheetScaffold` 和 `mochiListSection`。
 - `feature/chat/WelcomeWidgetTile.kt:144`：小组件标题栏保留名称与 44dp 刷新按钮，
   移除挤占窄卡片宽度的通用图标、重复简介；名称支持两行，正文内缩取 Mochi token。
   可打开的小组件使用库的指尖高光与形变，编辑时刷新禁用。

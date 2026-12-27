@@ -156,13 +156,28 @@ internal fun CardGroupScope.mochiThemeSwitch(
 /** 二级页：配色（明暗模式 + 系统取色 + 主题色色板）。 */
 @Composable
 fun SettingThemeColorsPage(vm: SettingViewModel = hiltViewModel()) {
+    val scroll = rememberLazyListState()
+    MochiSettingsPageScaffold(
+        title = stringResource(R.string.setting_theme_colors),
+        scrollEdgeProgress = MochiScrollEdgeDefaults.progress(scroll),
+        scrollUnderTopBar = true,
+    ) { innerPadding ->
+        ThemeColorList(scroll, innerPadding, vm)
+    }
+}
+
+@Composable
+internal fun ThemeColorList(
+    scroll: androidx.compose.foundation.lazy.LazyListState,
+    innerPadding: PaddingValues,
+    vm: SettingViewModel = hiltViewModel(),
+    header: (@Composable () -> Unit)? = null,
+) {
     val settings by vm.settings.collectAsStateWithLifecycle()
     val colorMode = heizige.kk.khatkit.app.core.ui.hooks.rememberColorMode()
     val changeColorMode = rememberColorModeChanger(colorMode)
     val dynamicColorSupported = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
     val useSeedPalette = settings.displaySetting.usesMochiSeedPalette
-    val scroll = rememberLazyListState()
-
     // 莫奈色板回显：预设主题取它的主色，自定义主题取保存的种子色；跟随壁纸取色时没有选中项
     val selectedSeedColor: Color? = if (settings.dynamicColor) {
         null
@@ -178,23 +193,19 @@ fun SettingThemeColorsPage(vm: SettingViewModel = hiltViewModel()) {
         stringResource(R.string.greeting_settings_theme_dark),
     ).toImmutableList()
 
-    MochiSettingsPageScaffold(
-        title = stringResource(R.string.setting_theme_colors),
-        scrollEdgeProgress = MochiScrollEdgeDefaults.progress(scroll),
-        scrollUnderTopBar = true,
-    ) { innerPadding ->
-        LazyColumn(
-            state = scroll,
-            modifier = Modifier.fillMaxSize(),
-            contentPadding = innerPadding + PaddingValues(
-                start = 16.dp,
-                top = 12.dp,
-                end = 16.dp,
-                bottom = 16.dp + PageMetrics.BottomContentPadding,
-            ),
-            verticalArrangement = Arrangement.spacedBy(MochiListDefaults.SectionSpacing),
-            flingBehavior = MochiScrollDefaults.flingBehavior(),
-        ) {
+    LazyColumn(
+        state = scroll,
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = innerPadding + PaddingValues(
+            start = 16.dp,
+            top = 12.dp,
+            end = 16.dp,
+            bottom = 16.dp + PageMetrics.BottomContentPadding,
+        ),
+        verticalArrangement = Arrangement.spacedBy(MochiListDefaults.SectionSpacing),
+        flingBehavior = MochiScrollDefaults.flingBehavior(),
+    ) {
+        if (header != null) item(key = "intro") { header() }
         item(key = "mode") {
             CardGroup(
                 title = { Text(stringResource(R.string.setting_theme_mode_group)) },
@@ -277,7 +288,6 @@ fun SettingThemeColorsPage(vm: SettingViewModel = hiltViewModel()) {
         }
         item(key = "palettePreview") { MochiPalettePreview() }
         item(key = "surfacePreview") { MochiPalettePreview(surfaces = true) }
-        }
     }
 }
 

@@ -3,6 +3,7 @@ package heizige.kk.khatkit.app.feature.chat
 import androidx.compose.animation.core.snap
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -27,6 +28,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -127,25 +129,62 @@ internal fun ChatWelcomeHost(
             }
             WidgetOptions(sheet, manager, state, locales)
         }
-        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+        BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+            val top = topInset + if (state == null) MochiListDefaults.RowPadding else MochiListDefaults.HeaderGap
+            val bottom = inputBarHeight + MochiListDefaults.RowPadding
+            val viewport = (maxHeight - top - bottom).coerceAtLeast(0.dp)
+            val greeting = if (greetingName.isBlank()) stringResource(R.string.chat_welcome_greeting)
+                else stringResource(R.string.chat_welcome_greeting_named, greetingName)
+            val inset = if (state == null) 0.dp else MochiDefaults.PageHorizontalPadding
             LazyColumn(
                 state = listState,
                 modifier = Modifier.widthIn(max = LocalMochiContentMaxWidth.current).fillMaxSize()
                     .mochiVelocityBlur(listState, enabled = !rememberKkReduceMotion()),
                 contentPadding = PaddingValues(
-                    start = MochiDefaults.PageHorizontalPadding,
-                    end = MochiDefaults.PageHorizontalPadding,
-                    top = topInset + MochiListDefaults.HeaderGap,
-                    bottom = inputBarHeight + MochiListDefaults.RowPadding,
+                    start = inset, end = inset, top = top, bottom = bottom,
                 ),
                 verticalArrangement = Arrangement.spacedBy(MochiDefaults.SectionSpacing),
                 flingBehavior = MochiScrollDefaults.flingBehavior(),
             ) {
+                if (manager == null || state == null) {
+                    item("welcome") {
+                        Column(
+                            Modifier.fillMaxWidth().heightIn(min = viewport),
+                            verticalArrangement = Arrangement.SpaceBetween,
+                        ) {
+                            Column(
+                                Modifier.fillMaxWidth()
+                                    .heightIn(min = (viewport - MochiButtonDefaults.Height -
+                                        MochiListDefaults.SectionSpacing).coerceAtLeast(0.dp))
+                                    .padding(MochiListDefaults.RowPadding),
+                                verticalArrangement = Arrangement.spacedBy(MochiListDefaults.HeaderGap, Alignment.CenterVertically),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                            ) {
+                                MochiBlurText(
+                                    text = greeting,
+                                    style = MochiTheme.textStyles.largeTitle.copy(textAlign = TextAlign.Center),
+                                    color = MochiTheme.colorScheme.onSurface,
+                                    maxLines = 1,
+                                    minFontScale = 0.75f,
+                                    overflow = TextOverflow.Ellipsis,
+                                    contentAlignment = Alignment.Center,
+                                )
+                                MochiBlurText(
+                                    text = stringResource(R.string.chat_welcome_subtitle),
+                                    style = MochiTheme.textStyles.subhead.copy(textAlign = TextAlign.Center),
+                                    color = MochiTheme.colorScheme.onSurfaceVariant,
+                                    contentAlignment = Alignment.Center,
+                                )
+                            }
+                            WelcomeActions(model, onConnectModel, onDraft, onPickDocument, onPickImage)
+                        }
+                    }
+                    return@LazyColumn
+                }
                 item("actions") {
                     Column(verticalArrangement = Arrangement.spacedBy(MochiListDefaults.HeaderGap)) {
                         MochiBlurText(
-                            text = if (greetingName.isBlank()) stringResource(R.string.chat_welcome_greeting)
-                            else stringResource(R.string.chat_welcome_greeting_named, greetingName),
+                            text = greeting,
                             style = MochiTheme.textStyles.titleLarge,
                             color = MochiTheme.colorScheme.onSurface,
                             maxLines = 1,
@@ -155,7 +194,6 @@ internal fun ChatWelcomeHost(
                         WelcomeActions(model, onConnectModel, onDraft, onPickDocument, onPickImage)
                     }
                 }
-                if (manager == null || state == null) return@LazyColumn
                 item("widgets") {
                     Column {
                         val hasOptions = state.widgets.isNotEmpty() || state.terminalAvailable

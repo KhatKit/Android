@@ -730,7 +730,7 @@ internal fun ChatScaffold(
             // 「滚到底部」的目标索引、自动跟随这几套算术都得跟着改口径。
             if (vm != null && attachmentPickerActions != null) ChatWelcomeHost(
                 visible = showWelcome,
-                welcome = { vm.welcome },
+                welcome = if (setting.displaySetting.showChatWidgetBoard) ({ vm.welcome }) else null,
                 model = currentChatModel,
                 greetingName = setting.displaySetting.userNickname.ifBlank { assistant.name },
                 onConnectModel = { navController.navigate(Screen.SettingProvider) },

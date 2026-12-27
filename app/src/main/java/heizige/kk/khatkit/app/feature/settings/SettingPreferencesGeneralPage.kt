@@ -105,6 +105,15 @@ fun SettingPreferencesGeneralPage(vm: SettingViewModel = hiltViewModel()) {
                     )
                     settingItem(
                         SwitchSetting(
+                            R.string.setting_chat_widget_board,
+                            null,
+                            checked = displaySetting.showChatWidgetBoard,
+                            onCheckedChange = { updateDisplaySetting(displaySetting.copy(showChatWidgetBoard = it)) },
+                        ),
+                        anchor = settingAnchor(R.string.setting_chat_widget_board),
+                    )
+                    settingItem(
+                        SwitchSetting(
                             R.string.setting_display_page_show_message_jumper_title,
                             R.string.setting_display_page_show_message_jumper_desc,
                             checked = displaySetting.showMessageJumper,
