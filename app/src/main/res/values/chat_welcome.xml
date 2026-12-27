@@ -28,6 +28,7 @@
     <string name="chat_widget_open">Open card</string>
     <string name="chat_widget_open_failed">The card couldn’t open</string>
     <string name="chat_widget_size">%1$s, %2$d by %3$d</string>
+    <string name="chat_widget_dimensions">%1$d × %2$d</string>
     <string name="chat_widget_wider">Wider</string>
     <string name="chat_widget_narrower">Narrower</string>
     <string name="chat_widget_taller">Taller</string>

@@ -14,6 +14,8 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.core.net.toUri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import heizige.kk.khatkit.app.core.data.ai.tools.KhatKitToolProvider
+import heizige.kk.khatkit.app.feature.chat.helper.ChatWelcomeManager
 import heizige.kk.khatkit.app.core.util.AppAnalytics
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.CompletableDeferred
@@ -101,7 +103,10 @@ class ChatViewModel @AssistedInject constructor(
     private val cardRunDao: heizige.kk.khatkit.app.core.data.db.dao.CardRunDAO,
     private val draftRepository: heizige.kk.khatkit.app.core.data.files.ChatDraftRepository,
     private val appScope: heizige.kk.khatkit.app.AppScope,
+    welcomeProvider: dagger.Lazy<KhatKitToolProvider>,
 ) : ViewModel() {
+    internal val welcome by lazy { ChatWelcomeManager(viewModelScope, welcomeProvider.get(), id.hashCode()) }
+
     @AssistedFactory
     interface Factory {
         fun create(id: String): ChatViewModel
