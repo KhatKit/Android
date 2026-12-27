@@ -149,7 +149,7 @@ private fun signalProcesses(signal: String, identities: List<OwnedProcess>, grou
  * Stop only this live Process and identities captured from its descendant tree.
  * Never attach to a PID persisted by an earlier app process.
  */
-internal fun Process.terminateWorkspaceTree() {
+fun Process.terminateWorkspaceTree() {
     val pid = workspacePid()
     val root = pid?.let(::processIdentity)
     val descendants = (pid?.let(::descendantsOf).orEmpty() + isolatedGroupMembers(root))

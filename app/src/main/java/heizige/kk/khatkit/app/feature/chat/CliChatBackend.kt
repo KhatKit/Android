@@ -22,6 +22,7 @@ import heizige.kk.khatkit.app.feature.orca.data.OrcaCli
 import heizige.kk.khatkit.app.feature.orca.data.resumeArguments
 import heizige.kk.khatkit.app.feature.orca.helper.CliModel
 import heizige.kk.khatkit.app.feature.orca.helper.cliModels
+import heizige.kk.khatkit.app.feature.orca.helper.matchesCli
 import heizige.kk.khatkit.app.feature.workspace.data.WorkspaceTerminalReadiness
 import heizige.kk.khatkit.app.feature.workspace.data.WorkspaceTerminalTab
 import heizige.kk.khatkit.app.feature.workspace.helper.TerminalChatSession
@@ -47,13 +48,14 @@ internal class CliChatBackend(
     val state: TerminalChatState,
     val workspaceId: String = "",
     val session: TerminalChatSession? = null,
+    val structured: heizige.kk.khatkit.app.feature.orca.helper.CliChatSession? = null,
     val notice: Int? = null,
     val resume: (() -> Unit)? = null,
     val terminal: (() -> Unit)? = null,
     val selected: () -> Boolean = { false },
     val loadModels: suspend (OrcaCli) -> List<CliModel> = { emptyList() },
 ) {
-    val canCompose get() = session != null && notice == null && !state.needsTerminal
+    val canCompose get() = (session != null || structured != null) && notice == null && !state.needsTerminal
 
     val inputNotice get() = notice ?: when {
         state.interrupted -> R.string.orca_page_check_input
@@ -68,13 +70,49 @@ internal class CliChatBackend(
 }
 
 @Composable
-internal fun rememberCliBackend(id: Uuid, target: CliChatTarget, vm: OrcaHistoryViewModel): CliChatBackend {
+internal fun rememberCliBackend(id: Uuid, original: CliChatTarget, vm: OrcaHistoryViewModel): CliChatBackend {
     val nav = LocalNavController.current
     val controller = LocalKkNavController.current
-    val route = Screen.Chat(id.toString(), cli = target)
+    val route = Screen.Chat(id.toString(), cli = original)
+    val target = remember(id, original) { original.copy(sessionId = original.sessionId ?:
+        vm.live.boundSession(original.workspaceId, original.agent, id)) }
     val foreground = controller?.current == route
     val spaces by vm.spaces.collectAsStateWithLifecycle()
     val space = spaces?.find { it.id == target.workspaceId }
+    val managed by vm.live.sessions.collectAsStateWithLifecycle()
+    val catalog by vm.adapters.releases.collectAsStateWithLifecycle()
+    LaunchedEffect(target.workspaceId) {
+        if (catalog == null) try { vm.adapters.refresh() }
+        catch (e: kotlinx.coroutines.CancellationException) { throw e }
+        catch (_: Exception) { /* Archives remain readable offline. */ }
+    }
+    val structured = managed.values.firstOrNull {
+        it.workspace == target.workspaceId && it.agent == target.agent &&
+            (it.id == id || target.sessionId != null && it.state.value.session == target.sessionId)
+    }
+    if (structured != null && space != null) {
+        val state by structured.state.collectAsStateWithLifecycle()
+        val scope = androidx.compose.runtime.rememberCoroutineScope()
+        return CliChatBackend(target.agent, space.name, state.chat, target.workspaceId, structured = structured,
+            selected = { controller?.current == route && !structured.state.value.exited },
+            notice = if (state.exited) R.string.orca_cli_disconnected else null,
+            terminal = if (state.exited) ({
+                scope.launch {
+                    val release = structured.release
+                    val parser = if (!structured.ptyFallback) null else try {
+                        if (vm.workspaces.matchesCli(space.id, release.manifest)) vm.adapters.load(release) else null
+                    } catch (e: kotlinx.coroutines.CancellationException) {
+                        throw e
+                    } catch (_: Exception) { null }
+                    if (controller?.current != route || vm.live.sessions.value[structured.id] !== structured ||
+                        vm.adapters.isRevoked(release)) return@launch
+                    vm.terminals.startAgent(space.root, space.shellCompatibilityMode, target.agent,
+                        parser, release.takeIf { parser != null }) ?: return@launch
+                    vm.live.close(structured)
+                    nav.navigate(Screen.WorkspaceTerminal(space.id))
+                }
+            }) else null)
+    }
     val sessions by vm.terminals.allSessions.collectAsStateWithLifecycle()
     val tabs = sessions[space?.root]
     val tool = OrcaCli.entries.find { it.executable == target.agent }
@@ -102,8 +140,10 @@ internal fun rememberCliBackend(id: Uuid, target: CliChatTarget, vm: OrcaHistory
     }
     if (live == null || space == null) {
         val history = target.sessionId != null
+        val release = catalog?.find { it.manifest.id == target.agent &&
+            "resume" in it.manifest.capabilities && it.manifest.transport.primary == "stdio" }
         val available = space != null && space.shellStatus == WorkspaceShellStatus.READY.name &&
-            tool != null && tool != OrcaCli.Aider && !saved?.messageNodes.isNullOrEmpty()
+            tool != null && release != null && !saved?.messageNodes.isNullOrEmpty()
         val notice = when {
             spaces == null || opening || tabs?.isCreating == true -> R.string.workspace_terminal_loading
             space == null || tool == null -> R.string.orca_history_missing
@@ -121,8 +161,11 @@ internal fun rememberCliBackend(id: Uuid, target: CliChatTarget, vm: OrcaHistory
                 opening = true
                 scope.launch {
                     val entry = vm.history.read(space.root, tool, sessionId = target.sessionId, limit = 1).singleOrNull()
-                    if (controller.current != route || entry?.resumeArguments() == null ||
-                        !vm.terminals.resumeChat(space.root, space.shellCompatibilityMode, entry)) {
+                    if (controller.current == route && entry?.resumeArguments() != null &&
+                        release in vm.adapters.releases.value.orEmpty()) {
+                        vm.live.start(space.id, space.root, release, id, entry)
+                        opening = false
+                    } else {
                         opening = false
                         failed = true
                     }
@@ -155,6 +198,7 @@ internal fun rememberCliBackend(id: Uuid, target: CliChatTarget, vm: OrcaHistory
 
 @Composable
 internal fun rememberCliEditor(backend: CliChatBackend): ChatInputState {
+    backend.structured?.let { return it.editor }
     val live = backend.session
     val editor = live?.editor ?: remember { ChatInputState() }
     LaunchedEffect(live) {

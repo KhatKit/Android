@@ -1,0 +1,1 @@
+{"id":"opencode","executable":"opencode","version":"1.0.0","runtime":"wasm","abiVersion":1,"install":{"type":"npm","package":"opencode-ai","version":"1.19.6"},"transport":{"primary":"stdio","args":["acp"]},"capabilities":["tools","approval","models","resume","cancel"]}

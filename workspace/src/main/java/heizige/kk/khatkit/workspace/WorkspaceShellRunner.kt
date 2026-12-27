@@ -30,6 +30,8 @@ data class WorkspaceShellContext(
     val stdin: ByteArray? = null,
     val bindMounts: List<WorkspaceBindMount> = emptyList(),
     val shellCompatibilityMode: Boolean = false,
+    val agent: String? = null,
+    val agentArgs: List<String> = emptyList(),
 )
 
 class HostShellRunner : WorkspaceShellRunner {
@@ -38,7 +40,8 @@ class HostShellRunner : WorkspaceShellRunner {
     }
 
     override fun startProcess(context: WorkspaceShellContext): Process =
-        ProcessBuilder(isolatedWorkspaceCommand(listOf(defaultShell(), "-c", context.command)))
+        ProcessBuilder(isolatedWorkspaceCommand(if (context.agent != null) listOf(context.agent) + context.agentArgs
+            else listOf(defaultShell(), "-c", context.command)))
             .directory(context.workingDir)
             .redirectErrorStream(false)
             .start()

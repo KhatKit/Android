@@ -428,7 +428,8 @@ internal fun ChatScaffold(
                 onDismiss = { showRolePicker = false },
             )
     }
-    val attachmentPickerActions = if (vm == null && cli?.session?.images == null) null else rememberChatAttachmentPickerActions(
+    val attachmentPickerActions = if (vm == null && cli?.session?.images == null &&
+        "images" !in cli?.structured?.release?.manifest?.capabilities.orEmpty()) null else rememberChatAttachmentPickerActions(
         inputState = inputState,
         setting = setting,
         onAttachmentAdded = { showFilesSheet = false },

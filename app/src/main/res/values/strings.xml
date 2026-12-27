@@ -3475,4 +3475,10 @@
   <string name="workspace_terminal_launch_failed">Could not start Linux. Try compatibility mode in workspace settings.</string>
   <string name="orca_page_custom_cli">Other CLI</string>
   <string name="orca_page_executable">Executable name without arguments</string>
+  <string name="orca_cli_disconnected">CLI disconnected. Check login in the terminal before retrying.</string>
+  <string name="orca_cli_stop">Stop %1$s and its running tasks? Unsent drafts will be lost.</string>
+  <string name="orca_cli_approval">Allow this action by %1$s?</string>
+  <string name="orca_cli_prepare">Prepare %1$s in %2$s? Download its signed parser and install missing Linux, runtime and CLI dependencies. Existing versions and login are kept.</string>
+  <string name="orca_cli_catalog_error">CLI catalog unavailable. Retry</string>
+  <string name="orca_cli_version">Requires %1$s. Check the installed version in the terminal.</string>
 </resources>

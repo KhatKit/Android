@@ -3457,4 +3457,10 @@
   <string name="workspace_terminal_launch_failed">无法启动 Linux。请尝试在工作区设置中开启兼容模式。</string>
   <string name="orca_page_custom_cli">其他命令行工具</string>
   <string name="orca_page_executable">填写可执行文件名，不含参数</string>
+  <string name="orca_cli_disconnected">CLI 已断开，请在终端检查登录状态后重试</string>
+  <string name="orca_cli_stop">停止 %1$s 和正在执行的任务？未发送的草稿将丢失。</string>
+  <string name="orca_cli_approval">允许 %1$s 执行这项操作？</string>
+  <string name="orca_cli_prepare">在 %2$s 中准备 %1$s？将下载已签名的解析器，并安装缺少的 Linux、运行环境和 CLI。保留已有版本和登录状态。</string>
+  <string name="orca_cli_catalog_error">CLI 目录不可用，点此重试</string>
+  <string name="orca_cli_version">需要 %1$s，请在终端检查已安装的版本</string>
 </resources>

@@ -138,14 +138,24 @@ private val nodeRuntime = $$"""
     fi
 """.trimIndent()
 
-internal fun installCommand(cli: OrcaCli): String {
-    val recipe = if (cli == OrcaCli.Aider) $$"""
+internal fun installCommand(cli: OrcaCli): String =
+    installRecipe(cli.executable, cli.packageName, cli == OrcaCli.Aider)
+
+internal fun installCommand(cli: heizige.kk.khatkit.app.feature.orca.data.CliDescriptor): String {
+    val python = cli.install.type == "pip"
+    val spec = cli.install.`package` + (if (python) "==" else "@") + cli.install.version
+    return installRecipe(cli.executable, spec, python)
+}
+
+private fun installRecipe(executable: String, spec: String, python: Boolean): String {
+    val env = if ("==" in spec) "venvs/$executable" else executable
+    val recipe = if (python) $$"""
         python3 -c 'import venv, ensurepip' || deps+=(python3 python3-venv)
         install_deps
-        python3 -m venv "$prefix/aider" || exit 41
-        "$prefix/aider/bin/python" -m pip install --disable-pip-version-check --index-url https://pypi.org/simple --upgrade $${cli.packageName}
-        ln -sfn "$prefix/aider/bin/aider" "$prefix/bin/aider"
+        python3 -m venv "$prefix/$$env" || exit 41
+        "$prefix/$$env/bin/python" -m pip install --disable-pip-version-check --index-url https://pypi.org/simple --upgrade $$spec
+        ln -sfn "$prefix/$$env/bin/$$executable" "$prefix/bin/$$executable"
     """.trimIndent() else nodeRuntime + "\n" +
-        "npm install --global --prefix \"\$prefix\" --registry=https://registry.npmjs.org --no-fund --no-audit --include=optional ${cli.packageName}"
+        "npm install --global --prefix \"\$prefix\" --registry=https://registry.npmjs.org --no-fund --no-audit --include=optional $spec"
     return preamble + bootstrap + "\n" + recipe
 }

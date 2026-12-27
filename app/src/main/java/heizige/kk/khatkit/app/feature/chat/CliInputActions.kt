@@ -16,6 +16,11 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlinx.collections.immutable.toImmutableList
+import ui.feice.mochi.basic.MochiDropdown
+import ui.feice.mochi.basic.MochiItem
+import ui.feice.mochi.icons.MochiLucideIcon
 import heizige.kk.khatkit.ai.ui.UIMessagePart
 import heizige.kk.khatkit.app.R
 import heizige.kk.khatkit.app.core.data.datastore.Settings
@@ -68,7 +73,68 @@ internal fun CliInputActions(
                 )
             }
         }
-        if (chat != null && cli.canCompose) {
+        val structured = cli.structured
+        if (structured != null && cli.canCompose) {
+            val live by structured.state.collectAsStateWithLifecycle()
+            val request = live.approval
+            if (request != null) {
+                MochiDialog(
+                    visible = true, title = stringResource(R.string.orca_cli_approval, cli.agent),
+                    message = request["description"].toString(),
+                    onDismissRequest = { if (selected()) structured.decide(request, false) },
+                    actions = persistentListOf(
+                        MochiDialogAction(stringResource(R.string.chat_message_tool_deny), role = MochiDialogActionRole.Cancel) {
+                            if (selected()) structured.decide(request, false)
+                        },
+                        MochiDialogAction(stringResource(R.string.chat_message_tool_approve), role = MochiDialogActionRole.Primary) {
+                            if (selected()) structured.decide(request, true)
+                        },
+                    ),
+                )
+            }
+            if (live.chat.busy || live.models.isNotEmpty()) {
+                var expanded by remember(structured) { mutableStateOf(false) }
+                MochiListSection {
+                    if (live.chat.busy) {
+                        MochiListRow(title = live.tool ?: cli.agent, value = stringResource(R.string.stop),
+                            enabled = "cancel" in structured.release.manifest.capabilities,
+                            onClick = { if (selected()) structured.cancel() })
+                    } else {
+                        MochiListRow(title = live.chat.model ?: stringResource(R.string.model_list_select_model),
+                            onClick = { expanded = true }, trailing = {
+                                MochiDropdown(expanded = expanded, onExpandedChange = { expanded = it },
+                                    items = live.models.map { MochiItem(label = it) }.toImmutableList(),
+                                    selectedIndex = live.models.indexOf(live.chat.model),
+                                    onItemClick = {
+                                        expanded = false
+                                        if (selected()) structured.model(live.models[it])
+                                    }) { MochiLucideIcon("chevron-down") }
+                            })
+                    }
+                }
+            }
+            fun submit() {
+                val photos = input.messageContent.filterIsInstance<UIMessagePart.Image>()
+                if (!selected() || photos.size != input.messageContent.size) return
+                val before = live.chat.conversation.messageNodes
+                if (structured.send(input.textContent.text.toString(), photos)) {
+                    anchor.anchorNextUserMessage(before)
+                    dismiss()
+                    input.clearInput()
+                }
+            }
+            if (attachments != null) {
+                ChatInput(state = input, loading = false, settings = settings,
+                    terminalAgent = cli.agent, inputEnabled = live.chat.canControl, terminalSelected = selected,
+                    attachmentActions = attachments, onSendClick = { submit() }, onConfigureVoice = configureVoice,
+                    enableSearch = false, onUpdateSearchMode = {}, onUpdateAssistant = {},
+                    onUpdateSearchRepository = {}, onMoreClick = {}, onCancelClick = {}, onLongSendClick = {})
+            } else {
+                ChatInputBar(state = input, canSend = live.chat.canControl && !obscured && !input.isEmpty(),
+                    enabled = live.chat.ready, placeholder = stringResource(R.string.orca_page_message_cli, cli.agent),
+                    onSend = { submit() })
+            }
+        } else if (chat != null && cli.canCompose) {
             CliChatControls(
                 chat = chat, state = cli.state, selected = selected,
                 dismissInput = ::dismiss, loadModels = cli.loadModels,

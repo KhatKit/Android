@@ -192,9 +192,32 @@ class WorkspaceRepository(
         return true
     }
 
+    internal suspend fun prepareCliLinux(id: String) = withProjectMutation(id) {
+        val space = checkNotNull(getById(id))
+        if (space.shellStatus == WorkspaceShellStatus.DISABLED.name) {
+            check(manager.linuxDir(space.root).list()?.isEmpty() == true)
+            val (arch, sha) = when (android.os.Build.SUPPORTED_ABIS.first()) {
+                "arm64-v8a" -> "arm64" to "7b2dced6dd56ad5e4a813fa25c8de307b655fdabc6ea9213175a92c48dabb048"
+                "x86_64" -> "amd64" to "6bc2cde3930ad088b3bb46fa45279e96d25bc3810f209850ecbe4722711874f9"
+                else -> error("Unsupported ABI")
+            }
+            val url = "https://cdimage.ubuntu.com/ubuntu-base/releases/24.04/release/ubuntu-base-24.04.3-base-$arch.tar.gz"
+            check(installRootfs(id, url, freshSha256 = sha))
+        }
+        requireCodingEnvironment(id, "/workspace")
+    }
+
+    internal suspend fun openCli(id: String, executable: String, args: List<String>, images: File?): Process =
+        withProjectMutation(id) {
+            requireCodingEnvironment(id, "/workspace")
+            val space = checkNotNull(getById(id))
+            manager.openCli(space.root, executable, args, space.shellCompatibilityMode, images)
+        }
+
     suspend fun installRootfs(
         id: String,
         url: String,
+        freshSha256: String? = null,
         onProgress: (RootfsInstallProgress) -> Unit = {},
     ): Boolean {
         val workspace = dao.getById(id) ?: return false
@@ -202,7 +225,7 @@ class WorkspaceRepository(
         try {
             // runInterruptible 让协程取消转成线程中断, 打断 install 内阻塞的下载/解压循环
             runInterruptible(Dispatchers.IO) {
-                rootfsInstaller.install(workspace.root, url, onProgress)
+                rootfsInstaller.install(workspace.root, url, onProgress, freshSha256)
             }
             updateShellState(workspace, WorkspaceShellStatus.READY.name)
             return true

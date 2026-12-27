@@ -31,6 +31,7 @@ internal data class WorkspaceTerminalTab(
     val agent: String? = null,
     val finished: Boolean = false,
     val chat: TerminalChatSession? = null,
+    val release: heizige.kk.khatkit.app.feature.orca.data.CliRelease? = null,
 )
 
 internal enum class WorkspaceTerminalReadiness {

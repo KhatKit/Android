@@ -27,6 +27,23 @@ class WasmScriptEngine private constructor(
     private var initialized = false
     private var closed = false
 
+    /** CLI ABI: raw JSON in/out; no card manifest, bridge registration or script evaluation. */
+    class Parser(bytes: ByteArray) : AutoCloseable {
+        private val engine = create(bytes,
+            """{"runtime":"wasm","abi_version":1,"capabilities":[],"limits":{"memory_mb":32,"timeout_ms":1000,"output_bytes":1048576}}""")
+
+        @Synchronized fun handle(event: String): String {
+            check(!engine.closed && engine.handle != 0L)
+            if (!engine.initialized) {
+                check(nativeCardInit(engine.handle, engine.manifestJson) == 0)
+                engine.initialized = true
+            }
+            return checkNotNull(nativeCardHandle(engine.handle, event))
+        }
+
+        @Synchronized override fun close() = engine.close()
+    }
+
     override fun define(name: String, value: Any) {
         bridges[name] = value
     }

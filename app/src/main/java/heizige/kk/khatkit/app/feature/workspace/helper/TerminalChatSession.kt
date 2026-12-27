@@ -29,6 +29,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlin.uuid.Uuid
+import heizige.kk.khatkit.engine.WasmScriptEngine
+import kotlinx.serialization.json.*
 
 /** A live view of one PTY, not an assistant conversation or a second model request. Main thread only. */
 internal class TerminalChatSession(
@@ -64,6 +66,8 @@ internal class TerminalChatSession(
     private val historyRequests = MutableStateFlow(0L)
     private val nativeChanges = MutableStateFlow(0L)
     private var lastOutput: String? = null
+    private var dynamic = false
+    private var parsed: Pair<TerminalFrame, JsonObject>? = null
     private var lastNative = emptyList<Turn>()
     private var pending: String? = null
     var models: List<CliModel> = emptyList()
@@ -94,9 +98,38 @@ internal class TerminalChatSession(
         changes: StateFlow<Long>,
         readHistory: (suspend (String?) -> List<CliHistoryEntry>)? = null,
         available: (CliHistoryEntry) -> Boolean = { true },
+        wasm: ByteArray? = null,
     ) {
         if (reader != null) return
+        dynamic = wasm != null
         reader = scope.launch {
+            if (wasm != null) launch {
+                try {
+                    WasmScriptEngine.Parser(wasm).use { parser ->
+                        changes.collect {
+                            val frame = screen()
+                            val output = withContext(Dispatchers.Default) {
+                                val event = buildJsonObject {
+                                    put("type", "frame")
+                                    put("above", frame.output.takeLast(48000))
+                                    put("cursor", frame.cursorLine)
+                                    put("input", frame.input)
+                                }
+                                Json.parseToJsonElement(parser.handle(event.toString())).jsonObject
+                            }
+                            check("__error" !in output)
+                            parsed = frame to output
+                            refresh(screen())
+                            delay(120)
+                        }
+                    }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    parsed = null
+                    mutable.update { it.copy(ready = false, needsTerminal = true) }
+                }
+            }
             if (readHistory != null) {
                 val readLock = Mutex()
                 suspend fun sync(): Boolean = readLock.withLock {
@@ -142,7 +175,7 @@ internal class TerminalChatSession(
                     }
                 }
             }
-            changes.collect {
+            if (wasm == null) changes.collect {
                 refresh(screen())
                 delay(120)
             }
@@ -172,7 +205,9 @@ internal class TerminalChatSession(
         // artefacts and the dimmed columns beside a floating dialog can never mutate it.
         val bound = sessionId.value != null
         val blocked = frame.dialog || frame.overlay || frame.input?.startsWith('/') == true
-        val nodes = if (bound || blocked) null else transcript.render(frame.output)
+        val result = parsed?.takeIf { it.first.output == frame.output && it.first.cursorLine == frame.cursorLine }?.second
+        val output = if (dynamic) result?.get("output")?.jsonPrimitive?.contentOrNull else frame.output
+        val nodes = if (bound || blocked || output == null) null else transcript.render(output)
         val changed = !blocked && lastOutput != frame.output
         if (changed) lastOutput = frame.output
         val catalogModel = frame.model?.let { label ->
@@ -193,6 +228,7 @@ internal class TerminalChatSession(
                 needsTerminal = frame.dialog,
                 pendingInput = !frame.input.isNullOrBlank(),
                 ready = running() && frame.input != null && !frame.overlay &&
+                    (!dynamic || result?.get("ready")?.jsonPrimitive?.booleanOrNull == true) &&
                     (cli != OrcaCli.OpenCode || frame.mode != null),
             )
         }

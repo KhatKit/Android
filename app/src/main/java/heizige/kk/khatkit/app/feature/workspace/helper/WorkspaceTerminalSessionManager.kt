@@ -20,9 +20,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import heizige.kk.khatkit.app.AppScope
 import heizige.kk.khatkit.app.feature.orca.data.OrcaCli
-import heizige.kk.khatkit.app.feature.orca.data.CliHistoryEntry
+import heizige.kk.khatkit.app.feature.orca.data.CliRelease
 import heizige.kk.khatkit.app.feature.orca.data.CliHistoryRepository
-import heizige.kk.khatkit.app.feature.orca.data.resumeArguments
 import heizige.kk.khatkit.workspace.WorkspaceManager
 import heizige.kk.khatkit.workspace.terminateTerminalTree
 import java.util.concurrent.atomic.AtomicLong
@@ -44,12 +43,23 @@ class WorkspaceTerminalSessionManager internal constructor(
     context: Context,
     private val appScope: AppScope,
     private val workspaceManager: WorkspaceManager,
+    private val cliSessions: heizige.kk.khatkit.app.feature.orca.helper.CliSessionManager? = null,
 ) {
     private val appContext = context.applicationContext
     private val history = CliHistoryRepository(workspaceManager)
     private val workspaceStates = MutableStateFlow<Map<String, WorkspaceTerminalTabsState>>(emptyMap())
     internal val allSessions = workspaceStates.asStateFlow()
     private val nextTabId = AtomicLong(1)
+    init {
+        if (cliSessions != null) appScope.launch {
+            cliSessions.adapters.revocations.collect {
+                for ((root, tabs) in workspaceStates.value) {
+                    tabs.tabs.filter { tab -> tab.release?.let(cliSessions.adapters::isRevoked) == true }
+                        .forEach { tab -> closeTab(root, tab.id) }
+                }
+            }
+        }
+    }
     private val creationJobs = mutableMapOf<String, Job>()
     private val closingJobs = mutableMapOf<String, MutableSet<Job>>()
 
@@ -66,24 +76,13 @@ class WorkspaceTerminalSessionManager internal constructor(
         launchCreateTab(root = root, onlyIfEmpty = false, shellCompatibilityMode = shellCompatibilityMode)
     }
 
-    internal fun startAgent(root: String, shellCompatibilityMode: Boolean, executable: String): Uuid? {
+    internal fun startAgent(root: String, shellCompatibilityMode: Boolean, executable: String,
+                            parser: ByteArray? = null, release: CliRelease? = null): Uuid? {
         if (root in creationJobs) return null
         val id = Uuid.random()
-        launchCreateTab(root, onlyIfEmpty = false, shellCompatibilityMode, agent = executable, chatId = id)
+        launchCreateTab(root, onlyIfEmpty = false, shellCompatibilityMode, agent = executable, chatId = id,
+            parser = parser, release = release)
         return id
-    }
-
-    internal fun resumeChat(root: String, compatibilityMode: Boolean, entry: CliHistoryEntry): Boolean {
-        val active = currentState(root).tabs.find {
-            !it.finished && it.agent == entry.cli.executable && it.chat?.sessionId?.value == entry.id
-        }
-        if (active != null) {
-            selectTab(root, active.id)
-        } else {
-            if (entry.resumeArguments() == null || root in creationJobs) return false
-            launchCreateTab(root, false, compatibilityMode, entry.cli.executable, resume = entry)
-        }
-        return true
     }
 
     internal fun selectTab(root: String, tabId: Long) {
@@ -157,6 +156,7 @@ class WorkspaceTerminalSessionManager internal constructor(
      * Stops all sessions owned by [root] before its rootfs is replaced or the workspace is deleted.
      */
     internal suspend fun closeWorkspace(root: String) = withContext(Dispatchers.Main.immediate) {
+        cliSessions?.closeWorkspace(root)
         // Wait for rootfs preparation to leave its IO section before callers delete or replace the
         // same files. CancellationException is deliberately rethrown by createTab().
         creationJobs[root]?.cancelAndJoin()
@@ -170,14 +170,15 @@ class WorkspaceTerminalSessionManager internal constructor(
 
     private fun launchCreateTab(
         root: String, onlyIfEmpty: Boolean, shellCompatibilityMode: Boolean,
-        agent: String? = null, chatId: Uuid = Uuid.random(), resume: CliHistoryEntry? = null,
+        agent: String? = null, chatId: Uuid = Uuid.random(),
+        parser: ByteArray? = null, release: CliRelease? = null,
     ) {
         if (root in creationJobs) return
 
         lateinit var job: Job
         job = appScope.launch(start = CoroutineStart.LAZY) {
             try {
-                createTab(root, onlyIfEmpty, shellCompatibilityMode, agent, chatId, resume)
+                createTab(root, onlyIfEmpty, shellCompatibilityMode, agent, chatId, parser, release)
             } finally {
                 creationJobs.remove(root, job)
             }
@@ -188,7 +189,7 @@ class WorkspaceTerminalSessionManager internal constructor(
 
     private suspend fun createTab(
         root: String, onlyIfEmpty: Boolean, shellCompatibilityMode: Boolean,
-        agent: String?, chatId: Uuid, resume: CliHistoryEntry?,
+        agent: String?, chatId: Uuid, parser: ByteArray?, release: CliRelease?,
     ) = withContext(Dispatchers.Main.immediate) {
         val initialState = currentState(root)
         if (initialState.isCreating || (onlyIfEmpty && initialState.tabs.isNotEmpty())) {
@@ -233,7 +234,7 @@ class WorkspaceTerminalSessionManager internal constructor(
             onTitleUpdated = { title -> updateTitle(root, tabId, title) },
             onFinished = { markFinished(root = root, tabId = tabId) },
         )
-        val cli = OrcaCli.entries.find { it.executable == agent }
+        val cli = OrcaCli.entries.find { parser != null && it.executable == agent }
         val images = if (cli == null) null else withContext(Dispatchers.IO) {
             val directory = appContext.cacheDir.resolve("cli-images/$chatId")
             if (directory.mkdirs()) CliImageBridge(appContext.filesDir.resolve(FileFolders.UPLOAD), directory) else null
@@ -247,7 +248,7 @@ class WorkspaceTerminalSessionManager internal constructor(
                 client = client,
                 shellCompatibilityMode = shellCompatibilityMode,
                 agent = agent,
-                agentArgs = resume?.resumeArguments().orEmpty(),
+                agentArgs = release?.manifest?.transport?.takeIf { it.primary == "pty" }?.args.orEmpty(),
                 images = images,
             ).also {
                 // Termux starts the child on its first resize. Agents must run even before
@@ -265,24 +266,23 @@ class WorkspaceTerminalSessionManager internal constructor(
         }
 
         // Never put a natural-language composer in front of an arbitrary shell.
-        val chat = cli?.let {
-            val live = TerminalChatSession(session, cli, chatId, images)
-            if (resume != null) live.restore(resume)
-            live.startSync(
-                appScope, client.screenChanges,
-                readHistory = { id ->
-                    history.read(root, cli, since = if (id == null) startedAt else 0L, limit = if (id == null) 8 else 1, sessionId = id)
-                },
-                available = { entry ->
-                    currentState(root).tabs.none { other ->
-                        val peer = other.chat
-                        if (peer == null || peer === live || other.agent != agent || other.finished) false
-                        else peer.sessionId.value == entry.id || peer.sessionId.value == null && entry.matchesQuestions(peer.questions())
-                    }
-                },
-            )
-            live
-        }
+        val chat = if (parser != null && release != null && release in cliSessions?.adapters?.releases?.value.orEmpty()) {
+            TerminalChatSession(session, cli, chatId, images).apply {
+                startSync(appScope, client.screenChanges, wasm = parser,
+                    readHistory = cli?.let { tool -> { id ->
+                        history.read(root, tool, since = if (id == null) startedAt else 0L,
+                            limit = if (id == null) 8 else 1, sessionId = id)
+                    } },
+                    available = { entry ->
+                        currentState(root).tabs.none { other ->
+                            val peer = other.chat
+                            peer != null && peer !== this && other.agent == agent && !other.finished &&
+                                (peer.sessionId.value == entry.id ||
+                                    peer.sessionId.value == null && entry.matchesQuestions(peer.questions()))
+                        }
+                    })
+            }
+        } else null
         val tab = WorkspaceTerminalTab(
             id = tabId,
             number = tabNumber,
@@ -290,6 +290,7 @@ class WorkspaceTerminalSessionManager internal constructor(
             agent = agent,
             title = agent,
             chat = chat,
+            release = release,
             client = client,
         )
         updateState(root) { state ->

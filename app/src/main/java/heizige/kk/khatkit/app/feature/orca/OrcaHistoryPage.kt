@@ -40,6 +40,8 @@ class OrcaHistoryViewModel @Inject constructor(
     internal val workspaces: WorkspaceRepository,
     internal val history: CliHistoryRepository,
     internal val terminals: WorkspaceTerminalSessionManager,
+    internal val live: heizige.kk.khatkit.app.feature.orca.helper.CliSessionManager,
+    internal val adapters: heizige.kk.khatkit.app.feature.orca.data.CliAdapterRepository,
 ) : ViewModel() {
     internal val spaces = workspaces.listFlow().stateIn(viewModelScope, SharingStarted.WhileSubscribed(), null)
 }

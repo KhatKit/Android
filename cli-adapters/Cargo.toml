@@ -1,0 +1,30 @@
+[package]
+name = "cli-adapters"
+version = "1.0.0"
+edition = "2021"
+publish = false
+
+[dependencies]
+serde_json = "1"
+
+[profile.release]
+opt-level = "s"
+strip = true
+lto = true
+panic = "abort"
+
+[[example]]
+name = "codex"
+crate-type = ["cdylib"]
+[[example]]
+name = "opencode"
+crate-type = ["cdylib"]
+[[example]]
+name = "claude"
+crate-type = ["cdylib"]
+[[example]]
+name = "gemini"
+crate-type = ["cdylib"]
+[[example]]
+name = "aider"
+crate-type = ["cdylib"]

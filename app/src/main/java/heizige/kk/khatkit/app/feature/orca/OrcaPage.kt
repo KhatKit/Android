@@ -24,7 +24,6 @@ import heizige.kk.khatkit.app.core.data.datastore.findModelById
 import heizige.kk.khatkit.app.core.data.datastore.getAssistantById
 import heizige.kk.khatkit.app.core.ui.context.LocalNavController
 import heizige.kk.khatkit.app.feature.orca.data.selectedWorkspace
-import heizige.kk.khatkit.workspace.WorkspaceShellStatus
 import kotlinx.collections.immutable.persistentListOf
 import ui.feice.mochi.basic.MochiBarButton
 import ui.feice.mochi.basic.MochiBarIconButton
@@ -48,14 +47,12 @@ fun OrcaPage(initialWorkspaceId: String? = null, vm: OrcaViewModel = hiltViewMod
     val sessions by vm.sessions.collectAsStateWithLifecycle()
     val spaces by vm.spaces.collectAsStateWithLifecycle()
     val terminals by vm.terminals.allSessions.collectAsStateWithLifecycle()
-    val inventories by vm.cli.inventories.collectAsStateWithLifecycle()
     var selectedId by rememberSaveable { mutableStateOf(initialWorkspaceId ?: vm.cli.lastWorkspaceId) }
     val space = selectedWorkspace(spaces, selectedId)
     LaunchedEffect(space?.id, space?.shellStatus, space?.shellCompatibilityMode) {
         if (space != null) {
             selectedId = space.id
             vm.cli.lastWorkspaceId = space.id
-            if (space.shellStatus == WorkspaceShellStatus.READY.name) vm.cli.refresh(space.id, automatic = true)
         }
     }
     val recent = stringResource(R.string.orca_page_chats)
@@ -81,7 +78,7 @@ fun OrcaPage(initialWorkspaceId: String? = null, vm: OrcaViewModel = hiltViewMod
     ) {
         item(key = "cli") {
             OrcaCliPanel(
-                spaces, space, inventories[space?.id], terminals[space?.root], vm,
+                spaces, space, terminals[space?.root], vm,
                 onSelect = { selectedId = it },
             )
         }

@@ -16,10 +16,11 @@ class RootfsInstaller(
     private val manager: WorkspaceManager,
     private val patcher: RootfsPatcher = RootfsPatcher(),
 ) {
-    fun install(
+    @Synchronized fun install(
         root: String,
         url: String,
         onProgress: (RootfsInstallProgress) -> Unit = {},
+        freshSha256: String? = null,
     ) {
         require(url.isNotBlank()) { "Rootfs download url is required" }
         manager.ensureWorkspace(root)
@@ -33,8 +34,22 @@ class RootfsInstaller(
             stagingDir.deleteRecursively()
             stagingDir.mkdirs()
             download(url, archive, onProgress)
+            if (freshSha256 != null) {
+                val hash = java.security.MessageDigest.getInstance("SHA-256")
+                archive.inputStream().buffered().use { stream ->
+                    val buffer = ByteArray(65536)
+                    while (true) {
+                        val count = stream.read(buffer)
+                        if (count < 0) break
+                        hash.update(buffer, 0, count)
+                    }
+                }
+                check(hash.digest().joinToString("") { "%02x".format(it) } == freshSha256)
+            }
             extractTar(archive, stagingDir, format, onProgress)
-            linuxDir.deleteRecursively()
+            if (freshSha256 != null) {
+                check(linuxDir.list()?.isEmpty() == true && linuxDir.delete())
+            } else linuxDir.deleteRecursively()
             require(stagingDir.renameTo(linuxDir)) {
                 "Failed to move rootfs into workspace"
             }

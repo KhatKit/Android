@@ -42,7 +42,7 @@ internal fun TerminalEmulator.chatFrame(cli: OrcaCli? = null): TerminalFrame {
 
 internal class TerminalFrame(
     text: String,
-    cursorLine: String = text.substringAfterLast('\n'),
+    val cursorLine: String = text.substringAfterLast('\n'),
     cursorColumn: Int? = null,
     cli: OrcaCli? = null,
     above: String = text.substringBeforeLast(cursorLine, ""),

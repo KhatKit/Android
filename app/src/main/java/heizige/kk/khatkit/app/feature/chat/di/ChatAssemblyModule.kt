@@ -197,7 +197,8 @@ object ChatAssemblyModule {
         @ApplicationContext context: Context,
         appScope: AppScope,
         workspaceManager: WorkspaceManager,
-    ): WorkspaceTerminalSessionManager = WorkspaceTerminalSessionManager(context, appScope, workspaceManager)
+        cliSessions: heizige.kk.khatkit.app.feature.orca.helper.CliSessionManager,
+    ): WorkspaceTerminalSessionManager = WorkspaceTerminalSessionManager(context, appScope, workspaceManager, cliSessions)
 
     // 生成通知与业务解耦：ChatManager 只发事件，通知由这里消费
     @Provides

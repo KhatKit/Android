@@ -28,6 +28,8 @@ class OrcaViewModel @Inject constructor(
     private val chat: ChatManager,
     internal val terminals: WorkspaceTerminalSessionManager,
     internal val cli: OrcaCliManager,
+    internal val installer: heizige.kk.khatkit.app.feature.orca.helper.CliInstallManager,
+    internal val live: heizige.kk.khatkit.app.feature.orca.helper.CliSessionManager,
 ) : ViewModel() {
     val settings = settingsRepository.settingsFlow
     val spaces = workspaces.listFlow().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())

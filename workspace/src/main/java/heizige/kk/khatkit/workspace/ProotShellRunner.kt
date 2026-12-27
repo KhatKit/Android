@@ -42,7 +42,8 @@ class ProotShellRunner(
         val launch = workspaceShellLaunch(
             nativeLibraryDir, context.linuxDir, context.filesDir, context.tempDir,
             context.bindMounts, context.shellCompatibilityMode,
-            cwd = context.prootCwd(), command = context.command,
+            cwd = context.prootCwd(), command = context.command.takeIf { context.agent == null },
+            agent = context.agent, agentArgs = context.agentArgs,
         )
         patcher.patch(context.linuxDir, RootfsPatchOptions(nameservers = nameservers()))
         return ProcessBuilder(isolatedWorkspaceCommand(launch.argv))

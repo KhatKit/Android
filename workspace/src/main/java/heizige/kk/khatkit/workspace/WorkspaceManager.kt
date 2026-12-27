@@ -216,6 +216,18 @@ class WorkspaceManager(
     ): List<WorkspaceSearchMatch> =
         fileSystem.grep(filesDir(root), query, path, regex, ignoreCase, includeGlob)
 
+    /** Caller owns all three streams and process lifetime. Never persist CLI protocol messages. */
+    fun openCli(root: String, executable: String, args: List<String>, compatibility: Boolean, images: File?): Process {
+        require(isAgentExecutable(executable) && args.all { it.matches(Regex("[A-Za-z0-9._:-]{1,160}")) })
+        return shellRunner.startProcess(WorkspaceShellContext(
+            root = root, command = "", agent = executable, agentArgs = args,
+            cwd = "", filesDir = filesDir(root), linuxDir = linuxDir(root),
+            tempDir = tempDir(root), workingDir = filesDir(root), timeoutMillis = DEFAULT_COMMAND_TIMEOUT_MS,
+            stdin = null, bindMounts = bindMounts + listOfNotNull(images?.let { WorkspaceBindMount(it, "/kk-images") }),
+            shellCompatibilityMode = compatibility,
+        ))
+    }
+
     fun executeCommand(
         root: String,
         command: String,

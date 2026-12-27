@@ -36,7 +36,7 @@ internal data class CliImageBatch(
 /** A private bind mount per CLI tab. Only explicitly selected files are copied on Send. Never
  * expose the Android upload directory, a content URI, the original filename or a shell command. */
 internal class CliImageBridge(private val uploads: File, val directory: File) {
-    fun prepare(cli: OrcaCli, images: List<UIMessagePart.Image>, caption: String): CliImageBatch {
+    fun prepare(cli: OrcaCli?, images: List<UIMessagePart.Image>, caption: String): CliImageBatch {
         require(images.size in 1..4)
         require(caption.none(Char::isISOControl))
         val root = uploads.canonicalFile
