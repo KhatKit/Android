@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
@@ -27,7 +26,7 @@ import heizige.kk.khatkit.app.core.ui.components.ui.SwitchSetting
 import heizige.kk.khatkit.app.core.ui.components.ui.settingItem
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextFieldDefaults
-import heizige.kk.khatkit.uikit.mochi.KkProgressIndicator
+import heizige.kk.khatkit.uikit.mochi.KkActivityIndicator
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -136,7 +135,11 @@ fun SettingWebPage() {
         scrollEdgeProgress = MochiScrollEdgeDefaults.progress(barListState),
         title = stringResource(R.string.setting_page_web_server),
         floatingActionButton = {
+            val scheme = MochiTheme.colorScheme
             KkExtendedFloatingActionButton(
+                enabled = !serverState.isLoading,
+                containerColor = if (serverState.isRunning) scheme.errorContainer else scheme.primaryContainer,
+                contentColor = if (serverState.isRunning) scheme.onErrorContainer else scheme.onPrimaryContainer,
                 onClick = {
                     if (serverState.isLoading) return@KkExtendedFloatingActionButton
                     if (!serverState.isRunning) {
@@ -158,9 +161,9 @@ fun SettingWebPage() {
                 },
                 icon = {
                     if (serverState.isLoading) {
-                        KkProgressIndicator(
-                            modifier = Modifier.size(24.dp),
-                            strokeWidth = 3.dp,
+                        KkActivityIndicator(
+                            size = 24.dp,
+                            color = ui.feice.mochi.theme.LocalContentColor.current,
                         )
                     } else {
                         Icon(
@@ -177,11 +180,6 @@ fun SettingWebPage() {
                             stringResource(R.string.setting_page_web_server_start)
                         }
                     )
-                },
-                containerColor = if (serverState.isRunning) {
-                    MaterialTheme.colorScheme.errorContainer
-                } else {
-                    MaterialTheme.colorScheme.primaryContainer
                 },
             )
         },

@@ -104,7 +104,7 @@ object MochiButtonDefaults {
 
 /** 旧页面槽里还有 Material Text / Icon。必须在按钮内部读取实际前景色（含禁用态）。 */
 @Composable
-private fun ButtonContent(content: @Composable () -> Unit) {
+internal fun ButtonContent(content: @Composable () -> Unit) {
     CompositionLocalProvider(
         androidx.compose.material3.LocalContentColor provides ui.feice.mochi.theme.LocalContentColor.current,
         androidx.compose.material3.LocalTextStyle provides ui.feice.mochi.theme.LocalTextStyle.current,

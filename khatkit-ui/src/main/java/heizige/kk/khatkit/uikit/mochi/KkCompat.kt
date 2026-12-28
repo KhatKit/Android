@@ -164,18 +164,27 @@ fun KkFloatingActionButton(
 @Composable
 fun KkExtendedFloatingActionButton(
     onClick: () -> Unit,
+    containerColor: Color,
+    contentColor: Color,
     icon: @Composable () -> Unit,
     text: @Composable () -> Unit,
     modifier: Modifier = Modifier,
-    containerColor: Color? = null,
+    enabled: Boolean = true,
 ) {
     RealMochiButton(
         onClick = onClick,
         modifier = modifier.mochiNavOccluder(),
+        enabled = enabled,
+        colors = ui.feice.mochi.basic.MochiButtonDefaults.colors().copy(
+            container = containerColor,
+            content = contentColor,
+        ),
     ) {
-        icon()
-        androidx.compose.foundation.layout.Spacer(Modifier.size(8.dp))
-        text()
+        ButtonContent {
+            icon()
+            androidx.compose.foundation.layout.Spacer(Modifier.size(8.dp))
+            text()
+        }
     }
 }
 

@@ -8,8 +8,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
 import heizige.kk.khatkit.uikit.mochi.KkBarIconScope
+import heizige.kk.khatkit.uikit.mochi.KkExtendedFloatingActionButton
 import heizige.kk.khatkit.uikit.mochi.MochiButton
 import heizige.kk.khatkit.uikit.mochi.MochiButtonVariant
 import heizige.kk.khatkit.uikit.mochi.MochiIconButton
@@ -37,6 +41,45 @@ class MochiButtonContentTest {
         assertNotEquals(Color.Magenta, LocalContentColor.current)
         assertEquals(ui.feice.mochi.theme.LocalContentColor.current, LocalContentColor.current)
         assertEquals(ui.feice.mochi.theme.LocalTextStyle.current, LocalTextStyle.current)
+    }
+
+    @Test
+    fun `extended button updates both slots when server starts and disables while busy`() {
+        val running = mutableStateOf(false)
+        val busy = mutableStateOf(false)
+        val scheme = darkColorScheme()
+        var iconColor = Color.Unspecified
+        var textColor = Color.Unspecified
+        compose.setContent {
+            MochiTheme(colors = scheme, systemBarAppearance = false) {
+                CompositionLocalProvider(LocalContentColor provides Color.Magenta) {
+                    KkExtendedFloatingActionButton(
+                        modifier = androidx.compose.ui.Modifier.testTag("server"),
+                        onClick = {},
+                        enabled = !busy.value,
+                        containerColor = if (running.value) scheme.errorContainer else scheme.primaryContainer,
+                        contentColor = if (running.value) scheme.onErrorContainer else scheme.onPrimaryContainer,
+                        icon = { CheckContent(); iconColor = LocalContentColor.current },
+                        text = { CheckContent(); textColor = LocalContentColor.current },
+                    )
+                }
+            }
+        }
+        compose.runOnIdle {
+            assertEquals(scheme.onPrimaryContainer, iconColor)
+            assertEquals(iconColor, textColor)
+            busy.value = true
+        }
+        compose.onNodeWithTag("server").assertIsNotEnabled()
+        compose.runOnIdle {
+            assertEquals(iconColor, textColor)
+            running.value = true
+            busy.value = false
+        }
+        compose.runOnIdle {
+            assertEquals(scheme.onErrorContainer, iconColor)
+            assertEquals(iconColor, textColor)
+        }
     }
 
     @Test
