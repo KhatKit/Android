@@ -2,12 +2,13 @@ package heizige.kk.khatkit.app.core.ui.components.ai
 
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyItemScope
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.util.fastFilter
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import heizige.kk.khatkit.app.R
 import heizige.kk.khatkit.app.core.data.ai.mcp.McpServerConfig
@@ -19,22 +20,20 @@ import heizige.kk.khatkit.uikit.mochi.KkSkeletonBlock
 import ui.feice.mochi.basic.MochiSwitch
 import ui.feice.mochi.icons.MochiIonicon
 import ui.feice.mochi.list.MochiListRow
-import ui.feice.mochi.list.MochiListSection
-import ui.feice.mochi.list.MochiListSectionFooter
+import ui.feice.mochi.list.mochiListSection
+import ui.feice.mochi.list.rows
 import ui.feice.mochi.theme.MochiTheme
 
 /** Content for a Mochi page that already owns its title and vertical scrolling. */
-@Composable
-fun McpPickerSection(
+fun LazyListScope.mcpPickerSection(
     assistant: Assistant,
     servers: List<McpServerConfig>,
     onUpdateAssistant: (Assistant) -> Unit,
+    emptyContent: @Composable LazyItemScope.() -> Unit,
 ) {
-    val mcpManager = rememberAppEntryPoint().mcpManager()
-    val visibleServers = servers.fastFilter { it.commonOptions.enable }
-
+    val visibleServers = servers.filter { it.commonOptions.enable }
     if (visibleServers.isEmpty()) {
-        MochiListSectionFooter(stringResource(R.string.setting_mcp_page_no_mcp_servers_found))
+        item(key = "mcp_empty", content = emptyContent)
         return
     }
 
@@ -45,8 +44,9 @@ fun McpPickerSection(
         onUpdateAssistant(assistant.copy(mcpServers = selected.toSet()))
     }
 
-    MochiListSection {
-        visibleServers.forEach { server ->
+    mochiListSection(key = "mcp_servers") {
+        rows(visibleServers, key = { it.id.toString() }) { server ->
+            val mcpManager = rememberAppEntryPoint().mcpManager()
             val status by mcpManager.getStatus(server).collectAsStateWithLifecycle(McpStatus.Idle)
             val checked = server.id in assistant.mcpServers
             val tools = server.commonOptions.tools

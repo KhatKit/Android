@@ -1,19 +1,14 @@
 package heizige.kk.khatkit.app.feature.explore
-import ui.feice.mochi.list.MochiListDefaults
+import ui.feice.mochi.basic.MochiButtonDefaults
 import ui.feice.mochi.theme.MochiTheme
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.TextStyle
@@ -43,7 +38,6 @@ import heizige.kk.khatkit.app.core.ui.icons.automation.schedule
 import heizige.kk.khatkit.app.core.ui.icons.utility.school
 import heizige.kk.khatkit.app.core.ui.icons.automation.timer
 import heizige.kk.khatkit.app.core.ui.icons.utility.travelExplore
-import heizige.kk.khatkit.app.core.util.plus
 import heizige.kk.khatkit.dependency.DependencyCacheEntry
 import heizige.kk.khatkit.hub.CardIndexEntry
 import heizige.kk.khatkit.hub.HubCardMarketInfo
@@ -56,7 +50,8 @@ import ui.feice.mochi.icons.MochiIonicon
 import ui.feice.mochi.list.MochiListLeadingStyle
 import ui.feice.mochi.basic.MochiIconButton
 import ui.feice.mochi.basic.MochiButtonStyle
-import ui.feice.mochi.list.MochiListStatusChip
+import heizige.kk.khatkit.uikit.mochi.MochiStatusLevel
+import heizige.kk.khatkit.uikit.mochi.MochiStatusTag
 import ui.feice.mochi.theme.LocalContentColor
 import heizige.kk.khatkit.app.feature.explore.data.McpCardStatus
 import heizige.kk.khatkit.app.feature.explore.helper.mcpCardStatus
@@ -72,27 +67,10 @@ import heizige.kk.khatkit.uikit.mochi.rememberKkReduceMotion
 /** 数字类信息（版本号、票数、体积、哈希）统一走等宽数字，避免上下行对不齐。 */
 internal fun TextStyle.tabular(): TextStyle = copy(fontFeatureSettings = "tnum")
 
-/**
- * 行首图标：照 iOS 26 设置行，28dp（[MochiListDefaults.LeadingSize]）连续圆角方块 + 12% 主色底，图标 17dp 主色。
- * 整组图标因此带一点色，但只有一种色相 —— 一排条目不会变成调色盘。
- * 内容类型就靠这一枚图标区分，行里不再写「技能合集」这类字样。
- */
+/** 行首的尺寸和对齐由 MochiListRow 的符号槽控制。 */
 @Composable
 internal fun RowIcon(icon: ImageVector, tint: Color = MochiTheme.colorScheme.primary) {
-    Box(
-        modifier = Modifier
-            .size(MochiListDefaults.LeadingSize)
-            .clip(MochiTheme.shapes.small)
-            .background(tint.copy(alpha = 0.12f)),
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = null,
-            modifier = Modifier.size(17.dp),
-            tint = tint,
-        )
-    }
+    Icon(imageVector = icon, contentDescription = null, tint = tint)
 }
 
 /**
@@ -101,34 +79,22 @@ internal fun RowIcon(icon: ImageVector, tint: Color = MochiTheme.colorScheme.pri
  */
 @Composable
 internal fun StatusChip(text: String, accent: Boolean = false) {
-    MochiListStatusChip(
-        text = text,
-        containerColor = if (accent) {
-            MochiTheme.colorScheme.primary.copy(alpha = 0.15f)
-        } else {
-            MochiTheme.colorScheme.surfaceContainerHighest
-        },
-        contentColor = if (accent) MochiTheme.colorScheme.primary else MochiTheme.colorScheme.onSurfaceVariant,
-    )
+    MochiStatusTag(text, level = if (accent) MochiStatusLevel.Success else MochiStatusLevel.Neutral)
 }
 
-/**
- * 行尾的圆形小动作（下载 / 配置 / 卸载 / 已装）：Mochi 图标按钮，比默认 48dp 收一档，
- * 让列表行保持 iOS 行高。图标色取按钮下发的内容色。
- */
+/** 列表内的重复操作用次级按钮，主操作留给详情页。 */
 @Composable
 internal fun RowActionButton(
     icon: ImageVector,
     contentDescription: String,
     onClick: () -> Unit,
     enabled: Boolean = true,
-    style: MochiButtonStyle = MochiButtonStyle.Tonal,
 ) {
-    MochiIconButton(onClick = onClick, enabled = enabled, style = style, size = 34.dp) {
+    MochiIconButton(onClick = onClick, enabled = enabled, style = MochiButtonStyle.Tonal, size = MochiButtonDefaults.BarItemSize) {
         Icon(
             imageVector = icon,
             contentDescription = contentDescription,
-            modifier = Modifier.size(18.dp),
+            modifier = Modifier.size(20.dp),
             tint = LocalContentColor.current,
         )
     }
@@ -324,7 +290,6 @@ internal fun ResourceRow(
                             icon = downloadForOffline,
                             contentDescription = stringResource(R.string.explore_market_cd_download_named, entry.name),
                             onClick = onInstall,
-                            style = MochiButtonStyle.Filled,
                         )
                     }
                 }
@@ -490,13 +455,11 @@ internal fun MarketCardRow(
                             icon = downloadForOffline,
                             contentDescription = stringResource(R.string.explore_market_state_update),
                             onClick = onUpdate,
-                            style = MochiButtonStyle.Filled,
                         )
                         else -> RowActionButton(
                             icon = downloadForOffline,
                             contentDescription = stringResource(R.string.explore_market_cd_download_named, entry.name),
                             onClick = onInstall,
-                            style = MochiButtonStyle.Filled,
                         )
                     }
                 }

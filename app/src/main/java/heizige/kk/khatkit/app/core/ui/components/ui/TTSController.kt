@@ -16,7 +16,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import androidx.compose.material3.Text
+import ui.feice.mochi.basic.Text
 import heizige.kk.khatkit.uikit.mochi.Toast
 import heizige.kk.khatkit.uikit.mochi.kkAnimateContentSize
 import heizige.kk.khatkit.app.core.ui.context.LocalTTSState
@@ -162,12 +162,11 @@ private fun TtsSpeedButton(playbackState: PlaybackState, ttsState: CustomTtsStat
         onClick = { ttsState.setSpeed(nextSpeed) },
         style = MochiButtonStyle.Tonal,
     ) {
-        MochiLucideIcon("gauge", size = 14.dp, tint = MochiTheme.colorScheme.onSurface)
+        MochiLucideIcon("gauge", size = 14.dp)
         // speed 是运行时数字，不是用户可见文案，不进 R.string
         Text(
             text = "${"%.1f".format(playbackState.speed)}×",
             style = MochiTheme.textStyles.footnote,
-            color = MochiTheme.colorScheme.onSurface,
             modifier = Modifier.padding(start = 4.dp),
         )
     }

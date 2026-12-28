@@ -1,6 +1,7 @@
 package heizige.kk.khatkit.app.core.ui.components.ui.mochi
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.widthIn
@@ -92,7 +93,14 @@ fun MochiSettingsPageScaffold(
                         backdrop = LocalKkBarBackdrop.current,
                         titleProgress = titleProgress ?: { 1f },
                         backgroundProgress = LocalMochiScrollEdgeProgress.current,
-                        bottomContent = searchBar,
+                        bottomContent = searchBar?.let { search ->
+                            {
+                                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
+                                    val width = if (rail == null) Modifier.widthIn(max = LocalMochiContentMaxWidth.current) else Modifier
+                                    Column(width.fillMaxWidth()) { search() }
+                                }
+                            }
+                        },
                     )
                 } else {
                     searchBar?.invoke()

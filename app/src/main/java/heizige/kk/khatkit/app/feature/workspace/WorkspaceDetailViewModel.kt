@@ -169,26 +169,20 @@ class WorkspaceDetailViewModel @AssistedInject constructor(
         refresh()
     }
 
-    fun refresh() {
-        viewModelScope.launch {
-            _state.update { it.copy(loading = true, error = null) }
-            runCatching {
-                repository.listFiles(
-                    id = id,
-                    area = state.value.area,
-                    path = state.value.path,
-                )
-            }.onSuccess { entries ->
-                _state.update { it.copy(entries = entries, loading = false) }
-            }.onFailure { error ->
-                _state.update {
-                    it.copy(
-                        entries = emptyList(),
-                        loading = false,
-                        error = error.message ?: context.getString(R.string.workspace_load_files_failed),
-                    )
-                }
-            }
+    fun refresh() = viewModelScope.launch {
+        val directory = state.value
+        _state.update { it.copy(loading = true, error = null) }
+        val result = runCatching {
+            repository.listFiles(id = id, area = directory.area, path = directory.path)
+        }
+        _state.update { current ->
+            // 下拉后可能已进入另一个目录，不用旧请求覆盖新目录。
+            if (current.area != directory.area || current.path != directory.path) return@update current
+            current.copy(
+                entries = result.getOrDefault(current.entries),
+                loading = false,
+                error = result.exceptionOrNull()?.let { it.message ?: context.getString(R.string.workspace_load_files_failed) },
+            )
         }
     }
 
@@ -364,10 +358,8 @@ class WorkspaceDetailViewModel @AssistedInject constructor(
         _terminalState.update { it.copy(history = emptyList()) }
     }
 
-    private fun loadWorkspace() {
-        viewModelScope.launch {
-            val workspace = repository.getById(id)
-            _state.update { it.copy(workspace = workspace) }
-        }
+    fun loadWorkspace() = viewModelScope.launch {
+        val workspace = repository.getById(id)
+        _state.update { it.copy(workspace = workspace) }
     }
 }

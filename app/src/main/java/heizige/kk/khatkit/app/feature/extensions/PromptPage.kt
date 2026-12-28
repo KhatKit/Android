@@ -349,16 +349,10 @@ private fun ModeInjectionCard(
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
-                    Tag(type = TagType.INFO) {
-                        Text(getPositionLabel(injection.position))
-                    }
-                    Tag(type = TagType.DEFAULT) {
-                        Text(stringResource(R.string.prompt_page_priority_format, injection.priority))
-                    }
+                    Tag(getPositionLabel(injection.position), TagType.INFO)
+                    Tag(stringResource(R.string.prompt_page_priority_format, injection.priority))
                     if (!injection.enabled) {
-                        Tag(type = TagType.WARNING) {
-                            Text(stringResource(R.string.prompt_page_disabled))
-                        }
+                        Tag(stringResource(R.string.prompt_page_disabled), TagType.WARNING)
                     }
                 }
             },
@@ -707,18 +701,9 @@ private fun LorebookCard(
                     Row(
                         horizontalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
-                        Tag(type = TagType.INFO) {
-                            Text(
-                                stringResource(
-                                    R.string.prompt_page_entries_count_format,
-                                    book.entries.size
-                                )
-                            )
-                        }
+                        Tag(stringResource(R.string.prompt_page_entries_count_format, book.entries.size), TagType.INFO)
                         if (!book.enabled) {
-                            Tag(type = TagType.WARNING) {
-                                Text(stringResource(R.string.prompt_page_disabled))
-                            }
+                            Tag(stringResource(R.string.prompt_page_disabled), TagType.WARNING)
                         }
                     }
                 }

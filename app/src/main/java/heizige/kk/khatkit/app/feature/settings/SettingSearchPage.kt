@@ -64,7 +64,6 @@ import heizige.kk.khatkit.app.Screen
 import heizige.kk.khatkit.app.core.ui.components.ui.AutoAIIcon
 import heizige.kk.khatkit.app.core.ui.components.ui.OutlinedNumberInput
 import heizige.kk.khatkit.app.core.ui.components.ui.Tag
-import heizige.kk.khatkit.app.core.ui.components.ui.TagType
 import heizige.kk.khatkit.app.core.ui.context.LocalNavController
 import heizige.kk.khatkit.app.core.ui.context.NoHeroTransition
 import heizige.kk.khatkit.app.core.util.plus
@@ -513,17 +512,9 @@ fun SearchAbilityTagLine(
         verticalAlignment = Alignment.CenterVertically,
         modifier = modifier
     ) {
-        Tag(
-            type = TagType.DEFAULT,
-        ) {
-            Text(stringResource(R.string.search_ability_search))
-        }
+        Tag(stringResource(R.string.search_ability_search))
         if (SearchRepository.get(options).scrapingParameters(options) != null) {
-            Tag(
-                type = TagType.DEFAULT,
-            ) {
-                Text(stringResource(R.string.search_ability_scrape))
-            }
+            Tag(stringResource(R.string.search_ability_scrape))
         }
     }
 }

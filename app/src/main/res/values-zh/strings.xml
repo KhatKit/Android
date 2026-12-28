@@ -1123,6 +1123,7 @@
   <string name="setting_mcp_page_name_placeholder">例如：My MCP Server</string>
   <string name="setting_mcp_page_needs_approval">调用前确认</string>
   <string name="setting_mcp_page_no_mcp_servers_found">未找到 MCP 服务器</string>
+  <string name="assistant_page_mcp_none_enabled">尚未启用任何 MCP 服务器</string>
   <string name="setting_mcp_page_save">保存</string>
   <string name="setting_mcp_page_server_url">服务器地址</string>
   <string name="setting_mcp_page_sse_url_desc">SSE 端点地址</string>

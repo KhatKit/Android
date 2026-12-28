@@ -34,6 +34,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import heizige.kk.khatkit.app.core.ui.shell.MochiNavPages
@@ -89,7 +90,6 @@ import heizige.kk.khatkit.app.core.ui.components.ui.RikkaConfirmDialog
 import heizige.kk.khatkit.app.core.ui.context.LocalNavController
 import heizige.kk.khatkit.app.core.ui.theme.CustomColors
 import heizige.kk.khatkit.app.core.util.fileSizeToString
-import heizige.kk.khatkit.app.core.util.plus
 import heizige.kk.khatkit.workspace.RootfsInstallProgress
 import heizige.kk.khatkit.workspace.RootfsInstallStage
 import heizige.kk.khatkit.workspace.WorkspaceFileEntry
@@ -101,7 +101,9 @@ import heizige.kk.khatkit.app.core.ui.icons.utility.delete
 import heizige.kk.khatkit.app.core.ui.icons.files.folder
 import heizige.kk.khatkit.app.core.ui.icons.files.insertDriveFile
 import heizige.kk.khatkit.app.core.ui.icons.navigation.moreVert
-import heizige.kk.khatkit.app.core.ui.icons.navigation.refresh
+import heizige.kk.khatkit.uikit.mochi.MochiPullToRefreshBox
+import ui.feice.mochi.basic.MochiEmptyState
+import ui.feice.mochi.icons.MochiLucideIcon
 import heizige.kk.khatkit.app.core.ui.icons.settings.settings
 import heizige.kk.khatkit.app.core.ui.icons.social.share
 import heizige.kk.khatkit.app.core.ui.icons.utility.terminal
@@ -192,11 +194,9 @@ fun WorkspaceDetailPage(id: String) {
                     Icon(
                         uploadFile,
                         contentDescription = stringResource(R.string.workspace_detail_import_file),
+                        tint = ui.feice.mochi.theme.LocalContentColor.current,
                     )
                 }
-            }
-            MochiBarIconButton(navId = "refresh", contentKey = refresh.name, onClick = { vm.refresh() }) {
-                Icon(refresh, contentDescription = null)
             }
         },
         rail = {
@@ -227,6 +227,7 @@ fun WorkspaceDetailPage(id: String) {
             when (page) {
                 0 -> WorkspaceBasicPage(
                     workspace = state.workspace,
+                    onRefresh = { vm.loadWorkspace().join() },
                     installProgress = installProgress,
                     onInstallRootfs = { showInstallDialog = true },
                     onToolApprovalChange = vm::setToolApproval,
@@ -236,7 +237,7 @@ fun WorkspaceDetailPage(id: String) {
                 1 -> WorkspaceFilesPage(
                     state = state,
                     isActive = navPages.currentPage == 1,
-                    contentPadding = PaddingValues(bottom = MochiTabScaffoldDefaults.contentBottomPadding()),
+                    onRefresh = { vm.refresh().join() },
                     onSelectArea = vm::selectArea,
                     onGoUp = vm::goUp,
                     onResolveImage = { entry, area -> vm.resolveImageFile(entry, area) },
@@ -383,17 +384,46 @@ fun WorkspaceDetailPage(id: String) {
 }
 
 @Composable
-private fun WorkspaceBasicPage(
-    workspace: WorkspaceEntity?,
-    installProgress: RootfsInstallProgress?,
-    onInstallRootfs: () -> Unit,
-    onToolApprovalChange: (String, Boolean) -> Unit,
-    onShellCompatibilityModeChange: (Boolean) -> Unit,
+private fun WorkspaceList(
+    onRefresh: suspend () -> Unit,
+    content: LazyListScope.() -> Unit,
 ) {
     val listState = rememberLazyListState()
     MochiNavPageReselectHandler(MochiScrollEdgeDefaults.progress(listState)) {
         listState.animateScrollToItem(0)
     }
+    val top = LocalKkPageContentPadding.current.calculateTopPadding()
+    MochiPullToRefreshBox(
+        onRefresh = onRefresh,
+        listState = listState,
+        indicatorPadding = PaddingValues(top = top),
+    ) { overscroll, hold ->
+        val padding = MochiDefaults.PageHorizontalPadding
+        LazyColumn(
+            state = listState,
+            modifier = Modifier.fillMaxSize().then(hold),
+            overscrollEffect = overscroll,
+            contentPadding = PaddingValues(
+                start = padding, end = padding,
+                top = top + padding,
+                bottom = padding + MochiTabScaffoldDefaults.contentBottomPadding(),
+            ),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+            flingBehavior = MochiScrollDefaults.flingBehavior(),
+            content = content,
+        )
+    }
+}
+
+@Composable
+private fun WorkspaceBasicPage(
+    workspace: WorkspaceEntity?,
+    onRefresh: suspend () -> Unit,
+    installProgress: RootfsInstallProgress?,
+    onInstallRootfs: () -> Unit,
+    onToolApprovalChange: (String, Boolean) -> Unit,
+    onShellCompatibilityModeChange: (Boolean) -> Unit,
+) {
     val shellStatus = workspace?.shellStatus
     val installing = installProgress != null || shellStatus == WorkspaceShellStatus.INSTALLING.name
     val rootfsReady = shellStatus == WorkspaceShellStatus.READY.name
@@ -403,17 +433,7 @@ private fun WorkspaceBasicPage(
         else -> stringResource(R.string.workspace_detail_install_rootfs)
     }
 
-    LazyColumn(
-        state = listState,
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(
-            start = 16.dp, end = 16.dp,
-            top = LocalKkPageContentPadding.current.calculateTopPadding() + 16.dp,
-            bottom = 16.dp + MochiTabScaffoldDefaults.contentBottomPadding(),
-        ),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-        flingBehavior = MochiScrollDefaults.flingBehavior(),
-    ) {
+    WorkspaceList(onRefresh) {
         item(key = "workspace-info") {
             if (workspace == null) {
                 KkLoadingSkeleton(rows = 2, avatar = false)
@@ -640,7 +660,7 @@ private fun InstallRootfsDialog(
 private fun WorkspaceFilesPage(
     state: WorkspaceDetailState,
     isActive: Boolean,
-    contentPadding: PaddingValues,
+    onRefresh: suspend () -> Unit,
     onSelectArea: (WorkspaceStorageArea) -> Unit,
     onGoUp: () -> Unit,
     onResolveImage: suspend (WorkspaceFileEntry, WorkspaceStorageArea) -> File?,
@@ -650,10 +670,6 @@ private fun WorkspaceFilesPage(
     onBatchExport: (List<WorkspaceFileEntry>) -> Unit,
     onShare: (WorkspaceFileEntry) -> Unit,
 ) {
-    val listState = rememberLazyListState()
-    MochiNavPageReselectHandler(MochiScrollEdgeDefaults.progress(listState)) {
-        listState.animateScrollToItem(0)
-    }
     var selecting by remember(state.area, state.path) { mutableStateOf(false) }
     var selectedPaths by remember(state.area, state.path) { mutableStateOf(emptySet<String>()) }
     val files = state.entries.filterNot { it.isDirectory }
@@ -677,17 +693,7 @@ private fun WorkspaceFilesPage(
         }
         onDispose { PageBackInterceptor.pop(pickBackToken) }
     }
-    LazyColumn(
-        state = listState,
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = contentPadding + PaddingValues(
-            start = 16.dp, end = 16.dp,
-            top = LocalKkPageContentPadding.current.calculateTopPadding() + 16.dp,
-            bottom = 16.dp,
-        ),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-        flingBehavior = MochiScrollDefaults.flingBehavior(),
-    ) {
+    WorkspaceList(onRefresh) {
         item {
             WorkspaceAreaSelector(
                 selected = state.area,
@@ -756,15 +762,18 @@ private fun WorkspaceFilesPage(
             }
         }
 
-        if (state.loading) {
+        if (state.loading && state.entries.isEmpty()) {
             item(key = "directory-loading") {
-                KkLoadingSkeleton(rows = if (state.entries.isEmpty()) 5 else 1)
+                KkLoadingSkeleton(rows = 5)
             }
         }
 
         if (!state.loading && state.entries.isEmpty() && state.error == null) {
             item {
-                EmptyDirectoryState()
+                MochiEmptyState(
+                    title = stringResource(R.string.workspace_detail_empty_directory),
+                    icon = { MochiLucideIcon("folder") },
+                )
             }
         }
 
@@ -1006,29 +1015,6 @@ private fun WorkspaceFileCard(
                 )
             }
         }
-    }
-}
-
-@Composable
-private fun EmptyDirectoryState() {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = 48.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        Icon(
-            imageVector = folder,
-            contentDescription = null,
-            modifier = Modifier.size(48.dp),
-            tint = MochiTheme.colorScheme.onSurfaceVariant,
-        )
-        Text(
-            text = stringResource(R.string.workspace_detail_empty_directory),
-            style = MochiTheme.textStyles.body,
-            color = MochiTheme.colorScheme.onSurfaceVariant,
-        )
     }
 }
 

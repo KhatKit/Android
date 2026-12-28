@@ -775,27 +775,18 @@ private fun ModelItem(
 
 @Composable
 fun ModelTypeTag(model: Model) {
-    Tag(
-        type = TagType.INFO
-    ) {
-        Text(
-            text = stringResource(
-                when (model.type) {
-                    ModelType.CHAT -> R.string.setting_provider_page_chat_model
-                    ModelType.EMBEDDING -> R.string.setting_provider_page_embedding_model
-                    ModelType.IMAGE -> R.string.setting_provider_page_image_model
-                    ModelType.VIDEO -> R.string.setting_provider_page_video_model
-                }
-            )
-        )
+    val label = when (model.type) {
+        ModelType.CHAT -> R.string.setting_provider_page_chat_model
+        ModelType.EMBEDDING -> R.string.setting_provider_page_embedding_model
+        ModelType.IMAGE -> R.string.setting_provider_page_image_model
+        ModelType.VIDEO -> R.string.setting_provider_page_video_model
     }
+    Tag(stringResource(label), TagType.INFO)
 }
 
 @Composable
 fun ModelModalityTag(model: Model) {
-    Tag(
-        type = TagType.SUCCESS
-    ) {
+    Tag {
         model.inputModalities.fastForEach { modality ->
             Icon(
                 imageVector = when (modality) {
@@ -833,24 +824,20 @@ fun ModelAbilityTag(model: Model) {
     model.abilities.fastForEach { ability ->
         when (ability) {
             ModelAbility.TOOL -> {
-                Tag(
-                    type = TagType.WARNING
-                ) {
+                Tag {
                     Icon(
                         imageVector = build,
-                        contentDescription = null,
+                        contentDescription = stringResource(R.string.explore_market_badge_tool_call),
                         modifier = Modifier.size(LocalTextStyle.current.lineHeight.toDp())
                     )
                 }
             }
 
             ModelAbility.REASONING -> {
-                Tag(
-                    type = TagType.INFO
-                ) {
+                Tag {
                     Icon(
                         painter = rememberVectorPainter(psychology),
-                        contentDescription = null,
+                        contentDescription = stringResource(R.string.explore_market_badge_reasoning),
                         modifier = Modifier.size(LocalTextStyle.current.lineHeight.toDp()),
                     )
                 }

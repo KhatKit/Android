@@ -1145,6 +1145,7 @@
   <string name="setting_mcp_page_name_placeholder">e.g.: My MCP Server</string>
   <string name="setting_mcp_page_needs_approval">Ask Before Use</string>
   <string name="setting_mcp_page_no_mcp_servers_found">No MCP servers found</string>
+  <string name="assistant_page_mcp_none_enabled">No MCP servers enabled</string>
   <string name="setting_mcp_page_save">Save</string>
   <string name="setting_mcp_page_server_url">Server URL</string>
   <string name="setting_mcp_page_sse_url_desc">SSE endpoint URL</string>

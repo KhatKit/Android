@@ -1,7 +1,7 @@
 package heizige.kk.khatkit.app.feature.genui
 
 import androidx.compose.foundation.layout.*
-import androidx.compose.material3.Text
+import ui.feice.mochi.basic.Text
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.Saver

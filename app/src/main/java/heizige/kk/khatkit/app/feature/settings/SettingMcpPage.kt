@@ -1,6 +1,9 @@
 package heizige.kk.khatkit.app.feature.settings
 
-import ui.feice.mochi.basic.MochiBarIconButton
+import ui.feice.mochi.basic.MochiBarGroup
+import ui.feice.mochi.basic.MochiBarGroupItem
+import ui.feice.mochi.basic.MochiEmptyState
+import ui.feice.mochi.icons.MochiLucideIcon
 
 import androidx.compose.foundation.lazy.rememberLazyListState
 import ui.feice.mochi.navigation.MochiScrollEdgeDefaults
@@ -88,7 +91,6 @@ import heizige.kk.khatkit.app.core.ui.components.ui.FormItem
 import heizige.kk.khatkit.uikit.mochi.KkOptionSwitch
 import heizige.kk.khatkit.app.core.ui.components.ui.PrimaryBottomSheet // 项目内转发，按风格分流：Miuix 走 MochiPrimaryBottomSheet
 import heizige.kk.khatkit.app.core.ui.components.ui.Tag
-import heizige.kk.khatkit.app.core.ui.components.ui.TagType
 import heizige.kk.khatkit.app.core.ui.hooks.EditState
 import heizige.kk.khatkit.app.core.ui.hooks.useEditState
 import heizige.kk.khatkit.app.core.ui.theme.CustomColors
@@ -96,14 +98,13 @@ import heizige.kk.khatkit.app.core.ui.theme.extendColors
 import heizige.kk.khatkit.app.core.util.writeClipboardText
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import heizige.kk.khatkit.app.core.di.rememberAppEntryPoint
-import heizige.kk.khatkit.app.core.ui.icons.utility.add
+import heizige.kk.khatkit.uikit.mochi.kkBarButtonColors
 import heizige.kk.khatkit.app.core.ui.icons.navigation.close
 import heizige.kk.khatkit.app.core.ui.icons.chat.commentsDisabled
 import heizige.kk.khatkit.app.core.ui.icons.utility.delete
 import heizige.kk.khatkit.app.core.ui.icons.utility.dns
 import heizige.kk.khatkit.app.core.ui.icons.utility.error
 import heizige.kk.khatkit.app.core.ui.icons.settings.settings
-import heizige.kk.khatkit.app.core.ui.icons.files.uploadFile
 import heizige.kk.khatkit.app.core.ui.components.ai.mcp.McpServerConfigModal
 import heizige.kk.khatkit.app.core.ui.components.ai.mcp.McpImportModal
 import heizige.kk.khatkit.uikit.mochi.MochiPullToRefreshBox
@@ -138,23 +139,21 @@ fun SettingMcpPage(vm: SettingViewModel = hiltViewModel()) {
         scrollEdgeProgress = MochiScrollEdgeDefaults.progress(barListState),
         title = stringResource(R.string.setting_mcp_page_title),
         actions = {
-            MochiBarIconButton(
-                navId = "mcp.import",
-                contentKey = uploadFile.name,
-                onClick = {
-                    showImportDialog = true
-                },
-            ) {
-                Icon(uploadFile, null)
-            }
-            MochiBarIconButton(
-                navId = "mcp.add",
-                contentKey = add.name,
-                onClick = {
-                    creationState.open(McpServerConfig.StreamableHTTPServer())
-                },
-            ) {
-                Icon(add, null)
+            MochiBarGroup(navId = "actions", colors = kkBarButtonColors()) {
+                MochiBarGroupItem(
+                    navId = "import",
+                    contentKey = "upload",
+                    onClick = { showImportDialog = true },
+                ) {
+                    MochiLucideIcon("upload", contentDescription = stringResource(R.string.setting_mcp_page_import_title))
+                }
+                MochiBarGroupItem(
+                    navId = "add",
+                    contentKey = "plus",
+                    onClick = { creationState.open(McpServerConfig.StreamableHTTPServer()) },
+                ) {
+                    MochiLucideIcon("plus", contentDescription = stringResource(R.string.add))
+                }
             }
         },
     ) { innerPadding ->
@@ -180,6 +179,17 @@ fun SettingMcpPage(vm: SettingViewModel = hiltViewModel()) {
                 ),
                 flingBehavior = MochiScrollDefaults.flingBehavior(),
             ) {
+                if (mcpConfigs.isEmpty()) {
+                    item(key = "mcp_empty") {
+                        Box(Modifier.fillParentMaxSize(), contentAlignment = Alignment.Center) {
+                            MochiEmptyState(
+                                title = stringResource(R.string.setting_mcp_page_no_mcp_servers_found),
+                                message = stringResource(R.string.setting_mcp_page_add_one_to_get_started),
+                                icon = { MochiLucideIcon("server") },
+                            )
+                        }
+                    }
+                }
                 items(mcpConfigs, key = { it.id }) { mcpConfig ->
                     McpServerItem(
                         item = mcpConfig,
@@ -194,20 +204,6 @@ fun SettingMcpPage(vm: SettingViewModel = hiltViewModel()) {
                             )
                         },
                         modifier = Modifier.animateItem()
-                    )
-                }
-            }
-
-            if (mcpConfigs.isEmpty()) {
-                Column(
-                    modifier = Modifier.fillMaxSize(),
-                    verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    Text(text = stringResource(R.string.setting_mcp_page_no_mcp_servers_found))
-                    Text(
-                        text = stringResource(R.string.setting_mcp_page_add_one_to_get_started),
-                        style = MaterialTheme.typography.bodyMedium,
                     )
                 }
             }
@@ -359,12 +355,11 @@ internal fun McpServerItem(
                     Row(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        Tag(type = TagType.SUCCESS) {
-                            when (item) {
-                                is McpServerConfig.SseTransportServer -> Text(stringResource(R.string.setting_mcp_sse))
-                                is McpServerConfig.StreamableHTTPServer -> Text(stringResource(R.string.setting_mcp_http))
-                            }
+                        val transport = when (item) {
+                            is McpServerConfig.SseTransportServer -> R.string.setting_mcp_sse
+                            is McpServerConfig.StreamableHTTPServer -> R.string.setting_mcp_http
                         }
+                        Tag(stringResource(transport))
                     }
                     if (
                         item.commonOptions.tools.isEmpty() &&

@@ -10,12 +10,17 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
 import heizige.kk.khatkit.ai.ui.ServerToolStatus
 import heizige.kk.khatkit.ai.ui.UIMessagePart
 import heizige.kk.khatkit.app.R
+import heizige.kk.khatkit.app.core.data.datastore.Settings
+import heizige.kk.khatkit.app.core.ui.context.LocalNavController
+import heizige.kk.khatkit.app.core.ui.context.LocalSettings
+import heizige.kk.khatkit.app.core.ui.context.Navigator
 import org.junit.Rule
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -43,9 +48,15 @@ class ChatMessageThinkingBlockTest {
         ThinkingStep.ServerToolStep(UIMessagePart.ServerTool(id, name, status = status))
 
     private fun setCard(content: @Composable () -> Unit) {
+        val navigator = Navigator(mutableListOf())
+        val settings = Settings()
         compose.setContent {
             MochiTheme(colors = lightColorScheme(), systemBarAppearance = false) {
-                CompositionLocalProvider(LocalAssistantCard provides true) {
+                CompositionLocalProvider(
+                    LocalAssistantCard provides true,
+                    LocalNavController provides navigator,
+                    LocalSettings provides settings,
+                ) {
                     ChatMessageItemCard(container = Color.White, content = content)
                 }
             }
@@ -79,7 +90,7 @@ class ChatMessageThinkingBlockTest {
     }
 
     @Test
-    fun `collapsed local tool stays collapsed when results arrive and history reopens`() {
+    fun `dismissed local tool sheet stays closed when results arrive and history reopens`() {
         val tool = UIMessagePart.Tool("local", "local", "{}")
         val steps = mutableStateOf<List<ThinkingStep>>(listOf(ThinkingStep.ToolStep(tool)))
         setCard {
@@ -91,9 +102,12 @@ class ChatMessageThinkingBlockTest {
                 }
             }
         }
-        text(R.string.chat_message_tool_view_details).assertExists()
+        val close = RuntimeEnvironment.getApplication().getString(heizige.kk.khatkit.uikit.R.string.khatkit_close)
+        fun closeSheet() = compose.onNodeWithContentDescription(close)
+        closeSheet().assertDoesNotExist()
         row("local").performClick()
-        text(R.string.chat_message_tool_view_details).assertDoesNotExist()
+        closeSheet().performClick()
+        closeSheet().assertDoesNotExist()
         compose.runOnIdle {
             steps.value = listOf(
                 ThinkingStep.ToolStep(tool.copy(output = listOf(UIMessagePart.Text("{}")))),
@@ -104,9 +118,10 @@ class ChatMessageThinkingBlockTest {
         row("local").assertDoesNotExist()
         more(1).performClick()
         row("local").assertExists()
-        text(R.string.chat_message_tool_view_details).assertDoesNotExist()
+        closeSheet().assertDoesNotExist()
         row("local").performClick()
-        text(R.string.chat_message_tool_view_details).assertExists()
+        closeSheet().assertExists()
+        text(R.string.chat_message_tool_call_result).assertExists()
     }
 
     @Test

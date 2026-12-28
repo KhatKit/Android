@@ -116,9 +116,7 @@ internal fun McpToolCard(tool: McpTool, onEnableChange: (Boolean) -> Unit, onNee
                         if (schema.properties.isNotEmpty()) {
                             FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                 schema.properties.forEach { (key, _) ->
-                                    Tag(type = if (schema.required?.contains(key) == true) TagType.INFO else TagType.DEFAULT) {
-                                        Text(text = key, style = MaterialTheme.typography.bodyMedium)
-                                    }
+                                    Tag(key, if (schema.required?.contains(key) == true) TagType.INFO else TagType.DEFAULT)
                                 }
                             }
                         }

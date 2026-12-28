@@ -21,6 +21,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import ui.feice.mochi.basic.Text as ButtonText
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -109,8 +110,8 @@ fun ChatFloatingPanel(
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f),
                 )
-                MochiButton(style = MochiButtonStyle.Text, onClick = onCollapse) { Text(stringResource(R.string.floating_collapse)) }
-                MochiButton(style = MochiButtonStyle.Text, onClick = onDismiss) { Text(stringResource(R.string.floating_close)) }
+                MochiButton(style = MochiButtonStyle.Text, onClick = onCollapse) { ButtonText(stringResource(R.string.floating_collapse)) }
+                MochiButton(style = MochiButtonStyle.Text, onClick = onDismiss) { ButtonText(stringResource(R.string.floating_close)) }
             }
 
             Text(
@@ -162,12 +163,12 @@ fun ChatFloatingPanel(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                MochiButton(onClick = onReply, modifier = Modifier.weight(1f)) { Text(stringResource(R.string.floating_reply)) }
+                MochiButton(onClick = onReply, modifier = Modifier.weight(1f)) { ButtonText(stringResource(R.string.floating_reply)) }
                 if (state.generating) {
-                    MochiButton(style = MochiButtonStyle.Text, onClick = onStop) { Text(stringResource(R.string.record_stop)) }
+                    MochiButton(style = MochiButtonStyle.Text, onClick = onStop) { ButtonText(stringResource(R.string.record_stop)) }
                 }
             }
-            MochiButton(style = MochiButtonStyle.Text, onClick = onOpenConversation) { Text(stringResource(R.string.floating_open_conversation)) }
+            MochiButton(style = MochiButtonStyle.Text, onClick = onOpenConversation) { ButtonText(stringResource(R.string.floating_open_conversation)) }
         }
     }
 }

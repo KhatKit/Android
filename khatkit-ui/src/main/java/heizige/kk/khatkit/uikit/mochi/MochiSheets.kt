@@ -45,7 +45,11 @@ fun KkSheetHeader(
                             MochiBarButton(text = dismissText, onClick = dismiss, navId = "sheet.leading")
                         } else {
                             MochiBarIconButton(onClick = dismiss, navId = "sheet.leading", contentKey = "x") {
-                                Icon(rememberKkIcon("x"), contentDescription = stringResource(R.string.khatkit_close))
+                                Icon(
+                                    rememberKkIcon("x"),
+                                    contentDescription = stringResource(R.string.khatkit_close),
+                                    tint = ui.feice.mochi.theme.LocalContentColor.current,
+                                )
                             }
                         }
                     }

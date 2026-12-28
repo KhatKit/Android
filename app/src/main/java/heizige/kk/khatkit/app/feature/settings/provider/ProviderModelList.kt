@@ -2,8 +2,10 @@ package heizige.kk.khatkit.app.feature.settings.provider
 
 import heizige.kk.khatkit.app.core.ui.components.ui.kkScrollEdgeFade
 import heizige.kk.khatkit.uikit.mochi.KkGroupedColumn
-import heizige.kk.khatkit.uikit.mochi.MochiBadge
-import heizige.kk.khatkit.uikit.mochi.MochiBadgedBox
+import ui.feice.mochi.basic.MochiBadgedBox
+import ui.feice.mochi.basic.MochiEmptyState
+import ui.feice.mochi.icons.MochiLucideIcon
+import ui.feice.mochi.theme.MochiDefaults
 import heizige.kk.khatkit.app.core.ui.components.ui.MochiFab
 import heizige.kk.khatkit.app.core.ui.components.ui.MochiFabColumn
 import heizige.kk.khatkit.app.core.ui.components.ui.MochiFabDefaults
@@ -22,7 +24,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -32,7 +33,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -47,10 +47,8 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FloatingToolbarDefaults.ScreenOffset
 import androidx.compose.material3.FloatingToolbarDefaults.floatingToolbarVerticalNestedScroll
 import androidx.compose.material3.HorizontalFloatingToolbar
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
-import heizige.kk.khatkit.uikit.mochi.KkProgressIndicator
+import heizige.kk.khatkit.uikit.mochi.MochiPullToRefreshBox
 import heizige.kk.khatkit.uikit.mochi.KkLoadingSkeleton
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -65,11 +63,8 @@ import ui.feice.mochi.basic.MochiSegmentedDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -105,8 +100,6 @@ import heizige.kk.khatkit.app.core.ui.components.nav.BackButton
 import heizige.kk.khatkit.app.core.ui.components.ui.AutoAIIcon
 import heizige.kk.khatkit.app.feature.settings.components.ui.ShareSheet
 import heizige.kk.khatkit.app.core.ui.components.ui.SiliconFlowPowerByIcon
-import heizige.kk.khatkit.app.core.ui.components.ui.Tag
-import heizige.kk.khatkit.app.core.ui.components.ui.TagType
 import heizige.kk.khatkit.app.feature.settings.components.ui.rememberShareSheetState
 import heizige.kk.khatkit.app.core.ui.context.LocalNavController
 import heizige.kk.khatkit.app.core.ui.hooks.useEditState
@@ -138,8 +131,6 @@ import heizige.kk.khatkit.app.core.ui.icons.settings.memory
 import heizige.kk.khatkit.app.core.ui.icons.files.package2
 import heizige.kk.khatkit.app.core.ui.icons.social.share
 import heizige.kk.khatkit.app.core.ui.icons.utility.sync
-import heizige.kk.khatkit.app.core.ui.icons.navigation.refresh
-import heizige.kk.khatkit.uikit.mochi.MochiIconButton
 import heizige.kk.khatkit.uikit.mochi.KkMultiChoiceSegmentedRow
 import heizige.kk.khatkit.uikit.mochi.SegmentedItem
 import heizige.kk.khatkit.uikit.mochi.KkSingleChoiceSegmentedRow
@@ -166,41 +157,52 @@ internal fun ModelList(
     val providerManager = rememberAppEntryPoint().providerManager()
     data class RemoteModels(
         val models: List<Model> = emptyList(),
-        val loading: Boolean = true,
+        val loading: Boolean = false,
         val error: Throwable? = null,
     )
     val navSettled by rememberMochiNavSettled()
-    var refreshCount by rememberSaveable(providerSetting.id) { mutableIntStateOf(0) }
-    val remoteModels by produceState(RemoteModels(), providerSetting.id, refreshCount, navSettled) {
-        if (!navSettled) return@produceState
-        value = value.copy(loading = true, error = null)
+    val scope = rememberCoroutineScope()
+    var remoteModels by remember(providerSetting.id) { mutableStateOf(RemoteModels()) }
+    val refreshFailed = stringResource(R.string.setting_provider_page_model_refresh_failed)
+    suspend fun refreshModels(notifyFailure: Boolean = true) {
+        if (!navSettled || remoteModels.loading) return
+        remoteModels = remoteModels.copy(loading = true, error = null)
         try {
             val models = providerManager.getProviderByType(providerSetting)
                 .listModels(providerSetting)
                 .sortedBy { it.modelId }
                 .toList()
-            value = RemoteModels(models = models, loading = false)
+            remoteModels = RemoteModels(models = models)
         } catch (cancelled: CancellationException) {
+            remoteModels = remoteModels.copy(loading = false)
             throw cancelled
         } catch (error: Exception) {
-            value = value.copy(loading = false, error = error)
+            remoteModels = remoteModels.copy(loading = false, error = error)
+            if (notifyFailure) scope.launch { Toast.show(refreshFailed, true) }
         }
     }
+    LaunchedEffect(providerSetting.id, navSettled) { refreshModels(notifyFailure = false) }
     val modelList = remoteModels.models
     val reorderableLazyListState = rememberReorderableLazyListState(lazyListState) { from, to ->
         onUpdateProvider(providerSetting.moveMove(from.index, to.index))
     }
 
-    Box(modifier = Modifier.fillMaxSize()) {
+    val topInset = LocalKkPageContentPadding.current.calculateTopPadding()
+    MochiPullToRefreshBox(
+        onRefresh = { refreshModels() },
+        refreshLabel = stringResource(R.string.setting_provider_page_refresh_models),
+        listState = lazyListState,
+        indicatorPadding = PaddingValues(top = topInset),
+    ) { overscroll, hold ->
         LazyColumn(
             // 顶边贴着顶栏渐隐；底边不遮：底栏是浮着的，列表本来就要从它底下透出来
-            modifier = Modifier
-                .fillMaxSize(),
+            modifier = Modifier.fillMaxSize().then(hold),
+            overscrollEffect = overscroll,
             // 底部留出浮动底栏 + FAB 的高度，最后一项能滚到它们上面
             contentPadding = PaddingValues(
-                start = 16.dp,
-                top = LocalKkPageContentPadding.current.calculateTopPadding() + 64.dp,
-                end = 16.dp,
+                start = MochiDefaults.PageHorizontalPadding,
+                top = topInset + MochiDefaults.PageHorizontalPadding,
+                end = MochiDefaults.PageHorizontalPadding,
                 bottom = MochiTabScaffoldDefaults.contentBottomPadding() + MochiFabDefaults.stackHeight(smallCount = 1),
             ),
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -210,28 +212,18 @@ internal fun ModelList(
             flingBehavior = MochiScrollDefaults.flingBehavior(),
         ) {
             // 模型列表
-            if (providerSetting.models.isEmpty() && remoteModels.loading) {
+            if (providerSetting.models.isEmpty() && (!navSettled || remoteModels.loading)) {
                 item(key = "provider-models-loading") {
                     KkLoadingSkeleton(Modifier.fillMaxWidth(), rows = 4)
                 }
             } else if (providerSetting.models.isEmpty()) {
-                item {
-                    Column(
-                        modifier = Modifier
-                            .fillParentMaxHeight(0.8f)
-                            .fillMaxWidth(),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.Center
-                    ) {
-                        Text(
-                            text = stringResource(R.string.setting_provider_page_no_models),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        Text(
-                            text = stringResource(R.string.setting_provider_page_add_models_hint),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
+                item(key = "provider-models-empty") {
+                    Box(Modifier.fillParentMaxSize(), contentAlignment = Alignment.Center) {
+                        MochiEmptyState(
+                            title = stringResource(R.string.setting_provider_page_no_models),
+                            message = if (remoteModels.error != null) refreshFailed
+                                else stringResource(R.string.setting_provider_page_add_models_hint),
+                            icon = { MochiLucideIcon("box") },
                         )
                     }
                 }
@@ -277,35 +269,10 @@ internal fun ModelList(
                     }
                 }
             }
-        }
-        Row(
-            modifier = Modifier
-                .align(Alignment.TopEnd)
-                .padding(top = LocalKkPageContentPadding.current.calculateTopPadding() + 8.dp, end = 16.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            remoteModels.error?.let {
-                Text(
-                    text = stringResource(R.string.setting_provider_page_model_refresh_failed),
-                    color = MaterialTheme.colorScheme.error,
-                    style = MaterialTheme.typography.labelMedium,
-                )
-            }
-            MochiIconButton(
-                onClick = { refreshCount++ },
-                enabled = !remoteModels.loading,
-                shapes = IconButtonDefaults.shapes(),
-            ) {
-                if (remoteModels.loading) {
-                    KkProgressIndicator(
-                        modifier = Modifier.size(18.dp),
-                    )
-                } else {
-                    Icon(
-                        imageVector = refresh,
-                        contentDescription = stringResource(R.string.setting_provider_page_refresh_models),
-                    )
+            // 失败提示放在队尾，不改变可拖动模型的索引，也不遮住列表。
+            if (providerSetting.models.isNotEmpty() && remoteModels.error != null) {
+                item(key = "provider-models-error") {
+                    ui.feice.mochi.list.MochiListSectionFooter(refreshFailed)
                 }
             }
         }
@@ -323,7 +290,7 @@ internal fun ModelList(
                 onUpdateProvider = onUpdateProvider,
                 loading = remoteModels.loading,
                 loadFailed = remoteModels.error != null,
-                onRetry = { refreshCount++ },
+                onRetry = { scope.launch { refreshModels() } },
             )
         }
     }
@@ -650,11 +617,9 @@ internal fun AddModelButton(
             },
             trigger = { open ->
                 MochiBadgedBox(
-                    badge = {
-                        if (models.isNotEmpty()) {
-                            MochiBadge { Text(models.size.toString()) }
-                        }
-                    }
+                    badge = models.size.takeIf { it > 0 }?.toString(),
+                    color = MochiTheme.colorScheme.secondaryContainer,
+                    contentColor = MochiTheme.colorScheme.onSecondaryContainer,
                 ) {
                     MochiSmallFab(
                         icon = package2,

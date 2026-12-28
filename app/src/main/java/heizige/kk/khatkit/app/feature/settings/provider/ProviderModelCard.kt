@@ -136,7 +136,7 @@ internal fun ModelCard(
                     },
                     shapes = IconButtonDefaults.shapes(),
                 ) {
-                    Icon(close, null)
+                    Icon(close, stringResource(R.string.cancel))
                 }
                 MochiIconButton(
                     variant = MochiIconButtonVariant.Filled,
@@ -194,13 +194,8 @@ internal fun ModelCard(
                     horizontalArrangement = Arrangement.spacedBy(4.dp),
                     verticalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
-                    if (model.providerOverwrite != null) {
-                        Tag(type = TagType.INFO) {
-                            Text(
-                                model.providerOverwrite?.javaClass?.simpleName ?: model.providerOverwrite?.name
-                                ?: "ProviderOverwrite"
-                            )
-                        }
+                    model.providerOverwrite?.let { provider ->
+                        Tag(provider.name.ifBlank { provider.javaClass.simpleName }, TagType.INFO)
                     }
                     ModelTypeTag(model = model)
                     ModelModalityTag(model = model)
@@ -208,15 +203,12 @@ internal fun ModelCard(
                     // OA-4：账号类提供商（ChatGPT / Grok）的模型标出「账号来源」，
                     // 与 API Key 类模型一眼区分开（凭据来自 OAuth 登录，不是手填 key）。
                     (parentProvider as? ProviderSetting.Account)?.let { account ->
-                        Tag(type = TagType.SUCCESS) {
-                            Text(
-                                when (account) {
-                                    is ProviderSetting.ChatGPT -> stringResource(R.string.setting_provider_page_chatgpt_account)
-                                    is ProviderSetting.Grok -> stringResource(R.string.setting_provider_page_grok_account)
-                                    else -> account.name
-                                }
-                            )
+                        val label = when (account) {
+                            is ProviderSetting.ChatGPT -> stringResource(R.string.setting_provider_page_chatgpt_account)
+                            is ProviderSetting.Grok -> stringResource(R.string.setting_provider_page_grok_account)
+                            else -> account.name
                         }
+                        Tag(label)
                     }
                 }
             },
@@ -228,7 +220,7 @@ internal fun ModelCard(
                     },
                     shapes = IconButtonDefaults.shapes(),
                 ) {
-                    Icon(build, "Edit")
+                    Icon(build, stringResource(R.string.setting_provider_page_edit_model))
                 }
             },
         )

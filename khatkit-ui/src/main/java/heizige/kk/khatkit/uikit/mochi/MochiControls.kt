@@ -96,10 +96,20 @@ import androidx.compose.ui.draw.alpha
 
 enum class MochiButtonVariant { Primary, Secondary }
 enum class MochiIconButtonVariant { Standard, Tonal, Filled }
-enum class MochiStatusLevel { Info, Success, Warning, Error }
+enum class MochiStatusLevel { Neutral, Info, Success, Warning, Error }
 
 object MochiButtonDefaults {
-    val ContentPadding = PaddingValues(horizontal = 24.dp, vertical = 8.dp)
+    val ContentPadding = ui.feice.mochi.basic.MochiButtonDefaults.ContentPadding
+}
+
+/** 旧页面槽里还有 Material Text / Icon。必须在按钮内部读取实际前景色（含禁用态）。 */
+@Composable
+private fun ButtonContent(content: @Composable () -> Unit) {
+    CompositionLocalProvider(
+        androidx.compose.material3.LocalContentColor provides ui.feice.mochi.theme.LocalContentColor.current,
+        androidx.compose.material3.LocalTextStyle provides ui.feice.mochi.theme.LocalTextStyle.current,
+        content = content,
+    )
 }
 
 @Composable
@@ -125,7 +135,7 @@ fun MochiButton(
         enabled = enabled,
         style = if (variant == MochiButtonVariant.Primary) MochiRealButtonStyle.Filled else MochiRealButtonStyle.Tonal,
         contentPadding = contentPadding,
-    ) { content() }
+    ) { ButtonContent { content() } }
 }
 
 @Composable
@@ -146,7 +156,7 @@ fun MochiTextButton(
         enabled = enabled,
         style = MochiRealButtonStyle.Text,
         contentPadding = contentPadding,
-    ) { content() }
+    ) { ButtonContent { content() } }
 }
 
 /**
@@ -201,23 +211,21 @@ fun MochiIconButton(
             modifier = modifier,
             enabled = enabled,
             colors = kkBarButtonColors(),
-            content = content,
+            content = { ButtonContent(content) },
         )
         return
     }
-    // INT2①：图标按钮直连 Mochi 真组件，按压形变与触觉随库走。
-    // 带底色的两种走玻璃样式（Tonal→Glass、Filled→ProminentGlass）：主题材质里按钮是玻璃时和顶栏按钮一样画玻璃，
-    // 设置里选了实心（材质没有 control 玻璃）时库自动退回 Tonal / Filled，全 app 的圆钮跟着一个开关走。
+    // 正文内嵌按钮用实色，浮动栏材质由上面的栏按钮承接。
     MochiRealIconButton(
         onClick = onClick,
         modifier = modifier,
         enabled = enabled,
         style = when (variant) {
             MochiIconButtonVariant.Standard -> MochiRealButtonStyle.Text
-            MochiIconButtonVariant.Tonal -> MochiRealButtonStyle.Glass
-            MochiIconButtonVariant.Filled -> MochiRealButtonStyle.ProminentGlass
+            MochiIconButtonVariant.Tonal -> MochiRealButtonStyle.Tonal
+            MochiIconButtonVariant.Filled -> MochiRealButtonStyle.Filled
         },
-    ) { content() }
+    ) { ButtonContent(content) }
 }
 
 @Composable
@@ -791,7 +799,7 @@ fun MochiExpandableOptionItem(
     }
 }
 
-/** 状态标签（Info/Success/Warning/Error）。 */
+/** 普通属性和状态共用列表标签的尺寸与字阶。 */
 @Composable
 fun MochiStatusTag(
     label: String,
@@ -800,19 +808,13 @@ fun MochiStatusTag(
 ) {
     val scheme = MochiTheme.colorScheme
     val (bg, fg) = when (level) {
+        MochiStatusLevel.Neutral -> scheme.surfaceContainerHighest to scheme.onSurfaceVariant
         MochiStatusLevel.Info -> scheme.secondaryContainer to scheme.onSecondaryContainer
         MochiStatusLevel.Success -> scheme.primaryContainer to scheme.onPrimaryContainer
         MochiStatusLevel.Warning -> scheme.tertiaryContainer to scheme.onTertiaryContainer
         MochiStatusLevel.Error -> scheme.errorContainer to scheme.onErrorContainer
     }
-    Text(
-        text = label,
-        color = fg,
-        style = MochiTheme.textStyles.footnote,
-        modifier = modifier
-            .background(bg, MochiTheme.shapes.full)
-            .padding(horizontal = 10.dp, vertical = 3.dp),
-    )
+    ui.feice.mochi.list.MochiListStatusChip(label, modifier, containerColor = bg, contentColor = fg)
 }
 
 /** 徽标底（角标/计数的容器）。 */
@@ -832,6 +834,9 @@ fun MochiBadge(
     ) {
         androidx.compose.runtime.CompositionLocalProvider(
             androidx.compose.material3.LocalContentColor provides (contentColor ?: scheme.onError),
+            ui.feice.mochi.theme.LocalContentColor provides (contentColor ?: scheme.onError),
+            androidx.compose.material3.LocalTextStyle provides MochiTheme.textStyles.footnote,
+            ui.feice.mochi.theme.LocalTextStyle provides MochiTheme.textStyles.footnote,
         ) { content?.invoke(this) }
     }
 }

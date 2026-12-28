@@ -1,110 +1,45 @@
 package heizige.kk.khatkit.app.core.ui.components.ui
 
-import ui.feice.mochi.shape.MochiCapsule
-import ui.feice.mochi.theme.MochiTheme
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ProvideTextStyle
-import androidx.compose.material3.Text
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import heizige.kk.khatkit.app.core.ui.theme.extendColors
+import heizige.kk.khatkit.uikit.mochi.MochiStatusLevel
+import heizige.kk.khatkit.uikit.mochi.MochiStatusTag
+import ui.feice.mochi.shape.MochiCapsule
+import ui.feice.mochi.theme.MochiTheme
 
-enum class TagType {
-    DEFAULT,
-    SUCCESS,
-    ERROR,
-    WARNING,
-    INFO
+enum class TagType(val level: MochiStatusLevel) {
+    DEFAULT(MochiStatusLevel.Neutral),
+    INFO(MochiStatusLevel.Info),
+    WARNING(MochiStatusLevel.Warning),
 }
 
 @Composable
-fun Tag(
-    modifier: Modifier = Modifier,
-    type: TagType = TagType.DEFAULT,
-    onClick: (() -> Unit)? = null,
-    children: @Composable RowScope.() -> Unit
-) {
-    val background = when (type) {
-        TagType.SUCCESS -> MaterialTheme.extendColors.green2
-        TagType.ERROR -> MaterialTheme.extendColors.red2
-        TagType.WARNING -> MaterialTheme.extendColors.orange2
-        TagType.INFO -> MaterialTheme.extendColors.blue2
-        else -> MaterialTheme.colorScheme.tertiaryContainer
-    }
-    val textColor = when (type) {
-        TagType.SUCCESS -> MaterialTheme.extendColors.gray8
-        TagType.ERROR -> MaterialTheme.extendColors.red8
-        TagType.WARNING -> MaterialTheme.extendColors.orange8
-        TagType.INFO -> MaterialTheme.extendColors.blue8
-        else -> MaterialTheme.colorScheme.onTertiaryContainer
-    }
-    // Miuix 下这套 MD3 的 labelSmall + tertiaryContainer 观感不对：换成 Miuix 的
-    // 表面色层级与文字样式，形状保持胶囊（Miuix 也是胶囊）。
-    val isMiuix = false
-    val finalBackground = if (isMiuix) MochiTheme.colorScheme.surfaceContainer else background
-    val finalTextColor = if (isMiuix) MochiTheme.colorScheme.onSurfaceVariant else textColor
-    val finalTextStyle = if (isMiuix) {
-        MochiTheme.textStyles.footnote.copy(color = finalTextColor)
-    } else {
-        MaterialTheme.typography.labelSmall.copy(color = textColor)
-    }
-    // UI-1：MD3 侧 6/1dp 的 chip 只有 ~15dp 高，比同一行的标签（8/2dp）矮一截；
-    // 统一到 8/2dp，行内「记忆: 0」「主管」与用户标签同高。
-    val hPad = if (isMiuix) 10.dp else 8.dp
-    val vPad = if (isMiuix) 4.dp else 2.dp
-
-    ProvideTextStyle(finalTextStyle) {
-        Row(
-            modifier = modifier
-                .clip(MochiCapsule)
-                .background(finalBackground)
-                .let {
-                    if (onClick != null) {
-                        it.clickable { onClick() }
-                    } else {
-                        it
-                    }
-                }
-                .padding(horizontal = hPad, vertical = vPad),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            children()
-        }
-    }
+fun Tag(text: String, type: TagType = TagType.DEFAULT) {
+    MochiStatusTag(text, level = type.level)
 }
 
+/** 与文字标签同一字阶和内边距，供输入 → 输出等多图标组合使用。 */
 @Composable
-@Preview(showBackground = true)
-private fun TagPreview() {
-    Column(
-        modifier = Modifier.padding(32.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp)
+fun Tag(icons: @Composable RowScope.() -> Unit) {
+    val colors = MochiTheme.colorScheme
+    CompositionLocalProvider(
+        LocalContentColor provides colors.onSurfaceVariant,
+        LocalTextStyle provides MochiTheme.textStyles.footnote,
     ) {
-        Tag(type = TagType.SUCCESS) {
-            Text("测试")
-        }
-        Tag(type = TagType.ERROR) {
-            Text("测试")
-        }
-        Tag(type = TagType.WARNING) {
-            Text("测试")
-        }
-        Tag(type = TagType.INFO) {
-            Text("测试")
-        }
-        Tag(type = TagType.DEFAULT) {
-            Text("测试")
-        }
+        Row(
+            Modifier.background(colors.surfaceContainerHighest, MochiCapsule)
+                .padding(horizontal = 8.dp, vertical = 3.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            content = icons,
+        )
     }
 }

@@ -11,6 +11,7 @@ import androidx.compose.animation.core.FiniteAnimationSpec
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -26,6 +27,13 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.customActions
+import heizige.kk.khatkit.uikit.R
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import ui.feice.mochi.effect.elastic.mochiPressDeform
@@ -348,12 +356,29 @@ fun MochiPullToRefreshBox(
     modifier: Modifier = Modifier,
     listState: LazyListState? = null,
     indicatorPadding: PaddingValues = PaddingValues(),
-    content: @Composable (overscroll: MochiOverscrollEffect, hold: Modifier) -> Unit,
+    refreshLabel: String = stringResource(R.string.khatkit_action_refresh),
+    content: @Composable BoxScope.(overscroll: MochiOverscrollEffect, hold: Modifier) -> Unit,
 ) {
     val overscroll = rememberMochiOverscrollEffect()
-    val state = rememberMochiRefreshState(overscroll, listState, onRefresh)
+    val scope = rememberCoroutineScope()
+    val refreshing = remember { Mutex() }
+    // 读屏操作与手势共用请求；连续操作不排队重复刷新。
+    suspend fun refresh() {
+        if (!refreshing.tryLock()) return
+        try {
+            onRefresh()
+        } finally {
+            refreshing.unlock()
+        }
+    }
+    val state = rememberMochiRefreshState(overscroll, listState) { refresh() }
     Box(modifier.fillMaxSize()) {
-        content(overscroll, Modifier.mochiRefreshHold(state))
+        content(overscroll, Modifier.mochiRefreshHold(state).semantics {
+            customActions = listOf(CustomAccessibilityAction(refreshLabel) {
+                scope.launch { refresh() }
+                true
+            })
+        })
         MochiRefreshIndicator(
             state,
             Modifier.align(Alignment.TopCenter).padding(indicatorPadding),

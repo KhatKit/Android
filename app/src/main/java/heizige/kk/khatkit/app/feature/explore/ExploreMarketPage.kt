@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -76,7 +75,6 @@ import heizige.kk.khatkit.app.core.data.ai.mcp.McpServerConfig
 import heizige.kk.khatkit.app.core.data.ai.mcp.McpStatus
 import heizige.kk.khatkit.app.core.data.ai.mcp.serverUrl
 import heizige.kk.khatkit.app.core.data.ai.tools.local.LocalToolOption
-import heizige.kk.khatkit.app.core.ui.components.nav.BackButton
 import heizige.kk.khatkit.app.core.ui.context.LocalNavController
 import heizige.kk.khatkit.app.core.ui.icons.automation.bolt
 import heizige.kk.khatkit.app.core.ui.icons.utility.calendarMonth
@@ -112,12 +110,6 @@ import heizige.kk.khatkit.hub.CardIndexEntry
 import heizige.kk.khatkit.hub.HubCardMarketInfo
 import heizige.kk.khatkit.hub.HubResourceEntry
 import kotlinx.coroutines.launch
-import heizige.kk.khatkit.app.core.ui.shell.LocalKkBarBackdrop
-import ui.feice.mochi.effect.glass.LocalMochiBackdrop
-import ui.feice.mochi.effect.glass.LocalMochiGlassShadow
-import ui.feice.mochi.navigation.mochiNavOccluder
-import heizige.kk.khatkit.app.core.ui.shell.MochiPageScaffold
-import heizige.kk.khatkit.uikit.mochi.KkBarIconScope
 import heizige.kk.khatkit.uikit.mochi.kkBarButtonColors
 import heizige.kk.khatkit.app.core.ui.components.ui.roleAvatarColor
 import heizige.kk.khatkit.app.core.ui.components.ui.roleAvatarPalette
@@ -127,9 +119,7 @@ import heizige.kk.khatkit.app.core.util.toolCategory
 import heizige.kk.khatkit.app.core.util.toolDescription
 import heizige.kk.khatkit.app.core.util.toolTitle
 import heizige.kk.khatkit.uikit.mochi.KkActivityIndicator as MochiActivityIndicator
-import ui.feice.mochi.basic.MochiRefreshIndicator
-import ui.feice.mochi.basic.mochiRefreshHold
-import ui.feice.mochi.basic.rememberMochiRefreshState
+import heizige.kk.khatkit.uikit.mochi.MochiPullToRefreshBox
 import ui.feice.mochi.basic.MochiCarousel
 import ui.feice.mochi.basic.MochiChip
 import ui.feice.mochi.basic.MochiEmptyState
@@ -142,8 +132,6 @@ import ui.feice.mochi.list.MochiListRow
 import ui.feice.mochi.list.MochiListSection
 import ui.feice.mochi.icons.MochiIonicon
 import ui.feice.mochi.list.MochiListLeadingStyle
-import ui.feice.mochi.navigation.MochiTitleBar
-import heizige.kk.khatkit.uikit.mochi.LocalMochiScrollEdgeProgress
 import ui.feice.mochi.navigation.MochiScrollEdgeDefaults
 import ui.feice.mochi.effect.scroll.mochiVelocityBlur
 import heizige.kk.khatkit.uikit.mochi.rememberKkReduceMotion
@@ -262,28 +250,6 @@ internal fun TagChip(
     }
 }
 
-/**
- * 页面顶栏：Mochi 的紧凑标题栏。
- *
- * 分组内容由正文小标题组织；固定紧凑顶栏只读取正文的滚动边缘进度。
- */
-@Composable
-private fun MarketTopBar(
-    title: String,
-    subtitle: String?,
-    actions: @Composable RowScope.() -> Unit,
-) {
-    MochiTitleBar(
-        title = title,
-        subtitle = subtitle,
-        backgroundProgress = LocalMochiScrollEdgeProgress.current,
-        // 页面骨架统一录正文、下发来源；材质没开玻璃时它是 null
-        backdrop = LocalKkBarBackdrop.current,
-        navigationIcon = { BackButton() },
-        actions = { KkBarIconScope { actions() } },
-    )
-}
-
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun ExploreMarketPage() {
@@ -341,12 +307,6 @@ fun ExploreMarketPage() {
     val marketListState = rememberLazyListState()
     val searchListState = rememberLazyListState()
     val searchOverscroll = rememberMochiOverscrollEffect()
-    // 下拉刷新（Mochi 示例的 UIRefreshControl 样式）：越界位移驱动，辐条随下拉逐根显形，
-    // 拉过阈值轻震一下开始刷新；刷新中内容停在转圈下方，结束后弹簧收回。
-    val marketOverscroll = rememberMochiOverscrollEffect()
-    val marketRefresh = rememberMochiRefreshState(marketOverscroll, marketListState) {
-        vm.refreshAndAwait(query)
-    }
 
     // 轮播卡「已安装 → 卸载」的待确认目标。非空时页面根部弹确认框。
     var uninstallTarget by remember { mutableStateOf<CardIndexEntry?>(null) }
@@ -951,39 +911,30 @@ fun ExploreMarketPage() {
                 )
             },
         ) { openSearch, searching ->
-        MochiPageScaffold(
-            topBar = {
-                Column {
-                // 「本地」入口：一级页唯一一条本机内容入口（图标按钮 + 本机卡片数角标）。
-                MarketTopBar(
-                    title = stringResource(R.string.explore_market_title),
-                    subtitle = stringResource(R.string.explore_market_subtitle),
-                    actions = {
-                        MochiBadgedBox(
-                            badge = installed.size.takeIf { it > 0 }?.toString(),
-                            color = MochiTheme.colorScheme.tertiaryContainer,
-                            contentColor = MochiTheme.colorScheme.onTertiaryContainer,
+            MochiSettingsPageScaffold(
+                title = stringResource(R.string.explore_market_title),
+                actions = {
+                    MochiBadgedBox(
+                        badge = installed.size.takeIf { it > 0 }?.toString(),
+                        color = MochiTheme.colorScheme.secondaryContainer,
+                        contentColor = MochiTheme.colorScheme.onSecondaryContainer,
+                    ) {
+                        MochiBarIconButton(
+                            onClick = { navController.navigate(Screen.ExploreLocal) },
+                            colors = kkBarButtonColors(),
+                            navId = "local-content",
+                            contentKey = "folder",
                         ) {
-                            MochiBarIconButton(
-                                onClick = { navController.navigate(Screen.ExploreLocal) },
-                                colors = kkBarButtonColors(),
-                                navId = "local-content",
-                                contentKey = "folder",
-                            ) {
-                                Icon(
-                                    imageVector = folderManaged,
-                                    contentDescription = stringResource(R.string.explore_market_local_page_title),
-                                    modifier = Modifier.size(22.dp),
-                                    tint = MochiTheme.colorScheme.onSurface,
-                                )
-                            }
+                            Icon(
+                                imageVector = folderManaged,
+                                contentDescription = stringResource(R.string.explore_market_local_page_title),
+                                modifier = Modifier.size(22.dp),
+                                tint = LocalContentColor.current,
+                            )
                         }
-                    },
-                )
-                CompositionLocalProvider(
-                    LocalMochiBackdrop provides LocalKkBarBackdrop.current,
-                    LocalMochiGlassShadow provides MochiScrollEdgeDefaults.progress(marketListState),
-                ) {
+                    }
+                },
+                searchBar = {
                     KkSearchBar(
                         query = query,
                         onQueryChange = { new ->
@@ -995,36 +946,24 @@ fun ExploreMarketPage() {
                         onFocusChange = { if (it.isFocused) openSearch() },
                         placeholder = stringResource(R.string.explore_market_search),
                         modifier = Modifier.fillMaxWidth()
-                            .mochiNavOccluder()
-                            .padding(horizontal = 16.dp, vertical = 8.dp),
+                            .padding(horizontal = MochiDefaults.PageHorizontalPadding, vertical = 8.dp),
+                    )
+                },
+                scrollEdgeProgress = MochiScrollEdgeDefaults.progress(marketListState),
+            ) { innerPadding ->
+                MochiPullToRefreshBox(
+                    onRefresh = { vm.refreshAndAwait(query) },
+                    listState = marketListState,
+                    indicatorPadding = PaddingValues(top = innerPadding.calculateTopPadding()),
+                ) { overscroll, hold ->
+                    marketList(
+                        Modifier.fillMaxSize().then(hold),
+                        innerPadding + PaddingValues(top = 8.dp, bottom = 32.dp),
+                        overscroll,
+                        marketListState,
                     )
                 }
-                }
-            },
-            containerColor = MochiDefaults.groupedBackground(),
-            // 内容压在顶栏下面滚：栏按滚动进度出底色 + Mochi 的 scroll edge 渐进模糊，
-            // 这才是 Mochi 示例顶栏的「背景模糊」。缺了它骨架走 Column 分支，栏是固定表头，
-            // 正文永远滚不到栏下，栏下自然没有模糊。
-            scrollUnderTopBar = true,
-            scrollEdgeProgress = MochiScrollEdgeDefaults.progress(marketListState),
-        ) { innerPadding ->
-            Box(Modifier.fillMaxSize()) {
-                marketList(
-                    Modifier.fillMaxSize().mochiRefreshHold(marketRefresh),
-                    innerPadding + PaddingValues(top = 8.dp, bottom = 32.dp),
-                    marketOverscroll,
-                    marketListState,
-                )
-                // 列表用 contentPadding 让内容压在顶栏下面，转圈按顶栏高度下移，
-                // 才正好停在被拉下来的内容和栏底之间。
-                MochiRefreshIndicator(
-                    marketRefresh,
-                    Modifier
-                        .align(Alignment.TopCenter)
-                        .padding(top = innerPadding.calculateTopPadding()),
-                )
             }
-        }
         }
 
     // 资源合集详情：先看清里面有什么（技能名 / MCP 端点），再决定装不装。
@@ -1178,54 +1117,50 @@ fun ExploreCardsPage(initialQuery: String = "") {
     // 列表滚动状态提到页面这一层：顶栏标题渐显、标签搜索后回顶都要用它。
     val listState = rememberLazyListState()
 
-    Box(modifier = Modifier.fillMaxSize()) {
-    MochiPageScaffold(
-        scrollUnderTopBar = true,
+    MochiSettingsPageScaffold(
+        title = stringResource(R.string.explore_market_cards_page_title),
         scrollEdgeProgress = MochiScrollEdgeDefaults.progress(listState),
-        topBar = {
-            MarketTopBar(
-                title = stringResource(R.string.explore_market_cards_page_title),
-                subtitle = null,
-                actions = {},
-            )
-        },
-        containerColor = MochiDefaults.groupedBackground(),
     ) { innerPadding ->
-        cardsList(
-            matched = matched,
-            totalCount = totalCount,
-            installed = installed,
-            triggers = triggers,
-            hubInfo = hubInfo,
-            busyCard = busyCard,
-            loading = loading,
-            query = query,
-            cardFilter = cardFilter,
-            onCardFilter = { cardFilter = it },
-            selectedCardFilter = selectedCardFilter,
-            onSelectCard = { navController.navigate(Screen.ExploreCardDetail(it.name)) },
-            onInstallCard = { entry ->
-                vm.install(entry) { ok ->
-                    scope.launch {
-                        Toast.show(if (ok) toastInstalledNamed.format(entry.name) else toastInstallFailed, !ok)
-                    }
-                }
-            },
-            onUpdateCard = { entry ->
-                vm.update(entry) { ok ->
-                    scope.launch {
-                        Toast.show(if (ok) toastUpdatedNamed.format(entry.name) else toastUpdateFailed, !ok)
-                    }
-                }
-            },
-            onClearQuery = { query = "" },
-            onReload = { vm.refresh("") },
+        MochiPullToRefreshBox(
+            onRefresh = { vm.refreshAndAwait("") },
             listState = listState,
-            modifier = Modifier.fillMaxSize(),
-            contentPadding = innerPadding + PaddingValues(top = 8.dp, bottom = 32.dp),
-        )
-    }
-
+            indicatorPadding = PaddingValues(top = innerPadding.calculateTopPadding()),
+        ) { overscroll, hold ->
+            cardsList(
+                matched = matched,
+                totalCount = totalCount,
+                installed = installed,
+                triggers = triggers,
+                hubInfo = hubInfo,
+                busyCard = busyCard,
+                loading = loading,
+                query = query,
+                cardFilter = cardFilter,
+                onCardFilter = { cardFilter = it },
+                selectedCardFilter = selectedCardFilter,
+                onSelectCard = { navController.navigate(Screen.ExploreCardDetail(it.name)) },
+                onInstallCard = { entry ->
+                    vm.install(entry) { ok ->
+                        scope.launch {
+                            Toast.show(if (ok) toastInstalledNamed.format(entry.name) else toastInstallFailed, !ok)
+                        }
+                    }
+                },
+                onUpdateCard = { entry ->
+                    vm.update(entry) { ok ->
+                        scope.launch {
+                            Toast.show(if (ok) toastUpdatedNamed.format(entry.name) else toastUpdateFailed, !ok)
+                        }
+                    }
+                },
+                onClearQuery = { query = "" },
+                onReload = { vm.refresh("") },
+                listState = listState,
+                overscroll = overscroll,
+                modifier = Modifier.fillMaxSize().then(hold),
+                contentPadding = innerPadding + PaddingValues(top = 8.dp, bottom = 32.dp),
+            )
+        }
     }
 }
 
@@ -1257,6 +1192,7 @@ private fun cardsList(
     onClearQuery: () -> Unit,
     onReload: () -> Unit,
     listState: LazyListState,
+    overscroll: MochiOverscrollEffect,
     modifier: Modifier = Modifier,
     contentPadding: PaddingValues = PaddingValues(),
 ) {
@@ -1264,6 +1200,7 @@ private fun cardsList(
     CompositionLocalProvider(LocalMochiListItemSpacing provides 0.dp) {
         LazyColumn(
             state = listState,
+            overscrollEffect = overscroll,
             modifier = modifier.mochiVelocityBlur(listState, enabled = !rememberKkReduceMotion()),
             contentPadding = contentPadding + PaddingValues(horizontal = 16.dp),
             flingBehavior = MochiScrollDefaults.flingBehavior(),
@@ -1484,7 +1421,7 @@ private fun ExploreEmptyState(
         },
         action = {
             MochiButton(onClick = if (query.isBlank()) onReload else onClearQuery, style = MochiButtonStyle.Tonal) {
-                Text(
+                ui.feice.mochi.basic.Text(
                     text = if (query.isBlank()) stringResource(R.string.explore_market_reload) else stringResource(R.string.explore_market_clear_search),
                     style = MochiTheme.textStyles.subhead.copy(fontWeight = FontWeight.SemiBold),
                 )
@@ -1654,10 +1591,9 @@ private fun PosterActionPill(
         onClick = onClick,
         enabled = enabled,
         colors = colors,
-        minHeight = 36.dp,
-        contentPadding = PaddingValues(horizontal = 18.dp, vertical = 8.dp),
+        minHeight = MochiButtonDefaults.BarItemSize,
     ) {
-        Text(
+        ui.feice.mochi.basic.Text(
             text = label,
             style = MochiTheme.textStyles.subhead.copy(fontWeight = FontWeight.SemiBold),
             maxLines = 1,

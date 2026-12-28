@@ -10,12 +10,11 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import heizige.kk.khatkit.app.core.ui.components.ui.kkScrollEdgeFade
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -24,7 +23,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -38,13 +36,12 @@ import heizige.kk.khatkit.app.core.ui.context.LocalNavController
 import heizige.kk.khatkit.app.core.ui.icons.utility.sort
 import heizige.kk.khatkit.app.core.util.navigateToChatPage
 import heizige.kk.khatkit.app.core.util.toLocalDateTime
-import heizige.kk.khatkit.uikit.mochi.MochiIconButton
 import heizige.kk.khatkit.uikit.mochi.MochiPullToRefreshBox
 import heizige.kk.khatkit.uikit.mochi.MochiTextButton
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
-import ui.feice.mochi.basic.MochiDropdown
-import ui.feice.mochi.basic.MochiDropdownDefaults
+import ui.feice.mochi.navigation.MochiScrollEdgeDefaults
+import ui.feice.mochi.theme.MochiDefaults
 import ui.feice.mochi.basic.MochiEmptyState
 import ui.feice.mochi.basic.MochiItem
 import heizige.kk.khatkit.app.core.ui.components.ui.KkSearchBar
@@ -110,81 +107,62 @@ fun SearchPage(vm: SearchViewModel = hiltViewModel()) {
         onQueryChange = vm::onQueryChange,
         placeholder = placeholder,
         onSearch = { vm.search() },
-        searchResults = { MessageSearchContent(vm, onOpenResult, Modifier.weight(1f)) },
-    ) { openSearch, searching ->
-    MochiSettingsPageScaffold(
-        // 搜索与筛选固定在栏下，结果列表不穿过这块表头。
-        scrollUnderTopBar = false,
-        // 正文顶上是固定的搜索栏 + 分段选择器，骨架级的交界渐隐会糊到它们
-        edgeFade = false,
-        title = stringResource(R.string.search_page_title),
-        // 正文没有大标题，栏标题常显。
-        titleProgress = { 1f },
-        actions = {
-            // 顶栏只留一颗「排序方式」按钮：刷新改成列表下拉刷新，
-            // 重建索引这类低频动作收进排序菜单末尾，不再单独占一颗图标。
-            SortMenuButton(
-                current = if (vm.mode != MessageSearchMode.KEYWORDS && vm.sortOrder == MessageSearchSort.RELEVANCE) {
-                    MessageSearchSort.NEWEST_FIRST
-                } else vm.sortOrder,
-                allowRelevance = vm.mode == MessageSearchMode.KEYWORDS,
-                onSortChange = { vm.onSortChange(it) },
-                onRebuildIndex = { showRebuildDialog = true },
-            )
+        searchResults = {
+            val results = rememberLazyListState()
+            KkSearchBarLayout(
+                modifier = Modifier.weight(1f).fillMaxWidth(),
+                scrollFraction = MochiScrollEdgeDefaults.progress(results),
+                searchBar = { SearchFilters(vm) },
+            ) { padding ->
+                SearchResultSection(vm, onOpenResult, padding, results)
+            }
         },
-    ) { contentPadding ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(contentPadding),
-        ) {
-            MessageSearchContent(
-                vm, onOpenResult, Modifier.weight(1f),
-                searchBar = {
+    ) { openSearch, searching ->
+        val results = rememberLazyListState()
+        MochiSettingsPageScaffold(
+            title = stringResource(R.string.search_page_title),
+            scrollEdgeProgress = MochiScrollEdgeDefaults.progress(results),
+            actions = {
+                SortMenuButton(
+                    current = if (vm.mode != MessageSearchMode.KEYWORDS && vm.sortOrder == MessageSearchSort.RELEVANCE) {
+                        MessageSearchSort.NEWEST_FIRST
+                    } else vm.sortOrder,
+                    allowRelevance = vm.mode == MessageSearchMode.KEYWORDS,
+                    onSortChange = { vm.onSortChange(it) },
+                    onRebuildIndex = { showRebuildDialog = true },
+                )
+            },
+            searchBar = {
                 KkSearchBar(
-                query = vm.searchQuery,
-                onQueryChange = { vm.onQueryChange(it) },
-                placeholder = placeholder,
-                enabled = !searching,
-                onFocusChange = { if (it.isFocused) openSearch() },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp),
-                onSearch = { vm.search() },
-            )
-                },
-            )
+                    query = vm.searchQuery,
+                    onQueryChange = vm::onQueryChange,
+                    placeholder = placeholder,
+                    enabled = !searching,
+                    onFocusChange = { if (it.isFocused) openSearch() },
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = MochiDefaults.PageHorizontalPadding, vertical = 8.dp),
+                    onSearch = { vm.search() },
+                )
+                SearchFilters(vm)
+            },
+        ) { contentPadding ->
+            SearchResultSection(vm, onOpenResult, contentPadding, results)
         }
-    }
     }
 }
 
 @Composable
-private fun MessageSearchContent(
-    vm: SearchViewModel,
-    onOpen: (MessageSearchResult) -> Unit,
-    modifier: Modifier = Modifier.fillMaxSize(),
-    searchBar: (@Composable () -> Unit)? = null,
-) {
-    KkSearchBarLayout(
-        modifier = modifier.fillMaxSize(),
-        searchBar = {
-        searchBar?.invoke()
-        MochiSegmentedControl(
-            selectedIndex = vm.mode.ordinal,
-            onSelect = { MessageSearchMode.entries.getOrNull(it)?.let(vm::onModeChange) },
-            items = persistentListOf(
-                stringResource(R.string.search_page_mode_keywords),
-                stringResource(R.string.search_page_mode_regex),
-                stringResource(R.string.search_page_mode_multi),
-            ),
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
-        )
-        SearchScopeSelector(vm)
-        },
-    ) { padding ->
-        SearchResultSection(vm = vm, onOpen = onOpen, contentPadding = padding)
-    }
+private fun SearchFilters(vm: SearchViewModel) {
+    MochiSegmentedControl(
+        selectedIndex = vm.mode.ordinal,
+        onSelect = { MessageSearchMode.entries.getOrNull(it)?.let(vm::onModeChange) },
+        items = persistentListOf(
+            stringResource(R.string.search_page_mode_keywords),
+            stringResource(R.string.search_page_mode_regex),
+            stringResource(R.string.search_page_mode_multi),
+        ),
+        modifier = Modifier.fillMaxWidth().padding(horizontal = MochiDefaults.PageHorizontalPadding, vertical = 8.dp),
+    )
+    SearchScopeSelector(vm)
 }
 
 /** 顶栏的排序方式按钮：按钮上直接显示当前排序，菜单里再放三个排序项和「重建索引」。 */
@@ -227,7 +205,7 @@ private fun SortMenuButton(
             }
         },
         selectedIndex = options.indexOf(current),
-        icon = { Icon(sort, contentDescription = stringResource(R.string.search_page_sort)) },
+        icon = { Icon(sort, contentDescription = stringResource(R.string.search_page_sort), tint = ui.feice.mochi.theme.LocalContentColor.current) },
     )
 }
 
@@ -262,6 +240,7 @@ private fun SearchResultSection(
     vm: SearchViewModel,
     onOpen: (MessageSearchResult) -> Unit,
     contentPadding: PaddingValues,
+    resultsState: LazyListState,
 ) {
         Column(modifier = Modifier.fillMaxSize().then(
             if (vm.results.isEmpty() || vm.isRebuilding || vm.searchQuery.isBlank() || vm.searchError != null) {
@@ -304,7 +283,6 @@ private fun SearchResultSection(
                     )
                 }
                 else -> {
-                    val resultsState = rememberLazyListState()
                     // 下拉刷新替代顶栏刷新图标：重新跑一次当前查询。
                     MochiPullToRefreshBox(
                         onRefresh = { vm.refresh() },
