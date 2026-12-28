@@ -1,6 +1,8 @@
 package heizige.kk.khatkit.app.feature.chat
 
 import android.app.Application
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertIsSelected
@@ -14,6 +16,8 @@ import androidx.compose.ui.test.performTouchInput
 import heizige.kk.khatkit.app.CliChatTarget
 import heizige.kk.khatkit.app.R
 import heizige.kk.khatkit.app.core.data.datastore.Settings
+import heizige.kk.khatkit.app.core.data.db.entity.WorkspaceEntity
+import heizige.kk.khatkit.app.core.data.model.Assistant
 import heizige.kk.khatkit.app.core.data.model.Conversation
 import heizige.kk.khatkit.app.feature.chat.data.ChatTab
 import org.junit.Assert.assertEquals
@@ -33,6 +37,59 @@ import kotlin.uuid.Uuid
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class ChatTabsMenuTest {
     @get:Rule val compose = createComposeRule()
+
+    @Test
+    fun roleProfileAndMainChatAreSeparateActions() {
+        val role = Assistant(name = "Reviewer", description = "Review changes")
+        val actions = mutableListOf<String>()
+        compose.setContent {
+            MochiTheme(colors = lightColorScheme(), systemBarAppearance = false) {
+                RoleDrawerList(
+                    roles = listOf(role), selected = role.id, chats = emptyList(), running = emptySet(),
+                    keyword = "", contentPadding = PaddingValues(),
+                    onRole = { actions += "chat" }, onPanel = { actions += "panel" },
+                    onEditRole = {}, onManage = {}, providerName = { null }, header = {}, projects = {},
+                )
+            }
+        }
+        compose.onNodeWithText(role.description).assertExists()
+        compose.onNodeWithText(role.name).performClick()
+        compose.onNodeWithText(RuntimeEnvironment.getApplication().getString(R.string.chat_drawer_main_chat))
+            .assertIsSelected().performClick()
+        compose.waitForIdle()
+        assertEquals(listOf("panel", "chat"), actions)
+    }
+
+    @Test
+    fun projectRowAndPlusTargetTheirOwnWorkspace() {
+        val app = RuntimeEnvironment.getApplication()
+        val projects = listOf("One", "Two").map {
+            WorkspaceEntity(id = it, name = it, root = "/$it", createdAt = 0L, updatedAt = 0L)
+        }
+        val opened = mutableListOf<String>()
+        val created = mutableListOf<String>()
+        compose.setContent {
+            MochiTheme(colors = lightColorScheme(), systemBarAppearance = false) {
+                LazyColumn {
+                    drawerProjects(
+                        projects = projects,
+                        tabs = mapOf("One" to listOf(ChatTab("a"), ChatTab("b", CliChatTarget("One", "codex")))),
+                        currentId = "One",
+                        onProject = { opened += it }, onNew = { created += it }, onManage = {},
+                    )
+                }
+            }
+        }
+        compose.onNodeWithText(app.getString(R.string.chat_drawer_tabs)).assertIsSelected().performClick()
+        compose.onNodeWithText("Two").performClick()
+        for (name in listOf("Two", "One", "One")) {
+            compose.onNodeWithContentDescription(app.getString(R.string.chat_drawer_new_project_tab, name))
+                .assertHasClickAction().performTouchInput { click() }
+        }
+        compose.waitForIdle()
+        assertEquals(listOf("One", "Two"), opened)
+        assertEquals(listOf("Two", "One", "One"), created)
+    }
 
     @Test
     fun selectAndCloseAreIndependentForBothChatTypes() {

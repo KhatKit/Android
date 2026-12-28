@@ -52,4 +52,22 @@ class ChatTabTest {
         assertEquals(live, tabs.neighbourOf(last))
         assertNull(listOf(chat).neighbourOf(chat))
     }
+
+    @Test
+    fun projectUsesTheActualWorkspaceAndCanHoldSeveralChatsAndProcesses() {
+        val other = ChatTab("other", assistantId = "otherRole")
+        val secondChat = chat.copy(id = "second")
+        val secondProcess = live.copy(id = "process")
+        val roles = mapOf("role" to "work", "otherRole" to "elsewhere")
+        val all = listOf(chat, other, secondChat, live, secondProcess, ChatTab("unbound"))
+        val grouped = all.groupBy { it.projectId(roles) }
+        val project = grouped.getValue("work")
+        assertEquals(listOf(chat, secondChat, live, secondProcess), project)
+        assertEquals(secondChat, project.neighbourOf(chat))
+        assertEquals(listOf(other), grouped["elsewhere"])
+        assertEquals(listOf(ChatTab("unbound")), grouped[null])
+        val rebound = roles + ("role" to "elsewhere")
+        assertEquals("elsewhere", chat.projectId(rebound))
+        assertEquals("work", live.projectId(rebound))
+    }
 }

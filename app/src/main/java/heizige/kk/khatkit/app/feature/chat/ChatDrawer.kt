@@ -54,6 +54,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -105,6 +106,7 @@ internal fun ChatDrawerContent(
     currentTab: ChatTab,
     showingTabs: Boolean,
     onShowTabs: (Boolean) -> Unit,
+    onNewProjectTab: (String) -> Unit,
     sidebarState: MochiSidebarState? = null,
 ) {
     val scope = rememberCoroutineScope()
@@ -112,7 +114,20 @@ internal fun ChatDrawerContent(
     val isPlayStore = rememberIsPlayStoreVersion()
     val tabs by drawerVm.tabs.collectAsStateWithLifecycle()
     val roleChats by drawerVm.roleChats.collectAsStateWithLifecycle()
-    val cliChats by drawerVm.cliChats.collectAsStateWithLifecycle()
+    val projects by drawerVm.projects.collectAsStateWithLifecycle()
+    var projectId by rememberSaveable { mutableStateOf<String?>(null) }
+    val project = projects.find { it.id == projectId }
+    // Returning from project tabs should keep the project in view, even after a long role list.
+    val drawerListState = rememberLazyListState()
+    val roleProjects = remember(settings.assistants) {
+        settings.assistants.associate { it.id.toString() to it.workspaceId?.toString() }
+    }
+    val projectTabs = remember(tabs, roleProjects) { tabs.groupBy { it.projectId(roleProjects) } }
+    fun showTabs(id: String?) {
+        focus.clearFocus(force = true)
+        projectId = id
+        onShowTabs(true)
+    }
 
     // 侧栏的「当前角色」和角色 sheet 同源：跟当前会话的角色走（会话角色缺失时才退回全局当前角色）。
     // 以前这里直接用 settings.assistantId：打开别的角色的老会话时，侧栏勾的是 A、角色 sheet 勾的是 B。
@@ -180,10 +195,7 @@ internal fun ChatDrawerContent(
             }
             MochiSidebarItem(
                 title = stringResource(R.string.chat_drawer_tabs),
-                onClick = {
-                    focus.clearFocus(force = true)
-                    onShowTabs(true)
-                },
+                onClick = { showTabs(null) },
                 leading = { MochiLucideIcon("panels-top-left") },
                 trailing = {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -223,8 +235,9 @@ internal fun ChatDrawerContent(
                 } else {
                     // 一级菜单保留角色和快捷入口，已打开的会话在标签页二级菜单里。
                     RoleDrawerList(
+                        listState = drawerListState,
                         roles = settings.assistants,
-                        selected = currentRoleId,
+                        selected = currentRoleId.takeIf { currentTab.cli == null },
                         chats = roleChats,
                         running = conversationJobs.filterValues { it?.isActive == true }.keys,
                         keyword = searchKeyword,
@@ -238,6 +251,11 @@ internal fun ChatDrawerContent(
                         onEditRole = { role ->
                             sidebarState?.close()
                             navController.navigate(Screen.AssistantDetail(role.id.toString()))
+                        },
+                        onPanel = { role ->
+                            sidebarState?.close()
+                            val conversation = current?.takeIf { it.assistantId == role.id }
+                            navController.navigate(Screen.RoleChatPanel(role.id.toString(), conversation?.id?.toString()))
                         },
                         providerName = { role -> settings.findModelProviderName(role.chatModelId ?: settings.chatModelId) },
                         onManage = { navController.navigate(Screen.Assistant) },
@@ -266,19 +284,20 @@ internal fun ChatDrawerContent(
                                     leading = { DrawerRowIcon(chat) },
                                     modifier = Modifier.testTag("drawer_history"),
                                 )
-                                for (cli in cliChats) {
-                                    MochiSidebarItem(
-                                        title = stringResource(R.string.orca_page_chat_shortcut, cli.agent, cli.number, cli.workspaceName),
-                                        leading = { MochiLucideIcon("terminal") },
-                                        onClick = {
-                                            drawerVm.cliRoute(cli)?.let { route ->
-                                                sidebarState?.close()
-                                                navController.clearAndNavigate(route)
-                                            }
-                                        },
-                                    )
-                                }
                             }
+                        },
+                        projects = {
+                            drawerProjects(
+                                projects = projects,
+                                tabs = projectTabs,
+                                currentId = currentTab.projectId(roleProjects),
+                                onProject = ::showTabs,
+                                onNew = onNewProjectTab,
+                                onManage = {
+                                    sidebarState?.close()
+                                    navController.navigate(Screen.Workspaces)
+                                },
+                            )
                         },
                     )
                 }
@@ -333,8 +352,10 @@ internal fun ChatDrawerContent(
 
     MochiBlurCrossfade(showingTabs, modifier = Modifier.fillMaxSize()) { inTabs ->
         if (inTabs) {
+            val visibleTabs = if (projectId == null) tabs else projectTabs[projectId].orEmpty()
             ChatTabsMenu(
-                tabs = tabs,
+                tabs = visibleTabs,
+                projectName = project?.name,
                 current = currentTab,
                 conversations = roleChats,
                 settings = settings,
@@ -342,16 +363,21 @@ internal fun ChatDrawerContent(
                 onSelect = { openTab(it) },
                 onClose = { tab ->
                     if (currentTab.matches(tab)) {
-                        openTab(tabs.neighbourOf(tab) ?: ChatTab(Uuid.random().toString()), closing = tab)
+                        val next = visibleTabs.neighbourOf(tab) ?: tabs.neighbourOf(tab)
+                        openTab(next ?: ChatTab(Uuid.random().toString()), closing = tab)
                     } else {
                         drawerVm.closeTab(tab)
                     }
                 },
-                onNew = { openTab(ChatTab(Uuid.random().toString())) },
+                onNew = {
+                    if (project != null) onNewProjectTab(project.id)
+                    else if (projectId == null) openTab(ChatTab(Uuid.random().toString()))
+                    else onShowTabs(false)
+                },
                 onCli = {
                     sidebarState?.close()
                     onShowTabs(false)
-                    navController.navigate(Screen.Orca)
+                    navController.navigate(project?.let { Screen.OrcaCli(it.id) } ?: Screen.Orca)
                 },
             )
         } else {

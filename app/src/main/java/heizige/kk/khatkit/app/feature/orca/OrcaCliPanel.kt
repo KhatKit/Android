@@ -92,11 +92,12 @@ internal fun orcaCliSections(
     vm: OrcaViewModel,
     onSelect: (String) -> Unit,
     dismissPicker: (() -> Unit)? = null,
+    newProjectTab: Boolean = false,
 ): LazyListScope.() -> Unit {
     val nav = LocalNavController.current
     fun open(screen: Screen) {
         dismissPicker?.invoke()
-        nav.navigate(screen)
+        if (newProjectTab && screen is Screen.Chat) nav.clearAndNavigate(screen) else nav.navigate(screen)
     }
     if (space == null) {
         return {
@@ -151,14 +152,21 @@ internal fun orcaCliSections(
         } else {
             for (release in releases.orEmpty()) {
                 val cli = release.manifest
-                val running = active.values.find { it.workspace == space.id && it.agent == cli.id }
-                val pty = tabs?.runningAgent(cli.id)?.takeIf { it.chat != null }
+                // Explicit project "+" always allocates a new process. Other pickers still resume.
+                val sessions = if (newProjectTab) emptyList() else active.values.filter {
+                    it.workspace == space.id && it.agent == cli.id
+                }
+                val running = sessions.firstOrNull()
+                val pty = if (newProjectTab) null else tabs?.runningAgent(cli.id)?.takeIf { it.chat != null }
                 val installing = job?.release == release && job.running
                 val failure = job?.takeIf { it.release == release }?.failure
                 val available = ready && (space.id to release.sha256) in prepared
                 val name = cliDisplayName(cli.id)
+                @Composable
+                fun sessionName(index: Int) = if (sessions.size < 2) name
+                    else stringResource(R.string.chat_drawer_tab_label, name, index + 1)
                 MochiListRow(
-                    title = name,
+                    title = sessionName(0),
                     subtitle = when {
                         installing -> stringResource(R.string.orca_page_installing)
                         failure == CliFailure.Verification -> stringResource(R.string.orca_cli_version, cli.install.version)
@@ -197,7 +205,7 @@ internal fun orcaCliSections(
                     },
                     trailing = if (dismissPicker != null) null else if (running != null) ({
                         MochiIconButton(onClick = { stopping = running }, size = 44.dp, enabled = !busy) {
-                            MochiLucideIcon("square", contentDescription = stringResource(R.string.orca_page_stop_cli, name))
+                            MochiLucideIcon("square", contentDescription = stringResource(R.string.orca_page_stop_cli, sessionName(0)))
                         }
                     }) else if (available) ({
                         MochiIconButton(
@@ -210,6 +218,21 @@ internal fun orcaCliSections(
                         }
                     }) else null,
                 )
+                // Closing a drawer tab doesn't stop its process. Keep every parallel session
+                // reachable from Orca, including those no longer represented by a drawer tab.
+                for (index in 1 until sessions.size) {
+                    val session = sessions[index]
+                    val label = sessionName(index)
+                    MochiListRow(
+                        title = label, value = stringResource(R.string.orca_page_resume), enabled = !busy,
+                        onClick = { open(Screen.Chat(session.id.toString(), cli = CliChatTarget(space.id, cli.id))) },
+                        trailing = if (dismissPicker != null) null else ({
+                            MochiIconButton(onClick = { stopping = session }, size = 44.dp, enabled = !busy) {
+                                MochiLucideIcon("square", contentDescription = stringResource(R.string.orca_page_stop_cli, label))
+                            }
+                        }),
+                    )
+                }
             }
         }
     }
@@ -262,12 +285,12 @@ internal fun orcaCliSections(
         )
     }
     return {
-        item(key = "workspace") {
+        if (!newProjectTab || !ready || tabs?.readiness == WorkspaceTerminalReadiness.Failed) item(key = "workspace") {
             MochiListSection(
                 footer = if (tabs?.readiness == WorkspaceTerminalReadiness.Failed)
                     stringResource(R.string.workspace_terminal_launch_failed) else null,
             ) {
-                MochiListPickerRow(
+                if (!newProjectTab) MochiListPickerRow(
                     title = stringResource(R.string.orca_page_current_workspace),
                     options = spaces.map { it.name }.toImmutableList(),
                     selectedIndex = spaces.indexOf(space),
@@ -300,7 +323,7 @@ internal fun orcaCliSections(
         if (ready || space.shellStatus == WorkspaceShellStatus.DISABLED.name || job?.running == true) {
             item(key = "cli") {
                 MochiListSection(
-                    header = if (dismissPicker == null) stringResource(R.string.orca_page_external_cli) else null,
+                    header = if (dismissPicker == null || newProjectTab) stringResource(R.string.orca_page_external_cli) else null,
                     footer = stringResource(R.string.orca_page_cli_notice),
                 ) { programs() }
             }

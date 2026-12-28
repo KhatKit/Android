@@ -14,6 +14,11 @@ internal data class ChatTab(
 ) {
     val route: Screen.Chat get() = Screen.Chat(id, cli = cli)
 
+    // CLI owns its workspace. Regular chats follow the role's actual workspace binding,
+    // including changes made after the tab was opened.
+    fun projectId(roleProjects: Map<String, String?>): String? =
+        cli?.workspaceId ?: assistantId?.let(roleProjects::get)
+
     // History allocates a new route UUID each time. A live CLI may acquire its native ID later.
     fun matches(other: ChatTab): Boolean {
         if (cli == null || other.cli == null) return cli == other.cli && id == other.id

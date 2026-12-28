@@ -234,6 +234,7 @@ fun ChatPage(
     }
 
     var showingTabs by rememberSaveable { mutableStateOf(false) }
+    var newTabProject by rememberSaveable { mutableStateOf<String?>(null) }
     val tabsVisible = showingTabs && (isBigScreen || sidebarState.isOpen)
     LaunchedEffect(isBigScreen, sidebarState.isOpen) {
         if (!isBigScreen && !sidebarState.isOpen) showingTabs = false
@@ -257,6 +258,7 @@ fun ChatPage(
             currentTab = tab,
             showingTabs = showingTabs,
             onShowTabs = { showingTabs = it },
+            onNewProjectTab = { newTabProject = it },
         )
     }
 
@@ -360,7 +362,25 @@ fun ChatPage(
             }
         }
     }
-
+    val tabScope = rememberCoroutineScope()
+    ProjectTabSheet(
+        projectId = newTabProject,
+        settings = setting,
+        drawerVm = drawerVm,
+        onDismiss = { newTabProject = null },
+        onOpen = {
+            newTabProject = null
+            showingTabs = false
+            if (!isBigScreen) sidebarState.close()
+        },
+        onNewChat = { role ->
+            tabScope.launch {
+                val target = ChatTab(Uuid.random().toString(), assistantId = role.id.toString())
+                drawerVm.prepareTab(target)
+                navController.clearAndNavigate(target.route)
+            }
+        },
+    )
 }
 
 /** ChatPage, live CLI and CLI history use the same edge effects and measured, floating composer.

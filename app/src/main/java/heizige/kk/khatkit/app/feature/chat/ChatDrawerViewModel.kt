@@ -33,13 +33,11 @@ import heizige.kk.khatkit.app.core.data.model.Folder
 import heizige.kk.khatkit.app.core.data.model.GroupChat
 import heizige.kk.khatkit.app.core.data.repository.ConversationRepository
 import heizige.kk.khatkit.app.core.data.repository.WorkspaceRepository
-import heizige.kk.khatkit.app.feature.workspace.helper.WorkspaceTerminalSessionManager
 import heizige.kk.khatkit.app.core.data.repository.FolderRepository
 import heizige.kk.khatkit.app.feature.chat.helper.ChatManager
 import heizige.kk.khatkit.app.feature.chat.data.selectRoleChat
 import heizige.kk.khatkit.app.feature.chat.data.ChatTab
 import heizige.kk.khatkit.app.feature.chat.data.openTab
-import heizige.kk.khatkit.app.Screen
 import kotlin.uuid.Uuid
 import heizige.kk.khatkit.app.feature.chat.data.DrawerMessageSearchState
 
@@ -49,7 +47,6 @@ import heizige.kk.khatkit.app.feature.chat.data.DrawerMessageSearchState
 class ChatDrawerViewModel @Inject constructor(
     private val settingsStore: SettingsRepository,
     private val conversationRepo: ConversationRepository,
-    private val terminals: WorkspaceTerminalSessionManager,
     private val chat: ChatManager,
     workspaces: WorkspaceRepository,
     drafts: ChatDraftRepository,
@@ -83,18 +80,8 @@ class ChatDrawerViewModel @Inject constructor(
         }
     }
 
-    internal val cliChats = combine(terminals.allSessions, workspaces.listFlow()) { sessions, spaces ->
-        spaces.flatMap { space ->
-            sessions[space.root]?.tabs.orEmpty().mapNotNull { tab ->
-                if (tab.finished || tab.chat == null || tab.agent == null) null
-                else CliShortcut(space.id, space.root, space.name, tab.id, tab.number, tab.agent)
-            }
-        }.sortedByDescending { it.tabId }.take(4)
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
-
-    internal fun cliRoute(shortcut: CliShortcut): Screen.Chat? = terminals.allSessions.value[shortcut.root]?.tabs
-        ?.find { it.id == shortcut.tabId && !it.finished && it.agent == shortcut.agent }
-        ?.cliChatRoute(shortcut.workspaceId)
+    internal val projects = workspaces.listFlow()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     val jobs = chat.getConversationJobs().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyMap())
 
@@ -220,8 +207,3 @@ internal const val DRAWER_SEARCH_HIT_LIMIT = 50
 
 /** 降级路最多列出的标题匹配会话数。 */
 private const val MAX_TITLE_FALLBACK = 30
-
-internal data class CliShortcut(
-    val workspaceId: String, val root: String, val workspaceName: String,
-    val tabId: Long, val number: Int, val agent: String,
-)

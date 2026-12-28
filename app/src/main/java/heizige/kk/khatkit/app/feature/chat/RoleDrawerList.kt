@@ -10,10 +10,11 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -24,11 +25,12 @@ import androidx.compose.ui.unit.dp
 import heizige.kk.khatkit.app.R
 import heizige.kk.khatkit.app.core.ui.components.ui.kkScrollEdgeFade
 import ui.feice.mochi.navigation.MochiSidebarItem
+import ui.feice.mochi.navigation.MochiSidebarProfileRow
 import ui.feice.mochi.navigation.MochiSidebarSectionHeader
 import heizige.kk.khatkit.app.core.data.model.Assistant
 import heizige.kk.khatkit.app.core.data.model.Conversation
 import heizige.kk.khatkit.app.core.data.model.GroupChat
-import heizige.kk.khatkit.app.core.ui.components.ui.UIAvatar
+import heizige.kk.khatkit.app.core.ui.components.ui.RoleAvatar
 import heizige.kk.khatkit.app.core.ui.components.ui.ItemContextPreview
 import ui.feice.mochi.basic.MochiContextMenu
 import ui.feice.mochi.basic.MochiItem
@@ -47,33 +49,23 @@ import java.time.format.DateTimeFormatter
 private val RoleTimeFormatter = DateTimeFormatter.ofPattern("HH:mm")
 private val RoleDateFormatter = DateTimeFormatter.ofPattern("M/d")
 
-/**
- * 抽屉唯一的一份列表：**角色**。
- *
- * 布局口径（2026-10 主人确认）：抽屉不再有「角色 / 聊天记录」切换，也不再单独列会话，
- * 会话历史统一从角色面板进；文件夹功能整体移除。所以这里只有一份**整体**列表：
- * 全部角色按原顺序排成一组，最后一行是「管理角色」；当前角色不单独置顶、也不分区，
- * 只用行尾一个勾标记。没有角色时，组首是一行不可点的说明（未找到 / 暂无角色）。
- *
- * **SIDE1 起样式统一走 Mochi 侧栏**：分区标题 [MochiSidebarSectionHeader]，行 [MochiSidebarItem]
- * （胶囊高亮 / 按下反馈 / 选中底色淡入淡出 / 单行省略都由 Mochi 负责，页面不再自绘卡片、
- * 圆角与分隔）。UI-3 起行内只放「40dp 头像 + 单行标题」，行尾 trailing 只留
- * 「正在回复… / 时间 + 当前角色勾」——会话标题与角色描述不再挤进这一行
- * （MochiSidebarItem 只有单行标题槽，没有 supporting 第二行）。
- */
+/** 功能、角色与项目共用一个滚动容器，角色资料与主聊天分别可点。 */
 @Composable
 internal fun RoleDrawerList(
     roles: List<Assistant>,
-    selected: Uuid,
+    selected: Uuid?,
     chats: List<Conversation>,
     running: Set<Uuid>,
     keyword: String,
     contentPadding: PaddingValues,
     onRole: (Assistant) -> Unit,
+    onPanel: (Assistant) -> Unit,
     onEditRole: (Assistant) -> Unit,
     providerName: (Assistant) -> String?,
     onManage: () -> Unit,
     header: @Composable () -> Unit,
+    projects: LazyListScope.() -> Unit,
+    listState: LazyListState = rememberLazyListState(),
 ) {
     val reduceMotion = rememberKkReduceMotion()
     val visibleRoles = remember(roles, keyword) {
@@ -117,13 +109,12 @@ internal fun RoleDrawerList(
     }
     // 渐隐/渐进模糊跟着滚动位置走（滚到顶时顶边是实的），否则首行 —— 列表头里的
     // 「探索市场 / 下载中心」—— 会一直被顶边的固定渐隐 + 模糊糊住。
-    val listState = rememberLazyListState()
     LazyColumn(
         modifier = Modifier
             .fillMaxSize()
             .testTag("drawer_role_list")
             .kkScrollEdgeFade(listState)
-            .mochiVelocityBlur(listState, enabled = !rememberKkReduceMotion()),
+            .mochiVelocityBlur(listState, enabled = !reduceMotion),
         state = listState,
         contentPadding = contentPadding,
         flingBehavior = MochiScrollDefaults.flingBehavior(),
@@ -170,15 +161,13 @@ internal fun RoleDrawerList(
                         )
                     },
                 ) {
-                    MochiSidebarItem(
-                        title = displayName,
-                        onClick = { onRole(role) },
-                        selected = role.id == selected,
-                        leading = {
-                            // UI-3：头像按 MochiSidebarItem 度量给 40dp（原来 28dp，比行高小一半，
-                            // 圆点像「状态点」不像头像）。形状 / 底色 / 默认供应商图标与角色设置页
-                            // 的 AssistantItem 同一套参数，两处头像长得一样。
-                            UIAvatar(
+                    MochiSidebarProfileRow(
+                        name = displayName,
+                        subtitle = recent?.title?.takeIf(String::isNotBlank)
+                            ?: role.description.takeIf(String::isNotBlank),
+                        onClick = { onPanel(role) },
+                        avatar = {
+                            RoleAvatar(
                                 name = displayName,
                                 value = role.avatar,
                                 avatarShape = role.avatarShape,
@@ -192,9 +181,6 @@ internal fun RoleDrawerList(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                             ) {
-                                // UI-3：行尾只留「状态/时间 + 当前勾」。原来这里还塞了会话标题或
-                                // 角色描述（96dp 上限），一行里同时出现名称、描述、时间、勾，
-                                // 主次不分（见 artifacts/ui-review/2026-10-31/sidebar-roles.jpg）。
                                 val recentTime = recent?.let {
                                     val local = it.updateAt.atZone(ZoneId.systemDefault())
                                     val today = LocalDate.now()
@@ -211,21 +197,24 @@ internal fun RoleDrawerList(
                                     color = if (active) MochiTheme.colorScheme.primary else MochiTheme.colorScheme.onSurfaceVariant,
                                     maxLines = 1,
                                 )
-                                // 注意：这里不能写 `if (selected)` —— 外层的 `selected` 是 Uuid 参数，
-                                // 名字与 MochiSidebarItem 的 selected 形参同一个词，必须显式比较。
-                                if (role.id == selected) {
-                                    Icon(
-                                        imageVector = check,
-                                        contentDescription = stringResource(R.string.role_drawer_current_role),
-                                        tint = MaterialTheme.colorScheme.primary,
-                                        modifier = Modifier.size(18.dp),
-                                    )
-                                }
                             }
                         },
-                        modifier = Modifier.testTag("role_${role.id}"),
+                        modifier = Modifier.testTag("role_panel_${role.id}"),
                     )
                 }
+                MochiSidebarItem(
+                    title = stringResource(R.string.chat_drawer_main_chat),
+                    leading = { MochiLucideIcon("house", size = 16.dp) },
+                    selected = selected == role.id,
+                    onClick = { onRole(role) },
+                    trailing = {
+                        if (selected == role.id) {
+                            Icon(check, stringResource(R.string.role_drawer_current_role),
+                                tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
+                        }
+                    },
+                    modifier = Modifier.padding(start = 16.dp).testTag("role_${role.id}"),
+                )
             }
         }
         item("manage-role") {
@@ -237,5 +226,6 @@ internal fun RoleDrawerList(
                 modifier = Modifier.testTag("drawer_manage_role"),
             )
         }
+        projects()
     }
 }

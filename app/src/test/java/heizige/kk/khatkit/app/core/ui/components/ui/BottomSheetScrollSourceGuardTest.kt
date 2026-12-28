@@ -337,7 +337,8 @@ class BottomSheetScrollSourceGuardTest {
             // 首页看板、引导表单、失效的终端欢迎页设置已移除，49 → 46。
             // 搜索选择器改为带独立导航器的 MochiSheet，46 → 45。
             // 备份 WebDavTab/S3Tab 文件列表合并到 RemoteBackupTab，直连 MochiSheet，45 → 43。
-            43,
+            // feature/chat/ProjectTabSheet.kt 新增项目标签选择器，scrollable = false + LazyColumn，43 → 44。
+            44,
             sites.size,
         )
         val selfScrolling = sites.filter { it.selfScrolls }
