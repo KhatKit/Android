@@ -130,7 +130,10 @@ internal fun rememberCliBackend(id: Uuid, original: CliChatTarget, vm: OrcaHisto
     val saved by produceState<Conversation?>(null, id, space?.root, live) {
         if (space == null || tool == null || target.sessionId == null || live != null) return@produceState
         val entry = vm.history.read(space.root, tool, sessionId = target.sessionId, limit = 1).singleOrNull()
-        value = if (entry == null) empty else empty.copy(messageNodes = TerminalTranscript().history(entry.turns))
+        value = if (entry == null) empty else empty.copy(
+            title = entry.title,
+            messageNodes = TerminalTranscript().history(entry.turns),
+        )
     }
     LaunchedEffect(opening, tab?.id, tabs?.readiness) {
         if (!opening) return@LaunchedEffect

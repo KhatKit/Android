@@ -114,9 +114,10 @@ internal class CliChatSession(
     val agent = release.manifest.id
     val editor by lazy { ChatInputState() }
     lateinit var job: Job
-    private val initial = Conversation.ofId(id).copy(messageNodes = history?.let {
-        TerminalTranscript().history(it.turns)
-    }.orEmpty())
+    private val initial = Conversation.ofId(id).copy(
+        title = history?.title.orEmpty(),
+        messageNodes = history?.let { TerminalTranscript().history(it.turns) }.orEmpty(),
+    )
     private val current = MutableStateFlow(CliLiveState(TerminalChatState(initial), history?.id))
     val state = current.asStateFlow()
     @Volatile var ptyFallback = false

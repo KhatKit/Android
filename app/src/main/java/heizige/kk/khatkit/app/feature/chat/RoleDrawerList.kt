@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
@@ -41,6 +40,7 @@ import ui.feice.mochi.theme.MochiTheme
 import heizige.kk.khatkit.app.core.ui.icons.navigation.arrowForward
 import heizige.kk.khatkit.app.core.ui.icons.utility.check
 import heizige.kk.khatkit.app.core.ui.icons.chat.groups
+import heizige.kk.khatkit.app.feature.chat.data.ChatTab
 import kotlin.uuid.Uuid
 import java.time.LocalDate
 import java.time.ZoneId
@@ -49,17 +49,17 @@ import java.time.format.DateTimeFormatter
 private val RoleTimeFormatter = DateTimeFormatter.ofPattern("HH:mm")
 private val RoleDateFormatter = DateTimeFormatter.ofPattern("M/d")
 
-/** 功能、角色与项目共用一个滚动容器，角色资料与主聊天分别可点。 */
+/** 功能、角色与项目共用一个滚动容器，点角色直接回到主聊天。 */
 @Composable
 internal fun RoleDrawerList(
     roles: List<Assistant>,
     selected: Uuid?,
     chats: List<Conversation>,
+    tabs: List<ChatTab>,
     running: Set<Uuid>,
     keyword: String,
     contentPadding: PaddingValues,
     onRole: (Assistant) -> Unit,
-    onPanel: (Assistant) -> Unit,
     onEditRole: (Assistant) -> Unit,
     providerName: (Assistant) -> String?,
     onManage: () -> Unit,
@@ -75,20 +75,14 @@ internal fun RoleDrawerList(
     }
     // Index the light conversation summaries once. The old per-row firstOrNull/any scans
     // multiplied work by roles * chats during every drawer recomposition.
-    val chatsByRole = remember(chats) {
-        buildMap<Uuid, Conversation> {
-            chats.forEach { chat ->
-                val roleIds = if (chat.groupConfig != null) {
-                    chat.groupConfig.roles.mapNotNull { role ->
-                        runCatching { Uuid.parse(role.assistantId) }.getOrNull()
-                    }
-                } else if (chat.type == GroupChat.TYPE_DIRECT) {
-                    listOf(chat.assistantId)
-                } else {
-                    emptyList()
-                }
-                roleIds.forEach { roleId -> putIfAbsent(roleId, chat) }
-            }
+    val openByRole = remember(tabs) {
+        tabs.filter { it.cli == null && it.assistantId != null }.associateBy { it.assistantId }
+    }
+    val chatsByRole = remember(chats, running, openByRole) {
+        chats.filter { it.type == GroupChat.TYPE_DIRECT }.groupBy { it.assistantId }.mapValues { (role, own) ->
+            val open = openByRole[role.toString()]
+            if (open != null) own.find { it.id.toString() == open.id }
+            else own.firstOrNull { it.id in running } ?: own.first()
         }
     }
     val activeRoles = remember(chats, running) {
@@ -164,8 +158,9 @@ internal fun RoleDrawerList(
                     MochiSidebarProfileRow(
                         name = displayName,
                         subtitle = recent?.title?.takeIf(String::isNotBlank)
+                            ?: openByRole[role.id.toString()]?.title?.takeIf(String::isNotBlank)
                             ?: role.description.takeIf(String::isNotBlank),
-                        onClick = { onPanel(role) },
+                        onClick = { onRole(role) },
                         avatar = {
                             RoleAvatar(
                                 name = displayName,
@@ -197,24 +192,15 @@ internal fun RoleDrawerList(
                                     color = if (active) MochiTheme.colorScheme.primary else MochiTheme.colorScheme.onSurfaceVariant,
                                     maxLines = 1,
                                 )
+                                if (selected == role.id) {
+                                    Icon(check, stringResource(R.string.role_drawer_current_role),
+                                        tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
+                                }
                             }
                         },
-                        modifier = Modifier.testTag("role_panel_${role.id}"),
+                        modifier = Modifier.testTag("role_${role.id}"),
                     )
                 }
-                MochiSidebarItem(
-                    title = stringResource(R.string.chat_drawer_main_chat),
-                    leading = { MochiLucideIcon("house", size = 16.dp) },
-                    selected = selected == role.id,
-                    onClick = { onRole(role) },
-                    trailing = {
-                        if (selected == role.id) {
-                            Icon(check, stringResource(R.string.role_drawer_current_role),
-                                tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
-                        }
-                    },
-                    modifier = Modifier.padding(start = 16.dp).testTag("role_${role.id}"),
-                )
             }
         }
         item("manage-role") {

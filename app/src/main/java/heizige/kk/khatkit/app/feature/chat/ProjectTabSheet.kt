@@ -33,7 +33,7 @@ internal fun ProjectTabSheet(
     drawerVm: ChatDrawerViewModel,
     onDismiss: () -> Unit,
     onOpen: () -> Unit,
-    onNewChat: (Assistant) -> Unit,
+    onRole: (Assistant) -> Unit,
 ) {
     val projects by drawerVm.projects.collectAsStateWithLifecycle()
     val project = projects.find { it.id == projectId }
@@ -80,10 +80,10 @@ internal fun ProjectTabSheet(
                             defaultAssistantName = stringResource(R.string.assistant_page_default_assistant),
                             selected = false,
                             providerName = settings.findModelProviderName(role.chatModelId ?: settings.chatModelId),
-                            subtitle = role.description.takeIf(String::isNotBlank),
+                            subtitle = stringResource(R.string.chat_drawer_main_chat),
                             onClick = {
                                 onOpen()
-                                onNewChat(role)
+                                onRole(role)
                             },
                         )
                     }

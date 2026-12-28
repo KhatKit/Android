@@ -89,7 +89,7 @@ internal class TerminalChatSession(
         mutableSessionId.value = entry.id
         lastNative = entry.turns
         val nodes = transcript.history(entry.turns)
-        mutable.update { it.copy(conversation = it.conversation.copy(messageNodes = nodes)) }
+        mutable.update { it.copy(conversation = it.conversation.copy(title = entry.title, messageNodes = nodes)) }
     }
 
     fun questions() = transcript.questions()
@@ -157,7 +157,11 @@ internal class TerminalChatSession(
                         if (latest.question.trim() != pending || entry.turns == lastNative) return false
                         pending = null
                     }
-                    if (entry.turns != lastNative) restore(entry)
+                    if (entry.turns != lastNative) {
+                        restore(entry)
+                    } else if (entry.title.isNotBlank() && entry.title != mutable.value.conversation.title) {
+                        mutable.update { it.copy(conversation = it.conversation.copy(title = entry.title)) }
+                    }
                     latest.reply.isNotBlank()
                 }
                 // A throttled read keeps up with writers that update during a long redraw. The

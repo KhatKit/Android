@@ -2,8 +2,6 @@ package heizige.kk.khatkit.app.feature.chat
 
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.LocalActivity
-import androidx.navigationevent.compose.LocalNavigationEventDispatcherOwner
-import androidx.navigationevent.compose.rememberNavigationEventDispatcherOwner
 import heizige.kk.khatkit.app.LocalKkNavController
 import heizige.kk.khatkit.app.feature.chat.data.ChatTab
 import androidx.compose.ui.platform.LocalResources
@@ -164,7 +162,6 @@ import heizige.kk.khatkit.app.feature.chat.data.isArchivedGroupConversation
 import heizige.kk.khatkit.app.feature.chat.data.VoicePhase
 import heizige.kk.khatkit.app.feature.chat.components.ui.CodingRunPanel
 import heizige.kk.khatkit.app.LocalPageRoute
-import heizige.kk.khatkit.app.PageBackInterceptor
 
 
 
@@ -221,32 +218,29 @@ fun ChatPage(
     val drawerVm: ChatDrawerViewModel = hiltViewModel(viewModelStoreOwner = LocalActivity.current as ComponentActivity)
     val pageRoute = LocalPageRoute.current
     val foreground = LocalKkNavController.current?.currentRoute == pageRoute
-    val tab = remember(id, cliTarget, cli?.sessionId, cli?.workspace, conversation.assistantId) {
+    val role = conversation.assistantId.takeIf { cli == null && conversation.type == GroupChat.TYPE_DIRECT }
+    val firstQuestion = if (conversation.title.isBlank()) {
+        conversation.messageNodes.firstOrNull { it.role == MessageRole.USER }?.currentMessage
+    } else null
+    val title = remember(conversation.title, firstQuestion) {
+        conversation.title.ifBlank { firstQuestion?.toText().orEmpty() }.trim().take(96).replace('\n', ' ')
+    }
+    val tab = remember(id, cliTarget, cli?.sessionId, cli?.workspace, role, title) {
         ChatTab(
             id = id.toString(),
             cli = cliTarget?.copy(sessionId = cli?.sessionId ?: cliTarget.sessionId),
             workspace = cli?.workspace.orEmpty(),
-            assistantId = if (cli == null) conversation.assistantId.toString() else null,
+            assistantId = role?.toString(),
+            title = title,
         )
     }
-    LaunchedEffect(foreground, tab) {
-        if (foreground) drawerVm.visit(tab)
+    // Conversation.ofId is a placeholder until ChatManager resolves the actual role.
+    val ready = cli != null || conversation.newConversation || conversation.messageNodes.isNotEmpty() || title.isNotBlank()
+    LaunchedEffect(foreground, ready, tab) {
+        if (foreground && ready) drawerVm.visit(tab)
     }
 
-    var showingTabs by rememberSaveable { mutableStateOf(false) }
     var newTabProject by rememberSaveable { mutableStateOf<String?>(null) }
-    val tabsVisible = showingTabs && (isBigScreen || sidebarState.isOpen)
-    LaunchedEffect(isBigScreen, sidebarState.isOpen) {
-        if (!isBigScreen && !sidebarState.isOpen) showingTabs = false
-    }
-    DisposableEffect(pageRoute, tabsVisible) {
-        val token = Any()
-        if (tabsVisible) PageBackInterceptor.push(token, pageRoute) {
-            showingTabs = false
-            true
-        }
-        onDispose { PageBackInterceptor.pop(token) }
-    }
     val drawer: @Composable () -> Unit = {
         ChatDrawerContent(
             navController = navController,
@@ -256,8 +250,6 @@ fun ChatPage(
             sidebarState = sidebarState.takeUnless { isBigScreen },
             drawerVm = drawerVm,
             currentTab = tab,
-            showingTabs = showingTabs,
-            onShowTabs = { showingTabs = it },
             onNewProjectTab = { newTabProject = it },
         )
     }
@@ -348,21 +340,15 @@ fun ChatPage(
             // SIDE1：外层换成 Mochi 的侧栏布局 —— 遮罩、左缘拖出、跟手收起、
             // 预测性返回先收侧栏、圆角与按压反馈全部由 Mochi 负责；
             // 页面里没有任何外观分支。
-            // While inside the submenu, let the page guard handle Back before Mochi closes
-            // the entire drawer. Scrim taps and horizontal drags still belong to Mochi.
-            val drawerBack = rememberNavigationEventDispatcherOwner(enabled = !tabsVisible)
-            CompositionLocalProvider(LocalNavigationEventDispatcherOwner provides drawerBack) {
-                MochiSidebarLayout(
-                    state = sidebarState,
-                    style = sidebarStyle,
-                    sidebar = { drawer() },
-                ) {
-                    scaffold(false)
-                }
+            MochiSidebarLayout(
+                state = sidebarState,
+                style = sidebarStyle,
+                sidebar = { drawer() },
+            ) {
+                scaffold(false)
             }
         }
     }
-    val tabScope = rememberCoroutineScope()
     ProjectTabSheet(
         projectId = newTabProject,
         settings = setting,
@@ -370,14 +356,11 @@ fun ChatPage(
         onDismiss = { newTabProject = null },
         onOpen = {
             newTabProject = null
-            showingTabs = false
             if (!isBigScreen) sidebarState.close()
         },
-        onNewChat = { role ->
-            tabScope.launch {
-                val target = ChatTab(Uuid.random().toString(), assistantId = role.id.toString())
-                drawerVm.prepareTab(target)
-                navController.clearAndNavigate(target.route)
+        onRole = { assistant ->
+            drawerVm.switchRole(assistant.id, conversation.takeIf { cli == null }) { target ->
+                if (cli != null || target != id) navController.clearAndNavigate(Screen.Chat(target.toString()))
             }
         },
     )

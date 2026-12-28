@@ -54,16 +54,24 @@ class ChatTabTest {
     }
 
     @Test
-    fun projectUsesTheActualWorkspaceAndCanHoldSeveralChatsAndProcesses() {
+    fun emptyLoadingStateRetainsATitleButAnotherConversationDoesNotInheritIt() {
+        val titled = bound.copy(title = "Fix sidebar")
+        assertEquals(listOf(titled), listOf(titled).openTab(live))
+        val other = chat.copy(id = "other")
+        assertEquals(listOf(other), listOf(chat.copy(title = "Old chat")).openTab(other))
+    }
+
+    @Test
+    fun projectKeepsOneChatPerRoleAndSeveralCliProcesses() {
         val other = ChatTab("other", assistantId = "otherRole")
         val secondChat = chat.copy(id = "second")
         val secondProcess = live.copy(id = "process")
         val roles = mapOf("role" to "work", "otherRole" to "elsewhere")
         val all = listOf(chat, other, secondChat, live, secondProcess, ChatTab("unbound"))
-        val grouped = all.groupBy { it.projectId(roles) }
+        val grouped = all.fold(emptyList<ChatTab>()) { tabs, tab -> tabs.openTab(tab) }.groupBy { it.projectId(roles) }
         val project = grouped.getValue("work")
-        assertEquals(listOf(chat, secondChat, live, secondProcess), project)
-        assertEquals(secondChat, project.neighbourOf(chat))
+        assertEquals(listOf(secondChat, live, secondProcess), project)
+        assertEquals(live, project.neighbourOf(secondChat))
         assertEquals(listOf(other), grouped["elsewhere"])
         assertEquals(listOf(ChatTab("unbound")), grouped[null])
         val rebound = roles + ("role" to "elsewhere")

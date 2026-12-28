@@ -27,8 +27,6 @@ import androidx.compose.ui.text.withStyle
 import heizige.kk.khatkit.app.core.ui.icons.navigation.close
 import heizige.kk.khatkit.app.core.ui.icons.chat.chat
 import heizige.kk.khatkit.app.core.ui.icons.files.download
-import ui.feice.mochi.effect.content.MochiBlurCrossfade
-import ui.feice.mochi.effect.content.MochiCounterText
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
@@ -54,11 +52,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
@@ -104,29 +100,29 @@ internal fun ChatDrawerContent(
     current: Conversation?,
     drawerVm: ChatDrawerViewModel,
     currentTab: ChatTab,
-    showingTabs: Boolean,
-    onShowTabs: (Boolean) -> Unit,
     onNewProjectTab: (String) -> Unit,
     sidebarState: MochiSidebarState? = null,
 ) {
     val scope = rememberCoroutineScope()
-    val focus = LocalFocusManager.current
     val isPlayStore = rememberIsPlayStoreVersion()
     val tabs by drawerVm.tabs.collectAsStateWithLifecycle()
     val roleChats by drawerVm.roleChats.collectAsStateWithLifecycle()
     val projects by drawerVm.projects.collectAsStateWithLifecycle()
-    var projectId by rememberSaveable { mutableStateOf<String?>(null) }
-    val project = projects.find { it.id == projectId }
-    // Returning from project tabs should keep the project in view, even after a long role list.
+    val collapsed by drawerVm.collapsedProjects.collectAsStateWithLifecycle()
     val drawerListState = rememberLazyListState()
     val roleProjects = remember(settings.assistants) {
         settings.assistants.associate { it.id.toString() to it.workspaceId?.toString() }
     }
     val projectTabs = remember(tabs, roleProjects) { tabs.groupBy { it.projectId(roleProjects) } }
-    fun showTabs(id: String?) {
-        focus.clearFocus(force = true)
-        projectId = id
-        onShowTabs(true)
+    val titles = remember(roleChats) { roleChats.associate { it.id.toString() to it.title } }
+    fun openTab(target: ChatTab, closing: ChatTab? = null) {
+        scope.launch {
+            val switch = !currentTab.matches(target)
+            if (switch) drawerVm.prepareTab(target)
+            if (closing != null) drawerVm.closeTab(closing)
+            sidebarState?.close()
+            if (switch) navController.clearAndNavigate(target.route)
+        }
     }
 
     // 侧栏的「当前角色」和角色 sheet 同源：跟当前会话的角色走（会话角色缺失时才退回全局当前角色）。
@@ -175,214 +171,163 @@ internal fun ChatDrawerContent(
     // SIDE2：照 Mochi 侧边栏示例排版 —— 顶部是 MochiSidebarHeader（搜索框 + 圆钮），
     // 中间列表占满剩余高度、上下缘渐隐，底部是个人资料行（设置 + 套餐 chip）。状态栏/导航栏 insets 由
     // MochiSidebarLayout 统一垫好（宽屏常驻侧栏在 ChatPage 那层自己垫），这里不再叠加。
-    val sheetContent: @Composable () -> Unit = {
-        Column(modifier = Modifier.fillMaxSize()) {
-            MochiSidebarHeader(
-                query = searchKeyword,
-                onQueryChange = drawerVm::updateSearchKeyword,
-                // 搜索范围是当前角色的消息正文（不按角色名/会话标题过滤）
-                placeholder = stringResource(R.string.chat_page_search_chats),
-            ) {
-                // Mochi 侧栏头部圆钮：与搜索框同高、同一套玻璃/色调底（MochiSidebarHeaderButton）
-                MochiSidebarHeaderButton(onClick = { navController.navigate(Screen.Assistant) }) {
+    Column(modifier = Modifier.fillMaxSize()) {
+        MochiSidebarHeader(
+            query = searchKeyword,
+            onQueryChange = drawerVm::updateSearchKeyword,
+            // 搜索范围是当前角色的消息正文（不按角色名/会话标题过滤）
+            placeholder = stringResource(R.string.chat_page_search_chats),
+        ) {
+            // Mochi 侧栏头部圆钮：与搜索框同高、同一套玻璃/色调底（MochiSidebarHeaderButton）
+            MochiSidebarHeaderButton(onClick = { navController.navigate(Screen.Assistant) }) {
+                Icon(
+                    imageVector = edit,
+                    contentDescription = null,
+                    tint = MochiTheme.colorScheme.onSurface,
+                    modifier = Modifier.size(18.dp),
+                )
+            }
+        }
+        // 渐隐（含 FX 开启时的渐进模糊）不再挂死在这一层：之前用固定强度
+        // MochiFadeMaskDefaults.Full，列表停在顶部时首行（探索市场/下载中心所在 header
+        // 之后的第一项）照样被 24dp 渐隐 + 48dp 模糊盖住。改成每个列表按自己的滚动位置
+        // 用 kkScrollEdgeFade(listState)：滚到顶那一边是实的，首行清晰。
+        Box(modifier = Modifier.fillMaxWidth().weight(1f)) {
+            if (searchKeyword.isNotBlank()) {
+                // 搜索态：命中**当前角色**会话的消息正文（角色名 + 「标题/片段/时间」行），
+                // 点命中行跳进会话并定位到 nodeId。清空关键字立刻回到角色列表。
+                DrawerMessageSearchList(
+                    keyword = searchKeyword,
+                    state = messageSearch,
+                    roleName =
+                        settings.assistants.firstOrNull { it.id == currentRoleId }?.name
+                            ?: stringResource(R.string.role_drawer_current_role),
+                    groupByConversation = false,
+                    contentPadding = DrawerListPadding,
+                    listTag = "drawer_role_search_list",
+                    onOpenHit = openMessageHit,
+                    onOpenConversation = { conversation ->
+                        sidebarState?.close()
+                        navigateToChatPage(navController, conversation.id)
+                    },
+                )
+            } else {
+                RoleDrawerList(
+                    listState = drawerListState,
+                    roles = settings.assistants,
+                    selected = currentRoleId.takeIf { currentTab.cli == null },
+                    chats = roleChats,
+                    tabs = tabs,
+                    running = conversationJobs.filterValues { it?.isActive == true }.keys,
+                    keyword = searchKeyword,
+                    contentPadding = DrawerListPadding,
+                    onRole = { role ->
+                        drawerVm.switchRole(role.id, current) { target ->
+                            sidebarState?.close()
+                            if (target != current?.id) navigateToChatPage(navController, target)
+                        }
+                    },
+                    onEditRole = { role ->
+                        sidebarState?.close()
+                        navController.navigate(Screen.AssistantDetail(role.id.toString()))
+                    },
+                    providerName = { role -> settings.findModelProviderName(role.chatModelId ?: settings.chatModelId) },
+                    onManage = { navController.navigate(Screen.Assistant) },
+                    header = {
+                        // lazy item 里多个根节点会叠在一起画，这里显式竖排
+                        Column {
+                            if (vm != null && updateChecksEnabled && !isPlayStore) UpdateCard(vm)
+                            BackupReminderCard(settings = settings, onClick = { navController.navigate(Screen.Backup) })
+                            // 照 Mochi 侧栏示例：功能入口作为列表顶部的普通行（胶囊高亮），
+                            // 不再挤在底栏一排图标里
+                            MochiSidebarItem(
+                                title = stringResource(R.string.card_runs_title),
+                                onClick = {
+                                    sidebarState?.close()
+                                    navController.navigate(Screen.CardRuns)
+                                },
+                                leading = { DrawerRowIcon(extension) },
+                                modifier = Modifier.testTag("drawer_card_runs"),
+                            )
+                            MochiSidebarItem(
+                                title = stringResource(R.string.history_page_title),
+                                onClick = {
+                                    sidebarState?.close()
+                                    navController.navigate(Screen.History)
+                                },
+                                leading = { DrawerRowIcon(chat) },
+                                modifier = Modifier.testTag("drawer_history"),
+                            )
+                        }
+                    },
+                    projects = {
+                        drawerProjects(
+                            projects = projects,
+                            tabs = projectTabs,
+                            current = currentTab,
+                            titles = titles,
+                            collapsed = collapsed,
+                            onExpand = drawerVm::setProjectExpanded,
+                            onSelect = { openTab(it) },
+                            onClose = { tab ->
+                                if (currentTab.matches(tab)) {
+                                    val next = projectTabs[tab.projectId(roleProjects)].orEmpty().neighbourOf(tab)
+                                        ?: tabs.neighbourOf(tab)
+                                    openTab(next ?: ChatTab(Uuid.random().toString()), closing = tab)
+                                } else {
+                                    drawerVm.closeTab(tab)
+                                }
+                            },
+                            onNew = { id ->
+                                drawerVm.setProjectExpanded(id, true)
+                                onNewProjectTab(id)
+                            },
+                            onCli = { id ->
+                                sidebarState?.close()
+                                navController.navigate(Screen.OrcaCli(id))
+                            },
+                            onManage = {
+                                sidebarState?.close()
+                                navController.navigate(Screen.Workspaces)
+                            },
+                        )
+                    },
+                )
+            }
+        }
+        MochiSidebarProfileRow(
+            name = stringResource(R.string.app_name),
+            subtitle = stringResource(R.string.settings),
+            onClick = { navController.navigate(Screen.Setting) },
+            avatar = {
+                Box(
+                    modifier = Modifier.size(32.dp).background(MochiTheme.colorScheme.primaryContainer, MochiCapsule),
+                    contentAlignment = Alignment.Center,
+                ) {
                     Icon(
-                        imageVector = edit,
+                        imageVector = settingsIcon,
                         contentDescription = null,
-                        tint = MochiTheme.colorScheme.onSurface,
+                        tint = MochiTheme.colorScheme.onPrimaryContainer,
                         modifier = Modifier.size(18.dp),
                     )
                 }
-            }
-            MochiSidebarItem(
-                title = stringResource(R.string.chat_drawer_tabs),
-                onClick = { showTabs(null) },
-                leading = { MochiLucideIcon("panels-top-left") },
-                trailing = {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        MochiCounterText(
-                            value = tabs.size.toLong(),
-                            style = MochiTheme.textStyles.subhead,
-                            color = MochiTheme.colorScheme.onSurfaceVariant,
-                        )
-                        MochiLucideIcon("chevron-right")
-                    }
-                },
-                modifier = Modifier.testTag("drawer_tabs"),
-            )
-            // 渐隐（含 FX 开启时的渐进模糊）不再挂死在这一层：之前用固定强度
-            // MochiFadeMaskDefaults.Full，列表停在顶部时首行（探索市场/下载中心所在 header
-            // 之后的第一项）照样被 24dp 渐隐 + 48dp 模糊盖住。改成每个列表按自己的滚动位置
-            // 用 kkScrollEdgeFade(listState)：滚到顶那一边是实的，首行清晰。
-            Box(modifier = Modifier.fillMaxWidth().weight(1f)) {
-                if (searchKeyword.isNotBlank()) {
-                    // 搜索态：命中**当前角色**会话的消息正文（角色名 + 「标题/片段/时间」行），
-                    // 点命中行跳进会话并定位到 nodeId。清空关键字立刻回到角色列表。
-                    DrawerMessageSearchList(
-                        keyword = searchKeyword,
-                        state = messageSearch,
-                        roleName =
-                            settings.assistants.firstOrNull { it.id == currentRoleId }?.name
-                                ?: stringResource(R.string.role_drawer_current_role),
-                        groupByConversation = false,
-                        contentPadding = DrawerListPadding,
-                        listTag = "drawer_role_search_list",
-                        onOpenHit = openMessageHit,
-                        onOpenConversation = { conversation ->
-                            sidebarState?.close()
-                            navigateToChatPage(navController, conversation.id)
-                        },
-                    )
-                } else {
-                    // 一级菜单保留角色和快捷入口，已打开的会话在标签页二级菜单里。
-                    RoleDrawerList(
-                        listState = drawerListState,
-                        roles = settings.assistants,
-                        selected = currentRoleId.takeIf { currentTab.cli == null },
-                        chats = roleChats,
-                        running = conversationJobs.filterValues { it?.isActive == true }.keys,
-                        keyword = searchKeyword,
-                        contentPadding = DrawerListPadding,
-                        onRole = { role ->
-                            drawerVm.switchRole(role.id, current) { target ->
-                                sidebarState?.close()
-                                navigateToChatPage(navController, target)
-                            }
-                        },
-                        onEditRole = { role ->
-                            sidebarState?.close()
-                            navController.navigate(Screen.AssistantDetail(role.id.toString()))
-                        },
-                        onPanel = { role ->
-                            sidebarState?.close()
-                            val conversation = current?.takeIf { it.assistantId == role.id }
-                            navController.navigate(Screen.RoleChatPanel(role.id.toString(), conversation?.id?.toString()))
-                        },
-                        providerName = { role -> settings.findModelProviderName(role.chatModelId ?: settings.chatModelId) },
-                        onManage = { navController.navigate(Screen.Assistant) },
-                        header = {
-                            // lazy item 里多个根节点会叠在一起画，这里显式竖排
-                            Column {
-                                if (vm != null && updateChecksEnabled && !isPlayStore) UpdateCard(vm)
-                                BackupReminderCard(settings = settings, onClick = { navController.navigate(Screen.Backup) })
-                                // 照 Mochi 侧栏示例：功能入口作为列表顶部的普通行（胶囊高亮），
-                                // 不再挤在底栏一排图标里
-                                MochiSidebarItem(
-                                    title = stringResource(R.string.card_runs_title),
-                                    onClick = {
-                                        sidebarState?.close()
-                                        navController.navigate(Screen.CardRuns)
-                                    },
-                                    leading = { DrawerRowIcon(extension) },
-                                    modifier = Modifier.testTag("drawer_card_runs"),
-                                )
-                                MochiSidebarItem(
-                                    title = stringResource(R.string.history_page_title),
-                                    onClick = {
-                                        sidebarState?.close()
-                                        navController.navigate(Screen.History)
-                                    },
-                                    leading = { DrawerRowIcon(chat) },
-                                    modifier = Modifier.testTag("drawer_history"),
-                                )
-                            }
-                        },
-                        projects = {
-                            drawerProjects(
-                                projects = projects,
-                                tabs = projectTabs,
-                                currentId = currentTab.projectId(roleProjects),
-                                onProject = ::showTabs,
-                                onNew = onNewProjectTab,
-                                onManage = {
-                                    sidebarState?.close()
-                                    navController.navigate(Screen.Workspaces)
-                                },
-                            )
-                        },
-                    )
-                }
-            }
-            MochiSidebarProfileRow(
-                name = stringResource(R.string.app_name),
-                subtitle = stringResource(R.string.settings),
-                onClick = { navController.navigate(Screen.Setting) },
-                avatar = {
-                    Box(
-                        modifier = Modifier.size(32.dp).background(MochiTheme.colorScheme.primaryContainer, MochiCapsule),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(
-                            imageVector = settingsIcon,
-                            contentDescription = null,
-                            tint = MochiTheme.colorScheme.onPrimaryContainer,
-                            modifier = Modifier.size(18.dp),
-                        )
-                    }
-                },
-                trailing = {
-                    val title = stringResource(R.string.orca_page_title)
-                    val nav = LocalKkNavController.current
-                    MochiIconButton(
-                        modifier = Modifier.testTag("drawer_orca")
-                            .semantics { contentDescription = title }
-                            .mochiNavSource("drawer-orca", 22.dp, MochiTheme.colorScheme.primaryContainer),
-                        size = 44.dp,
-                        onClick = {
-                            sidebarState?.close()
-                            nav?.navigate(Screen.Orca, source = "drawer-orca") ?: navController.navigate(Screen.Orca)
-                        },
-                    ) { MochiLucideIcon("panels-top-left") }
-                },
-                modifier = Modifier.testTag("drawer_profile_row"),
-            )
-        }
-    }
-
-    // SIDE1：侧栏的容器（宽度 / 圆角 / 底色 / 遮罩 / 手势 / 预测性返回）全部由
-    // MochiSidebarLayout 负责，这里只出内容，不再自套 material3 的 ModalDrawerSheet。
-    fun openTab(target: ChatTab, closing: ChatTab? = null) {
-        scope.launch {
-            val switch = !currentTab.matches(target)
-            if (switch) drawerVm.prepareTab(target)
-            if (closing != null) drawerVm.closeTab(closing)
-            if (sidebarState != null) sidebarState.close() else onShowTabs(false)
-            if (switch) navController.clearAndNavigate(target.route)
-        }
-    }
-
-    MochiBlurCrossfade(showingTabs, modifier = Modifier.fillMaxSize()) { inTabs ->
-        if (inTabs) {
-            val visibleTabs = if (projectId == null) tabs else projectTabs[projectId].orEmpty()
-            ChatTabsMenu(
-                tabs = visibleTabs,
-                projectName = project?.name,
-                current = currentTab,
-                conversations = roleChats,
-                settings = settings,
-                onBack = { onShowTabs(false) },
-                onSelect = { openTab(it) },
-                onClose = { tab ->
-                    if (currentTab.matches(tab)) {
-                        val next = visibleTabs.neighbourOf(tab) ?: tabs.neighbourOf(tab)
-                        openTab(next ?: ChatTab(Uuid.random().toString()), closing = tab)
-                    } else {
-                        drawerVm.closeTab(tab)
-                    }
-                },
-                onNew = {
-                    if (project != null) onNewProjectTab(project.id)
-                    else if (projectId == null) openTab(ChatTab(Uuid.random().toString()))
-                    else onShowTabs(false)
-                },
-                onCli = {
-                    sidebarState?.close()
-                    onShowTabs(false)
-                    navController.navigate(project?.let { Screen.OrcaCli(it.id) } ?: Screen.Orca)
-                },
-            )
-        } else {
-            sheetContent()
-        }
+            },
+            trailing = {
+                val title = stringResource(R.string.orca_page_title)
+                val nav = LocalKkNavController.current
+                MochiIconButton(
+                    modifier = Modifier.testTag("drawer_orca")
+                        .semantics { contentDescription = title }
+                        .mochiNavSource("drawer-orca", 22.dp, MochiTheme.colorScheme.primaryContainer),
+                    size = 44.dp,
+                    onClick = {
+                        sidebarState?.close()
+                        nav?.navigate(Screen.Orca, source = "drawer-orca") ?: navController.navigate(Screen.Orca)
+                    },
+                ) { MochiLucideIcon("panels-top-left") }
+            },
+            modifier = Modifier.testTag("drawer_profile_row"),
+        )
     }
 
     // 移动到助手 Bottom Sheet：U7b-2b 去掉父级 if 门控，显隐交给 MochiSheetState，

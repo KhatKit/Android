@@ -50,11 +50,18 @@ class ChatDrawerViewModel @Inject constructor(
     private val chat: ChatManager,
     workspaces: WorkspaceRepository,
     drafts: ChatDraftRepository,
-    savedState: SavedStateHandle,
+    private val savedState: SavedStateHandle,
 ) : ViewModel() {
     private var savedTabs by savedState.saved { emptyList<ChatTab>() }
     private val openTabs = MutableStateFlow(savedTabs)
     internal val tabs = openTabs.asStateFlow()
+    internal val collapsedProjects = savedState.getStateFlow("collapsedProjects", arrayListOf<String>())
+
+    internal fun setProjectExpanded(id: String, expanded: Boolean) {
+        val collapsed = collapsedProjects.value
+        if (expanded == (id !in collapsed)) return
+        savedState["collapsedProjects"] = ArrayList(if (expanded) collapsed - id else collapsed + id)
+    }
 
     init {
         viewModelScope.launch {
@@ -87,8 +94,11 @@ class ChatDrawerViewModel @Inject constructor(
 
     fun switchRole(roleId: Uuid, current: Conversation?, ready: (Uuid) -> Unit) = viewModelScope.launch {
         if (settingsStore.settingsFlow.value.assistants.none { it.id == roleId }) return@launch
-        val id = selectRoleChat(roleId, current, conversationRepo.getRoleConversationSummaries().first(),
-            jobs.value.filterValues { it?.isActive == true }.keys) ?: Uuid.random()
+        val open = openTabs.value.firstOrNull { it.cli == null && it.assistantId == roleId.toString() }
+        val id = open?.id?.let(Uuid::parseOrNull)
+            ?: selectRoleChat(roleId, current, conversationRepo.getRoleConversationSummaries().first(),
+                jobs.value.filterValues { it?.isActive == true }.keys)
+            ?: Uuid.random()
         settingsStore.update { it.copy(assistantId = roleId) }
         ready(id)
     }

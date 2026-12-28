@@ -3,6 +3,7 @@ package heizige.kk.khatkit.app.feature.chat
 import android.app.Application
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertIsSelected
@@ -15,7 +16,6 @@ import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import heizige.kk.khatkit.app.CliChatTarget
 import heizige.kk.khatkit.app.R
-import heizige.kk.khatkit.app.core.data.datastore.Settings
 import heizige.kk.khatkit.app.core.data.db.entity.WorkspaceEntity
 import heizige.kk.khatkit.app.core.data.model.Assistant
 import heizige.kk.khatkit.app.core.data.model.Conversation
@@ -39,15 +39,15 @@ class ChatTabsMenuTest {
     @get:Rule val compose = createComposeRule()
 
     @Test
-    fun roleProfileAndMainChatAreSeparateActions() {
+    fun roleProfileIsTheOnlyChatEntry() {
         val role = Assistant(name = "Reviewer", description = "Review changes")
         val actions = mutableListOf<String>()
         compose.setContent {
             MochiTheme(colors = lightColorScheme(), systemBarAppearance = false) {
                 RoleDrawerList(
-                    roles = listOf(role), selected = role.id, chats = emptyList(), running = emptySet(),
+                    roles = listOf(role), selected = role.id, chats = emptyList(), tabs = emptyList(), running = emptySet(),
                     keyword = "", contentPadding = PaddingValues(),
-                    onRole = { actions += "chat" }, onPanel = { actions += "panel" },
+                    onRole = { actions += "chat" },
                     onEditRole = {}, onManage = {}, providerName = { null }, header = {}, projects = {},
                 )
             }
@@ -55,9 +55,9 @@ class ChatTabsMenuTest {
         compose.onNodeWithText(role.description).assertExists()
         compose.onNodeWithText(role.name).performClick()
         compose.onNodeWithText(RuntimeEnvironment.getApplication().getString(R.string.chat_drawer_main_chat))
-            .assertIsSelected().performClick()
+            .assertDoesNotExist()
         compose.waitForIdle()
-        assertEquals(listOf("panel", "chat"), actions)
+        assertEquals(listOf("chat"), actions)
     }
 
     @Test
@@ -66,29 +66,36 @@ class ChatTabsMenuTest {
         val projects = listOf("One", "Two").map {
             WorkspaceEntity(id = it, name = it, root = "/$it", createdAt = 0L, updatedAt = 0L)
         }
-        val opened = mutableListOf<String>()
+        val collapsed = mutableStateListOf<String>()
         val created = mutableListOf<String>()
         compose.setContent {
             MochiTheme(colors = lightColorScheme(), systemBarAppearance = false) {
                 LazyColumn {
                     drawerProjects(
                         projects = projects,
-                        tabs = mapOf("One" to listOf(ChatTab("a"), ChatTab("b", CliChatTarget("One", "codex")))),
-                        currentId = "One",
-                        onProject = { opened += it }, onNew = { created += it }, onManage = {},
+                        tabs = mapOf(
+                            "One" to listOf(ChatTab("a", title = "First")),
+                            "Two" to listOf(ChatTab("b", CliChatTarget("Two", "codex"), title = "Second")),
+                        ),
+                        current = ChatTab("a"), titles = emptyMap(), collapsed = collapsed.toList(),
+                        onExpand = { id, expand -> if (expand) collapsed.remove(id) else collapsed.add(id) },
+                        onSelect = {}, onClose = {}, onCli = {}, onNew = { created += it }, onManage = {},
                     )
                 }
             }
         }
-        compose.onNodeWithText(app.getString(R.string.chat_drawer_tabs)).assertIsSelected().performClick()
         compose.onNodeWithText("Two").performClick()
+        compose.onNodeWithText("Second").assertDoesNotExist()
+        compose.onNodeWithText("First").assertIsSelected()
         for (name in listOf("Two", "One", "One")) {
             compose.onNodeWithContentDescription(app.getString(R.string.chat_drawer_new_project_tab, name))
                 .assertHasClickAction().performTouchInput { click() }
         }
         compose.waitForIdle()
-        assertEquals(listOf("One", "Two"), opened)
+        assertEquals(listOf("Two"), collapsed.toList())
         assertEquals(listOf("Two", "One", "One"), created)
+        compose.onNodeWithText("Two").performClick()
+        compose.onNodeWithText("Second").assertExists()
     }
 
     @Test
@@ -96,23 +103,25 @@ class ChatTabsMenuTest {
         val app = RuntimeEnvironment.getApplication()
         val conversation = Conversation.ofId(Uuid.random()).copy(title = "Notes")
         val chat = ChatTab(conversation.id.toString())
-        val cli = ChatTab("b", CliChatTarget("work", "codex", "session"), "Project")
-        val settings = Settings()
+        val cli = ChatTab("b", CliChatTarget("work", "codex", "session"), "Project", title = "Fix sidebar")
+        val project = WorkspaceEntity(id = "work", name = "Project", root = "/work", createdAt = 0L, updatedAt = 0L)
         val selected = mutableListOf<ChatTab>()
         val closed = mutableListOf<ChatTab>()
         val actions = mutableListOf<String>()
         compose.setContent {
             MochiTheme(colors = lightColorScheme(), systemBarAppearance = false) {
-                ChatTabsMenu(
-                    tabs = listOf(chat, cli), current = chat, conversations = listOf(conversation),
-                    settings = settings, onSelect = { selected += it }, onClose = { closed += it },
-                    onNew = { actions += "new" }, onCli = { actions += "cli" }, onBack = { actions += "back" },
-                )
+                LazyColumn {
+                    drawerProjects(
+                        projects = listOf(project), tabs = mapOf(project.id to listOf(chat, cli)), current = chat,
+                        titles = mapOf(chat.id to conversation.title), collapsed = emptyList(), onExpand = { _, _ -> },
+                        onSelect = { selected += it }, onClose = { closed += it },
+                        onNew = {}, onCli = { actions += it }, onManage = {},
+                    )
+                }
             }
         }
-        val cliTitle = app.getString(R.string.orca_page_chat_shortcut, app.getString(R.string.orca_cli_codex), 2, "Project")
         compose.onNodeWithText(conversation.title).assertIsSelected()
-        for ((i, title) in listOf(cliTitle, conversation.title).withIndex()) {
+        for ((i, title) in listOf(cli.title, conversation.title).withIndex()) {
             compose.onNodeWithText(title).performClick()
             compose.waitForIdle()
             assertEquals(i + 1, selected.size)
@@ -122,11 +131,9 @@ class ChatTabsMenuTest {
             compose.waitForIdle()
             assertEquals(i + 1, closed.size)
         }
-        compose.onNodeWithText(app.getString(R.string.chat_drawer_new_tab)).performClick()
         compose.onNodeWithText(app.getString(R.string.orca_page_external_cli)).performClick()
-        compose.onNodeWithContentDescription(app.getString(R.string.back)).performClick()
         assertEquals(listOf(cli, chat), selected)
         assertEquals(listOf(cli, chat), closed)
-        assertEquals(listOf("new", "cli", "back"), actions)
+        assertEquals(listOf(project.id), actions)
     }
 }
