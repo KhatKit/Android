@@ -27,7 +27,8 @@ import androidx.compose.ui.text.withStyle
 import heizige.kk.khatkit.app.core.ui.icons.navigation.close
 import heizige.kk.khatkit.app.core.ui.icons.chat.chat
 import heizige.kk.khatkit.app.core.ui.icons.files.download
-import androidx.activity.ComponentActivity
+import ui.feice.mochi.effect.content.MochiBlurCrossfade
+import ui.feice.mochi.effect.content.MochiCounterText
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
@@ -56,14 +57,14 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import heizige.kk.khatkit.app.R
 import heizige.kk.khatkit.app.Screen
 import heizige.kk.khatkit.app.core.data.datastore.Settings
@@ -78,8 +79,8 @@ import androidx.compose.ui.draw.clip
 import heizige.kk.khatkit.app.core.ui.context.Navigator
 import heizige.kk.khatkit.app.feature.chat.hooks.rememberIsPlayStoreVersion
 import heizige.kk.khatkit.app.core.util.navigateToChatPage
-import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
-import heizige.kk.khatkit.app.core.di.rememberAppEntryPoint
+import heizige.kk.khatkit.app.feature.chat.data.ChatTab
+import heizige.kk.khatkit.app.feature.chat.data.neighbourOf
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -95,22 +96,21 @@ import ui.feice.mochi.list.mochiListSection
 import ui.feice.mochi.list.rows
 
 @Composable
-fun ChatDrawerContent(
+internal fun ChatDrawerContent(
     navController: Navigator,
     vm: ChatViewModel?,
     settings: Settings,
     current: Conversation?,
+    drawerVm: ChatDrawerViewModel,
+    currentTab: ChatTab,
+    showingTabs: Boolean,
+    onShowTabs: (Boolean) -> Unit,
     sidebarState: MochiSidebarState? = null,
 ) {
     val scope = rememberCoroutineScope()
-    val context = LocalContext.current
-
+    val focus = LocalFocusManager.current
     val isPlayStore = rememberIsPlayStoreVersion()
-    val repo = rememberAppEntryPoint().conversationRepository()
-
-    val activity = context as ComponentActivity
-    val drawerVm: ChatDrawerViewModel = hiltViewModel(viewModelStoreOwner = activity)
-
+    val tabs by drawerVm.tabs.collectAsStateWithLifecycle()
     val roleChats by drawerVm.roleChats.collectAsStateWithLifecycle()
     val cliChats by drawerVm.cliChats.collectAsStateWithLifecycle()
 
@@ -178,6 +178,25 @@ fun ChatDrawerContent(
                     )
                 }
             }
+            MochiSidebarItem(
+                title = stringResource(R.string.chat_drawer_tabs),
+                onClick = {
+                    focus.clearFocus(force = true)
+                    onShowTabs(true)
+                },
+                leading = { MochiLucideIcon("panels-top-left") },
+                trailing = {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        MochiCounterText(
+                            value = tabs.size.toLong(),
+                            style = MochiTheme.textStyles.subhead,
+                            color = MochiTheme.colorScheme.onSurfaceVariant,
+                        )
+                        MochiLucideIcon("chevron-right")
+                    }
+                },
+                modifier = Modifier.testTag("drawer_tabs"),
+            )
             // 渐隐（含 FX 开启时的渐进模糊）不再挂死在这一层：之前用固定强度
             // MochiFadeMaskDefaults.Full，列表停在顶部时首行（探索市场/下载中心所在 header
             // 之后的第一项）照样被 24dp 渐隐 + 48dp 模糊盖住。改成每个列表按自己的滚动位置
@@ -202,8 +221,7 @@ fun ChatDrawerContent(
                         },
                     )
                 } else {
-                    // 抽屉只有这一份列表：角色。会话不再单独列一栏（历史聊天在角色面板里），
-                    // 文件夹功能整体移除，因此这里既没有切换 tab，也没有文件夹分组。
+                    // 一级菜单保留角色和快捷入口，已打开的会话在标签页二级菜单里。
                     RoleDrawerList(
                         roles = settings.assistants,
                         selected = currentRoleId,
@@ -303,7 +321,43 @@ fun ChatDrawerContent(
 
     // SIDE1：侧栏的容器（宽度 / 圆角 / 底色 / 遮罩 / 手势 / 预测性返回）全部由
     // MochiSidebarLayout 负责，这里只出内容，不再自套 material3 的 ModalDrawerSheet。
-    sheetContent()
+    fun openTab(target: ChatTab, closing: ChatTab? = null) {
+        scope.launch {
+            val switch = !currentTab.matches(target)
+            if (switch) drawerVm.prepareTab(target)
+            if (closing != null) drawerVm.closeTab(closing)
+            if (sidebarState != null) sidebarState.close() else onShowTabs(false)
+            if (switch) navController.clearAndNavigate(target.route)
+        }
+    }
+
+    MochiBlurCrossfade(showingTabs, modifier = Modifier.fillMaxSize()) { inTabs ->
+        if (inTabs) {
+            ChatTabsMenu(
+                tabs = tabs,
+                current = currentTab,
+                conversations = roleChats,
+                settings = settings,
+                onBack = { onShowTabs(false) },
+                onSelect = { openTab(it) },
+                onClose = { tab ->
+                    if (currentTab.matches(tab)) {
+                        openTab(tabs.neighbourOf(tab) ?: ChatTab(Uuid.random().toString()), closing = tab)
+                    } else {
+                        drawerVm.closeTab(tab)
+                    }
+                },
+                onNew = { openTab(ChatTab(Uuid.random().toString())) },
+                onCli = {
+                    sidebarState?.close()
+                    onShowTabs(false)
+                    navController.navigate(Screen.Orca)
+                },
+            )
+        } else {
+            sheetContent()
+        }
+    }
 
     // 移动到助手 Bottom Sheet：U7b-2b 去掉父级 if 门控，显隐交给 MochiSheetState，
     // 这样面板有收起动画；内容里对 conversationToMove 只做 null 安全读（:627/:654），退出期间不会 NPE。

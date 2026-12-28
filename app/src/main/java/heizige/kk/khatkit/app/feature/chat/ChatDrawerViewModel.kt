@@ -4,6 +4,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import android.app.Application
 import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.serialization.saved
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.paging.PagingData
@@ -24,6 +25,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import heizige.kk.khatkit.app.core.data.datastore.SettingsRepository
+import heizige.kk.khatkit.app.core.data.files.ChatDraftRepository
 import heizige.kk.khatkit.app.core.data.db.fts.MessageSearchResult
 import heizige.kk.khatkit.app.core.data.db.fts.MessageSearchSort
 import heizige.kk.khatkit.app.core.data.model.Conversation
@@ -35,6 +37,8 @@ import heizige.kk.khatkit.app.feature.workspace.helper.WorkspaceTerminalSessionM
 import heizige.kk.khatkit.app.core.data.repository.FolderRepository
 import heizige.kk.khatkit.app.feature.chat.helper.ChatManager
 import heizige.kk.khatkit.app.feature.chat.data.selectRoleChat
+import heizige.kk.khatkit.app.feature.chat.data.ChatTab
+import heizige.kk.khatkit.app.feature.chat.data.openTab
 import heizige.kk.khatkit.app.Screen
 import kotlin.uuid.Uuid
 import heizige.kk.khatkit.app.feature.chat.data.DrawerMessageSearchState
@@ -48,7 +52,37 @@ class ChatDrawerViewModel @Inject constructor(
     private val terminals: WorkspaceTerminalSessionManager,
     private val chat: ChatManager,
     workspaces: WorkspaceRepository,
+    drafts: ChatDraftRepository,
+    savedState: SavedStateHandle,
 ) : ViewModel() {
+    private var savedTabs by savedState.saved { emptyList<ChatTab>() }
+    private val openTabs = MutableStateFlow(savedTabs)
+    internal val tabs = openTabs.asStateFlow()
+
+    init {
+        viewModelScope.launch {
+            drafts.deletedConversations.collect { id -> closeTab(ChatTab(id.toString())) }
+        }
+    }
+
+    internal fun visit(tab: ChatTab) = setTabs(openTabs.value.openTab(tab))
+
+    internal fun closeTab(tab: ChatTab) = setTabs(openTabs.value.filterNot(tab::matches))
+
+    private fun setTabs(value: List<ChatTab>) {
+        if (openTabs.value == value) return
+        savedTabs = value
+        openTabs.value = value
+    }
+
+    // Unsent chats have no Room row yet. Restore their role before ChatManager initializes them.
+    internal suspend fun prepareTab(tab: ChatTab) {
+        val role = tab.assistantId?.let(Uuid::parseOrNull) ?: return
+        if (tab.cli == null && settingsStore.settingsFlow.value.assistantId != role) {
+            settingsStore.updateAssistant(role)
+        }
+    }
+
     internal val cliChats = combine(terminals.allSessions, workspaces.listFlow()) { sessions, spaces ->
         spaces.flatMap { space ->
             sessions[space.root]?.tabs.orEmpty().mapNotNull { tab ->

@@ -47,6 +47,7 @@ internal class CliChatBackend(
     val workspace: String,
     val state: TerminalChatState,
     val workspaceId: String = "",
+    val sessionId: String? = null,
     val session: TerminalChatSession? = null,
     val structured: heizige.kk.khatkit.app.feature.orca.helper.CliChatSession? = null,
     val notice: Int? = null,
@@ -94,6 +95,7 @@ internal fun rememberCliBackend(id: Uuid, original: CliChatTarget, vm: OrcaHisto
         val state by structured.state.collectAsStateWithLifecycle()
         val scope = androidx.compose.runtime.rememberCoroutineScope()
         return CliChatBackend(target.agent, space.name, state.chat, target.workspaceId, structured = structured,
+            sessionId = state.session ?: target.sessionId,
             selected = { controller?.current == route && !structured.state.value.exited },
             notice = if (state.exited) R.string.orca_cli_disconnected else null,
             terminal = if (state.exited) ({
@@ -173,7 +175,7 @@ internal fun rememberCliBackend(id: Uuid, original: CliChatTarget, vm: OrcaHisto
             }
         })
         return CliChatBackend(target.agent, space?.name.orEmpty(), TerminalChatState(conversation = saved ?: empty),
-            workspaceId = target.workspaceId, notice = notice, resume = resume)
+            workspaceId = target.workspaceId, sessionId = target.sessionId, notice = notice, resume = resume)
     }
     val state by live.state.collectAsStateWithLifecycle()
     LaunchedEffect(foreground, live, tab.finished) {
@@ -184,6 +186,7 @@ internal fun rememberCliBackend(id: Uuid, original: CliChatTarget, vm: OrcaHisto
     }
     return CliChatBackend(
         agent = target.agent, workspace = space.name, state = state, workspaceId = target.workspaceId, session = live,
+        sessionId = live.sessionId.collectAsStateWithLifecycle().value ?: target.sessionId,
         notice = if (tab.finished) R.string.workspace_terminal_exited else null,
         terminal = {
             if (controller?.current == route) {

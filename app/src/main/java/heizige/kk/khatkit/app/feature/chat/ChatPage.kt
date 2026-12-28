@@ -1,5 +1,11 @@
 package heizige.kk.khatkit.app.feature.chat
 
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.LocalActivity
+import androidx.navigationevent.compose.LocalNavigationEventDispatcherOwner
+import androidx.navigationevent.compose.rememberNavigationEventDispatcherOwner
+import heizige.kk.khatkit.app.LocalKkNavController
+import heizige.kk.khatkit.app.feature.chat.data.ChatTab
 import androidx.compose.ui.platform.LocalResources
 import ui.feice.mochi.navigation.MochiTitleBar
 import heizige.kk.khatkit.uikit.mochi.LocalMochiScrollEdgeProgress
@@ -210,6 +216,50 @@ fun ChatPage(
     val isBigScreen = windowAdaptiveInfo.width >= 840.dp &&
         sidebarStyle == MochiSidebarStyle.Push
 
+    // Track visits even if the drawer was never opened. Covered pages stay composed during
+    // navigation and must not bring back a tab closed from the foreground page.
+    val drawerVm: ChatDrawerViewModel = hiltViewModel(viewModelStoreOwner = LocalActivity.current as ComponentActivity)
+    val pageRoute = LocalPageRoute.current
+    val foreground = LocalKkNavController.current?.currentRoute == pageRoute
+    val tab = remember(id, cliTarget, cli?.sessionId, cli?.workspace, conversation.assistantId) {
+        ChatTab(
+            id = id.toString(),
+            cli = cliTarget?.copy(sessionId = cli?.sessionId ?: cliTarget.sessionId),
+            workspace = cli?.workspace.orEmpty(),
+            assistantId = if (cli == null) conversation.assistantId.toString() else null,
+        )
+    }
+    LaunchedEffect(foreground, tab) {
+        if (foreground) drawerVm.visit(tab)
+    }
+
+    var showingTabs by rememberSaveable { mutableStateOf(false) }
+    val tabsVisible = showingTabs && (isBigScreen || sidebarState.isOpen)
+    LaunchedEffect(isBigScreen, sidebarState.isOpen) {
+        if (!isBigScreen && !sidebarState.isOpen) showingTabs = false
+    }
+    DisposableEffect(pageRoute, tabsVisible) {
+        val token = Any()
+        if (tabsVisible) PageBackInterceptor.push(token, pageRoute) {
+            showingTabs = false
+            true
+        }
+        onDispose { PageBackInterceptor.pop(token) }
+    }
+    val drawer: @Composable () -> Unit = {
+        ChatDrawerContent(
+            navController = navController,
+            current = conversation.takeIf { cli == null },
+            vm = vm,
+            settings = setting,
+            sidebarState = sidebarState.takeUnless { isBigScreen },
+            drawerVm = drawerVm,
+            currentTab = tab,
+            showingTabs = showingTabs,
+            onShowTabs = { showingTabs = it },
+        )
+    }
+
     // 进入大屏（永久抽屉）模式时重置抽屉状态为关闭，
     // 避免从横屏旋转回竖屏后，模态抽屉残留为打开状态且无法关闭（#1304）
     LaunchedEffect(isBigScreen) {
@@ -286,12 +336,7 @@ fun ChatPage(
                         .statusBarsPadding()
                         .navigationBarsPadding(),
                 ) {
-                    ChatDrawerContent(
-                        navController = navController,
-                        current = conversation.takeIf { cli == null },
-                        vm = vm,
-                        settings = setting,
-                    )
+                    drawer()
                 }
                 Box(modifier = Modifier.weight(1f)) { scaffold(true) }
             }
@@ -301,20 +346,17 @@ fun ChatPage(
             // SIDE1：外层换成 Mochi 的侧栏布局 —— 遮罩、左缘拖出、跟手收起、
             // 预测性返回先收侧栏、圆角与按压反馈全部由 Mochi 负责；
             // 页面里没有任何外观分支。
-            MochiSidebarLayout(
-                state = sidebarState,
-                style = sidebarStyle,
-                sidebar = {
-                    ChatDrawerContent(
-                        navController = navController,
-                        current = conversation.takeIf { cli == null },
-                        vm = vm,
-                        settings = setting,
-                        sidebarState = sidebarState,
-                    )
-                },
-            ) {
-                scaffold(false)
+            // While inside the submenu, let the page guard handle Back before Mochi closes
+            // the entire drawer. Scrim taps and horizontal drags still belong to Mochi.
+            val drawerBack = rememberNavigationEventDispatcherOwner(enabled = !tabsVisible)
+            CompositionLocalProvider(LocalNavigationEventDispatcherOwner provides drawerBack) {
+                MochiSidebarLayout(
+                    state = sidebarState,
+                    style = sidebarStyle,
+                    sidebar = { drawer() },
+                ) {
+                    scaffold(false)
+                }
             }
         }
     }
