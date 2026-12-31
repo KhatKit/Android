@@ -1,6 +1,7 @@
 package heizige.kk.khatkit.app.feature.chat.eval
 
 import androidx.room.Room
+import heizige.kk.khatkit.ai.core.Tool
 import heizige.kk.khatkit.ai.ui.StreamChunk
 import heizige.kk.khatkit.ai.provider.Model
 import heizige.kk.khatkit.ai.provider.Provider
@@ -53,6 +54,7 @@ internal enum class StreamEnding { FINISH, DISCONNECT, EOF }
 internal class ScriptedProvider(
     val replay: Replay,
     private val streamEnding: StreamEnding = StreamEnding.FINISH,
+    private val completion: (suspend (List<UIMessage>, TextGenerationParams) -> TextGenerationResult)? = null,
 ) : Provider<ProviderSetting.OpenAI> {
     var requests = 0
     override suspend fun listModels(providerSetting: ProviderSetting.OpenAI) = providerSetting.models
@@ -82,6 +84,7 @@ internal class ScriptedProvider(
         providerSetting: ProviderSetting.OpenAI, messages: List<UIMessage>, params: TextGenerationParams,
     ): TextGenerationResult {
         val index = requests++
+        completion?.let { return it(messages, params) }
         val message = replay.respond(index, messages)
         return TextGenerationResult("step-$index", replay.modelRef, message, usage = message.usage)
     }
@@ -107,6 +110,8 @@ internal suspend fun Replay.runIn(
     chargeRequest: suspend (Long?, Boolean) -> Boolean = { _, _ -> false },
     initialHistory: List<UIMessage> = listOf(UIMessage.user(task)),
     checkpoint: (List<UIMessage>) -> Unit = {},
+    fixtureTools: List<Tool>? = null,
+    completion: (suspend (List<UIMessage>, TextGenerationParams) -> TextGenerationResult)? = null,
     event: (String) -> Unit,
 ): String {
     val context = RuntimeEnvironment.getApplication()
@@ -129,23 +134,23 @@ internal suspend fun Replay.runIn(
             CodingChangeRepository(context, repository),
         )
         onTools(available.map { it.name }.toSet())
-        val tools = if (readOnly) restrictCodingReadTools(available, "/workspace") {
+        val tools = fixtureTools ?: if (readOnly) restrictCodingReadTools(available, "/workspace") {
             repository.resolveProjectPath(id.toString(), it)
         } else available.filter {
             it.name == "workspace_edit_file" || it.name == "workspace_read_file" ||
                 (allowFullWrite && it.name == "workspace_write_file")
         }
-        check(tools.any { it.name == "workspace_read_file" })
+        check(fixtureTools != null || tools.any { it.name == "workspace_read_file" })
         val model = Model(modelId = modelRef)
         val assistant = Assistant(id = assistantId, workspaceId = id, streamOutput = stream)
         val settings = Settings(
             providers = listOf(ProviderSetting.OpenAI(models = listOf(model))),
             assistants = listOf(assistant), networkSetting = NetworkSetting(enableAutoRetry = autoRetry),
         )
-        val scripted = ScriptedProvider(this, streamEnding)
+        val scripted = ScriptedProvider(this, streamEnding, completion)
         val providers = ProviderManager(OkHttpClient(), context).apply { registerProvider("openai", scripted) }
         val loop = GenerationLoop(context, providers, UsageRecorder(db.usageRecordDao()), JsonInstant)
-        val allowedNames = tools.map { it.name }.toSet()
+        val allowedNames = tools.map { it.name }.toSet() + if (fixtureTools != null) setOf("tool_search") else emptySet()
         var history = initialHistory
         var remaining = budget
         var denied = false
@@ -158,7 +163,7 @@ internal suspend fun Replay.runIn(
                 codingTask = codingTask,
                 repairStopped = repairStopped,
                 chargeRequest = chargeRequest,
-                inputTransformers = listOf(WorkspaceReminderTransformer(repository)),
+                inputTransformers = if (fixtureTools == null) listOf(WorkspaceReminderTransformer(repository)) else emptyList(),
                 assistant = assistant, tools = tools, maxSteps = remaining, workspaceCwd = "/workspace",
                 onCheckpoint = { history = it; checkpoint(it) },
                 onStopped = { stop = it },
