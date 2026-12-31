@@ -61,7 +61,7 @@ class ConversationRepository(
     private val messageFtsManager: MessageFtsManager,
     private val forgetTeam: suspend (Uuid) -> Unit = {},
     private val appScope: AppScope = AppScope(),
-    private val discardDraft: suspend (Uuid) -> Unit = {},
+    private val discardLocalData: suspend (Uuid) -> Unit = {},
 ) {
     private val rebuildIndexMutex = Mutex()
 
@@ -444,8 +444,13 @@ class ConversationRepository(
                 conversationToConversationEntity(conversation)
             )
         }
-        filesManager.deleteChatFiles(fullConversation.files)
-        discardDraft(conversation.id)
+        withContext(NonCancellable) {
+            try {
+                filesManager.deleteChatFiles(fullConversation.files)
+            } finally {
+                discardLocalData(conversation.id)
+            }
+        }
     }
 
     suspend fun findMessageAnchor(messageId: String): MessageAnchor? {

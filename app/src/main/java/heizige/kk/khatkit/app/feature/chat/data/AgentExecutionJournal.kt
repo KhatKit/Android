@@ -1,8 +1,10 @@
 package heizige.kk.khatkit.app.feature.chat.data
 
 import heizige.kk.khatkit.ai.ui.UIMessagePart
+import heizige.kk.khatkit.workspace.deleteRecursivelyNoFollow
 import java.io.File
 import java.nio.file.Files
+import java.nio.file.LinkOption.NOFOLLOW_LINKS
 import java.nio.file.StandardCopyOption
 import java.util.UUID
 import kotlinx.serialization.Serializable
@@ -60,8 +62,24 @@ internal class AgentExecutionJournal(private val directory: File) {
         write(file(task.branch), codec.encodeToString(task))
     }
 
-    private companion object {
-        val lock = Any()
+    companion object {
+        private val lock = Any()
+
+        /** A group chat can have result pages from more than one assistant. Never follow a link. */
+        fun discard(files: File, conversation: kotlin.uuid.Uuid) = synchronized(lock) {
+            val tasks = files.resolve("agent-tasks")
+            val outputs = files.resolve("agent-results")
+            val id = conversation.toString()
+            if (Files.isDirectory(tasks.toPath(), NOFOLLOW_LINKS)) {
+                check(tasks.resolve(id).deleteRecursivelyNoFollow()) { "agent_task_cleanup_failed" }
+            }
+            if (Files.isDirectory(outputs.toPath(), NOFOLLOW_LINKS)) {
+                for (assistant in checkNotNull(outputs.listFiles())) {
+                    if (!Files.isDirectory(assistant.toPath(), NOFOLLOW_LINKS)) continue
+                    check(assistant.resolve(id).deleteRecursivelyNoFollow()) { "agent_result_cleanup_failed" }
+                }
+            }
+        }
     }
 
     fun restore(branch: String, parts: List<UIMessagePart>): List<UIMessagePart>? {
@@ -83,8 +101,8 @@ internal class AgentExecutionJournal(private val directory: File) {
         }
     }
 
-    fun record(tool: UIMessagePart.Tool): String = UUID.randomUUID().toString().also {
-        write(file(it), codec.encodeToString(tool))
+    fun record(tool: UIMessagePart.Tool): String = synchronized(lock) {
+        UUID.randomUUID().toString().also { write(file(it), codec.encodeToString(tool)) }
     }
 
     fun result(call: AgentCall): UIMessagePart.Tool? = call.result?.let {

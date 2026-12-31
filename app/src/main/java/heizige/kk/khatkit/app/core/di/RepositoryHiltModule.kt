@@ -46,6 +46,7 @@ object RepositoryHiltModule {
     @Provides
     @Singleton
     fun provideConversationRepository(
+        @ApplicationContext context: Context,
         conversationDAO: ConversationDAO,
         messageNodeDAO: MessageNodeDAO,
         database: AppDatabase,
@@ -69,7 +70,15 @@ object RepositoryHiltModule {
             }
         },
         appScope = appScope,
-        discardDraft = drafts::discard,
+        discardLocalData = { chat ->
+            try {
+                drafts.discard(chat)
+            } finally {
+                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    heizige.kk.khatkit.app.feature.chat.data.AgentExecutionJournal.discard(context.filesDir, chat)
+                }
+            }
+        },
     )
 
     @Provides
