@@ -19,7 +19,7 @@ internal suspend fun <T, R> executeToolsInOrder(
     while (index < items.size) {
         val completed = if (parallelSafe(items[index])) {
             val first = index
-            while (index < items.size && parallelSafe(items[index])) index++
+            while (index < items.size && index - first < 4 && parallelSafe(items[index])) index++
             coroutineScope {
                 items.subList(first, index).map { item -> async { execute(item) } }.awaitAll()
             }

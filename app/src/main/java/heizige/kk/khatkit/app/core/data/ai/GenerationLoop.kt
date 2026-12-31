@@ -61,8 +61,6 @@ import kotlin.time.Clock
 import kotlin.uuid.Uuid
 
 private const val TAG = "GenerationHandler"
-private const val MAX_TOOL_OUTPUT_CHARS = 32 * 1024
-private const val TOOL_OUTPUT_PREVIEW_CHARS = 4 * 1024
 private const val MAX_PROVIDER_NETWORK_RETRIES = 3
 private const val INITIAL_PROVIDER_RETRY_DELAY_MS = 1_000L
 
@@ -169,6 +167,10 @@ class GenerationLoop(
         val failoverChain = ProviderFailover.buildChain(settings, provider, model)
 
         var messages: List<UIMessage> = messages
+        val outputs = AgentContextManager(File(context.filesDir,
+            "agent-results/${assistant.id}/${conversationId ?: Uuid.random()}"))
+        val registry = AgentToolRegistry(if (tools.isEmpty()) emptyList() else tools + outputs.reader)
+        val tools = registry.all
         var autoCompressedAssistantId: Uuid? = null
         var overflowCompressed = false
 
@@ -242,7 +244,7 @@ class GenerationLoop(
                                 providerManager.getProviderByType(candidateProvider)
                             },
                             provider = candidateProvider,
-                            tools = tools,
+                            tools = registry.visible(),
                             memories = memories ?: emptyList(),
                             stream = assistant.streamOutput,
                             processingStatus = processingStatus,
@@ -323,8 +325,7 @@ class GenerationLoop(
             // Approval pauses the entire batch. Recheck Auto calls against today's policy
             // and keep reads on the correct side of each write, including after a restart.
             val lastMessage = messages.last()
-            val ordinaryResume = resuming && !codingTask
-            val updatedParts = if (ordinaryResume) lastMessage.parts else lastMessage.parts.map { part ->
+            val updatedParts = lastMessage.parts.map { part ->
                 if (part !is UIMessagePart.Tool || part.isExecuted || part.approvalState !is ToolApprovalState.Auto) {
                     return@map part
                 }
@@ -343,7 +344,7 @@ class GenerationLoop(
                 emit(GenerationChunk.Messages(messages))
             }
             val toolsToProcess = messages.last().getTools().filter {
-                if (ordinaryResume) it.canResumeExecution else !it.isExecuted
+                if (resuming && !codingTask) it.canResumeExecution else !it.isExecuted
             }
             if (toolsToProcess.isEmpty() || toolsToProcess.any { it.isPending }) {
                 onCheckpoint(messages)
@@ -358,7 +359,7 @@ class GenerationLoop(
             val executedTools = executeToolsInOrder(
                 items = toolsToProcess,
                 parallelSafe = { call ->
-                    !codingTask && tools.find { it.name == call.toolName }?.parallelSafe == true
+                    AgentToolPolicy.parallel(tools.find { it.name == call.toolName }, call)
                 },
                 execute = { tool ->
                         if (waitingForReview) return@executeToolsInOrder null
@@ -432,7 +433,7 @@ class GenerationLoop(
                                         toolName = tool.toolName,
                                         args = args,
                                     )
-                                    if (codingTask && toolDef.prepareReview != null) {
+                                    if (codingTask && toolDef.prepareReview != null || tool.approvalState is ToolApprovalState.Approved) {
                                         check(hookedArgs == args) { "file_arguments_changed_after_review" }
                                     }
                                     val result = toolDef.execute(review?.input ?: hookedArgs)
@@ -469,12 +470,7 @@ class GenerationLoop(
                         executed?.let {
                             // Keep exit codes and file/session references before presentation limits.
                             onToolFinished(it)
-                            it.copy(output = maybeTruncateToolOutput(
-                                it.toolCallId, it.output,
-                                tools.any { definition ->
-                                    definition.name == "workspace_shell" || definition.name == "workspace_read_file"
-                                },
-                            ))
+                            it.copy(output = outputs.bound(it.output))
                         }
                 },
                 onCompleted = { batch ->
@@ -818,42 +814,6 @@ class GenerationLoop(
             else -> R.string.chat_generation_network_disconnected
         }
         return context.getString(messageRes)
-    }
-
-    private fun maybeTruncateToolOutput(
-        toolCallId: String,
-        output: List<UIMessagePart>,
-        hasShellAccess: Boolean,
-    ): List<UIMessagePart> {
-        val textParts = output.filterIsInstance<UIMessagePart.Text>()
-        val nonTextParts = output.filter { it !is UIMessagePart.Text }
-        val totalChars = textParts.sumOf { it.text.length }
-
-        if (totalChars <= MAX_TOOL_OUTPUT_CHARS || !hasShellAccess) return output
-
-        Log.i(TAG, "maybeTruncateToolOutput: truncating tool $toolCallId output ($totalChars chars)")
-
-        val fullText = textParts.joinToString("\n") { it.text }
-        val preview = fullText.take(TOOL_OUTPUT_PREVIEW_CHARS)
-
-        val fileName = java.security.MessageDigest.getInstance("SHA-256")
-            .digest(toolCallId.toByteArray()).joinToString("") { "%02x".format(it) } + ".txt"
-        val outputDir = File(context.filesDir, FileFolders.TOOL_OUTPUTS).apply { mkdirs() }
-        File(outputDir, fileName).writeText(fullText)
-
-        return listOf(
-            UIMessagePart.Text(
-                boundedToolOutputJson(fullText, "/tool_outputs/$fileName", totalChars)
-                    ?: buildString {
-                    appendLine("[Tool output truncated: $totalChars characters total]")
-                    appendLine("Full output saved to: /tool_outputs/$fileName")
-                    appendLine("Use shell to read: `cat /tool_outputs/$fileName`")
-                    appendLine("Use shell to search: `grep \"pattern\" /tool_outputs/$fileName`")
-                    appendLine()
-                    append(preview)
-                }
-            )
-        ) + nonTextParts
     }
 
 }

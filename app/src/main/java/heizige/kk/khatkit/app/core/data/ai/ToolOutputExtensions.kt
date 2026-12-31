@@ -29,7 +29,7 @@ internal fun boundedToolOutputJson(text: String, outputPath: String, totalChars:
         put("full_output_path", outputPath)
         put("total_characters", totalChars)
         put("read_full_output_before_following_cursors", true)
-        put("message", "Read full_output_path with workspace_read_file in bounded pages. This preview omits body content.")
+        put("message", "Use read_tool_result with ref=full_output_path and offset=0, then next_offset. This preview omits body content.")
         put("preview", text.take(2048))
     }.toString()
 }

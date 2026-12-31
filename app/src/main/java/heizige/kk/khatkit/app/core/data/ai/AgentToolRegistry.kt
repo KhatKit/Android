@@ -1,0 +1,64 @@
+package heizige.kk.khatkit.app.core.data.ai
+
+import heizige.kk.khatkit.ai.core.InputSchema
+import heizige.kk.khatkit.ai.core.Tool
+import heizige.kk.khatkit.ai.ui.ToolApprovalState
+import heizige.kk.khatkit.ai.ui.UIMessagePart
+import kotlinx.serialization.json.*
+
+internal object AgentToolPolicy {
+    private val equivalents = mapOf(
+        "vibe_file_read" to "workspace_read_file", "vibe_file_list" to "workspace_list_files",
+        "vibe_code_search" to "workspace_search", "vibe_file_replace" to "workspace_edit_file",
+        "vibe_file_write" to "workspace_write_file",
+    )
+
+    fun available(tool: Tool, names: Set<String>): Boolean =
+        !tool.name.startsWith("khatkit__") || equivalents[tool.name.removePrefix("khatkit__")] !in names
+
+    fun parallel(tool: Tool?, call: UIMessagePart.Tool): Boolean =
+        tool?.parallelSafe == true && tool.prepareReview == null && call.approvalState is ToolApprovalState.Auto
+}
+
+/** Per generation. The host's complete, permission-filtered catalogue never goes on the wire. */
+internal class AgentToolRegistry(tools: List<Tool>) {
+    private val core = setOf(
+        "tool_search", "read_tool_result", "agent_update_plan", "coding_update_plan", "coding_task_status",
+        "workspace_read_file", "workspace_list_files", "workspace_search", "workspace_edit_file",
+        "workspace_start_command", "workspace_read_command", "khatkit__vibe_apply_patch",
+        "khatkit__search_cloud_cards", "memory_search", "web_search", "ask_user",
+    )
+    private val loaded = linkedSetOf<String>()
+    private val search = Tool(
+        name = "tool_search",
+        description = "Find enabled tools (cards, MCP, plugins, workspace, skills and built-ins) by exact name or keywords. Matching schemas become available next step. Search cloud cards separately with khatkit__search_cloud_cards.",
+        parameters = { InputSchema.Obj(buildJsonObject { putJsonObject("query") { put("type", "string") } }, listOf("query")) },
+        execute = { input ->
+            val key = input.jsonObject.getValue("query").jsonPrimitive.content.trim().lowercase()
+            val terms = key.split(Regex("""[\s_]+""")).filter { it.isNotEmpty() }.take(8)
+            val matches = catalogue.values.mapNotNull { tool ->
+                val name = tool.name.lowercase()
+                val score = when {
+                    key.isEmpty() -> 0
+                    name == key || name == "khatkit__$key" -> 100
+                    key in name -> 50
+                    key in tool.description.lowercase() -> 40
+                    else -> terms.count { it in name || tool.description.contains(it, true) }
+                }
+                if (score > 0) tool to score else null
+            }.sortedByDescending { it.second }.take(8).map { it.first }
+            matches.reversed().forEach { loaded.remove(it.name); loaded.add(it.name) }
+            listOf(UIMessagePart.Text(buildJsonArray {
+                matches.forEach { tool -> addJsonObject { put("name", tool.name); put("description", tool.description.take(240)) } }
+            }.toString()))
+        },
+    )
+    private val catalogue: Map<String, Tool> = tools.mapTo(hashSetOf()) { it.name }.let { names ->
+        tools.filter { AgentToolPolicy.available(it, names) && it.name != search.name }
+            .distinctBy { it.name }.associateBy { it.name }
+    }
+    val all = if (catalogue.isEmpty()) emptyList() else listOf(search) + catalogue.values
+
+    fun visible(): List<Tool> = all.filter { it.name in core } +
+        loaded.toList().asReversed().filterNot { it in core }.take(12).mapNotNull(catalogue::get)
+}

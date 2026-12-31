@@ -1083,20 +1083,20 @@ class KhatKitToolProvider(
             builtinsInstalled = true
         }
         val specs = aiCatalogue.snapshot(cloudDiscovery, enabledCards)
-        val available = if (specs.any { it.entry != null }) capabilities() else emptySet()
-        // 云端卡片超过候选上限时，search_cloud_cards 工具仍能让 AI 搜索并指定卡片运行
+        // Register every installed implementation. Only GenerationLoop chooses the wire budget.
         val vflowReady = vflowConfigured()
-        val cardTools = specs
+        val installed = specs
             .filter {
                 it.supportsAi() && !(isVflowCard(it.name) && !vflowReady) &&
-                    (it.entry == null || HubFilters.byCapability(listOf(it.entry), available).isNotEmpty())
+                    it.card != null && (workspace != null || !it.card.manifest.usesCardWorkspace())
             }
-            .take(TOOL_CANDIDATE_LIMIT)
+        val cardTools = installed
             .map { spec -> spec.toTool(conversationId, workspace) } +
+            (if (cloudDiscovery && conversationId != null) listOf(installTool(enabledCards)) else emptyList()) +
             (if (cloudDiscovery || specs.isNotEmpty()) {
                 listOf(cloudScriptsTool(conversationId, enabledCards, cloudDiscovery, workspace))
             } else emptyList()) +
-            runFlowTool(specs.associateBy { it.name }, conversationId) +
+            runFlowTool(installed.associateBy { it.name }, conversationId) +
             buildGenerativeUiTool(appContext)
         // 无障碍可用时挂宿主专用内置工具（overlay/screen_state/unlock）；
         // 看屏幕与基本动作已外置为 a11y_screen / a11y_act / a11y_visual_act 卡片
@@ -1144,16 +1144,32 @@ class KhatKitToolProvider(
         }
     }
 
-    /** 工具列表生成后也可能刚安装了卡片，下载前再次确认本地状态。 */
-    private suspend fun resolveCard(spec: CardToolSpec): LoadedCard? = withContext(Dispatchers.IO) {
-        // A local implementation was pinned while schemas were assembled. Never update it mid-run.
-        spec.card?.let { return@withContext it }
-        val entry = spec.entry ?: return@withContext null
-        cache.findInstalled(entry.name)?.let { return@withContext it }
-        runCatching {
-            packages.resolve(entry)
-        }.getOrNull()
-    }
+    private fun installTool(enabled: Set<String>?) = Tool(
+        name = "khatkit__install_card",
+        description = "Request approval to install an exact search result. Installation never runs the card.",
+        needsApproval = { true },
+        parameters = {
+            val fields = listOf("name", "version", "hash")
+            InputSchema.Obj(buildJsonObject {
+                fields.forEach { key -> put(key, buildJsonObject { put("type", "string") }) }
+            }, fields)
+        },
+        execute = { input ->
+            withContext(Dispatchers.IO) {
+                val args = jsonToMap(input)
+                val name = requireNotNull(args.str("name"))
+                require(name.isNotBlank() && (enabled == null || name in enabled))
+                require(cache.findInstalled(name) == null)
+                val entry = hub().search(name, capabilities(), INDEX_FETCH_LIMIT).cards.single {
+                    it.name == name && it.version == args.str("version") && it.hash.isNotBlank() &&
+                        it.hash == args.str("hash") && "ai" in it.triggers
+                }
+                require(HubFilters.byCapability(listOf(entry), capabilities()).isNotEmpty())
+                packages.resolve(entry)
+                listOf(UIMessagePart.Text("""{"installed":true,"executed":false,"use":"khatkit__search_cloud_cards"}"""))
+            }
+        },
+    )
 
     private fun CardToolSpec.toTool(conversationId: kotlin.uuid.Uuid?, workspace: CardWorkspace?): Tool {
         // 审批已统一移到自动化悬浮看板（runCardWithStatus），这里不再走会话内审批
@@ -1175,7 +1191,7 @@ class KhatKitToolProvider(
                 val arguments = raw
                 // 任何异常都收敛成 error 文本，不能让卡片问题打断整轮生成。
                 val result = try {
-                    val card = resolveCard(this)
+                    val card = card
                     val projectFs = if (card != null && card.manifest.usesCardWorkspace()) {
                         if (workspace == null) return@execute flowErrorParts("WORKSPACE_REQUIRED")
                         val prepared = workspace.prepare(card.manifest, args as JsonObject, requestedUi != UiMode.HEADLESS)
@@ -1238,7 +1254,7 @@ class KhatKitToolProvider(
      * 保留原工具名，已安装卡片优先，只有未命中才检索 Hub。
      *
      * 让模型先「找脚本」再运行：返回卡片名、说明、价格、依赖与安装状态；
-     * 卡片候选超过 [TOOL_CANDIDATE_LIMIT] 时，仍可用 run 参数指定卡片名，
+     * 可用 run 参数指定已安装卡片名，
      * 自动安装（含 requires.dependencies 原生依赖）后运行。
      */
     private fun cloudScriptsTool(
@@ -1249,7 +1265,7 @@ class KhatKitToolProvider(
     ): Tool = Tool(
         name = "khatkit__search_cloud_cards",
         description = "用 query 按名称、描述或标签搜索本地已安装的卡片。" +
-            (if (cloudDiscovery) "本地未命中才查 Hub，指定运行时才下载安装。" else "云端发现已关闭。") +
+            (if (cloudDiscovery) "同时查 Hub；未安装时先用 khatkit__install_card 请求用户批准。" else "云端发现已关闭。") +
             "优先直接调用 khatkit__<卡片名>，未列出的卡片可用 run 传完整名称，args 传 JSON 字符串。" +
             "用户附图会以「[用户附带图片: <本机绝对路径>，类型/大小]」的文本形式出现在消息里；" +
             "处理图片时直接把该路径作为卡片参数（如 image_resize_crop / image_enhance / zenneko_*）传给工具，" +
@@ -1305,7 +1321,7 @@ class KhatKitToolProvider(
                         json.parseToJsonElement(params.str("args") ?: "{}") as? JsonObject
                     }.getOrNull()
                     if (runArgs == null) flowErrorParts("INVALID_CARD_ARGUMENTS") else {
-                        search(runName, true).firstOrNull()?.toTool(conversationId, workspace)?.execute(runArgs)
+                        search(runName, true).firstOrNull { it.card != null }?.toTool(conversationId, workspace)?.execute(runArgs)
                             ?: flowErrorParts("CARD_NOT_FOUND: $runName")
                     }
                 }
@@ -1328,6 +1344,8 @@ class KhatKitToolProvider(
                                 buildJsonObject {
                                     put("name", spec.name)
                                     put("version", local?.version ?: entry?.version)
+                                    put("hash", entry?.hash)
+                                    put("workspace_required", local?.usesCardWorkspace() ?: (spec.name.startsWith("vibe_") || spec.name in projectMethods))
                                     put("description", local?.let { CardStrings(it).description }
                                         ?: entry?.summary?.ifBlank { entry.description })
                                     put("price", local?.pricing?.let { "${it.price} ${it.currency}" }
@@ -1505,7 +1523,7 @@ class KhatKitToolProvider(
         }
         val selected = cards[normalized]
             ?: return EngineResult.Err("EXTENSION_NOT_ENABLED", "Extension is not enabled: $normalized")
-        val card = resolveCard(selected)
+        val card = selected.card
             ?: return EngineResult.Err("CARD_UNAVAILABLE", "卡片未安装且 Hub 不可达：$normalized")
         if (!card.manifest.supportsAi()) {
             return EngineResult.Err("TRIGGER_DENIED", "卡片未启用 ai 触发：$normalized")
@@ -2577,10 +2595,7 @@ class KhatKitToolProvider(
         /** 索引缓存有效期：5 分钟内不重复拉取 */
         private const val INDEX_TTL_MS = 5 * 60 * 1000L
 
-        /** 喂给 AI 的候选卡片上限（设计 9.1：控制在 20 以内） */
-        private const val TOOL_CANDIDATE_LIMIT = 20
-
-        /** Hub 索引拉取上限：AI 候选只暴露前 [TOOL_CANDIDATE_LIMIT] 个，search_cloud_cards 可见全部 */
+        /** Hub 索引拉取上限 */
         private const val INDEX_FETCH_LIMIT = 100
 
         /** search_cloud_cards 返回上限 */
