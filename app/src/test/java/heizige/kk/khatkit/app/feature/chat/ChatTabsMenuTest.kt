@@ -1,7 +1,7 @@
 package heizige.kk.khatkit.app.feature.chat
 
 import android.app.Application
-import androidx.compose.foundation.layout.PaddingValues
+
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.ui.semantics.SemanticsActions
@@ -17,7 +17,7 @@ import androidx.compose.ui.test.performTouchInput
 import heizige.kk.khatkit.app.CliChatTarget
 import heizige.kk.khatkit.app.R
 import heizige.kk.khatkit.app.core.data.db.entity.WorkspaceEntity
-import heizige.kk.khatkit.app.core.data.model.Assistant
+
 import heizige.kk.khatkit.app.core.data.model.Conversation
 import heizige.kk.khatkit.app.feature.chat.data.ChatTab
 import org.junit.Assert.assertEquals
@@ -39,28 +39,6 @@ class ChatTabsMenuTest {
     @get:Rule val compose = createComposeRule()
 
     @Test
-    fun roleProfileIsTheOnlyChatEntry() {
-        val role = Assistant(name = "Reviewer", description = "Review changes")
-        val actions = mutableListOf<String>()
-        compose.setContent {
-            MochiTheme(colors = lightColorScheme(), systemBarAppearance = false) {
-                RoleDrawerList(
-                    roles = listOf(role), selected = role.id, chats = emptyList(), tabs = emptyList(), running = emptySet(),
-                    keyword = "", contentPadding = PaddingValues(),
-                    onRole = { actions += "chat" },
-                    onEditRole = {}, onManage = {}, providerName = { null }, header = {}, projects = {},
-                )
-            }
-        }
-        compose.onNodeWithText(role.description).assertExists()
-        compose.onNodeWithText(role.name).performClick()
-        compose.onNodeWithText(RuntimeEnvironment.getApplication().getString(R.string.chat_drawer_main_chat))
-            .assertDoesNotExist()
-        compose.waitForIdle()
-        assertEquals(listOf("chat"), actions)
-    }
-
-    @Test
     fun projectRowAndPlusTargetTheirOwnWorkspace() {
         val app = RuntimeEnvironment.getApplication()
         val projects = listOf("One", "Two").map {
@@ -78,6 +56,7 @@ class ChatTabsMenuTest {
                             "Two" to listOf(ChatTab("b", CliChatTarget("Two", "codex"), title = "Second")),
                         ),
                         current = ChatTab("a"), titles = emptyMap(), collapsed = collapsed.toList(),
+                        runningConversationIds = emptySet(),
                         onExpand = { id, expand -> if (expand) collapsed.remove(id) else collapsed.add(id) },
                         onSelect = {}, onClose = {}, onCli = {}, onNew = { created += it }, onManage = {},
                     )
@@ -113,7 +92,8 @@ class ChatTabsMenuTest {
                 LazyColumn {
                     drawerProjects(
                         projects = listOf(project), tabs = mapOf(project.id to listOf(chat, cli)), current = chat,
-                        titles = mapOf(chat.id to conversation.title), collapsed = emptyList(), onExpand = { _, _ -> },
+                        titles = mapOf(chat.id to conversation.title), collapsed = emptyList(), runningConversationIds = emptySet(),
+                        onExpand = { _, _ -> },
                         onSelect = { selected += it }, onClose = { closed += it },
                         onNew = {}, onCli = { actions += it }, onManage = {},
                     )

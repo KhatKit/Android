@@ -338,7 +338,8 @@ class BottomSheetScrollSourceGuardTest {
             // 搜索选择器改为带独立导航器的 MochiSheet，46 → 45。
             // 备份 WebDavTab/S3Tab 文件列表合并到 RemoteBackupTab，直连 MochiSheet，45 → 43。
             // feature/chat/ProjectTabSheet.kt 新增项目标签选择器，scrollable = false + LazyColumn，43 → 44。
-            44,
+            // 2026-12-31：侧栏移除角色列表，ChatDrawer.kt 里不可达的「移动到助手」弹层随之删除，44 → 43。
+            43,
             sites.size,
         )
         val selfScrolling = sites.filter { it.selfScrolls }

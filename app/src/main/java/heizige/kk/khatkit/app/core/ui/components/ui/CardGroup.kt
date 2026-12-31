@@ -325,16 +325,16 @@ private fun CardGroupPreview() {
                 title = { Text("About") },
             ) {
                 item(
-                    headlineContent = { Text("第一项") },
+                    headlineContent = { Text("Item one") },
                 )
                 item(
-                    headlineContent = { Text("第二项") },
-                    supportingContent = { Text("支持文本") },
+                    headlineContent = { Text("Item two") },
+                    supportingContent = { Text("Supporting text") },
                 )
                 item(
                     onClick = {},
                     chevron = true,
-                    headlineContent = { Text("第三项") },
+                    headlineContent = { Text("Item three") },
                 )
             }
         }

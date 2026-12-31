@@ -632,10 +632,10 @@ patch(
 )
 patch(
     "../navigation/MochiTabPageTransition.kt",
-    """            drawRect(background)
+    """            if (paintBackground) drawRect(background)
         },
     ) {""",
-    """            drawRect(backdrop)
+    """            if (paintBackground) drawRect(backdrop)
         },
     ) {""",
 )

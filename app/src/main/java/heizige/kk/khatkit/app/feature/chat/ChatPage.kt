@@ -23,6 +23,9 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.runtime.mutableIntStateOf
 import heizige.kk.khatkit.uikit.mochi.MochiIconButton
 import heizige.kk.khatkit.uikit.mochi.KkSurface
+import ui.feice.mochi.shape.MochiCapsule
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import ui.feice.mochi.theme.MochiTheme
 import ui.feice.mochi.basic.MochiSheetState
 import ui.feice.mochi.basic.rememberMochiSheetState
@@ -46,6 +49,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
 import heizige.kk.khatkit.app.core.ui.components.ui.UIAvatar
+import heizige.kk.khatkit.app.core.ui.components.ui.RoleAvatar
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -54,6 +58,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.navigationBarsIgnoringVisibility
@@ -130,7 +135,6 @@ import heizige.kk.khatkit.app.core.ui.components.ai.AssistantPickerSheet
 import heizige.kk.khatkit.app.feature.orca.OrcaCliPicker
 import heizige.kk.khatkit.app.feature.orca.cliDisplayName
 import heizige.kk.khatkit.app.core.data.datastore.getAssistantById
-import heizige.kk.khatkit.app.core.data.datastore.findModelById
 import heizige.kk.khatkit.app.core.data.datastore.findModelProviderName
 import heizige.kk.khatkit.app.feature.chat.components.ai.FilesPicker
 import heizige.kk.khatkit.app.feature.chat.components.ai.SearchMode
@@ -541,6 +545,20 @@ internal fun ChatScaffold(
                 ChatSelectionBar(messageSelection, inputState)
                 CodingRunPanel(vm = vm, generating = loadingJob != null)
                 heizige.kk.khatkit.app.feature.chat.components.ui.ChatCardRunStatus(vm)
+                // 底部模型 chip 行：替代原来顶栏副标题，快速切换当前角色使用的模型
+                ChatModelChipRow(
+                    settings = setting,
+                    assistant = assistant,
+                    onSelectModel = { modelId ->
+                        vm.updateSettings(
+                            setting.copy(
+                                assistants = setting.assistants.map { a ->
+                                    if (a.id == assistant.id) a.copy(chatModelId = modelId) else a
+                                }
+                            )
+                        )
+                    },
+                )
                 ChatInput(
                 onStartVoiceMode = onStartVoiceMode,
                 voiceState = voiceState,
@@ -969,16 +987,10 @@ private fun TopBar(
         }
     }
 
-    // 顶栏角色 = 调用方传入的那个角色（与正文背景同一个 Assistant 实例）。
-    // 标题是角色名、副标题是模型名；会话标题不上顶栏，改名入口在角色聊天面板（ChatRolePanelPage）。
+    // 顶栏角色名：chip 显示用（副标题移到底部模型 chip 行，这里不再计算 roleModelName）。
     val topBarRole = role
-    val topBarModel = settings.findModelById(topBarRole.chatModelId ?: settings.chatModelId)
     val roleName = cli?.let { cliDisplayName(it.agent) }
         ?: if (settings.init) "" else topBarRole.name.ifBlank { stringResource(R.string.assistant_page_default_assistant) }
-    val roleModelName = if (cli == null) topBarModel?.displayName.orEmpty() else {
-        val model = cli.state.model
-        if (model.isNullOrBlank()) cli.workspace else stringResource(R.string.orca_cli_workspace_model, cli.workspace, model)
-    }
 
     // 自定义助手背景透到顶栏。
     val cs = MochiTheme.colorScheme
@@ -1002,15 +1014,42 @@ private fun TopBar(
             contentAlignment = Alignment.Center,
         ) {
             if (!searchVisible) {
-                Box(
-                    Modifier
-                        .fillMaxSize()
-                        .combinedClickable(
-                            interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
-                            indication = null,
-                            onClick = { if (!settings.init) onRoleClick() },
-                        ),
-                )
+                // 角色 chip：顶栏标题位换成显式胶囊（头像 + 角色名），点击切换角色；
+                // 模型名不再上顶栏（底部有模型 chip 行）。settings 未初始化时不可点。
+                if (!settings.init) {
+                    val roleChipDesc = stringResource(R.string.chat_topbar_role_chip, roleName)
+                    KkSurface(
+                        onClick = onRoleClick,
+                        shape = MochiCapsule,
+                        color = cs.onSurface.copy(alpha = 0.08f),
+                        modifier = Modifier.semantics { contentDescription = roleChipDesc },
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                        ) {
+                            RoleAvatar(
+                                name = roleName,
+                                value = role.avatar,
+                                avatarShape = role.avatarShape,
+                                defaultIconName = settings.findModelProviderName(
+                                    role.chatModelId ?: settings.chatModelId
+                                ),
+                                avatarColor = role.avatarColor,
+                                modifier = Modifier.size(20.dp),
+                            )
+                            Text(
+                                text = roleName,
+                                style = MochiTheme.textStyles.subhead,
+                                color = cs.onSurface,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.widthIn(max = 160.dp),
+                            )
+                        }
+                    }
+                }
             } else {
                 val navTitle = MochiTheme.textStyles.navTitle
                 Box(
@@ -1037,10 +1076,11 @@ private fun TopBar(
                 }
             }
         }
-        // MochiBlurText 换字时自己做模糊交叉淡化，这里只换字符串
+        // 顶栏以 MochiTitleBar 承担底栏（背景 / 渐变 / 玻璃）和按钮；
+        // 角色名已改为上方的胶囊 chip，模型名已移到底部模型 chip 行——标题与副标题留空。
         MochiTitleBar(
-            title = roleName,
-            subtitle = roleModelName.takeIf { it.isNotBlank() && !settings.init },
+            title = "",
+            subtitle = null,
             background = CustomColors.pageContainerColor,
             // 搜索展开时标题模糊退场，让位给搜索框
             titleProgress = { 1f - searchProgress.value },

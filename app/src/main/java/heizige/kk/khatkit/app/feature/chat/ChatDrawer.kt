@@ -5,28 +5,15 @@ import ui.feice.mochi.effect.scroll.mochiVelocityBlur
 import heizige.kk.khatkit.uikit.mochi.rememberKkReduceMotion
 import ui.feice.mochi.shape.MochiRoundedRectangle
 import ui.feice.mochi.navigation.MochiSidebarHeader
+import ui.feice.mochi.navigation.MochiSidebarHeaderButton
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import heizige.kk.khatkit.app.LocalKkNavController
 import ui.feice.mochi.navigation.mochiNavSource
 import ui.feice.mochi.basic.MochiIconButton
 import ui.feice.mochi.icons.MochiLucideIcon
-import ui.feice.mochi.navigation.MochiSidebarHeaderButton
-import ui.feice.mochi.navigation.MochiSidebarItem
-import ui.feice.mochi.navigation.MochiSidebarProfileRow
 import ui.feice.mochi.shape.MochiCapsule
 import androidx.compose.ui.graphics.vector.ImageVector
-import heizige.kk.khatkit.uikit.mochi.KkSurface
-import ui.feice.mochi.theme.MochiTheme
-import ui.feice.mochi.basic.rememberMochiSheetState
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.withStyle
-import heizige.kk.khatkit.app.core.ui.icons.navigation.close
-import heizige.kk.khatkit.app.core.ui.icons.chat.chat
-import heizige.kk.khatkit.app.core.ui.icons.files.download
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
@@ -43,8 +30,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import heizige.kk.khatkit.app.core.ui.components.ui.kkScrollEdgeFade
 import androidx.compose.material3.Icon
-import heizige.kk.khatkit.app.core.ui.components.ui.PrimaryBottomSheet // 项目内转发，按风格分流：Miuix 走 MochiPrimaryBottomSheet
-import ui.feice.mochi.navigation.MochiSidebarState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -55,8 +40,14 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -65,33 +56,39 @@ import kotlinx.coroutines.launch
 import heizige.kk.khatkit.app.R
 import heizige.kk.khatkit.app.Screen
 import heizige.kk.khatkit.app.core.data.datastore.Settings
-import heizige.kk.khatkit.app.core.data.datastore.findModelProviderName
-import heizige.kk.khatkit.app.core.data.datastore.getAssistantById
-import heizige.kk.khatkit.app.core.data.model.Assistant
+import heizige.kk.khatkit.app.core.data.db.entity.WorkspaceEntity
 import heizige.kk.khatkit.app.core.data.db.fts.MessageSearchResult
 import heizige.kk.khatkit.app.core.data.model.Conversation
 import heizige.kk.khatkit.app.feature.chat.components.ui.BackupReminderCard
 import heizige.kk.khatkit.app.feature.chat.components.ui.UpdateCard
-import androidx.compose.ui.draw.clip
+import heizige.kk.khatkit.uikit.mochi.KkSurface
+import ui.feice.mochi.navigation.MochiSidebarItem
+import ui.feice.mochi.navigation.MochiSidebarProfileRow
+import ui.feice.mochi.navigation.MochiSidebarState
+import ui.feice.mochi.theme.MochiTheme
 import heizige.kk.khatkit.app.core.ui.context.Navigator
 import heizige.kk.khatkit.app.feature.chat.hooks.rememberIsPlayStoreVersion
 import heizige.kk.khatkit.app.core.util.navigateToChatPage
 import heizige.kk.khatkit.app.feature.chat.data.ChatTab
+import heizige.kk.khatkit.app.feature.chat.data.DrawerMessageSearchState
 import heizige.kk.khatkit.app.feature.chat.data.neighbourOf
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import kotlin.uuid.Uuid
-import heizige.kk.khatkit.app.core.ui.icons.chat.groups
+import heizige.kk.khatkit.app.core.ui.icons.chat.chat
 import heizige.kk.khatkit.app.core.ui.icons.utility.edit
 import heizige.kk.khatkit.app.core.ui.icons.utility.extension
 import heizige.kk.khatkit.app.core.ui.icons.settings.settings as settingsIcon
-import heizige.kk.khatkit.app.feature.chat.data.DrawerMessageSearchState
-import heizige.kk.khatkit.app.core.ui.components.ai.AssistantChoiceRow
-import ui.feice.mochi.list.mochiListSection
-import ui.feice.mochi.list.rows
 
+/**
+ * 侧边栏（工作区视图）。
+ *
+ * 角色不再在侧栏列出：切换角色走聊天页顶栏的角色 chip（AssistantPickerSheet），
+ * 管理角色走侧栏头部的编辑圆钮。侧栏主体只显示工作区分组 —— 可折叠，
+ * 组头带「活跃会话数」（正在生成的 Agent 数）徽标。
+ */
 @Composable
 internal fun ChatDrawerContent(
     navController: Navigator,
@@ -110,11 +107,19 @@ internal fun ChatDrawerContent(
     val projects by drawerVm.projects.collectAsStateWithLifecycle()
     val collapsed by drawerVm.collapsedProjects.collectAsStateWithLifecycle()
     val drawerListState = rememberLazyListState()
+
+    // 角色工作区绑定：普通聊天 tab 的工作区跟随角色当前的 workspaceId（含打开后的变更）。
     val roleProjects = remember(settings.assistants) {
         settings.assistants.associate { it.id.toString() to it.workspaceId?.toString() }
     }
     val projectTabs = remember(tabs, roleProjects) { tabs.groupBy { it.projectId(roleProjects) } }
     val titles = remember(roleChats) { roleChats.associate { it.id.toString() to it.title } }
+
+    // 正在生成的会话 ID 集：工作区组头用它显示「N 个 Agent 在干活」，行图标用它染色。
+    val conversationJobs by drawerVm.jobs.collectAsStateWithLifecycle()
+    val runningConversationIds =
+        remember(conversationJobs) { conversationJobs.filterValues { it?.isActive == true }.keys }
+
     fun openTab(target: ChatTab, closing: ChatTab? = null) {
         scope.launch {
             val switch = !currentTab.matches(target)
@@ -125,22 +130,12 @@ internal fun ChatDrawerContent(
         }
     }
 
-    // 侧栏的「当前角色」和角色 sheet 同源：跟当前会话的角色走（会话角色缺失时才退回全局当前角色）。
-    // 以前这里直接用 settings.assistantId：打开别的角色的老会话时，侧栏勾的是 A、角色 sheet 勾的是 B。
-    val currentRoleId = current?.let { settings.getAssistantById(it.assistantId) }?.id ?: settings.assistantId
-
-    val conversationJobs by drawerVm.jobs.collectAsStateWithLifecycle()
-
-    // 侧栏搜索（MochiSidebarHeader 的搜索框）
-    //
-    // 关键字非空 = 搜索态：检索范围是**当前角色下所有会话的消息正文**（FTS 命中，见
-    // ChatDrawerViewModel.messageSearch），结果行给会话标题 + 命中片段（关键词高亮）+ 时间，
-    // 点进会话并定位到命中消息（nodeId）。关键字为空则完全回到原来的角色列表 / 会话列表。
+    // 侧栏搜索（MochiSidebarHeader 的搜索框）：关键字非空 = 搜索态，
+    // 检索当前角色下所有会话的消息正文（FTS 命中），点命中行跳进会话并定位 nodeId；
+    // 关键字为空回到工作区列表。角色入口不在侧栏，结果不再显示角色名分节。
     val searchKeyword by drawerVm.searchKeyword.collectAsStateWithLifecycle()
     val messageSearch by drawerVm.messageSearch.collectAsStateWithLifecycle()
 
-    // 打开一条消息命中：跳到具体会话并定位到 nodeId。id 解析失败（脏数据）就什么都不做，
-    // 不许把抽屉崩掉。
     val openMessageHit: (MessageSearchResult) -> Unit = { hit ->
         val conversationId = runCatching { Uuid.parse(hit.conversationId) }.getOrNull()
         if (conversationId != null) {
@@ -149,11 +144,7 @@ internal fun ChatDrawerContent(
         }
     }
 
-    // 移动对话状态
-    var showMoveToAssistantSheet by remember { mutableStateOf(false) }
-    var conversationToMove by remember { mutableStateOf<Conversation?>(null) }
-
-    // Menu popup 状态
+    // 更新卡片可见性计时
     val updateCheckDisabledUntil = settings.displaySetting.updateCheckDisabledUntilEpochMillis
     var updateChecksEnabled by remember(updateCheckDisabledUntil) { mutableStateOf(updateCheckDisabledUntil <= System.currentTimeMillis()) }
     LaunchedEffect(updateCheckDisabledUntil) {
@@ -168,17 +159,13 @@ internal fun ChatDrawerContent(
         }
     }
 
-    // SIDE2：照 Mochi 侧边栏示例排版 —— 顶部是 MochiSidebarHeader（搜索框 + 圆钮），
-    // 中间列表占满剩余高度、上下缘渐隐，底部是个人资料行（设置 + 套餐 chip）。状态栏/导航栏 insets 由
-    // MochiSidebarLayout 统一垫好（宽屏常驻侧栏在 ChatPage 那层自己垫），这里不再叠加。
     Column(modifier = Modifier.fillMaxSize()) {
+        // 顶部：搜索框 + 角色管理圆钮（侧栏不再列角色，圆钮进管理页）
         MochiSidebarHeader(
             query = searchKeyword,
             onQueryChange = drawerVm::updateSearchKeyword,
-            // 搜索范围是当前角色的消息正文（不按角色名/会话标题过滤）
             placeholder = stringResource(R.string.chat_page_search_chats),
         ) {
-            // Mochi 侧栏头部圆钮：与搜索框同高、同一套玻璃/色调底（MochiSidebarHeaderButton）
             MochiSidebarHeaderButton(onClick = { navController.navigate(Screen.Assistant) }) {
                 Icon(
                     imageVector = edit,
@@ -188,20 +175,15 @@ internal fun ChatDrawerContent(
                 )
             }
         }
-        // 渐隐（含 FX 开启时的渐进模糊）不再挂死在这一层：之前用固定强度
-        // MochiFadeMaskDefaults.Full，列表停在顶部时首行（探索市场/下载中心所在 header
-        // 之后的第一项）照样被 24dp 渐隐 + 48dp 模糊盖住。改成每个列表按自己的滚动位置
-        // 用 kkScrollEdgeFade(listState)：滚到顶那一边是实的，首行清晰。
+        // 中间主体：搜索态或工作区列表
         Box(modifier = Modifier.fillMaxWidth().weight(1f)) {
             if (searchKeyword.isNotBlank()) {
-                // 搜索态：命中**当前角色**会话的消息正文（角色名 + 「标题/片段/时间」行），
-                // 点命中行跳进会话并定位到 nodeId。清空关键字立刻回到角色列表。
+                // 搜索态：命中当前角色会话的消息正文，点命中行跳进会话并定位 nodeId。
+                // 角色不在侧栏列出，结果不显示角色名分节（roleName = null）。
                 DrawerMessageSearchList(
                     keyword = searchKeyword,
                     state = messageSearch,
-                    roleName =
-                        settings.assistants.firstOrNull { it.id == currentRoleId }?.name
-                            ?: stringResource(R.string.role_drawer_current_role),
+                    roleName = null,
                     groupByConversation = false,
                     contentPadding = DrawerListPadding,
                     listTag = "drawer_role_search_list",
@@ -212,89 +194,53 @@ internal fun ChatDrawerContent(
                     },
                 )
             } else {
-                RoleDrawerList(
+                WorkspaceDrawerList(
                     listState = drawerListState,
-                    roles = settings.assistants,
-                    selected = currentRoleId.takeIf { currentTab.cli == null },
-                    chats = roleChats,
+                    vm = vm,
+                    showUpdateCard = vm != null && updateChecksEnabled && !isPlayStore,
+                    settings = settings,
+                    currentTab = currentTab,
+                    projectTabs = projectTabs,
                     tabs = tabs,
-                    running = conversationJobs.filterValues { it?.isActive == true }.keys,
-                    keyword = searchKeyword,
-                    contentPadding = DrawerListPadding,
-                    onRole = { role ->
-                        drawerVm.switchRole(role.id, current) { target ->
-                            sidebarState?.close()
-                            if (target != current?.id) navigateToChatPage(navController, target)
+                    titles = titles,
+                    projects = projects,
+                    collapsed = collapsed,
+                    runningConversationIds = runningConversationIds,
+                    roleProjects = roleProjects,
+                    onSelectTab = ::openTab,
+                    onCloseTab = { tab ->
+                        // 关闭当前标签页：先找邻居再关闭，让用户不会停留在已关闭的 tab
+                        if (currentTab.matches(tab)) {
+                            val next = projectTabs[tab.projectId(roleProjects)].orEmpty().neighbourOf(tab)
+                                ?: tabs.neighbourOf(tab)
+                            openTab(next ?: ChatTab(Uuid.random().toString()), closing = tab)
+                        } else {
+                            drawerVm.closeTab(tab)
                         }
                     },
-                    onEditRole = { role ->
+                    onExpand = drawerVm::setProjectExpanded,
+                    onNewProjectTab = onNewProjectTab,
+                    onOpenCardRuns = {
                         sidebarState?.close()
-                        navController.navigate(Screen.AssistantDetail(role.id.toString()))
+                        navController.navigate(Screen.CardRuns)
                     },
-                    providerName = { role -> settings.findModelProviderName(role.chatModelId ?: settings.chatModelId) },
-                    onManage = { navController.navigate(Screen.Assistant) },
-                    header = {
-                        // lazy item 里多个根节点会叠在一起画，这里显式竖排
-                        Column {
-                            if (vm != null && updateChecksEnabled && !isPlayStore) UpdateCard(vm)
-                            BackupReminderCard(settings = settings, onClick = { navController.navigate(Screen.Backup) })
-                            // 照 Mochi 侧栏示例：功能入口作为列表顶部的普通行（胶囊高亮），
-                            // 不再挤在底栏一排图标里
-                            MochiSidebarItem(
-                                title = stringResource(R.string.card_runs_title),
-                                onClick = {
-                                    sidebarState?.close()
-                                    navController.navigate(Screen.CardRuns)
-                                },
-                                leading = { DrawerRowIcon(extension) },
-                                modifier = Modifier.testTag("drawer_card_runs"),
-                            )
-                            MochiSidebarItem(
-                                title = stringResource(R.string.history_page_title),
-                                onClick = {
-                                    sidebarState?.close()
-                                    navController.navigate(Screen.History)
-                                },
-                                leading = { DrawerRowIcon(chat) },
-                                modifier = Modifier.testTag("drawer_history"),
-                            )
-                        }
+                    onOpenHistory = {
+                        sidebarState?.close()
+                        navController.navigate(Screen.History)
                     },
-                    projects = {
-                        drawerProjects(
-                            projects = projects,
-                            tabs = projectTabs,
-                            current = currentTab,
-                            titles = titles,
-                            collapsed = collapsed,
-                            onExpand = drawerVm::setProjectExpanded,
-                            onSelect = { openTab(it) },
-                            onClose = { tab ->
-                                if (currentTab.matches(tab)) {
-                                    val next = projectTabs[tab.projectId(roleProjects)].orEmpty().neighbourOf(tab)
-                                        ?: tabs.neighbourOf(tab)
-                                    openTab(next ?: ChatTab(Uuid.random().toString()), closing = tab)
-                                } else {
-                                    drawerVm.closeTab(tab)
-                                }
-                            },
-                            onNew = { id ->
-                                drawerVm.setProjectExpanded(id, true)
-                                onNewProjectTab(id)
-                            },
-                            onCli = { id ->
-                                sidebarState?.close()
-                                navController.navigate(Screen.OrcaCli(id))
-                            },
-                            onManage = {
-                                sidebarState?.close()
-                                navController.navigate(Screen.Workspaces)
-                            },
-                        )
+                    onOpenCli = { id ->
+                        sidebarState?.close()
+                        navController.navigate(Screen.OrcaCli(id))
                     },
+                    onManageWorkspaces = {
+                        sidebarState?.close()
+                        navController.navigate(Screen.Workspaces)
+                    },
+                    onBackupReminder = { navController.navigate(Screen.Backup) },
                 )
             }
         }
+        // 底部：设置 + Orca 入口
         MochiSidebarProfileRow(
             name = stringResource(R.string.app_name),
             subtitle = stringResource(R.string.settings),
@@ -329,45 +275,79 @@ internal fun ChatDrawerContent(
             modifier = Modifier.testTag("drawer_profile_row"),
         )
     }
+}
 
-    // 移动到助手 Bottom Sheet：U7b-2b 去掉父级 if 门控，显隐交给 MochiSheetState，
-    // 这样面板有收起动画；内容里对 conversationToMove 只做 null 安全读（:627/:654），退出期间不会 NPE。
-    val moveToAssistantSheet = rememberMochiSheetState()
-    LaunchedEffect(showMoveToAssistantSheet) { if (showMoveToAssistantSheet) moveToAssistantSheet.show() else moveToAssistantSheet.hide() }
-    PrimaryBottomSheet(
-        state = moveToAssistantSheet,
-        title = stringResource(R.string.chat_page_move_to_assistant),
-        imageVector = groups,
-        onDismiss = {
-            showMoveToAssistantSheet = false
-            conversationToMove = null
-        },
-        scrollable = false,
-    ) { dismiss ->
-        Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            LazyColumn(flingBehavior = MochiScrollDefaults.flingBehavior()) {
-                mochiListSection("move-assistants") {
-                    rows(settings.assistants, key = { it.id }) { assistant ->
-                        val isCurrentAssistant = assistant.id == conversationToMove?.assistantId
-                        AssistantChoiceRow(
-                            assistant = assistant,
-                            defaultAssistantName = stringResource(R.string.assistant_page_default_assistant),
-                            selected = isCurrentAssistant,
-                            providerName = settings.findModelProviderName(assistant.chatModelId ?: settings.chatModelId),
-                            subtitle =
-                                if (isCurrentAssistant) stringResource(R.string.assistant_page_current_assistant)
-                                else assistant.description.takeIf { it.isNotBlank() },
-                            onClick = {
-                                conversationToMove?.let { conversation ->
-                                    drawerVm.move(conversation, assistant.id, current?.id)
-                                    dismiss()
-                                }
-                            },
-                        )
-                    }
-                }
+/**
+ * 工作区列表（侧栏主体）：功能入口行 + 按工作区分组的会话 tab，
+ * 组头显示活跃会话数（正在生成的 Agent 数），行图标对运行中的会话染色。
+ */
+@Composable
+private fun WorkspaceDrawerList(
+    listState: androidx.compose.foundation.lazy.LazyListState,
+    vm: ChatViewModel?,
+    showUpdateCard: Boolean,
+    settings: Settings,
+    currentTab: ChatTab,
+    projectTabs: Map<String?, List<ChatTab>>,
+    tabs: List<ChatTab>,
+    titles: Map<String, String>,
+    projects: List<WorkspaceEntity>,
+    collapsed: List<String>,
+    runningConversationIds: Set<Uuid>,
+    roleProjects: Map<String, String?>,
+    onSelectTab: (ChatTab) -> Unit,
+    onCloseTab: (ChatTab) -> Unit,
+    onExpand: (String, Boolean) -> Unit,
+    onNewProjectTab: (String) -> Unit,
+    onOpenCardRuns: () -> Unit,
+    onOpenHistory: () -> Unit,
+    onOpenCli: (String) -> Unit,
+    onManageWorkspaces: () -> Unit,
+    onBackupReminder: () -> Unit,
+) {
+    val reduceMotion = rememberKkReduceMotion()
+    LazyColumn(
+        modifier = Modifier
+            .fillMaxSize()
+            .testTag("drawer_workspace_list")
+            .kkScrollEdgeFade(listState)
+            .mochiVelocityBlur(listState, enabled = !reduceMotion),
+        state = listState,
+        contentPadding = DrawerListPadding,
+        flingBehavior = MochiScrollDefaults.flingBehavior(),
+    ) {
+        item("header") {
+            Column {
+                if (showUpdateCard && vm != null) UpdateCard(vm)
+                BackupReminderCard(settings = settings, onClick = onBackupReminder)
+                MochiSidebarItem(
+                    title = stringResource(R.string.card_runs_title),
+                    onClick = onOpenCardRuns,
+                    leading = { DrawerRowIcon(extension) },
+                    modifier = Modifier.testTag("drawer_card_runs"),
+                )
+                MochiSidebarItem(
+                    title = stringResource(R.string.history_page_title),
+                    onClick = onOpenHistory,
+                    leading = { DrawerRowIcon(chat) },
+                    modifier = Modifier.testTag("drawer_history"),
+                )
             }
         }
+        drawerProjects(
+            projects = projects,
+            tabs = projectTabs,
+            current = currentTab,
+            titles = titles,
+            collapsed = collapsed,
+            runningConversationIds = runningConversationIds,
+            onExpand = onExpand,
+            onSelect = onSelectTab,
+            onClose = onCloseTab,
+            onNew = onNewProjectTab,
+            onCli = onOpenCli,
+            onManage = onManageWorkspaces,
+        )
     }
 }
 
@@ -382,41 +362,27 @@ private fun DrawerRowIcon(icon: ImageVector) {
     )
 }
 
-// 侧栏列表的留白：上下缘有渐隐遮罩，底部照 Mochi 示例留 12dp，横向与 MochiSidebarItem 自带的内缩一致（0）
+// 侧栏列表的留白：上下缘有渐隐遮罩，底部照 Mochi 示例留 12dp
 private val DrawerListPadding = PaddingValues(bottom = 12.dp)
 
 // ---------------------------------------------------------------------------
-// 抽屉搜索态：当前角色消息正文检索结果（FTS 命中）
-//
-// 数据来自 ChatDrawerViewModel.messageSearch：MessageFtsManager 的 snippet 用
-// simple_snippet(message_fts, 0, '[', ']', ..., 30) 生成，命中词被 `[` `]` 包住，
-// 所以高亮只需把方括号之间那段套上背景色（与 SearchPage.SearchResultItem 同一套解析）。
+// 抽屉搜索态：消息正文检索结果（FTS 命中）
 // ---------------------------------------------------------------------------
 
-/** FTS 片段（`…[关键词]…`）→ 带高亮背景的富文本。 */
 private fun highlightedSnippet(snippet: String, highlight: Color): AnnotatedString =
     buildAnnotatedString {
         var index = 0
         while (index < snippet.length) {
             val start = snippet.indexOf('[', index)
-            if (start < 0) {
-                append(snippet.substring(index))
-                return@buildAnnotatedString
-            }
+            if (start < 0) { append(snippet.substring(index)); return@buildAnnotatedString }
             if (start > index) append(snippet.substring(index, start))
             val end = snippet.indexOf(']', start + 1)
-            if (end < 0) {
-                append(snippet.substring(start))
-                return@buildAnnotatedString
-            }
-            withStyle(SpanStyle(background = highlight)) {
-                append(snippet.substring(start + 1, end))
-            }
+            if (end < 0) { append(snippet.substring(start)); return@buildAnnotatedString }
+            withStyle(SpanStyle(background = highlight)) { append(snippet.substring(start + 1, end)) }
             index = end + 1
         }
     }
 
-/** 命中行的时间：今天给 HH:mm、昨天给「昨天」、更早给 M/d（与角色列表同一套口径）。 */
 @Composable
 private fun drawerSearchTimeLabel(instant: Instant): String {
     val local = instant.atZone(ZoneId.systemDefault())
@@ -428,15 +394,6 @@ private fun drawerSearchTimeLabel(instant: Instant): String {
     }
 }
 
-/**
- * 抽屉搜索态列表（角色 tab / 会话 tab 共用）。
- *
- * @param keyword 顶栏输入框的原始关键字。与 [state] 里的关键字对不上 = 还在防抖/查询中，
- *   此时显示「正在检索」，不闪上一轮的旧结果。
- * @param roleName 非空时在顶部显示角色名（角色 tab 的「角色名 + 命中行」）。
- * @param groupByConversation true = 按会话分组（会话 tab：会话标题作分组头，下面挂片段行）；
- *   false = 平铺，每行自带「会话标题 + 片段 + 时间」（角色 tab）。
- */
 @Composable
 private fun DrawerMessageSearchList(
     keyword: String,
@@ -455,8 +412,8 @@ private fun DrawerMessageSearchList(
     val grouped = remember(state.hits) { state.hits.groupBy { it.conversationId } }
     val pending = state.searching || state.keyword != keyword
     val hasAny = grouped.isNotEmpty() || state.titleFallback.isNotEmpty()
-
     val listState = rememberLazyListState()
+
     LazyColumn(
         modifier = Modifier
             .fillMaxSize()
@@ -489,42 +446,25 @@ private fun DrawerMessageSearchList(
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 24.dp),
                 )
             }
-
             !hasAny -> item("search-empty") {
                 Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 20.dp)) {
-                    Text(
-                        text = stringResource(R.string.chat_drawer_search_empty),
-                        style = bodyStyle,
-                        color = muted,
-                    )
-                    // 中性表述：只陈述「正文没命中 / 索引可能还没建」，**不**给操作建议——
-                    // 抽屉里没有可达的索引重建入口（SearchPage 在 HEAD 上没有路由），
-                    // 指过去就是死链。标题兜底已由下面的分节显式列出，不需要再说「已回退」。
+                    Text(stringResource(R.string.chat_drawer_search_empty), style = bodyStyle, color = muted)
                     Text(
                         text = stringResource(R.string.chat_drawer_search_empty_hint),
-                        style = footnote,
-                        color = muted,
+                        style = footnote, color = muted,
                         modifier = Modifier.padding(top = 6.dp),
                     )
                 }
             }
-
             else -> {
                 if (grouped.isNotEmpty()) {
-                    val conversationCount = grouped.size
                     item("search-heading") {
                         Text(
-                            // 标注一次搜索的**吞吐上限**：FTS 查询只取 DRAWER_SEARCH_HIT_LIMIT 条，
-                            // 不写出来用户会以为「就这么多命中」。这个常量与 MessageFtsManager 的
-                            // LIMIT 对齐；分页/提高上限不在本任务 scope。
                             text = stringResource(
                                 R.string.chat_drawer_search_hits_heading,
-                                state.hits.size,
-                                conversationCount,
-                                DRAWER_SEARCH_HIT_LIMIT,
+                                state.hits.size, grouped.size, DRAWER_SEARCH_HIT_LIMIT,
                             ),
-                            style = footnote,
-                            color = muted,
+                            style = footnote, color = muted,
                             modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 4.dp),
                         )
                     }
@@ -541,64 +481,31 @@ private fun DrawerMessageSearchList(
                                     Text(
                                         text = head.title.ifBlank { stringResource(R.string.chat_drawer_unnamed_conversation) },
                                         style = MochiTheme.textStyles.titleMedium,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
+                                        maxLines = 1, overflow = TextOverflow.Ellipsis,
                                         modifier = Modifier.weight(1f),
                                     )
-                                    Text(
-                                        text = drawerSearchTimeLabel(head.updateAt),
-                                        style = footnote,
-                                        color = muted,
-                                        maxLines = 1,
-                                    )
+                                    Text(drawerSearchTimeLabel(head.updateAt), style = footnote, color = muted, maxLines = 1)
                                 }
                             }
-                            items(
-                                hits,
-                                key = { "hit-${it.conversationId}-${it.nodeId}-${it.messageId}" },
-                                contentType = { "message-hit" },
-                            ) { hit ->
-                                DrawerSearchHitRow(
-                                    hit = hit,
-                                    showTitle = false,
-                                    highlight = highlight,
-                                    onClick = { onOpenHit(hit) },
-                                )
+                            items(hits, key = { "hit-${it.conversationId}-${it.nodeId}-${it.messageId}" }, contentType = { "message-hit" }) { hit ->
+                                DrawerSearchHitRow(hit, showTitle = false, highlight, onClick = { onOpenHit(hit) })
                             }
                         }
                     } else {
-                        items(
-                            state.hits,
-                            key = { "hit-${it.conversationId}-${it.nodeId}-${it.messageId}" },
-                            contentType = { "message-hit" },
-                        ) { hit ->
-                            DrawerSearchHitRow(
-                                hit = hit,
-                                showTitle = true,
-                                highlight = highlight,
-                                onClick = { onOpenHit(hit) },
-                            )
+                        items(state.hits, key = { "hit-${it.conversationId}-${it.nodeId}-${it.messageId}" }, contentType = { "message-hit" }) { hit ->
+                            DrawerSearchHitRow(hit, showTitle = true, highlight, onClick = { onOpenHit(hit) })
                         }
                     }
                 }
-
                 if (state.titleFallback.isNotEmpty()) {
                     item("fallback-heading") {
                         Text(
-                            // 标题匹配是**降级路**，这里用可见的分节标题明确标出（不与消息命中混排），
-                            // 也就是合同里要求的「保留标题检索必须给出可见入口」。
-                            // 文案中性：只说「正文没找到，以下是标题匹配」，不提任何页面/操作。
                             text = stringResource(R.string.chat_drawer_search_title_fallback),
-                            style = footnote,
-                            color = muted,
+                            style = footnote, color = muted,
                             modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 4.dp),
                         )
                     }
-                    items(
-                        state.titleFallback,
-                        key = { "title-${it.id}" },
-                        contentType = { "title-fallback" },
-                    ) { conversation ->
+                    items(state.titleFallback, key = { "title-${it.id}" }, contentType = { "title-fallback" }) { conversation ->
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -609,17 +516,10 @@ private fun DrawerMessageSearchList(
                         ) {
                             Text(
                                 text = conversation.title.ifBlank { stringResource(R.string.chat_drawer_unnamed_conversation) },
-                                style = bodyStyle,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
+                                style = bodyStyle, maxLines = 1, overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier.weight(1f),
                             )
-                            Text(
-                                text = drawerSearchTimeLabel(conversation.updateAt),
-                                style = footnote,
-                                color = muted,
-                                maxLines = 1,
-                            )
+                            Text(drawerSearchTimeLabel(conversation.updateAt), style = footnote, color = muted, maxLines = 1)
                         }
                     }
                 }
@@ -628,7 +528,6 @@ private fun DrawerMessageSearchList(
     }
 }
 
-/** 单条消息命中行：[showTitle] 时自带会话标题 + 时间，否则只有片段 + 时间（外层有分组头）。 */
 @Composable
 private fun DrawerSearchHitRow(
     hit: MessageSearchResult,
@@ -646,10 +545,7 @@ private fun DrawerSearchHitRow(
         modifier = Modifier.fillMaxWidth(),
     ) {
         Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                // UI-3：与侧栏行同一套水平 16dp / 垂直 8dp（原来 14dp，和角色行差 2dp 会看出一条错位）
-                .padding(horizontal = 16.dp, vertical = 8.dp),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {
             if (showTitle) {
@@ -657,39 +553,16 @@ private fun DrawerSearchHitRow(
                     Text(
                         text = hit.title.ifBlank { stringResource(R.string.chat_drawer_unnamed_conversation) },
                         style = MochiTheme.textStyles.titleMedium,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
+                        maxLines = 1, overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f),
                     )
-                    Text(
-                        text = time,
-                        style = MochiTheme.textStyles.labelSmall,
-                        color = muted,
-                        maxLines = 1,
-                    )
+                    Text(time, style = MochiTheme.textStyles.labelSmall, color = muted, maxLines = 1)
                 }
-                Text(
-                    text = snippet,
-                    style = MochiTheme.textStyles.body,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
+                Text(text = snippet, style = MochiTheme.textStyles.body, maxLines = 2, overflow = TextOverflow.Ellipsis)
             } else {
                 Row(verticalAlignment = Alignment.Top) {
-                    Text(
-                        text = snippet,
-                        style = MochiTheme.textStyles.body,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f),
-                    )
-                    Text(
-                        text = time,
-                        style = MochiTheme.textStyles.labelSmall,
-                        color = muted,
-                        maxLines = 1,
-                        modifier = Modifier.padding(start = 8.dp),
-                    )
+                    Text(text = snippet, style = MochiTheme.textStyles.body, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                    Text(time, style = MochiTheme.textStyles.labelSmall, color = muted, maxLines = 1, modifier = Modifier.padding(start = 8.dp))
                 }
             }
         }

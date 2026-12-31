@@ -446,7 +446,7 @@ commit/cancel 由系统阈值判定：业务只在 `onBackCompleted` 里 pop，�
 
 > 本仓**用 Mochi 写界面**，不自己发明样式。写任何 Compose 界面前按顺序读：
 > 先确认 `../Mochi` 与 `build-mochi.sh` 锁定的提交一致；不一致时从
-> [上游源码](https://github.com/feice11/mochi-compose/tree/2a062c8a83d460b3ff0e029e21bfad7bdaad9788)
+> [上游源码](https://github.com/feice11/mochi-compose/tree/4f6b286569cf5019f4b7af9f9c3d777880e26034)
 > 的同一提交读取文档和示例。顺序：`llms.txt`（AI 入口）→ `docs/zh_CN/guide/application-integration.md`（接入规范 +
 > 「场景 → 组件对照」）→ `docs/zh_CN/guide/design-principles.md`（设计规范）。
 > 规则没写到的情况按 `docs/zh_CN/guide/philosophy.md` 的判断顺序推。
@@ -458,9 +458,9 @@ commit/cancel 由系统阈值判定：业务只在 `onBackCompleted` 里 pop，�
 
 - 坐标：`io.github.feice11:mochi-compose`（基础）/ `mochi-ios`（iOS 外观 + 液态玻璃材质）/
   `mochi-nothing`（Nothing 外观）/ `mochi-icons`（Lucide / Ionicons）。
-- 版本唯一来源：`gradle/libs.versions.toml` 的 `mochi = "0.8.5-khatkit.1"`。
+- 版本唯一来源：`gradle/libs.versions.toml` 的 `mochi = "0.8.8-khatkit.1"`。
   `:khatkit-ui` 用 `api(libs.mochi.compose)` 向上暴露；`:app` 再引 ios / nothing / icons。
-- 后缀 `-khatkit.N` = 上游 pin commit（`.github/scripts/build-mochi.sh` 里 `revision=2a062c8a8…`）
+- 后缀 `-khatkit.N` = 上游 pin commit（`.github/scripts/build-mochi.sh` 里 `revision=4f6b286…`）
   + 本仓补丁。构建流程：`build-mochi.sh` 按 toml 版本号 fetch 该 commit → 跑
   `.github/scripts/patch-mochi.py` → `publishToMavenLocal`。
 - **改库行为的唯一路径**：改 `patch-mochi.py`（每个补丁锚点断言 `count == 1`，不中就退出）

@@ -24,6 +24,7 @@ import ui.feice.mochi.navigation.MochiSidebarDefaults
 import ui.feice.mochi.navigation.MochiSidebarItem
 import ui.feice.mochi.navigation.MochiSidebarSectionHeader
 import ui.feice.mochi.theme.MochiTheme
+import kotlin.uuid.Uuid
 
 internal fun LazyListScope.drawerProjects(
     projects: List<WorkspaceEntity>,
@@ -31,6 +32,8 @@ internal fun LazyListScope.drawerProjects(
     current: ChatTab,
     titles: Map<String, String>,
     collapsed: List<String>,
+    /** 正在生成中的会话 ID 集（用于给工作区标记「有多少个 Agent 在干活」）。 */
+    runningConversationIds: Set<Uuid>,
     onExpand: (String, Boolean) -> Unit,
     onSelect: (ChatTab) -> Unit,
     onClose: (ChatTab) -> Unit,
@@ -60,6 +63,10 @@ internal fun LazyListScope.drawerProjects(
         val id = project.id
         val open = tabs[id].orEmpty()
         val expanded = id !in collapsed
+        // 当前工作区下正在运行的会话数（有 Agent 在干活）
+        val runningCount = open.count { tab ->
+            runCatching { Uuid.parse(tab.id) }.getOrNull()?.let { it in runningConversationIds } == true
+        }
         item("project-$id") {
             MochiSidebarItem(
                 title = project.name,
@@ -71,7 +78,15 @@ internal fun LazyListScope.drawerProjects(
                 },
                 trailing = {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        if (open.isNotEmpty()) {
+                        // 活跃会话数（优先显示）：用 primary 色突出「有 Agent 在干活」
+                        if (runningCount > 0) {
+                            MochiCounterText(
+                                value = runningCount.toLong(),
+                                style = MochiTheme.textStyles.subhead,
+                                color = MochiTheme.colorScheme.primary,
+                            )
+                        } else if (open.isNotEmpty()) {
+                            // 无活跃时只展示总数（次要色）
                             MochiCounterText(
                                 value = open.size.toLong(),
                                 style = MochiTheme.textStyles.subhead,
@@ -88,6 +103,7 @@ internal fun LazyListScope.drawerProjects(
         if (!expanded) return@forEach
         itemsIndexed(open, key = { _, tab -> "tab-$id:${tab.cli?.agent}:${tab.id}" }) { index, tab ->
             val agent = tab.cli?.let { cliDisplayName(it.agent) }
+            val tabRunning = runCatching { Uuid.parse(tab.id) }.getOrNull()?.let { it in runningConversationIds } == true
             val title = (if (agent == null) titles[tab.id].orEmpty() else "").ifBlank { tab.title }.ifBlank {
                 if (agent == null) stringResource(R.string.chat_page_new_chat)
                 else stringResource(R.string.chat_drawer_tab_label, agent, index + 1)
@@ -98,7 +114,11 @@ internal fun LazyListScope.drawerProjects(
                 modifier = Modifier.padding(start = 16.dp),
                 onClick = { onSelect(tab) },
                 leading = {
-                    MochiLucideIcon(if (agent == null) "message-circle" else "terminal", contentDescription = agent)
+                    MochiLucideIcon(
+                        if (agent == null) "message-circle" else "terminal",
+                        contentDescription = agent,
+                        tint = if (tabRunning) MochiTheme.colorScheme.primary else MochiTheme.colorScheme.onSurfaceVariant,
+                    )
                 },
                 trailing = {
                     MochiIconButton(

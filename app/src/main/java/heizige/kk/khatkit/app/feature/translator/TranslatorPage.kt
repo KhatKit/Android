@@ -25,13 +25,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.BottomAppBar
-import androidx.compose.material3.BottomAppBarDefaults
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedTextFieldDefaults
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import heizige.kk.khatkit.uikit.mochi.MochiMenuRow
 import androidx.compose.runtime.Composable
@@ -151,7 +146,6 @@ fun TranslatorPage(vm: TranslatorViewModel = hiltViewModel()) {
                             }
                         }
                     },
-                    shapes = ButtonDefaults.shapes(),
                 ) {
                     Icon(contentPaste, null)
                     Text(stringResource(R.string.translator_page_paste_text), modifier = Modifier.padding(start = 4.dp))
@@ -203,7 +197,6 @@ fun TranslatorPage(vm: TranslatorViewModel = hiltViewModel()) {
                             )
                         }
                     },
-                    shapes = ButtonDefaults.shapes(),
                 ) {
                     Icon(contentPaste, null)
                     Text(stringResource(R.string.translator_page_copy_result), modifier = Modifier.padding(start = 4.dp))
