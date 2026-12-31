@@ -22,6 +22,38 @@ private val symbolDeclarationKeywords = setOf(
 
 private data class ProjectSymbolLocation(val line: Int, val column: Int, val declaration: Boolean)
 
+/** In-memory per-file inverted index. Recheck content, including same-size edits with preserved mtime. */
+private object ProjectSymbolIndex {
+    private data class Entry(val fingerprint: ByteArray, val tokens: Map<String, List<ProjectSymbolLocation>>, val weight: Int)
+    private val entries = LinkedHashMap<String, Entry>(128, .75f, true)
+    private var weight = 0
+
+    fun locations(file: File, source: String, query: String): List<ProjectSymbolLocation> {
+        val hash = java.security.MessageDigest.getInstance("SHA-256").digest(source.toByteArray())
+        synchronized(this) {
+            val entry = entries[file.path]
+            if (entry != null && entry.fingerprint.contentEquals(hash)) return entry.tokens[query].orEmpty()
+        }
+        val tokens = mutableMapOf<String, MutableList<ProjectSymbolLocation>>()
+        var size = 128
+        projectTokens(source, file.extension.lowercase()).forEach { (token, location) ->
+            if (token.length <= 256) {
+                size += 64
+                tokens.getOrPut(token) { size += 160 + token.length * 2; mutableListOf() }.add(location)
+            }
+        }
+        synchronized(this) {
+            weight -= entries.remove(file.path)?.weight ?: 0
+            entries[file.path] = Entry(hash, tokens, size)
+            weight += size
+            while (entries.size > 2000 || weight > 12 * 1024 * 1024) {
+                weight -= entries.remove(entries.keys.first())!!.weight
+            }
+        }
+        return tokens[query].orEmpty()
+    }
+}
+
 internal fun searchProjectSymbols(
     root: File, relative: String, query: String, definitions: Boolean, limit: Int,
 ): ProjectResult {
@@ -58,7 +90,7 @@ internal fun searchProjectSymbols(
         val path = listOf(relative, file.relativeTo(root).invariantSeparatorsPath)
             .filter(String::isNotEmpty).joinToString("/")
         val lines by lazy { text.split('\n') }
-        for (hit in findProjectSymbolLocations(text, query, file.extension.lowercase())) {
+        for (hit in ProjectSymbolIndex.locations(file, text, query)) {
             if (hit.declaration != definitions) continue
             val index = hit.line - 1
             matches += mapOf("path" to path, "line" to hit.line, "column" to hit.column,
@@ -76,7 +108,7 @@ internal fun searchProjectSymbols(
 }
 
 /** Small language-agnostic lexer: skip comments and literals, then identify declarations by keyword. */
-private fun findProjectSymbolLocations(source: String, symbol: String, extension: String) = sequence {
+private fun projectTokens(source: String, extension: String) = sequence {
     var previous = ""
     var index = 0
     var line = 1
@@ -156,9 +188,7 @@ private fun findProjectSymbolLocations(source: String, symbol: String, extension
                 val start = index
                 while (index < source.length && identifierPart(source[index])) index++
                 val token = source.substring(start, index)
-                if (token == symbol) {
-                    yield(ProjectSymbolLocation(line, start - lineStart + 1, previous in symbolDeclarationKeywords))
-                }
+                yield(token to ProjectSymbolLocation(line, start - lineStart + 1, previous in symbolDeclarationKeywords))
                 previous = token
             }
             else -> index++

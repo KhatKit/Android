@@ -310,6 +310,8 @@ class ChatToolFactory(
                 workspaceId, cwd, runId, workspaceRepository, filesManager, changes, runs,
             ))
             if (runId != null && runs != null && changes != null) {
+                if (workspaceId != null) add(heizige.kk.khatkit.app.core.data.ai.tools.workspaceSymbolTool(
+                    workspaceId, workspaceRepository))
                 addAll(createCodingTaskTools(runId, runs, changes, workspaceRepository))
                 addAll(createCodingRecoveryTools(runId, runs, changes, workspaceRepository))
             }
