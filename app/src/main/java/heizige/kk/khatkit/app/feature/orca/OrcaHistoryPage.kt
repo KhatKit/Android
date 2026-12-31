@@ -54,7 +54,8 @@ class OrcaHistoryViewModel @Inject constructor(
     internal val spaces = workspaces.listFlow().stateIn(viewModelScope, SharingStarted.WhileSubscribed(), null)
 }
 
-private data class HistoryRow(val space: WorkspaceEntity, val entry: CliHistoryEntry)
+private data class HistoryRow(val space: WorkspaceEntity, val entry: CliHistoryEntry,
+                              val node: String? = null, val interrupted: Boolean = false)
 
 /** CLI history is local to a workspace, not to the currently selected KhatKit assistant.
  * Routes contain IDs only. Opening an old transcript never starts a process by itself. */
@@ -72,15 +73,34 @@ internal fun OrcaHistoryPage(route: Screen.OrcaHistory, vm: OrcaHistoryViewModel
     }
     val spaces by vm.spaces.collectAsStateWithLifecycle()
     val selected = spaces?.filter { route.workspaceId == null || it.id == route.workspaceId }
-    val results by produceState<List<HistoryRow>?>(null, route, selected) {
+    var query by rememberSaveable(route) { mutableStateOf("") }
+    val results by produceState<List<HistoryRow>?>(null, route, selected, query) {
         value = null
         val targets = selected ?: return@produceState
+        if (query.isNotBlank()) kotlinx.coroutines.delay(250)
         val summaries = mutableListOf<HistoryRow>()
         for (space in targets) {
+            val local = vm.live.archive.list(space.id)
+            val matches = if (query.isBlank()) null else vm.live.archive.search(space.id, query).groupBy { it.thread }
+            for (item in local) {
+                val cli = OrcaCli.entries.find { it.executable == item.agent } ?: continue
+                if (route.cli != null && route.cli != item.agent) continue
+                val entry = CliHistoryEntry(cli, item.nativeId, item.title, item.updatedAt, emptyList())
+                val interrupted = item.interrupted && vm.live.sessions.value.values.none {
+                    it.workspace == space.id && it.agent == item.agent &&
+                        it.state.value.session == item.nativeId && !it.state.value.exited
+                }
+                if (matches == null) summaries += HistoryRow(space, entry, interrupted = interrupted)
+                else for (hit in matches[item.thread].orEmpty()) {
+                    summaries += HistoryRow(space, entry.copy(title = hit.excerpt), hit.node, interrupted)
+                }
+            }
+            if (matches != null) continue
             for (cli in OrcaCli.entries) {
                 if (route.cli != null && route.cli != cli.executable) continue
                 val entries = vm.history.read(space.root, cli, limit = 20)
                 for (entry in entries) {
+                    if (local.any { it.agent == cli.executable && it.nativeId == entry.id }) continue
                     // Retain only titles in the browser. Re-read the chosen record on navigation.
                     summaries += HistoryRow(space, entry.copy(turns = emptyList()))
                 }
@@ -99,6 +119,12 @@ internal fun OrcaHistoryPage(route: Screen.OrcaHistory, vm: OrcaHistoryViewModel
         title = stringResource(R.string.orca_history_title),
         navigationIcon = { MochiBackButton(onClick = { nav.popBackStack() }) },
     ) {
+        item(key = "search") {
+            heizige.kk.khatkit.app.core.ui.components.ui.KkSearchBar(
+                query = query, onQueryChange = { query = it.take(128) },
+                placeholder = stringResource(R.string.orca_history_search), modifier = Modifier.fillMaxWidth(),
+            )
+        }
         if (route.cli == null && !results.isNullOrEmpty()) {
             item(key = "filter") {
                 MochiChipGroup(modifier = Modifier.fillMaxWidth(), bleed = MochiDefaults.PageHorizontalPadding) {
@@ -132,18 +158,20 @@ internal fun OrcaHistoryPage(route: Screen.OrcaHistory, vm: OrcaHistoryViewModel
         }
         for ((day, entries) in days) {
             mochiListSection(key = day, header = day) {
-                rows(entries, key = { "${it.space.id}:${it.entry.cli}:${it.entry.id}" }) { row ->
+                rows(entries, key = { "${it.space.id}:${it.entry.cli}:${it.entry.id}:${it.node}" }) { row ->
                     val entry = row.entry
                     val space = row.space
                     val name = cliDisplayName(entry.cli.executable)
                     MochiListRow(
                         title = entry.title.ifBlank { name },
-                        subtitle = if (entry.title.isBlank()) space.name else stringResource(R.string.orca_history_source, name, space.name),
+                        subtitle = if (row.interrupted) stringResource(R.string.chat_coding_outcome_unknown)
+                            else if (entry.title.isBlank()) space.name else stringResource(R.string.orca_history_source, name, space.name),
                         value = time.format(Date(entry.updatedAt)),
                         chevron = true,
                         onClick = {
                             nav.navigate(Screen.Chat(
                                 Uuid.random().toString(),
+                                nodeId = row.node,
                                 cli = CliChatTarget(space.id, entry.cli.executable, entry.id),
                             ))
                         },

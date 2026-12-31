@@ -182,7 +182,7 @@ fun ChatPage(
 ) {
     // Both transports use the same page and navigation stack. An ephemeral CLI id must never
     // initialize a role conversation, restore its Room draft or start a provider request.
-    val cli = cliTarget?.let { rememberCliBackend(id, it, hiltViewModel()) }
+    val cli = cliTarget?.let { rememberCliBackend(id, it, hiltViewModel(), nodeId) }
     val vm = if (cli == null) hiltViewModel<ChatViewModel, ChatViewModel.Factory>(
         key = "chat-${id}", creationCallback = { it.create(id.toString()) },
     ) else null

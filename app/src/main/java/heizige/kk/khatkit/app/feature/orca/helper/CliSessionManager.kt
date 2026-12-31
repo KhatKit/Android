@@ -30,6 +30,7 @@ class CliSessionManager @Inject constructor(
     private val scope: AppScope,
     internal val adapters: CliAdapterRepository,
     private val workspaces: WorkspaceRepository,
+    internal val archive: CliConversationRepository,
     @ApplicationContext private val context: Context,
 ) {
     private val active = MutableStateFlow<Map<Uuid, CliChatSession>>(emptyMap())
@@ -48,7 +49,7 @@ class CliSessionManager @Inject constructor(
         }
     }
 
-    internal fun start(workspace: String, root: String, release: CliRelease, id: Uuid = Uuid.random(),
+    @Synchronized internal fun start(workspace: String, root: String, release: CliRelease, id: Uuid = Uuid.random(),
                        history: CliHistoryEntry? = null): CliChatSession {
         require(release in adapters.releases.value.orEmpty() && release.manifest.transport.primary == "stdio")
         require(history == null || (history.cli.executable == release.manifest.id && history.resumeArguments() != null))
@@ -56,11 +57,12 @@ class CliSessionManager @Inject constructor(
             active.value.values.find { it.workspace == workspace && it.agent == release.manifest.id &&
                 it.state.value.session == history.id }?.let { return it }
         }
-        val session = CliChatSession(workspace, root, id, release, history)
+        val session = CliChatSession(workspace, root, id, release, history, archive)
         check(id !in active.value)
         active.value += id to session
         session.job = scope.launch(Dispatchers.IO) {
             try {
+                if (history != null) session.restore(history.id)
                 val bytes = adapters.load(release)
                 check(workspaces.matchesCli(workspace, release.manifest) && !adapters.isRevoked(release))
                 val transport = release.manifest.transport
@@ -92,9 +94,12 @@ class CliSessionManager @Inject constructor(
         return session
     }
 
-    internal fun close(session: CliChatSession) {
+    @Synchronized internal fun close(session: CliChatSession) {
+        if (active.value[session.id] !== session) return
         session.job.cancel()
-        active.value -= session.id
+        session.job.invokeOnCompletion {
+            active.update { if (it[session.id] === session) it - session.id else it }
+        }
     }
 
     internal suspend fun closeWorkspace(root: String) {
@@ -111,6 +116,7 @@ internal data class CliLiveState(
 /** Exactly one consumer owns the parser, stdin and pending decisions for this process. */
 internal class CliChatSession(
     val workspace: String, val root: String, val id: Uuid, val release: CliRelease, history: CliHistoryEntry?,
+    private val archive: CliConversationRepository? = null,
 ) {
     val agent = release.manifest.id
     val editor by lazy { ChatInputState() }
@@ -126,6 +132,26 @@ internal class CliChatSession(
                              val photos: List<UIMessagePart.Image> = emptyList())
     private val queue = Channel<Event>(32)
     private var answer = ""
+    private var savedCount = 0
+    private var savedAt = 0L
+    private var dirty = false
+
+    suspend fun restore(native: String) {
+        val (header, nodes) = archive?.load(workspace, agent, native) ?: return
+        savedCount = nodes.size
+        updateChat { it.copy(conversation = it.conversation.copy(title = header.title, messageNodes = nodes)) }
+    }
+
+    private suspend fun checkpoint(force: Boolean) {
+        val snapshot = state.value
+        val native = snapshot.session ?: return
+        if (!dirty || archive == null || !force && System.nanoTime() - savedAt < 500_000_000) return
+        val nodes = snapshot.chat.conversation.messageNodes
+        archive.save(workspace, agent, native, nodes, (savedCount - 1).coerceAtLeast(0), snapshot.chat.busy)
+        savedCount = nodes.size
+        savedAt = System.nanoTime()
+        dirty = false
+    }
     private fun updateChat(change: (TerminalChatState) -> TerminalChatState) =
         current.update { it.copy(chat = change(it.chat)) }
 
@@ -193,18 +219,22 @@ internal class CliChatSession(
                     check(event.type != "line" || !s.chat.ready || writes.isEmpty())
                     // A session/open handshake or user turn can have effects even if its reply is lost.
                     if (event.type == "send" || event.type == "line" && writes.isNotEmpty()) ptyFallback = false
-                    for (line in writes) writer.write(line.jsonObject.toString() + "\n")
-                    if (writes.isNotEmpty()) writer.flush()
                     if (event.type == "model") updateChat { it.copy(model = event.text) }
                     if (event.type == "send") {
                         answer = ""
                         val user = UIMessage.user(event.text.orEmpty())
                         val node = MessageNode.of(user.copy(parts = user.parts + event.photos))
                         updateChat { it.copy(sending = false, busy = true, conversation = it.conversation.copy(
-                            messageNodes = (it.conversation.messageNodes + node).takeLast(79))) }
+                            messageNodes = it.conversation.messageNodes + node)) }
+                        dirty = true
+                        checkpoint(true)
                     }
+                    for (line in writes) writer.write(line.jsonObject.toString() + "\n")
+                    if (writes.isNotEmpty()) writer.flush()
                     reduce(result)
                     if (s.session == null) state.value.session?.let(onBound)
+                    if ("delta" in result || "done" in result) dirty = true
+                    checkpoint("done" in result || s.session == null)
                     if (state.value.chat.ready) timeout.cancel()
                 }
                 event = queue.receive()
@@ -214,6 +244,7 @@ internal class CliChatSession(
             reader.cancel()
             errors.cancel()
             timeout.cancel()
+            withContext(NonCancellable) { checkpoint(true) }
         }
     }
 

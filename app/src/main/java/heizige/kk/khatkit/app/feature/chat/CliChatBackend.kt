@@ -71,10 +71,10 @@ internal class CliChatBackend(
 }
 
 @Composable
-internal fun rememberCliBackend(id: Uuid, original: CliChatTarget, vm: OrcaHistoryViewModel): CliChatBackend {
+internal fun rememberCliBackend(id: Uuid, original: CliChatTarget, vm: OrcaHistoryViewModel, nodeId: Uuid?): CliChatBackend {
     val nav = LocalNavController.current
     val controller = LocalKkNavController.current
-    val route = Screen.Chat(id.toString(), cli = original)
+    val route = Screen.Chat(id.toString(), nodeId = nodeId?.toString(), cli = original)
     val target = remember(id, original) { original.copy(sessionId = original.sessionId ?:
         vm.live.boundSession(original.workspaceId, original.agent, id)) }
     val foreground = controller?.current == route
@@ -129,6 +129,11 @@ internal fun rememberCliBackend(id: Uuid, original: CliChatTarget, vm: OrcaHisto
     // An archived route reads only its exact CLI record. Starting a process requires a user tap.
     val saved by produceState<Conversation?>(null, id, space?.root, live) {
         if (space == null || tool == null || target.sessionId == null || live != null) return@produceState
+        val local = vm.live.archive.load(space.id, target.agent, target.sessionId)
+        if (local != null) {
+            value = empty.copy(title = local.first.title, messageNodes = local.second)
+            return@produceState
+        }
         val entry = vm.history.read(space.root, tool, sessionId = target.sessionId, limit = 1).singleOrNull()
         value = if (entry == null) empty else empty.copy(
             title = entry.title,
