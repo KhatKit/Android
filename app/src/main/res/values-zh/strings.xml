@@ -3514,4 +3514,5 @@
   <string name="stats_elapsed_value">%1$s 秒</string>
   <string name="stats_cached_value">（缓存 %1$s）</string>
   <string name="stats_tokens_value">%1$s 词元</string>
+    <string name="chat_agent_task">当前任务</string>
 </resources>

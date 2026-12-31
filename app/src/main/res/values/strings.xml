@@ -3536,4 +3536,5 @@
   <string name="search_detail_api_key_optional">API key (optional)</string>
   <string name="webview_renderer_retry">Page closed. Reload</string>
   <string name="chat_page_compress_incomplete">The summary was incomplete. Your chat was kept. Try compressing again.</string>
+    <string name="chat_agent_task">Current task</string>
 </resources>

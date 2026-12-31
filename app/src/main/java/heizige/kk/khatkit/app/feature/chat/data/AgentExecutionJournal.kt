@@ -1,0 +1,91 @@
+package heizige.kk.khatkit.app.feature.chat.data
+
+import heizige.kk.khatkit.ai.ui.UIMessagePart
+import java.io.File
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
+import java.util.UUID
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+
+@Serializable
+internal data class AgentTask(
+    val id: String = UUID.randomUUID().toString(),
+    val branch: String,
+    val goal: String,
+    val project: String,
+    val codingRun: String?,
+    val plan: List<String> = emptyList(),
+    val state: String = "running",
+    val calls: List<AgentCall> = emptyList(),
+    val remaining: Int = 256,
+)
+
+@Serializable
+internal data class AgentCall(
+    val id: String, val name: String, val input: String,
+    val result: String? = null,
+)
+
+/** A null result after restart means unknown, never a retry ticket. Persist blobs before their index. */
+internal class AgentExecutionJournal(private val directory: File) {
+    private val codec = Json { ignoreUnknownKeys = true }
+
+    private fun file(id: String): File {
+        require(UUID.fromString(id).toString() == id)
+        return directory.resolve("$id.json")
+    }
+
+    private fun write(target: File, text: String) {
+        directory.mkdirs()
+        val temp = File.createTempFile("record", ".tmp", directory)
+        try {
+            temp.outputStream().use { it.write(text.toByteArray()); it.fd.sync() }
+            Files.move(temp.toPath(), target.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
+        } finally {
+            temp.delete()
+        }
+    }
+
+    fun read(branch: String): AgentTask? = file(branch).takeIf(File::exists)?.let {
+        codec.decodeFromString<AgentTask>(it.readText()).also { task -> require(task.branch == branch) }
+    }
+
+    fun save(previous: AgentTask?, task: AgentTask) = synchronized(lock) {
+        check(read(task.branch) == previous) { "stale_agent_task" }
+        write(file(task.branch), codec.encodeToString(task))
+    }
+
+    private companion object {
+        val lock = Any()
+    }
+
+    fun restore(branch: String, parts: List<UIMessagePart>): List<UIMessagePart>? {
+        val task = read(branch) ?: return null
+        if (task.codingRun != null) return null
+        val unknown = task.calls.any { it.result == null }
+        return parts.map { part ->
+            if (part !is UIMessagePart.Tool || part.isExecuted) return@map part
+            val call = task.calls.singleOrNull { it.id == part.toolCallId }
+            if (call != null && call.name == part.toolName && call.input == part.input) {
+                result(call)?.let { return@map it }
+            }
+            val message = when {
+                call != null -> """{"error":"execution_outcome_unknown","execution_not_replayed":true}"""
+                !unknown && (part.isPending || part.canResumeExecution) -> return@map part
+                else -> """{"not_started":true}"""
+            }
+            part.copy(output = listOf(UIMessagePart.Text(message)))
+        }
+    }
+
+    fun record(tool: UIMessagePart.Tool): String = UUID.randomUUID().toString().also {
+        write(file(it), codec.encodeToString(tool))
+    }
+
+    fun result(call: AgentCall): UIMessagePart.Tool? = call.result?.let {
+        codec.decodeFromString<UIMessagePart.Tool>(file(it).readText()).also { result ->
+            require(result.toolCallId == call.id && result.toolName == call.name && result.input == call.input)
+        }
+    }
+}

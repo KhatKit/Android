@@ -113,6 +113,15 @@ class ChatViewModel @AssistedInject constructor(
     }
     private val _conversationId: Uuid = Uuid.parse(id)
     val conversation: StateFlow<Conversation> = chatService.getConversationFlow(_conversationId)
+    internal val agentTask = chatService.observeTask(_conversationId)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000, replayExpirationMillis = 0), null)
+
+    internal fun controlAgent(task: heizige.kk.khatkit.app.feature.chat.data.AgentTask, stop: Boolean) {
+        if (agentTask.value != task || conversation.value.currentMessages
+                .lastOrNull { it.role == MessageRole.USER }?.id.toString() != task.branch) return
+        if (stop) viewModelScope.launch { chatService.stopGeneration(_conversationId) }
+        else chatService.resumeAgentTask(_conversationId, task)
+    }
     // 每次回到会话都从 Room 读取当前状态，避免先闪出缓存里已经结束的运行中任务。
     val cardRuns = cardRunDao.observeForConversation(id, 20)
 

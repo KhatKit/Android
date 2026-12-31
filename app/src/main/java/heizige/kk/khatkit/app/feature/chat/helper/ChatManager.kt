@@ -1,5 +1,12 @@
 package heizige.kk.khatkit.app.feature.chat.helper
 
+import heizige.kk.khatkit.app.feature.chat.data.AgentExecutionJournal
+import heizige.kk.khatkit.app.feature.chat.data.AgentTask
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.map
+import heizige.kk.khatkit.app.core.data.ai.GenerationStopReason
+import kotlinx.coroutines.flow.distinctUntilChanged
+
 import android.app.Application
 import android.database.sqlite.SQLiteException
 import android.util.Log
@@ -432,6 +439,18 @@ class ChatManager(
         sessionManager.getProcessingStatusFlow(conversationId)
 
     fun getConversationJobs(): Flow<Map<Uuid, Job?>> = sessionManager.getConversationJobs()
+
+    private val taskRevision = MutableStateFlow(0L)
+    private fun journal(id: Uuid, assistant: Uuid) =
+        AgentExecutionJournal(context.filesDir.resolve("agent-tasks/$id/$assistant"))
+
+    internal fun observeTask(id: Uuid): Flow<AgentTask?> = getConversationFlow(id).map { chat ->
+        chat.assistantId to chat.currentMessages.lastOrNull { it.role == MessageRole.USER }?.id
+    }.distinctUntilChanged().combine(taskRevision) { (assistant, branch), _ ->
+        if (branch == null) null else withContext(Dispatchers.IO) {
+            journal(id, assistant).read(branch.toString())
+        }
+    }
 
     // Looking at the panel must not create runtime sessions for historical chats.
     internal fun activeConversation(id: Uuid): StateFlow<Conversation>? = sessionManager.get(id)?.state
@@ -1003,6 +1022,16 @@ class ChatManager(
                 }
             }
             val run = codingRun
+            val users = generationMessages.filter { it.role == MessageRole.USER }
+            val task = users.lastOrNull()?.takeIf { groupConfig == null }?.let { user ->
+                withContext(Dispatchers.IO) {
+                    AgentTaskManager(journal(conversationId, assistant.id), user.id.toString(), user.toText(),
+                        "${assistant.workspaceId}:${conversation.workspaceCwd}", run?.id,
+                        users.getOrNull(users.lastIndex - 1)?.id?.toString()) {
+                        taskRevision.value++
+                    }
+                }
+            }
             if (run != null && codingRunManager != null) {
                 codingRunManager.reconcileSavedResults(run.id, generationMessages.savedToolsForBranch(run.binding.branchId))
             }
@@ -1119,7 +1148,7 @@ class ChatManager(
                     }
                 },
                 outputTransformers = outputTransformers,
-                tools = createdTools,
+                tools = if (task != null && run == null) createdTools + task.planTool else createdTools,
                 codingTask = run != null,
                 repairStopped = {
                     run != null && requireNotNull(codingRunManager).repairStopped(run.id, it)
@@ -1136,11 +1165,15 @@ class ChatManager(
                     null
                 },
                 onToolStarting = { tool ->
-                    if (run != null && codingRunManager != null) codingRunManager.claim(run.id, tool) else true
+                    if (task?.claim(tool) == false) false
+                    else if (run != null && codingRunManager != null) codingRunManager.claim(run.id, tool) else true
                 },
+                savedResult = { task?.result(it) },
                 onCheckpoint = { snapshot ->
                     val elapsed = lastTurnCheckpoint.elapsedNow().inWholeSeconds >= 30
-                    if (run != null || elapsed) {
+                    val calls = snapshot.lastOrNull()?.getTools().orEmpty()
+                    if (calls.isNotEmpty()) task?.checkpoint(calls.any { it.isPending })
+                    if (run != null || elapsed || calls.isNotEmpty()) {
                         undeliveredCheckpoint.set(snapshot)
                         // Persist directly: flowOn may still be delivering older streaming frames.
                         // Updating live UI state here would let those frames roll it back.
@@ -1156,7 +1189,7 @@ class ChatManager(
                         } catch (cancelled: CancellationException) {
                             throw cancelled
                         } catch (error: Exception) {
-                            if (run != null) throw error
+                            if (run != null || calls.isNotEmpty()) throw error
                             android.util.Log.w(TAG, "Cannot save turn checkpoint", error)
                         }
                         if (deliveredMessages.get() == snapshot) {
@@ -1167,7 +1200,13 @@ class ChatManager(
                 onToolFinished = { tool ->
                     if (run != null && codingRunManager != null) codingRunManager.record(run.id, tool)
                 },
+                onResultIndexed = { task?.finish(it) },
                 onStopped = { reason ->
+                    task?.stop(when (reason) {
+                        GenerationStopReason.FINISHED -> "finished"
+                        GenerationStopReason.WAITING_APPROVAL -> "waiting"
+                        else -> "paused"
+                    })
                     if (run != null && codingRunManager != null) {
                         val waitingForUser = (undeliveredCheckpoint.get()
                             ?: getConversationFlow(conversationId).value.currentMessages)
@@ -1199,6 +1238,7 @@ class ChatManager(
                     }
                 } else null,
             ).onCompletion { completionCause ->
+                if (completionCause != null) withContext(NonCancellable + Dispatchers.IO) { task?.stop("paused") }
                 // Cancellation can discard buffered frames after their effects were persisted.
                 // Bring the session up to its last undelivered checkpoint before the final save.
                 undeliveredCheckpoint.get()?.let { snapshot ->
@@ -1475,6 +1515,22 @@ class ChatManager(
         val conversation = getConversationFlow(conversationId).value
         var messagesNodes = conversation.messageNodes
         val tail = messagesNodes.lastOrNull()?.currentMessage
+        // Crash between the result index and the conversation checkpoint: restore only matching
+        // claims. Never infer permission to execute the unclaimed remainder of an old batch.
+        if (conversation.groupConfig == null && tail != null && tail.getTools().any { !it.isExecuted }) {
+            val branchId = conversation.currentMessages.lastOrNull { it.role == MessageRole.USER }?.id
+            if (branchId != null && conversation.ownsTools(tail, branchId)) {
+                val restored = withContext(Dispatchers.IO) {
+                    journal(conversationId, conversation.assistantId).restore(branchId.toString(), tail.parts)
+                }
+                if (restored != null) {
+                    val node = messagesNodes.last()
+                    messagesNodes = messagesNodes.dropLast(1) + node.copy(messages = node.messages.toMutableList().apply {
+                        set(node.selectIndex, tail.copy(parts = restored))
+                    })
+                }
+            }
+        }
         val partial = if (tail?.toolBranchId != null && tail.hasPartialCodingBatch() && conversation.groupConfig == null) {
             codingRunManager?.repository?.latestForBranch(conversationId.toString(), tail.toolBranchId.toString())
                 ?.takeIf { conversation.selectsCodingTask(it.binding) && it.ownsPartialBatch(tail) }
@@ -1495,7 +1551,7 @@ class ChatManager(
                 if (partial != null && node.currentMessage.id == tail?.id) return@mapIndexed node
                 // Keep messages that are ready to resume, such as approved/denied/answered tools.
                 val hasResumableTool = node.currentMessage.getTools().any {
-                    !it.isExecuted && it.approvalState.canResumeToolExecution()
+                    it.isPending || it.canResumeExecution
                 }
                 if (hasResumableTool) {
                     return@mapIndexed node
@@ -2733,6 +2789,22 @@ class ChatManager(
         // 把会话视为当前回合未结束，队首消息永远不会派发。
         finishInterruptedPendingTools(conversationId)
         cancelActiveGroupRun(conversationId)
+    }
+
+    internal fun resumeAgentTask(id: Uuid, task: AgentTask) {
+        val session = sessionManager.getOrCreate(id)
+        synchronized(session) {
+            if (session.getJob()?.isActive == true) return
+            val job = launchGenerationJob(id) {
+                val chat = session.state.value
+                val branch = chat.currentMessages.lastOrNull { it.role == MessageRole.USER }?.id ?: return@launchGenerationJob
+                if (chat.groupConfig != null || task.codingRun != null || branch.toString() != task.branch ||
+                    chat.hasActivePendingTools() || task.calls.any { it.result == null } ||
+                    journal(id, chat.assistantId).read(task.branch) != task) return@launchGenerationJob
+                handleMessageComplete(id)
+            }
+            session.setJob(job, cancelPrevious = false)
+        }
     }
 
     fun resumeCodingRun(conversationId: Uuid, runId: String) =

@@ -87,7 +87,36 @@ data class CodingChangePreview(
 fun CodingRunPanel(vm: ChatViewModel, generating: Boolean, modifier: Modifier = Modifier) {
     val run by vm.codingRun.collectAsStateWithLifecycle()
     val conversation by vm.conversation.collectAsStateWithLifecycle()
-    val selected = run?.takeIf { conversation.selectsCodingTask(it.binding) } ?: return
+    val selected = run?.takeIf { conversation.selectsCodingTask(it.binding) }
+    if (selected == null) {
+        val task by vm.agentTask.collectAsStateWithLifecycle()
+        val current = task ?: return
+        if (current.codingRun != null || conversation.groupConfig != null ||
+            conversation.currentMessages.lastOrNull { it.role == heizige.kk.khatkit.ai.core.MessageRole.USER }
+                ?.id.toString() != current.branch || current.state == "finished" ||
+            (generating && current.calls.size < 2 && current.plan.isEmpty())) return
+        val unknown = !generating && current.calls.any { it.result == null }
+        val pending = conversation.hasActivePendingTools()
+        MochiListCard(modifier = modifier.fillMaxWidth().padding(horizontal = 8.dp)) {
+            MochiListRow(
+                title = stringResource(when {
+                    unknown -> R.string.chat_coding_outcome_unknown
+                    generating || pending -> R.string.chat_agent_task
+                    else -> R.string.chat_coding_paused
+                }),
+                subtitle = current.plan.firstOrNull { !it.startsWith("[x]") } ?: current.goal,
+                value = pluralStringResource(R.plurals.chat_coding_tool_count, current.calls.size, current.calls.size),
+                trailing = {
+                    if (!unknown && !pending && current.remaining > 0) {
+                        MochiButton(onClick = { vm.controlAgent(current, generating) }, style = MochiButtonStyle.Tonal) {
+                            Text(stringResource(if (generating) R.string.stop else R.string.chat_coding_resume))
+                        }
+                    }
+                },
+            )
+        }
+        return
+    }
     key(selected.id) {
         val sheet = rememberMochiSheetState()
         val details by vm.codingDetails.collectAsStateWithLifecycle()

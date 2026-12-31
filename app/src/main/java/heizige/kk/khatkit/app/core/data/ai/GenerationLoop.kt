@@ -154,6 +154,8 @@ class GenerationLoop(
         onAutoCompress: (suspend (List<UIMessage>) -> List<UIMessage>)? = null,
         onToolStarting: suspend (UIMessagePart.Tool) -> Boolean = { true },
         onToolFinished: suspend (UIMessagePart.Tool) -> Unit = {},
+        savedResult: (UIMessagePart.Tool) -> UIMessagePart.Tool? = { null },
+        onResultIndexed: (UIMessagePart.Tool) -> Unit = {},
         onStopped: suspend (GenerationStopReason) -> Unit = {},
         onContextOverflow: (suspend (List<UIMessage>) -> List<UIMessage>)? = null,
         codingTask: Boolean = false,
@@ -412,7 +414,7 @@ class GenerationLoop(
                                     )
                                 }
                                 if (!onToolStarting(tool)) {
-                                    return@executeToolsInOrder tool.copy(
+                                    return@executeToolsInOrder savedResult(tool) ?: tool.copy(
                                         output = listOf(UIMessagePart.Text(
                                             """{"error":"execution_not_replayed","execution_not_replayed":true,"message":"This call already has a durable execution record. Inspect its original result and current state; do not repeat its effect."}"""
                                         )),
@@ -470,7 +472,7 @@ class GenerationLoop(
                         executed?.let {
                             // Keep exit codes and file/session references before presentation limits.
                             onToolFinished(it)
-                            it.copy(output = outputs.bound(it.output))
+                            it.copy(output = outputs.bound(it.output)).also(onResultIndexed)
                         }
                 },
                 onCompleted = { batch ->
