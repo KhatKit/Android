@@ -159,7 +159,14 @@ class ChatToolFactory(
                 ))
                 if (conversationId != null && assistant.id in repository.settingsFlow.value.team(conversationId).delegates) {
                     subagentTeamManager?.let { manager ->
-                        add(manager.tool(assistant.id, repository::update, conversationId, model.id))
+                        add(manager.tool(assistant.id, repository::update, conversationId, model.id,
+                            directory = context.filesDir.resolve("agent-tasks/$conversationId/children"),
+                            investigate = if (codingRunId != null && codingSubagentManager != null) {
+                                { id, task, scope, role ->
+                                    codingSubagentManager.investigateTeam(codingRunId, settings, assistant, model,
+                                        id, task, scope, role)
+                                }
+                            } else null))
                     }
                 }
             }
@@ -238,7 +245,10 @@ class ChatToolFactory(
             workspaceRepository, filesManager, codingRunRepository, codingChangeRepository,
         ))
         if (codingRunId != null && codingRunRepository != null && codingChangeRepository != null) {
-            codingSubagentManager?.let { add(it.tool(codingRunId, settings, assistant, model)) }
+            codingSubagentManager?.let {
+                add(it.tool(codingRunId, settings, assistant, model))
+                add(it.tool(codingRunId, settings, assistant, model, drafts = true))
+            }
         }
         khatKitToolProvider?.let { provider ->
             addAll(provider.tools(

@@ -26,7 +26,7 @@ internal class AgentToolRegistry(tools: List<Tool>) {
         "tool_search", "read_tool_result", "agent_update_plan", "coding_update_plan", "coding_task_status",
         "workspace_read_file", "workspace_list_files", "workspace_search", "workspace_edit_file",
         "workspace_start_command", "workspace_read_command", "khatkit__vibe_apply_patch",
-        "khatkit__search_cloud_cards", "memory_search", "web_search", "ask_user",
+        "khatkit__search_cloud_cards", "memory_search", "web_search", "ask_user", "draft_file",
     )
     private val loaded = linkedSetOf<String>()
     private val search = Tool(

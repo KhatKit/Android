@@ -38,7 +38,8 @@ import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.uuid.Uuid
 
-internal data class SubagentAssignment(val role: Assistant, val task: String, val temporary: Boolean)
+internal data class SubagentAssignment(val role: Assistant, val task: String, val temporary: Boolean,
+    val id: String = java.util.UUID.randomUUID().toString(), val scope: String? = null)
 
 @Singleton
 class SubagentTeamManager @Inject constructor(
@@ -47,25 +48,36 @@ class SubagentTeamManager @Inject constructor(
 ) {
     private val permits = Semaphore(2)
 
-    fun tool(actorId: Uuid, update: suspend ((Settings) -> Settings) -> Unit, conversationId: Uuid, chatModelId: Uuid): Tool =
-        createSubagentTeamTool(actorId, conversationId, chatModelId, update, permits) { assignment, snapshot ->
+    fun tool(actorId: Uuid, update: suspend ((Settings) -> Settings) -> Unit, conversationId: Uuid, chatModelId: Uuid,
+             directory: java.io.File? = null, investigate: (suspend (String, String, String, String) -> String)? = null): Tool =
+        teamTool(actorId, conversationId, chatModelId, update, permits, investigate != null) { assignment, snapshot ->
             val (role, task, temporary) = assignment
+            if (assignment.scope != null) {
+                return@teamTool requireNotNull(investigate)(assignment.id, task, assignment.scope, role.name)
+            }
             val modelId = role.chatModelId ?: if (temporary) chatModelId else snapshot.chatModelId
-            val (model, provider) = snapshot.subagentModel(modelId) ?: return@createSubagentTeamTool null
-            val result = providers.getProviderByType(provider).generateText(
-                providerSetting = provider,
-                messages = subagentMessages(role, task),
-                params = TextGenerationParams(
-                    model = model.copy(tools = emptySet()),
-                    maxTokens = (role.maxTokens ?: 1800).coerceIn(1, 1800),
-                    temperature = role.temperature,
-                    topP = role.topP,
-                    reasoningLevel = role.reasoningLevel,
-                ),
-            )
-            usage.record(UsageRecorder.SOURCE_SUBAGENT, result.usage, provider.id.toString(), model.id.toString(),
-                model.modelId, role.id.toString(), conversationId.toString())
-            result.message.parts.filterIsInstance<UIMessagePart.Text>().joinToString("\n") { it.text }
+            val (model, provider) = snapshot.subagentModel(modelId) ?: return@teamTool null
+            val ledger = directory?.let { AgentChildTask(it, assignment.id, conversationId.toString(), task, role.id.toString()) }
+            var report: String? = null
+            try {
+                val result = providers.getProviderByType(provider).generateText(
+                    providerSetting = provider,
+                    messages = subagentMessages(role, task),
+                    params = TextGenerationParams(
+                        model = model.copy(tools = emptySet()),
+                        maxTokens = (role.maxTokens ?: 1800).coerceIn(1, 1800),
+                        temperature = role.temperature,
+                        topP = role.topP,
+                        reasoningLevel = role.reasoningLevel,
+                    ),
+                )
+                usage.record(UsageRecorder.SOURCE_SUBAGENT, result.usage, provider.id.toString(), model.id.toString(),
+                    model.modelId, role.id.toString(), conversationId.toString())
+                report = result.message.parts.filterIsInstance<UIMessagePart.Text>().joinToString("\n") { it.text }
+                report
+            } finally {
+                ledger?.finish(if (report.isNullOrBlank()) "interrupted" else "finished", report)
+            }
         }
 }
 
@@ -87,12 +99,19 @@ internal fun createSubagentTeamTool(
     update: suspend ((Settings) -> Settings) -> Unit,
     permits: Semaphore,
     generate: suspend (SubagentAssignment, Settings) -> String?,
+): Tool = teamTool(actorId, conversationId, chatModelId, update, permits, false, generate)
+
+private fun teamTool(
+    actorId: Uuid, conversationId: Uuid, chatModelId: Uuid,
+    update: suspend ((Settings) -> Settings) -> Unit, permits: Semaphore, scoped: Boolean,
+    generate: suspend (SubagentAssignment, Settings) -> String?,
 ): Tool = Tool(
     name = DELEGATE_TEAM_TASKS,
     description = "委派最多三个独立文本任务。先按职责匹配角色目录中的已有角色，匹配时填写 role_uid。" +
         "只有缺少合适角色时才填写 temporary_role，给出本次任务所需角色的名称和职责。两种方式选一。" +
         "新建的临时角色使用当前聊天模型，同一会话可按返回的 UID 再次委派。按返回顺序汇总结果。" +
-        "只能提交用户可核对的必要文字，不要传密钥或整段对话。执行前必须由用户确认。",
+        "只能提交用户可核对的必要文字，不要传密钥或整段对话。执行前必须由用户确认。" +
+        if (scoped) "可显式指定 scope，使用当前项目模型执行限目录只读调查，不使用角色私有记忆。" else "",
     systemPrompt = { _, _ ->
         "委派前根据团队目录中的职责选择已有角色，目录变化后用 role_directory 刷新。" +
             "同一角色的相关工作可以合并成一项。只有团队缺少所需职责时才拟定临时角色，" +
@@ -122,6 +141,7 @@ internal fun createSubagentTeamTool(
                             put("required", JsonArray(listOf(JsonPrimitive("name"), JsonPrimitive("description"))))
                         })
                         put("task", buildJsonObject { put("type", "string"); put("maxLength", 5000) })
+                        if (scoped) put("scope", buildJsonObject { put("type", "string"); put("minLength", 1) })
                     })
                     put("required", JsonArray(listOf(JsonPrimitive("task"))))
                 })
@@ -139,7 +159,11 @@ internal fun createSubagentTeamTool(
             snapshot = current
             assignments = tasks.mapIndexed { index, entry ->
                 val task = entry as? JsonObject ?: error("子任务必须是对象")
-                task.resolveAssignment(index, actorId, current, team.temporaryRoles, chatModelId)
+                val scope = task["scope"]?.let {
+                    require(scoped && it is JsonPrimitive && it.isString && it.content.isNotBlank())
+                    it.content
+                }
+                task.resolveAssignment(index, actorId, current, team.temporaryRoles, chatModelId).copy(scope = scope)
             }
             require(assignments.distinctBy { it.role.id }.size == assignments.size) { "每批每个角色只能接一个任务" }
             val temps = assignments.filter { it.temporary }.map { it.role }
@@ -164,6 +188,7 @@ internal fun createSubagentTeamTool(
                         "error" to "子代理模型调用失败"
                     }
                     buildJsonObject {
+                        put("assignment_id", assignment.id)
                         put("role_uid", assignment.role.id.toString())
                         put("role", assignment.role.name)
                         put(response.first, response.second)
