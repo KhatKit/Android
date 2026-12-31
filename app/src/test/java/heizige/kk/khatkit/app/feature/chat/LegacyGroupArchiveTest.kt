@@ -59,7 +59,8 @@ class LegacyGroupArchiveTest {
         }
         val drawer = File(feature, "ChatDrawer.kt").readText()
         assertFalse(drawer.contains("createGroup"))
-        assertFalse(File(feature, "RoleDrawerList.kt").readText().contains("新建群聊"))
+        // 角色列表已从侧栏移除（切换角色走顶栏 chip）；文件不应再存在。
+        assertFalse(File(feature, "RoleDrawerList.kt").exists())
         val manager = File(feature, "helper/ChatManager.kt").readText()
         assertFalse(manager.contains("fun createGroup("))
         assertTrue(manager.contains("requireActiveRoleConversation(initialConversation)"))

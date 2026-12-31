@@ -2765,6 +2765,9 @@
   <string name="role_drawer_manage_roles">管理角色</string>
   <string name="common_yesterday">昨天</string>
   <string name="chat_drawer_unnamed_conversation">未命名会话</string>
+  <string name="chat_drawer_active_agents">%1$d 进行中</string>
+  <string name="chat_topbar_role_chip">当前角色：%1$s。点击切换</string>
+  <string name="chat_model_chips_label">模型</string>
   <string name="conversation_export_fallback_title">对话存档</string>
   <string name="conversation_export_saved_as_card">已存为卡片 %1$s</string>
   <string name="conversation_export_save_card_failed">存成卡片失败</string>
