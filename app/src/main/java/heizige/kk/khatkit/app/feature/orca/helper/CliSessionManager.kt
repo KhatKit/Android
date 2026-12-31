@@ -111,6 +111,12 @@ internal data class CliLiveState(
     val chat: TerminalChatState, val session: String? = null, val turn: String? = null,
     val approval: JsonObject? = null, val tool: String? = null, val models: List<String> = emptyList(),
     val exited: Boolean = false,
+    val question: JsonObject? = null,
+    val efforts: Map<String, List<String>> = emptyMap(), val effort: String? = null,
+    val skills: List<JsonObject> = emptyList(), val skill: JsonObject? = null,
+    val queued: List<String> = emptyList(), val steering: String? = null,
+    val epoch: Uuid? = null, val queuePaused: Boolean = false,
+    val timeline: CliTimeline = CliTimeline(),
 )
 
 /** Exactly one consumer owns the parser, stdin and pending decisions for this process. */
@@ -119,6 +125,7 @@ internal class CliChatSession(
     private val archive: CliConversationRepository? = null,
 ) {
     val agent = release.manifest.id
+    val capabilities = CliCapabilities(release.manifest)
     val editor by lazy { ChatInputState() }
     lateinit var job: Job
     private val initial = Conversation.ofId(id).copy(
@@ -129,8 +136,12 @@ internal class CliChatSession(
     val state = current.asStateFlow()
     @Volatile var ptyFallback = false
     private data class Event(val type: String, val text: String? = null, val line: JsonObject? = null,
-                             val photos: List<UIMessagePart.Image> = emptyList())
+                             val photos: List<UIMessagePart.Image> = emptyList(),
+                             val expectedTurn: String? = null, val answers: JsonObject? = null,
+                             val epoch: Uuid? = null)
     private val queue = Channel<Event>(32)
+    private val requests = mutableListOf<JsonObject>()
+    private val answered = mutableSetOf<JsonElement>()
     private var answer = ""
     private var savedCount = 0
     private var savedAt = 0L
@@ -147,7 +158,7 @@ internal class CliChatSession(
         val native = snapshot.session ?: return
         if (!dirty || archive == null || !force && System.nanoTime() - savedAt < 500_000_000) return
         val nodes = snapshot.chat.conversation.messageNodes
-        archive.save(workspace, agent, native, nodes, (savedCount - 1).coerceAtLeast(0), snapshot.chat.busy)
+        archive.save(workspace, agent, native, nodes, (savedCount - 2).coerceAtLeast(0), snapshot.chat.busy)
         savedCount = nodes.size
         savedAt = System.nanoTime()
         dirty = false
@@ -155,7 +166,7 @@ internal class CliChatSession(
     private fun updateChat(change: (TerminalChatState) -> TerminalChatState) =
         current.update { it.copy(chat = change(it.chat)) }
 
-    fun send(text: String, photos: List<UIMessagePart.Image>): Boolean {
+    @Synchronized fun send(text: String, photos: List<UIMessagePart.Image>): Boolean {
         if (!state.value.chat.canControl || (text.isBlank() && photos.isEmpty()) || text.length > 32000 ||
             photos.size > 4 || photos.isNotEmpty() && "images" !in release.manifest.capabilities) return false
         updateChat { it.copy(sending = true) }
@@ -163,10 +174,55 @@ internal class CliChatSession(
         updateChat { it.copy(sending = false) }
         return false
     }
+    @Synchronized fun enqueue(text: String): Boolean {
+        val live = state.value
+        if (!live.chat.busy || live.exited || text.isBlank() || text.length > 32000 || live.queued.size >= 8) return false
+        current.update { it.copy(queued = it.queued + text) }
+        return true
+    }
+    @Synchronized fun withdraw(index: Int, expected: String) {
+        current.update {
+            if (it.queued.getOrNull(index) !== expected) it
+            else it.copy(queued = it.queued.filterIndexed { i, _ -> i != index })
+        }
+    }
+    @Synchronized private fun nextQueued(): Event? {
+        val live = state.value
+        if (!live.chat.canControl || live.queued.isEmpty() || live.queuePaused) return null
+        current.update { it.copy(queued = it.queued.drop(1), chat = it.chat.copy(sending = true)) }
+        return Event("send", live.queued.first())
+    }
+    fun steer(text: String): Boolean {
+        val live = state.value
+        if ("steer" !in capabilities || live.turn == null || !live.chat.busy || live.steering != null ||
+            text.isBlank() || text.length > 32000) return false
+        if (!current.compareAndSet(live, live.copy(steering = text))) return false
+        if (queue.trySend(Event("steer", text, expectedTurn = live.turn)).isSuccess) return true
+        current.update { it.copy(steering = null) }
+        return false
+    }
+    fun answer(request: JsonObject, answers: JsonObject) =
+        queue.trySend(Event("answer", line = request, answers = answers))
+    fun effort(value: String) = current.update {
+        if (it.chat.canControl && value in it.efforts[it.chat.model].orEmpty()) it.copy(effort = value) else it
+    }
+    fun skill(value: JsonObject?) = current.update {
+        if (it.chat.canControl && (value == null || value in it.skills)) it.copy(skill = value) else it
+    }
     fun decide(request: JsonObject, allow: Boolean) = queue.trySend(Event(if (allow) "allow" else "deny", line = request))
-    fun cancel() = queue.trySend(Event("cancel"))
+    @Synchronized fun cancel() {
+        val live = state.value
+        if (!live.chat.busy || live.epoch == null) return
+        current.update { it.copy(queuePaused = true) }
+        queue.trySend(Event("cancel", expectedTurn = live.turn, epoch = live.epoch))
+    }
+    @Synchronized fun resumeQueue() {
+        val live = state.value
+        if (!live.chat.canControl || live.queued.isEmpty()) return
+        if (send(live.queued.first(), emptyList())) current.update { it.copy(queued = it.queued.drop(1), queuePaused = false) }
+    }
     fun model(name: String) = queue.trySend(Event("model", name))
-    fun failed() = current.update { it.copy(exited = true, approval = null,
+    fun failed() = current.update { it.copy(exited = true, approval = null, question = null, steering = null,
         chat = it.chat.copy(ready = false, sending = false, busy = false, interrupted = true)) }
 
     suspend fun run(process: Process, parse: (String) -> String, bridge: CliImageBridge?,
@@ -188,16 +244,23 @@ internal class CliChatSession(
         val timeout = launch { delay(30000); if (!state.value.chat.ready) error("CLI handshake timed out") }
         try {
             var event = Event("start")
+            var pendingStop: Event? = null
             while (isActive) {
                 val s = state.value
-                if (event.type == "allow" || event.type == "deny") {
+                var next: Event? = null
+                if (event.type == "cancel" && event.epoch == s.epoch && agent == "codex" && s.turn == null) {
+                    pendingStop = event
+                } else if (event.type == "allow" || event.type == "deny") {
                     if (s.approval != null && s.approval === event.line && !s.exited) {
-                        current.update { it.copy(approval = null) }
+                        resolve(s.approval.getValue("id"), true)
                         writer.write(s.approval.getValue(event.type).jsonObject.toString() + "\n")
                         writer.flush()
                     }
                 } else if ((event.type != "model" || s.chat.ready && !s.chat.busy && event.text in s.models) &&
-                    (event.type != "cancel" || s.chat.busy && "cancel" in release.manifest.capabilities)) {
+                    (event.type != "answer" || s.question != null && event.line === s.question && !s.exited) &&
+                    (event.type != "steer" || s.chat.busy && s.turn != null && event.expectedTurn == s.turn) &&
+                    (event.type != "cancel" || s.chat.busy && event.epoch == s.epoch && "cancel" in release.manifest.capabilities &&
+                        (event.expectedTurn == null || event.expectedTurn == s.turn))) {
                     val batch = if (event.photos.isEmpty()) null else
                         checkNotNull(bridge).prepare(null, event.photos, event.text.orEmpty())
                     val input = buildJsonObject {
@@ -206,22 +269,37 @@ internal class CliChatSession(
                         put("turn", s.turn)
                         put("text", event.text)
                         put("model", if (event.type == "model") event.text else s.chat.model)
-                        event.line?.let { put("line", it) }
+                        if (event.type == "answer") {
+                            put("requestId", s.question!!.getValue("id"))
+                            put("answers", requireNotNull(event.answers))
+                        } else event.line?.let { put("line", it) }
+                        if (event.type == "send" && release.manifest.abiVersion == 2) {
+                            s.effort?.let { put("effort", it) }
+                            s.skill?.let { put("skill", it) }
+                        }
                         batch?.let { put("images", JsonArray(it.files.map { f -> JsonPrimitive("$CLI_IMAGE_MOUNT/${f.name}") })) }
                     }
                     val result = Json.parseToJsonElement(parse(input.toString())).jsonObject
                     check("__error" !in result && result["error"]?.jsonPrimitive?.booleanOrNull != true &&
                         result["login"]?.jsonPrimitive?.booleanOrNull != true)
                     val writes = result["write"]?.jsonArray.orEmpty()
-                    check(writes.size <= 8 && (event.type != "send" || writes.size == 1))
+                    check(writes.size <= 8 && (event.type !in setOf("send", "steer", "answer") || writes.size == 1))
+                    if (event.type == "answer") {
+                        val requestId = s.question!!.getValue("id")
+                        check(writes.single().jsonObject["id"] == requestId)
+                        resolve(requestId, true)
+                    }
                     // Once initialized, unsolicited frames cannot produce stdin. Only an explicit
                     // user action can answer a request, even when the CLI prints approval-like text.
                     check(event.type != "line" || !s.chat.ready || writes.isEmpty())
                     // A session/open handshake or user turn can have effects even if its reply is lost.
                     if (event.type == "send" || event.type == "line" && writes.isNotEmpty()) ptyFallback = false
-                    if (event.type == "model") updateChat { it.copy(model = event.text) }
+                    if (event.type == "model") current.update { it.copy(chat = it.chat.copy(model = event.text), effort = null) }
                     if (event.type == "send") {
                         answer = ""
+                        answered.clear()
+                        current.update { it.copy(timeline = CliTimeline(), skill = null, epoch = Uuid.random(),
+                            queuePaused = it.queuePaused && it.queued.isNotEmpty()) }
                         val user = UIMessage.user(event.text.orEmpty())
                         val node = MessageNode.of(user.copy(parts = user.parts + event.photos))
                         updateChat { it.copy(sending = false, busy = true, conversation = it.conversation.copy(
@@ -236,8 +314,17 @@ internal class CliChatSession(
                     if ("delta" in result || "done" in result) dirty = true
                     checkpoint("done" in result || s.session == null)
                     if (state.value.chat.ready) timeout.cancel()
+                    if (result.string("done") == "true") {
+                        pendingStop = null
+                        if (result.string("status") in setOf("failed", "interrupted")) {
+                            current.update { it.copy(queuePaused = true) }
+                        } else next = nextQueued()
+                    } else if (pendingStop != null && state.value.turn != null) {
+                        next = pendingStop
+                        pendingStop = null
+                    }
                 }
-                event = queue.receive()
+                event = next ?: queue.receive()
             }
         } finally {
             process.terminateWorkspaceTree()
@@ -246,6 +333,38 @@ internal class CliChatSession(
             timeout.cancel()
             withContext(NonCancellable) { checkpoint(true) }
         }
+    }
+
+    private fun present() {
+        val first = requests.firstOrNull()
+        current.update { it.copy(question = first?.takeIf { q -> "questions" in q },
+            approval = first?.takeUnless { q -> "questions" in q }) }
+    }
+
+    private fun resolve(id: JsonElement, local: Boolean) {
+        requests.removeAll { it["id"] == id }
+        if (local) answered.add(id)
+        present()
+    }
+
+    private fun record(frame: JsonObject) {
+        val live = state.value
+        if ("timeline" !in capabilities || !live.chat.busy) return
+        val timeline = live.timeline.reduce(frame, System.currentTimeMillis())
+        if (timeline === live.timeline) return
+        val nodes = live.chat.conversation.messageNodes.toMutableList()
+        val index = nodes.indexOfLast { it.role == heizige.kk.khatkit.ai.core.MessageRole.USER }
+        if (index < 0) return
+        nodes[index] = nodes[index].withTimeline(timeline)
+        current.update { it.copy(timeline = timeline,
+            chat = it.chat.copy(conversation = it.chat.conversation.copy(messageNodes = nodes))) }
+        dirty = true
+    }
+
+    private fun receipt(kind: String, detail: JsonObject) {
+        record(buildJsonObject { putJsonObject("event") {
+            put("id", Uuid.random().toString()); put("kind", kind); put("finished", true); put("detail", detail)
+        } })
     }
 
     private fun reduce(result: JsonObject) {
@@ -261,10 +380,40 @@ internal class CliChatSession(
         result["models"]?.jsonArray?.let { models ->
             current.update { it.copy(models = models.take(200).map { m -> m.jsonPrimitive.content }.filter { n -> n.length <= 160 }) }
         }
+        if ("effort" in capabilities) (result["efforts"] as? JsonArray)?.let { models ->
+            val choices = models.take(200).associate { m ->
+                m.jsonObject.string("model").orEmpty() to m.jsonObject.getValue("options").jsonArray
+                    .map { it.jsonPrimitive.content }.distinct()
+            }
+            current.update { it.copy(efforts = choices) }
+        }
+        if ("skills" in capabilities) (result["skills"] as? JsonArray)?.let { list ->
+            current.update { it.copy(skills = list.filterIsInstance<JsonObject>().filter { skill ->
+                !skill.string("name").isNullOrBlank() && !skill.string("path").isNullOrBlank()
+            }.distinctBy { skill -> skill.string("path") }) }
+        }
+        record(result)
+        result["steered"]?.let { accepted ->
+            state.value.steering?.let { input ->
+                receipt("steer", buildJsonObject { put("text", input); put("accepted", accepted) })
+                current.update { it.copy(steering = null) }
+            }
+        }
+        result["resolved"]?.let { id ->
+            if (answered.remove(id) || requests.any { it["id"] == id }) {
+                receipt("serverRequest/resolved", buildJsonObject { put("id", id) })
+                resolve(id, false)
+            }
+        }
+        (result["question"] as? JsonObject)?.let { question ->
+            check("questions" in capabilities && state.value.chat.busy)
+            require(question.getValue("questions").jsonArray.size in 1..32)
+            enqueueRequest(question)
+        }
         result["approval"]?.jsonObject?.let { request ->
-            check(state.value.approval == null && state.value.chat.busy && "approval" in release.manifest.capabilities)
-            check(request.getValue("description").toString().length <= 4096)
-            current.update { it.copy(approval = request) }
+            check(state.value.chat.busy && "approval" in release.manifest.capabilities)
+            check(request.getValue("description").toString().length <= 512 * 1024)
+            enqueueRequest(request)
         }
         text("delta")?.takeIf { state.value.chat.busy && it.isNotEmpty() }?.let { delta ->
             val first = answer.isEmpty()
@@ -278,9 +427,19 @@ internal class CliChatSession(
                 chat.copy(conversation = chat.conversation.copy(messageNodes = next))
             }
         }
-        if (result["done"]?.jsonPrimitive?.booleanOrNull == true) current.update {
-            it.copy(chat = it.chat.copy(busy = false), turn = null, tool = null, approval = null)
+        if (result["done"]?.jsonPrimitive?.booleanOrNull == true) {
+            requests.clear()
+            current.update { it.copy(chat = it.chat.copy(busy = false), turn = null, tool = null, epoch = null,
+                approval = null, question = null, steering = null) }
         }
+    }
+
+    private fun enqueueRequest(request: JsonObject) {
+        val id = request.getValue("id")
+        require(id is JsonPrimitive && id != JsonNull && requests.size < 32)
+        if (id in answered || requests.any { it["id"] == id }) return
+        requests += request
+        present()
     }
 }
 

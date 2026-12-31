@@ -18,7 +18,7 @@ class CliAdapterTest {
     private val wasm = byteArrayOf(0,97,115,109,1,0,0,0,0,1,0)
     private val key = KeyPairGenerator.getInstance("EC").apply { initialize(256) }.generateKeyPair()
 
-    private fun pack(extra: String? = null): Pair<CliRelease, ByteArray> {
+    private fun pack(extra: String? = null, descriptor: CliDescriptor = this.descriptor): Pair<CliRelease, ByteArray> {
         val archive = ByteArrayOutputStream()
         ZipOutputStream(archive).use { zip ->
             zip.putNextEntry(ZipEntry("manifest.json"))
@@ -35,6 +35,14 @@ class CliAdapterTest {
             Base64.getEncoder().encodeToString(sign())
         }
         return CliRelease(descriptor, hash, signature, "published") to bytes
+    }
+
+    @Test fun v2RequiresValidSignatureAndFutureVersionsFailClosed() {
+        val (v2, bytes) = pack(descriptor = descriptor.copy(abiVersion = 2))
+        assertArrayEquals(wasm, v2.verify(bytes, key.public.encoded))
+        assertTrue(runCatching { v2.copy(status = "revoked").verify(bytes, key.public.encoded) }.isFailure)
+        val (future, unsupported) = pack(descriptor = descriptor.copy(abiVersion = 3))
+        assertTrue(runCatching { future.verify(unsupported, key.public.encoded) }.isFailure)
     }
 
     @Test fun acceptsMatchingSignedPackageOnly() {

@@ -31,6 +31,15 @@ ChatPage ◄── CliChatBackend ◄── CliSessionManager ◄──► 进�
 3. 在 guest 的 HOME 探测 `--version`。安装命令由 Kotlin 固定模板生成，只有明确缺失才安装。npm 使用私有前缀和现有兼容 Node 或固定哈希的 Node，pip 使用独立 venv。仅锁定顶层包，不保证传递依赖不变。版本不符保留已有程序，提示手动处理。CLI 包来自上游注册表，Hub 不托管 CLI 二进制。
 4. 完成后点启动。首次登录由用户在该工作区的终端执行。启动前再核对版本；工作区内复用 Linux、运行时及 CLI 登录状态，跨工作区只复用验签后的解析包。安装标记是提示，不是执行授权。
 
+## 适配器 ABI v2（源码，尚未发布）
+
+Android 请求 `index.json?maxAbi=2`，继续验签并选择同一 ID 的最新兼容版本。未提供参数的旧客户端只接收 ABI v1。Codex `2.0.0` 适配器不改变 CLI 安装版本。旧包不获得新版能力。
+
+- 新字段 `event {id,kind,detail,finished}`、`progress {id,text}`、`plan`、`status` 和 `failure` 按轮合并至只读时间线。文件展示直接使用 `changes[].path/diff`。普通消息与时间线保存在设备独立的 `cli-history.db`，不写助手数据库。恢复时不从记录恢复审批权或写入队列。
+- `question {id,questions}` 由宿主排队；显式回答发 `answer {requestId,answers}`，只允许写回同一个请求。`resolved`、断开和轮次结束使按钮失效。原有 `approval` 仍只在明确操作时写入。
+- `steer {turn,session,text}` 对应 `turn/steer` 的 `expectedTurnId`；`steered` 为回执。排队是宿主行为，不走 steer，停止或失败后需手动继续。`skills`、`efforts` 仅使用协议实际返回的候选项。
+- 历史检索限本机库；原生旧档案仍经 v1 阅读器导入。设备验收见 [Agent 与 CLI 手动验收](agent-cli-verification.md)。
+
 ## 适配器 ABI v1
 
 | 包（`examples/` 下同名 `.json` 和 `.rs`） | 主协议 | 已实现的协议能力，实际取决于 CLI 版本和账户 |

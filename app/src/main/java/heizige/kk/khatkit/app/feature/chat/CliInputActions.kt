@@ -29,6 +29,7 @@ import heizige.kk.khatkit.app.feature.chat.components.ai.ChatInput
 import heizige.kk.khatkit.app.feature.chat.components.ai.ChatInputBar
 import heizige.kk.khatkit.app.feature.chat.hooks.ChatInputState
 import heizige.kk.khatkit.app.feature.orca.cliDisplayName
+import heizige.kk.khatkit.app.feature.orca.data.string
 import heizige.kk.khatkit.app.feature.orca.helper.CliChatSession
 import heizige.kk.khatkit.app.feature.orca.helper.CliLiveState
 import heizige.kk.khatkit.app.feature.workspace.helper.ImageSupport
@@ -76,6 +77,7 @@ internal fun CliInputActions(
     val agentName = cliDisplayName(cli.agent)
     DisposableEffect(chat) { onDispose { keyboard?.hide() } }
     Column(if (cli.canCompose) Modifier else Modifier.navigationBarsPadding()) {
+        CliTimelinePanel(cli.state.conversation.messageNodes)
         cli.inputNotice?.let { message ->
             val action = cli.resume ?: cli.terminal
             val loading = message == R.string.orca_history_loading || message == R.string.workspace_terminal_loading ||
@@ -98,9 +100,40 @@ internal fun CliInputActions(
         if (structured != null && cli.canCompose) {
             val live by structured.state.collectAsStateWithLifecycle()
             StructuredCliControls(structured, live, selected, ::dismiss)
+            val canQueue = live.chat.busy && live.queued.size < 8 && input.messageContent.isEmpty()
+            val canSend = live.chat.canControl || canQueue
+            if (live.chat.busy || live.queued.isNotEmpty()) {
+                MochiChipGroup(modifier = Modifier.fillMaxWidth()) {
+                    if (!live.chat.busy && live.queued.isNotEmpty()) {
+                        MochiChip(label = stringResource(R.string.chat_coding_resume), selected = false,
+                            enabled = live.chat.canControl, onClick = { if (selected()) structured.resumeQueue() })
+                    }
+                    if (live.chat.busy) {
+                        MochiChip(label = stringResource(R.string.orca_cli_queue), selected = false,
+                            enabled = canQueue && !input.isEmpty(), onClick = {
+                                if (selected() && structured.enqueue(input.textContent.text.toString())) input.clearInput()
+                            })
+                        if ("steer" in structured.capabilities && live.turn != null) {
+                            MochiChip(label = stringResource(R.string.orca_cli_steer), selected = false,
+                                enabled = live.steering == null && !input.isEmpty() && input.messageContent.isEmpty(),
+                                onClick = {
+                                    if (selected() && structured.steer(input.textContent.text.toString())) input.clearInput()
+                                })
+                        }
+                    }
+                    live.queued.forEachIndexed { i, text ->
+                        MochiChip(label = stringResource(R.string.orca_cli_withdraw, text.take(32)), selected = false,
+                            onClick = { if (selected()) structured.withdraw(i, text) })
+                    }
+                }
+            }
             fun submit() {
                 val photos = input.messageContent.filterIsInstance<UIMessagePart.Image>()
                 if (!selected() || photos.size != input.messageContent.size) return
+                if (live.chat.busy) {
+                    if (canQueue && structured.enqueue(input.textContent.text.toString())) input.clearInput()
+                    return
+                }
                 val before = live.chat.conversation.messageNodes
                 if (structured.send(input.textContent.text.toString(), photos)) {
                     anchor.anchorNextUserMessage(before)
@@ -110,12 +143,12 @@ internal fun CliInputActions(
             }
             if (attachments != null) {
                 ChatInput(state = input, loading = false, settings = settings,
-                    terminalAgent = agentName, inputEnabled = live.chat.canControl, terminalSelected = selected,
+                    terminalAgent = agentName, inputEnabled = live.chat.canControl || live.chat.busy, terminalSelected = selected,
                     attachmentActions = attachments, onSendClick = { submit() }, onConfigureVoice = configureVoice,
                     enableSearch = false, onUpdateSearchMode = {}, onUpdateAssistant = {},
                     onUpdateSearchRepository = {}, onMoreClick = {}, onCancelClick = {}, onLongSendClick = {})
             } else {
-                ChatInputBar(state = input, canSend = live.chat.canControl && !obscured && !input.isEmpty(),
+                ChatInputBar(state = input, canSend = canSend && !obscured && !input.isEmpty(),
                     enabled = live.chat.ready, placeholder = stringResource(R.string.orca_page_message_cli, agentName),
                     onSend = { submit() })
             }
@@ -199,6 +232,7 @@ private fun StructuredCliControls(
     dismissInput: () -> Unit,
 ) {
     if (live.chat.busy) {
+        live.question?.let { CliQuestion(session, it, selected) }
         val request = live.approval
         CliRunStatus(
             name = cliDisplayName(session.agent),
@@ -209,18 +243,37 @@ private fun StructuredCliControls(
                 if (selected()) session.cancel()
             }) else null,
         )
-    } else if (live.models.isNotEmpty()) {
+    } else if (live.models.isNotEmpty() || live.skills.isNotEmpty()) {
         val title = stringResource(R.string.model_list_select_model)
         val sheet = rememberMochiSheetState()
+        val effortTitle = stringResource(R.string.reasoning_picker_title)
+        val skillTitle = stringResource(R.string.extension_selector_tab_skills)
+        val efforts = live.efforts[live.chat.model].orEmpty()
         MochiChipGroup(modifier = Modifier.fillMaxWidth()) {
             MochiChip(
-                label = live.chat.model ?: title, selected = false, enabled = live.chat.canControl,
+                label = listOfNotNull(live.chat.model ?: title, live.effort, live.skill?.string("name")).joinToString(" · "),
+                selected = false, enabled = live.chat.canControl,
                 modifier = Modifier.widthIn(max = 240.dp),
                 leadingIcon = { MochiLucideIcon("cpu", size = 16.dp) },
                 onClick = { dismissInput(); sheet.show() },
             )
         }
         CliChoiceSheet(state = sheet, title = title) {
+            if (efforts.isNotEmpty()) mochiListSection(key = "efforts", header = effortTitle) {
+                rows(efforts, key = { "effort:$it" }) { choice ->
+                    MochiListRow(title = choice, checked = live.effort == choice,
+                        onClick = { if (selected()) session.effort(choice); sheet.hide() })
+                }
+            }
+            if (live.skills.isNotEmpty()) mochiListSection(key = "skills", header = skillTitle) {
+                rows(live.skills, key = { "skill:${it.string("path")}" }) { choice ->
+                    MochiListRow(title = choice.string("name").orEmpty(), subtitle = choice.string("path"),
+                        checked = live.skill == choice, onClick = {
+                            if (selected()) session.skill(choice.takeUnless { it == live.skill })
+                            sheet.hide()
+                        })
+                }
+            }
             mochiListSection(key = "models") {
                 rows(live.models.distinct(), key = { it }) { model ->
                     val current = model == live.chat.model

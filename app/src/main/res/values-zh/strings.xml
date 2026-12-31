@@ -3450,6 +3450,10 @@
   <string name="orca_page_chat_shortcut">%1$s #%2$d — %3$s</string>
   <string name="orca_history_title">CLI 聊天历史</string>
   <string name="orca_history_search">搜索本机保存的 CLI 消息</string>
+  <string name="orca_cli_timeline">CLI 执行记录</string>
+  <string name="orca_cli_queue">排到下一轮</string>
+  <string name="orca_cli_steer">追加到当前轮</string>
+  <string name="orca_cli_withdraw">撤回：%1$s</string>
   <string name="orca_history_empty">暂无 CLI 聊天记录</string>
   <string name="orca_history_filtered_empty">暂无 %1$s 的聊天记录</string>
   <string name="orca_history_source">%1$s，%2$s</string>

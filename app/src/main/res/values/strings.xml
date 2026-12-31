@@ -3485,6 +3485,10 @@
   <string name="orca_page_chat_shortcut">%1$s #%2$d — %3$s</string>
   <string name="orca_history_title">CLI chat history</string>
   <string name="orca_history_search">Search locally saved CLI messages</string>
+  <string name="orca_cli_timeline">CLI activity</string>
+  <string name="orca_cli_queue">Queue for next turn</string>
+  <string name="orca_cli_steer">Add to current turn</string>
+  <string name="orca_cli_withdraw">Withdraw: %1$s</string>
   <string name="orca_history_empty">No CLI conversations yet</string>
   <string name="orca_history_filtered_empty">No conversations for %1$s</string>
   <string name="orca_history_source">%1$s in %2$s</string>

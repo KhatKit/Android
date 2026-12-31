@@ -27,6 +27,7 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 private const val LIMIT = 8 * 1024 * 1024
+private const val MAX_ABI = 2
 private val versionPattern = Regex("[0-9]{1,6}(\\.[0-9]{1,6}){2}")
 
 @Serializable internal data class CliInstall(val type: String, val `package`: String, val version: String)
@@ -70,7 +71,7 @@ private fun InputStream.bounded(limit: Int): ByteArray {
 }
 
 internal fun CliRelease.verify(bytes: ByteArray, key: ByteArray = DependencySignature.pinnedPublicKeyDer()): ByteArray {
-    require(status == "published" && manifest.runtime == "wasm" && manifest.abiVersion == 1)
+    require(status == "published" && manifest.runtime == "wasm" && manifest.abiVersion in 1..MAX_ABI)
     require(bytes.size <= LIMIT && DependencySignature.verify(bytes, signature, key))
     require(MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) } == sha256)
     val files = mutableMapOf<String, ByteArray>()
@@ -122,14 +123,14 @@ class CliAdapterRepository @Inject constructor(@ApplicationContext context: Cont
         lock.withLock {
             val file = dir.resolve("index.json")
             val previous = if (file.exists()) verifiedIndex(file.readBytes()) else null
-            val bytes = try { fetch("index.json", 1024 * 1024) } catch (_: IOException) { null }
+            val bytes = try { fetch("index.json?maxAbi=$MAX_ABI", 1024 * 1024) } catch (_: IOException) { null }
             val index = if (bytes == null) checkNotNull(previous) else verifiedIndex(bytes).also {
                 check(previous == null || it.issuedAt >= previous.issuedAt)
                 commit(file, bytes)
             }
             revoked.value = index.releases.filter { it.status == "revoked" }.map { it.sha256 }.toSet()
             catalog.value = index.releases.filter {
-                it.status == "published" && it.manifest.abiVersion == 1 && it.manifest.runtime == "wasm" &&
+                it.status == "published" && it.manifest.abiVersion in 1..MAX_ABI && it.manifest.runtime == "wasm" &&
                     it.sha256.matches(Regex("[0-9a-f]{64}"))
             }.groupBy { it.manifest.id }.values.map { versions ->
                 versions.maxBy { it.manifest.version.split('.').joinToString("") { n -> n.padStart(6, '0') } }
