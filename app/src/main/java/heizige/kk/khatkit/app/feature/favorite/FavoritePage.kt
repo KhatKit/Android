@@ -19,11 +19,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.selection.SelectionContainer
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -31,7 +27,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -40,20 +35,19 @@ import kotlinx.coroutines.launch
 import heizige.kk.khatkit.app.R
 import heizige.kk.khatkit.app.core.ui.components.nav.BackButton
 import heizige.kk.khatkit.app.core.ui.context.LocalNavController
-import heizige.kk.khatkit.app.core.ui.theme.CustomColors
 import heizige.kk.khatkit.app.core.util.navigateToChatPage
 import heizige.kk.khatkit.app.core.util.plus
 import heizige.kk.khatkit.app.core.util.toLocalDateTime
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import java.time.Instant
 import heizige.kk.khatkit.app.core.ui.icons.utility.delete
-import heizige.kk.khatkit.app.core.ui.components.ui.mochi.MochiSettingsPageScaffold
 import heizige.kk.khatkit.uikit.mochi.Toast
 import heizige.kk.khatkit.uikit.mochi.KkSwipeToDismissBox
 import heizige.kk.khatkit.uikit.mochi.KkSwipeToDismissDefaults
 import heizige.kk.khatkit.uikit.mochi.KkSwipeToDismissValue
 import heizige.kk.khatkit.uikit.mochi.rememberKkSwipeToDismissState
 import heizige.kk.khatkit.app.feature.favorite.data.NodeFavoriteListItem
+import ui.feice.mochi.basic.MochiEmptyState
 
 @Composable
 fun FavoritePage(vm: FavoriteViewModel = hiltViewModel()) {
@@ -73,15 +67,10 @@ fun FavoritePage(vm: FavoriteViewModel = hiltViewModel()) {
         ) {
             if (favorites.isEmpty()) {
                 item(key = "favorites-empty") {
-                    Box(
-                        modifier = Modifier.fillMaxWidth().padding(vertical = 48.dp),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text(
-                            text = stringResource(R.string.favorite_page_no_favorites),
-                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f),
-                        )
-                    }
+                    MochiEmptyState(
+                        title = stringResource(R.string.favorite_page_no_favorites),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
                 }
             }
             items(favorites, key = { it.id }) { item ->
@@ -176,21 +165,21 @@ private fun FavoriteCard(
                     text = item.conversationTitle.ifBlank { stringResource(R.string.favorite_page_untitled_conversation) },
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    style = MaterialTheme.typography.titleMedium,
+                    style = MochiTheme.textStyles.titleMedium,
                 )
                 val dateText = Instant.ofEpochMilli(item.createdAt).toLocalDateTime()
                 Text(
                     text = item.preview,
                     maxLines = 4,
                     overflow = TextOverflow.Ellipsis,
-                    style = MaterialTheme.typography.bodyMedium,
+                    style = MochiTheme.textStyles.body,
                 )
                 Text(
                     text = dateText,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.outline,
+                    style = MochiTheme.textStyles.footnote,
+                    color = MochiTheme.colorScheme.onSurfaceVariant,
                 )
             }
         }

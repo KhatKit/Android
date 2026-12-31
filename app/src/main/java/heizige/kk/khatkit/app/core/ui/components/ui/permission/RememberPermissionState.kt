@@ -25,12 +25,12 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
  *     permissions = setOf(
  *         PermissionInfo(
  *             permission = Manifest.permission.CAMERA,
- *             usage = { Text("需要相机权限来拍照") },
+ *             usage = { Text("Camera permission is needed to take photos") },
  *             required = true
  *         ),
  *         PermissionInfo(
  *             permission = Manifest.permission.RECORD_AUDIO,
- *             usage = { Text("需要录音权限来录制视频") },
+ *             usage = { Text("Audio permission is needed to record video") },
  *             required = false
  *         )
  *     )
@@ -38,12 +38,12 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
  *
  * // 请求权限
  * MochiButton(onClick = { permissionState.requestPermissions() }) {
- *     Text("请求权限")
+ *     Text("Request permissions")
  * }
  *
- * // 检查权限状态
+ * // Check permission state
  * if (permissionState.allRequiredPermissionsGranted) {
- *     Text("所有必需权限已授权")
+ *     Text("All required permissions granted")
  * }
  * ```
  */
