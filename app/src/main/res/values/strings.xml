@@ -3486,6 +3486,9 @@
   <string name="orca_history_title">CLI chat history</string>
   <string name="orca_history_search">Search locally saved CLI messages</string>
   <string name="orca_cli_timeline">CLI activity</string>
+  <string name="orca_transfer">Hand off to terminal</string>
+  <string name="orca_transfer_description">Stop the current process and revoke card access, then resume this native session in a terminal?</string>
+  <string name="orca_transfer_failed">Could not safely transfer this session. Check its native history and terminal status.</string>
   <string name="orca_cards_allow">Allow KhatKit cards</string>
   <string name="orca_cards_scope">Only for this process. Each call requires confirmation and may send results to your CLI provider.</string>
   <string name="orca_cards_cloud">Allow cloud card discovery and installation requests</string>

@@ -99,6 +99,23 @@ internal fun CliInputActions(
         val structured = cli.structured
         if (structured != null && cli.canCompose) {
             val live by structured.state.collectAsStateWithLifecycle()
+            cli.handoff?.let { transfer ->
+                var ask by remember(structured) { mutableStateOf(false) }
+                MochiChipGroup(modifier = Modifier.fillMaxWidth()) {
+                    MochiChip(label = stringResource(R.string.orca_transfer), selected = false,
+                        onClick = { if (selected()) { dismiss(); ask = true } })
+                }
+                MochiDialog(visible = ask, title = stringResource(R.string.orca_transfer),
+                    message = stringResource(R.string.orca_transfer_description),
+                    onDismissRequest = { ask = false },
+                    actions = persistentListOf(
+                        MochiDialogAction(stringResource(R.string.cancel), role = MochiDialogActionRole.Cancel) { ask = false },
+                        MochiDialogAction(stringResource(R.string.confirm), role = MochiDialogActionRole.Primary) {
+                            ask = false
+                            if (selected()) transfer()
+                        },
+                    ))
+            }
             heizige.kk.khatkit.app.feature.orca.CliCardControls(structured, selected)
             val draft = input.textContent.text.toString()
             if (live.chat.canControl && draft.startsWith('/') && ' ' !in draft && live.commands.isNotEmpty()) {

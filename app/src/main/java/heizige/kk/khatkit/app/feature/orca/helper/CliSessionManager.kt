@@ -36,6 +36,7 @@ class CliSessionManager @Inject constructor(
 ) {
     private val active = MutableStateFlow<Map<Uuid, CliChatSession>>(emptyMap())
     internal val sessions = active.asStateFlow()
+    internal val writers = CliWriters()
     private val bindings = context.getSharedPreferences("cli-bindings", Context.MODE_PRIVATE)
     internal fun boundSession(workspace: String, agent: String, id: Uuid) =
         bindings.getString("$workspace:$agent:$id", null)
@@ -55,6 +56,7 @@ class CliSessionManager @Inject constructor(
         require(release in adapters.releases.value.orEmpty() && release.manifest.transport.primary == "stdio")
         require(history == null || (history.cli.executable == release.manifest.id && history.resumeArguments() != null))
         if (history != null) {
+            check(!writers.reserved(CliWriters.Key(root, release.manifest.id, history.id))) { "native_writer_busy" }
             active.value.values.find { it.workspace == workspace && it.agent == release.manifest.id &&
                 it.state.value.session == history.id }?.let { return it }
         }
@@ -94,8 +96,10 @@ class CliSessionManager @Inject constructor(
                                 config.writeText(host.claudeConfig(requireNotNull(endpoint)).toString())
                             }
                             val process = workspaces.openCli(workspace, session.agent, args, dir, config)
+                            session.process = process
                             try {
                                 session.run(process, parser::handle, bridge, endpoint) { native ->
+                                    check(!writers.reserved(CliWriters.Key(root, session.agent, native)))
                                     bindings.edit().putString("$workspace:${session.agent}:$id", native).apply()
                                 }
                             } finally {
@@ -128,6 +132,24 @@ class CliSessionManager @Inject constructor(
         }
     }
 
+    internal suspend fun transfer(session: CliChatSession, entry: CliHistoryEntry, tab: Uuid): Boolean {
+        val key = CliWriters.Key(session.root, session.agent, entry.id)
+        synchronized(this) {
+            if (active.value[session.id] !== session || !session.job.isActive ||
+                adapters.isRevoked(session.release) || !writers.reserve(key, tab)) return false
+            if (!session.freeze(entry)) {
+                writers.release(tab)
+                return false
+            }
+            close(session)
+        }
+        return withContext(NonCancellable + Dispatchers.IO) {
+            session.job.join()
+            val process = session.process ?: return@withContext false
+            !process.isAlive || process.waitFor(3, java.util.concurrent.TimeUnit.SECONDS)
+        }
+    }
+
     internal suspend fun closeWorkspace(root: String) {
         active.value.values.filter { it.root == root }.forEach { close(it); it.job.join() }
     }
@@ -157,6 +179,7 @@ internal class CliChatSession(
     val capabilities = CliCapabilities(release.manifest)
     val editor by lazy { ChatInputState() }
     lateinit var job: Job
+    @Volatile var process: Process? = null
     private val initial = Conversation.ofId(id).copy(
         title = history?.title.orEmpty(),
         messageNodes = history?.let { TerminalTranscript().history(it.turns) }.orEmpty(),
@@ -194,6 +217,12 @@ internal class CliChatSession(
     }
     private fun updateChat(change: (TerminalChatState) -> TerminalChatState) =
         current.update { it.copy(chat = change(it.chat)) }
+
+    @Synchronized fun freeze(entry: CliHistoryEntry): Boolean {
+        val live = state.value
+        if (!live.canHandoff(entry, agent) || cardHost?.pending?.value != null) return false
+        return current.compareAndSet(live, live.copy(exited = true, chat = live.chat.copy(ready = false)))
+    }
 
     @Synchronized fun send(text: String, photos: List<UIMessagePart.Image>): Boolean {
         if (!state.value.chat.canControl || (text.isBlank() && photos.isEmpty()) || text.length > 32000 ||

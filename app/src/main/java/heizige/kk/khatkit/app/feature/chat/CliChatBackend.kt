@@ -22,6 +22,7 @@ import heizige.kk.khatkit.app.feature.orca.data.OrcaCli
 import heizige.kk.khatkit.app.feature.orca.data.resumeArguments
 import heizige.kk.khatkit.app.feature.orca.data.supportsCards
 import heizige.kk.khatkit.app.feature.orca.helper.CliModel
+import heizige.kk.khatkit.app.feature.orca.helper.CliWriters
 import heizige.kk.khatkit.app.feature.orca.helper.cliModels
 import heizige.kk.khatkit.app.feature.orca.helper.matchesCli
 import heizige.kk.khatkit.app.feature.workspace.data.WorkspaceTerminalReadiness
@@ -54,6 +55,7 @@ internal class CliChatBackend(
     val notice: Int? = null,
     val resume: (() -> Unit)? = null,
     val terminal: (() -> Unit)? = null,
+    val handoff: (() -> Unit)? = null,
     val selected: () -> Boolean = { false },
     val loadModels: suspend (OrcaCli) -> List<CliModel> = { emptyList() },
 ) {
@@ -76,12 +78,20 @@ internal fun rememberCliBackend(id: Uuid, original: CliChatTarget, vm: OrcaHisto
     val nav = LocalNavController.current
     val controller = LocalKkNavController.current
     val route = Screen.Chat(id.toString(), nodeId = nodeId?.toString(), cli = original)
-    val target = remember(id, original) { original.copy(sessionId = original.sessionId ?:
+    val managed by vm.live.sessions.collectAsStateWithLifecycle()
+    val target = remember(id, original, managed[id]) { original.copy(sessionId = original.sessionId ?:
         vm.live.boundSession(original.workspaceId, original.agent, id)) }
     val foreground = controller?.current == route
     val spaces by vm.spaces.collectAsStateWithLifecycle()
     val space = spaces?.find { it.id == target.workspaceId }
-    val managed by vm.live.sessions.collectAsStateWithLifecycle()
+    val delivery = androidx.compose.runtime.rememberCoroutineScope()
+    var transferFailed by remember(id) { mutableStateOf(false) }
+    if (transferFailed) {
+        ui.feice.mochi.basic.MochiDialog(visible = true, title = androidx.compose.ui.res.stringResource(R.string.orca_transfer_failed),
+            onDismissRequest = { transferFailed = false },
+            actions = kotlinx.collections.immutable.persistentListOf(ui.feice.mochi.basic.MochiDialogAction(
+                androidx.compose.ui.res.stringResource(R.string.confirm)) { transferFailed = false }))
+    }
     val catalog by vm.adapters.releases.collectAsStateWithLifecycle()
     LaunchedEffect(target.workspaceId) {
         if (catalog == null) try { vm.adapters.refresh() }
@@ -98,6 +108,18 @@ internal fun rememberCliBackend(id: Uuid, original: CliChatTarget, vm: OrcaHisto
         return CliChatBackend(target.agent, space.name, state.chat, target.workspaceId, structured = structured,
             sessionId = state.session ?: target.sessionId,
             selected = { controller?.current == route && !structured.state.value.exited },
+            handoff = if (state.chat.canControl && state.session != null && state.queued.isEmpty() &&
+                "profile" in structured.release.manifest.capabilities) ({
+                delivery.launch {
+                    if (controller?.current != route) return@launch
+                    val success = try { vm.terminals.handoff(structured, space.shellCompatibilityMode) }
+                    catch (e: kotlinx.coroutines.CancellationException) { throw e }
+                    catch (_: Exception) { false }
+                    if (controller.current == route) {
+                        if (success) nav.navigate(Screen.WorkspaceTerminal(space.id)) else transferFailed = true
+                    }
+                }
+            }) else null,
             notice = if (state.exited) R.string.orca_cli_disconnected else null,
             terminal = if (state.exited) ({
                 scope.launch {
@@ -175,6 +197,7 @@ internal fun rememberCliBackend(id: Uuid, original: CliChatTarget, vm: OrcaHisto
                 scope.launch {
                     val entry = vm.history.read(space.root, tool, sessionId = target.sessionId, limit = 1).singleOrNull()
                     if (controller.current == route && entry?.resumeArguments() != null &&
+                        !vm.live.writers.reserved(CliWriters.Key(space.root, target.agent, entry.id)) &&
                         release in vm.adapters.releases.value.orEmpty()) {
                         vm.live.start(space.id, space.root, release, id, entry, grant)
                         opening = false
