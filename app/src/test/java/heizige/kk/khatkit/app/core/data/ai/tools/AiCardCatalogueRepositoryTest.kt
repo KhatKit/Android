@@ -78,6 +78,17 @@ class AiCardCatalogueRepositoryTest {
         assertEquals("ok", filtered.single().name)
     }
 
+    @Test fun translatedSearchMergesInstalledAndCachedAndLiveWithoutShadowing() = runBlocking {
+        val cards = (1..24).map { card("tool_$it") } + card("文件")
+        val repo = AiCardCatalogueRepository({ cards }, { listOf(remote("文件缓存")) }, {})
+        val result = repo.search("文件", false, 5, true, null, { true }) {
+            listOf(remote("文件"), remote("文件云端"), remote("文件云端"))
+        }
+        assertEquals(listOf("文件", "文件云端", "文件缓存"), result.map { it.name })
+        assertSame(cards.last(), result.first().card)
+        assertEquals("tool_24", repo.search("tool_24", true, 1, false, null, { true }) { error("offline") }.single().name)
+    }
+
     @Test fun eachAssistantHasItsOwnSelectionAndGenerationKeepsItsImplementation() {
         val original = card("local")
         var installed = listOf(original, card("other"))

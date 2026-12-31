@@ -2,6 +2,7 @@ package heizige.kk.khatkit.app.core.data.ai.tools
 
 import heizige.kk.khatkit.hub.CardIndexEntry
 import heizige.kk.khatkit.hub.LoadedCard
+import kotlinx.coroutines.CancellationException
 
 internal data class AiCardSpec(
     val name: String,
@@ -58,8 +59,9 @@ internal class AiCardCatalogueRepository(
                             translations["description"]?.contains(key, true) == true
                     } || m.tags?.let { "${it.domain} ${it.action} ${it.scene.orEmpty()}".contains(key, true) } == true
             }
-        }.take(limit).map { AiCardSpec(it.manifest.name, null, it) }.toList()
-        if (found.isNotEmpty() || !cloudDiscovery) return found
+        }.sortedByDescending { it.manifest.name.equals(key, true) }
+            .take(limit).map { AiCardSpec(it.manifest.name, null, it) }.toList()
+        if (!cloudDiscovery || (exact && found.isNotEmpty())) return found
         val installedNames = local.mapTo(hashSetOf()) { it.manifest.name }
         if (exact && key in installedNames) return emptyList()
         fun candidates(entries: List<CardIndexEntry>, semantic: Boolean) = entries.asSequence().filter {
@@ -67,11 +69,24 @@ internal class AiCardCatalogueRepository(
                 exact -> it.name == key
                 semantic -> true
                 else -> it.name.contains(key, true) || it.description.contains(key, true) ||
+                    it.displayName.values.values.any { title -> title.contains(key, true) } ||
+                    it.descriptionI18n.values.values.any { text -> text.contains(key, true) } ||
                     it.summary.contains(key, true) || it.tags?.let { tags ->
                         "${tags.domain} ${tags.action} ${tags.scene.orEmpty()}".contains(key, true)
                     } == true
             }
-        }.distinctBy { it.name }.take(limit).map { AiCardSpec(it.name, it, null) }.toList()
-        return candidates(cachedCloud(), false).ifEmpty { candidates(fetch(key), true) }
+        }.distinctBy { it.name }.sortedByDescending { it.name.equals(key, true) }
+            .take(limit).map { AiCardSpec(it.name, it, null) }.toList()
+        val cached = candidates(cachedCloud(), false)
+        val live = if (key.isEmpty() || found.size + cached.size >= limit) emptyList() else try {
+            candidates(fetch(key), true)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (failure: Exception) {
+            if (found.isEmpty() && cached.isEmpty()) throw failure
+            emptyList()
+        }
+        return (found + live + cached).distinctBy { it.name }
+            .sortedByDescending { it.name.equals(key, true) }.take(limit)
     }
 }

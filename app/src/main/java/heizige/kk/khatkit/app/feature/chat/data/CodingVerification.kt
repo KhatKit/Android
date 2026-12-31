@@ -134,11 +134,11 @@ data class CodingVerification(
         ))
     }
 
-    fun observed(read: WorkspaceCommandRead, target: VerificationTarget?): CodingVerification {
+    fun observed(read: WorkspaceCommandRead, target: VerificationTarget?, gradleReport: Int? = null): CodingVerification {
         val session = read.session
         val attempt = attempts.singleOrNull { it.sessionId == session.id } ?: return this
         val check = checks.singleOrNull { it.command == attempt.command } ?: return copy(blocked = true)
-        val assertions = if (check.kind == VerificationKind.TEST) read.testCount() else null
+        val assertions = if (check.kind == VerificationKind.TEST) read.testCount(gradleReport) else null
         val status = when {
             attempt.target == null || session.ownerId != attempt.runId || session.command != attempt.command ||
                 session.directory != attempt.target.cwd || session.startedAt != attempt.startedAt ->
@@ -148,7 +148,7 @@ data class CodingVerification(
                 session.exitCode == null || session.failure != null -> CodingVerificationStatus.BLOCKED
             session.exitCode != 0 -> CodingVerificationStatus.FAILED
             !read.logsAvailable || session.truncated || read.hasMore ||
-                skipped.containsMatchIn(read.stdout) || skipped.containsMatchIn(read.stderr) ||
+                read.hasSkippedTasks() ||
                 (check.kind == VerificationKind.TEST && assertions == null) -> CodingVerificationStatus.BLOCKED
             target != attempt.target -> CodingVerificationStatus.BLOCKED
             else -> CodingVerificationStatus.PASSED
@@ -170,9 +170,46 @@ private val skipped = Regex("""(?im)\b(?:SKIPPED|NO-SOURCE)\s*$|\b[1-9]\d*\s+ski
 private val WorkspaceCommandSession.directory get() = "/workspace" + cwd.trim('/').let { if (it.isEmpty()) "" else "/$it" }
 private val moonSummary = Regex("""Total tests: (\d+), passed: (\d+), failed: (\d+)\.""")
 
-private fun WorkspaceCommandRead.testCount(): Int? {
+private val ansi = Regex("""\u001B\[[0-9;]*m""")
+private val npmSummary = Regex("""Tests:\s+(\d+) passed, (\d+) total|Tests\s+(\d+) passed \((\d+)\)|(\d+) passing \([^)]+\)""")
+private val gradleSummary = Regex("""(\d+) tests? completed(?:, 0 failed)?(?:, 0 skipped)?""")
+private val failedSummary = Regex("""(?i)\b[1-9]\d* (?:failed|pending|todo|cancelled|failing)\b|^(?:FAIL |not ok |BUILD FAILED)""")
+
+private fun WorkspaceCommandRead.hasSkippedTasks(): Boolean {
+    val text = ansi.replace("$stdout\n$stderr", "")
+    // Android builds normally contain unrelated NO-SOURCE tasks (e.g. Java compilation).
+    return if (session.command.startsWith("./gradlew ")) text.lineSequence().any {
+        skipped.containsMatchIn(it) && (!it.startsWith("> Task ") ||
+            it.substringBeforeLast(' ').substringAfterLast(':') in session.command.split(' ').map { arg -> arg.substringAfterLast(':') })
+    } else skipped.containsMatchIn(text)
+}
+
+private fun WorkspaceCommandRead.testCount(gradleReport: Int?): Int? {
+    val lines = ansi.replace("$stdout\n$stderr", "").lines().map { it.trim() }
+    if (lines.any { failedSummary.containsMatchIn(it) }) return null
+    if (session.command.startsWith("./gradlew ")) {
+        val reports = lines.filter { Regex("""^\d+ tests? completed.*""").matches(it) }
+        if (reports.isEmpty()) return gradleReport?.takeIf { it > 0 }
+        val count = gradleSummary.matchEntire(reports.singleOrNull() ?: return null)
+            ?.groupValues?.get(1)?.toIntOrNull() ?: return null
+        return count.takeIf { it > 0 && (gradleReport == null || gradleReport == it) }
+    }
+    if (session.command.substringBefore(" --") == "npm test") {
+        val summaries = lines.filter { it.startsWith("Tests:") || it.startsWith("Tests ") || " passing (" in it }
+        if (summaries.isNotEmpty()) {
+            val groups = npmSummary.matchEntire(summaries.singleOrNull() ?: return null)?.groupValues ?: return null
+            val counts = groups.drop(1).filter(String::isNotEmpty).map { it.toIntOrNull() ?: return null }
+            return counts.distinct().singleOrNull()?.takeIf { it > 0 }
+        }
+        // Node's TAP and spec reporters.
+        fun metric(key: String) = lines.map { it.removePrefix("# ").removePrefix("ℹ ") }
+            .filter { it.startsWith("$key ") }.singleOrNull()?.substringAfter(' ')?.toIntOrNull()
+        return metric("tests")?.takeIf { count ->
+            count > 0 && metric("pass") == count && metric("fail") == 0 &&
+                listOf("cancelled", "skipped", "todo").all { metric(it) == 0 }
+        }
+    }
     if (session.command.substringBefore(" --") != "moon test") return null
-    val lines = stdout.lineSequence() + stderr.lineSequence()
     val summary = lines.map { it.trim() }.filter { it.startsWith("Total tests:") }.singleOrNull() ?: return null
     val (total, passed, failed) = moonSummary.matchEntire(summary)?.destructured ?: return null
     return total.toIntOrNull()?.takeIf { it > 0 && passed.toIntOrNull() == it && failed == "0" }

@@ -21,6 +21,37 @@ import org.junit.Assert.assertNotEquals
 class CodingVerificationTest {
     @get:Rule val temporary = TemporaryFolder()
 
+    @Test fun runnerEvidence() {
+        val target = VerificationTarget("ws", "/workspace", "rev", "inputs", "tools")
+        fun status(command: String, output: String): CodingVerificationStatus {
+            val session = WorkspaceCommandSession("id", "root", "run", command, "", WorkspaceCommandState.EXITED, 0, 1, 2)
+            return CodingVerification(listOf(VerificationCheck(command, VerificationKind.TEST, "project")))
+                .started("run", session, target)
+                .observed(WorkspaceCommandRead(session, output, "", output.length.toLong(), 0, false, true), target).status
+        }
+        listOf("Tests:  3 passed, 3 total", "Tests  4 passed (4)", "2 passing (20ms)",
+            "# tests 2\n# pass 2\n# fail 0\n# cancelled 0\n# skipped 0\n# todo 0").forEach {
+            assertEquals(CodingVerificationStatus.PASSED, status("npm test", it))
+        }
+        listOf("Tests: 0 passed, 0 total", "Tests: 1 passed, 2 total", "Tests: 1 passed, 1 total\nFAIL suite",
+            "Tests: 1 passed, 1 total\nTests: 2 passed, 2 total").forEach {
+            assertEquals(CodingVerificationStatus.BLOCKED, status("npm test", it))
+        }
+        val command = "./gradlew :app:testDebugUnitTest"
+        assertEquals(CodingVerificationStatus.PASSED, status(command, "2 tests completed"))
+        assertEquals(CodingVerificationStatus.BLOCKED, status(command, "BUILD SUCCESSFUL"))
+        val root = temporary.newFolder()
+        val xml = root.resolve("app/build/test-results/testDebugUnitTest/TEST-a.xml")
+        xml.parentFile.mkdirs()
+        xml.writeText("""<testsuite tests="1" skipped="0" failures="0" errors="0"><testcase/></testsuite>""")
+        val time = xml.lastModified()
+        val session = WorkspaceCommandSession("id", "root", "run", command, "", WorkspaceCommandState.EXITED, 0, time, time + 1000)
+        assertEquals(1, gradleTestCount(root, session))
+        assertNull(gradleTestCount(root, session.copy(startedAt = time + 1)))
+        xml.writeText(xml.readText().replace("<testcase/>", "<testcase><failure/></testcase>"))
+        assertNull(gradleTestCount(root, session))
+    }
+
     @Test
     fun `additional Gradle tasks and option values must not disappear from the checklist`() {
         val root = temporary.newFolder()

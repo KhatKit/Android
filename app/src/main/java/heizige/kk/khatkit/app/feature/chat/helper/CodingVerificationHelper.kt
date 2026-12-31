@@ -11,6 +11,8 @@ import heizige.kk.khatkit.app.feature.chat.data.VerificationTarget
 import heizige.kk.khatkit.app.feature.chat.data.VerificationCheck
 import heizige.kk.khatkit.app.feature.chat.data.VerificationKind
 import java.io.File
+import heizige.kk.khatkit.workspace.WorkspaceCommandSession
+import javax.xml.parsers.DocumentBuilderFactory
 import java.nio.file.Files
 import java.security.MessageDigest
 import kotlinx.coroutines.CancellationException
@@ -81,11 +83,47 @@ private suspend fun WorkspaceRepository.checkSnapshot(run: CodingRun, busy: Bool
             })
         } else if (attempt.target == null || attempt.status == CodingVerificationStatus.RUNNING || !read.logsAvailable ||
             (attempt.status == CodingVerificationStatus.PASSED && target == attempt.target)) {
-            checked = checked.observed(read, target)
+            checked = checked.observed(read, target, gradleEvidence(run, read.session))
         }
     }
     return checked
 }
+
+internal suspend fun WorkspaceRepository.gradleEvidence(run: CodingRun, session: WorkspaceCommandSession): Int? {
+    if (!session.command.startsWith("./gradlew ") || session.exitCode != 0) return null
+    return evidenceOrNull { gradleTestCount(resolveProjectPath(run.binding.workspaceId, run.binding.cwd), session) }
+}
+
+/** Only accept complete per-task JUnit reports written during this exact command. */
+internal fun gradleTestCount(root: File, session: WorkspaceCommandSession): Int? = runCatching {
+    val end = requireNotNull(session.finishedAt)
+    val tasks = session.command.split(' ').filter { it.matches(Regex("""(?::?[\w-]+:)*test\w*""")) }
+    require(tasks.isNotEmpty())
+    var budget = 16L * 1024 * 1024
+    val parser = DocumentBuilderFactory.newInstance().apply {
+        isExpandEntityReferences = false
+    }.newDocumentBuilder().apply { setEntityResolver { _, _ -> error("External XML entity") } }
+    tasks.sumOf { task ->
+        val path = task.trimStart(':').split(':')
+        val module = path.dropLast(1).fold(root.canonicalFile) { dir, name -> dir.resolve(name) }
+        val directory = module.resolve("build/test-results/${path.last()}")
+        require(directory.canonicalFile == directory)
+        val reports = requireNotNull(directory.listFiles()).filter { it.name.startsWith("TEST-") && it.extension == "xml" }
+        require(reports.size in 1..4096)
+        reports.sumOf { report ->
+            require(report.canonicalFile == report && report.isFile && report.lastModified() in session.startedAt..end)
+            budget -= report.length()
+            require(budget >= 0)
+            val text = report.readText()
+            require("<!DOCTYPE" !in text && "<!ENTITY" !in text && '\u0000' !in text)
+            val suite = parser.parse(text.byteInputStream()).documentElement
+            require(suite.tagName == "testsuite")
+            for (key in listOf("failures", "errors", "skipped")) require(suite.getAttribute(key) == "0")
+            for (key in listOf("failure", "error", "skipped")) require(suite.getElementsByTagName(key).length == 0)
+            suite.getAttribute("tests").toInt().also { require(it == suite.getElementsByTagName("testcase").length) }
+        }.also { require(it > 0) }
+    }
+}.getOrNull()
 
 internal suspend fun CodingRunRepository.refreshVerification(id: String, workspaces: WorkspaceRepository) {
     val queued = get(id) ?: return
@@ -181,6 +219,8 @@ internal fun verificationInputs(root: File): String {
             digest.update(1)
             for (child in requireNotNull(file.listFiles()).sortedBy { it.name }) {
                 if (child.isDirectory && child.name in setOf(".git", "_build", ".gradle")) continue
+                if (child.name == "build" && child.isDirectory && !Files.isSymbolicLink(child.toPath()) &&
+                    listOf("build.gradle", "build.gradle.kts").any { file.resolve(it).isFile }) continue
                 visit(child, depth + 1)
             }
         } else {

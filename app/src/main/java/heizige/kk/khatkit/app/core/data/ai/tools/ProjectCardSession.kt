@@ -1,5 +1,7 @@
 package heizige.kk.khatkit.app.core.data.ai.tools
 
+import heizige.kk.khatkit.app.feature.chat.helper.gradleEvidence
+
 import heizige.kk.khatkit.app.R
 import heizige.kk.khatkit.app.core.data.ai.transformers.loadWorkspaceInstructions
 import heizige.kk.khatkit.app.core.data.ai.transformers.normalizeWorkspaceDirectory
@@ -250,7 +252,8 @@ internal class ProjectCardSession(
                 if (page.session.state != WorkspaceCommandState.RUNNING) {
                     repository.withCommandSnapshot(workspace) { busy ->
                         val updatedTarget = if (busy) null else repository.verificationTarget(run)
-                        runRepository.updateVerification(run.id) { it.observed(completeRead, updatedTarget) }
+                        val reports = repository.gradleEvidence(run, completeRead.session)
+                        runRepository.updateVerification(run.id) { it.observed(completeRead, updatedTarget, reports) }
                     }
                 }
                 val latest = runRepository.get(run.id) ?: run
