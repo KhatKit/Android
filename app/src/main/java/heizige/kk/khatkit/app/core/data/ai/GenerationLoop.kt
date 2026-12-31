@@ -156,6 +156,8 @@ class GenerationLoop(
         onToolFinished: suspend (UIMessagePart.Tool) -> Unit = {},
         savedResult: (UIMessagePart.Tool) -> UIMessagePart.Tool? = { null },
         onResultIndexed: (UIMessagePart.Tool) -> Unit = {},
+        amendments: () -> List<String> = { emptyList() },
+        hasNewGoal: () -> Boolean = { false },
         onStopped: suspend (GenerationStopReason) -> Unit = {},
         onContextOverflow: (suspend (List<UIMessage>) -> List<UIMessage>)? = null,
         codingTask: Boolean = false,
@@ -206,6 +208,7 @@ class GenerationLoop(
             val resuming = previousCalls.any { it.canResumeExecution } ||
                 (codingTask && messages.lastOrNull()?.hasPartialCodingBatch() == true)
             if (!resuming) {
+                val updates = amendments()
                 for ((chainIndex, candidate) in failoverChain.withIndex()) {
                     val (candidateProvider, candidateModel) = candidate
                     // 视觉模型仍保留原图 part，同时也需要可供本地图片工具使用的路径。
@@ -214,6 +217,7 @@ class GenerationLoop(
                     )
                     try {
                         generateInternal(
+                            amendments = updates,
                             chargeRequest = if (codingTask) chargeRequest else null,
                             assistant = assistant,
                             settings = settings,
@@ -322,6 +326,20 @@ class GenerationLoop(
                         .toLocalDateTime(TimeZone.currentSystemDefault())
                 )
                 emit(GenerationChunk.Messages(messages))
+                if (hasNewGoal()) {
+                    // Superseded tool arguments have not been reviewed or claimed. Acknowledge
+                    // them as skipped, then let the model plan against the amended user goal.
+                    val last = messages.last()
+                    messages = messages.dropLast(1) + last.copy(parts = last.parts.map { part ->
+                        if (part is UIMessagePart.Tool && !part.isExecuted) part.copy(
+                            output = listOf(UIMessagePart.Text("""{"not_started":true,"reason":"goal_updated"}"""))
+                        ) else part
+                    })
+                    onCheckpoint(messages)
+                    emit(GenerationChunk.Messages(messages))
+                    if (stepIndex == maxSteps - 1) onStopped(GenerationStopReason.STEP_LIMIT)
+                    continue@stepLoop
+                }
             }
 
             // Approval pauses the entire batch. Recheck Auto calls against today's policy
@@ -364,6 +382,9 @@ class GenerationLoop(
                     AgentToolPolicy.parallel(tools.find { it.name == call.toolName }, call)
                 },
                 execute = { tool ->
+                        if (hasNewGoal() && !resuming) return@executeToolsInOrder tool.copy(
+                            output = listOf(UIMessagePart.Text("""{"not_started":true,"reason":"goal_updated"}"""))
+                        )
                         if (waitingForReview) return@executeToolsInOrder null
                         if (batchPaused || codingTask && repairStopped(tool)) {
                             batchPaused = true
@@ -535,6 +556,7 @@ class GenerationLoop(
     }.flowOn(Dispatchers.IO)
 
     private suspend fun generateInternal(
+        amendments: List<String>,
         chargeRequest: (suspend (tokens: Long?, complete: Boolean) -> Boolean)?,
         assistant: Assistant,
         settings: Settings,
@@ -583,6 +605,9 @@ class GenerationLoop(
                 add(UIMessage.system(prompt = system).copy(isSynthetic = true))
             }
             addAll(messages.limitContext(assistant.contextMessageLimit))
+            if (amendments.isNotEmpty()) {
+                add(UIMessage.user(amendments.joinToString("\n\n", prefix = "Updates to the current task, in order:\n")))
+            }
         }.transforms(
             transformers = transformers,
             context = context,

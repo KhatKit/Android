@@ -122,6 +122,14 @@ class ChatViewModel @AssistedInject constructor(
         if (stop) viewModelScope.launch { chatService.stopGeneration(_conversationId) }
         else chatService.resumeAgentTask(_conversationId, task)
     }
+    internal fun amendGoal(branch: String, text: String) {
+        viewModelScope.launch {
+            if (chatService.amendTask(_conversationId, branch, text) &&
+                inputState.textContent.text.toString() == text && inputState.messageContent.isEmpty()) {
+                inputState.clearInput()
+            }
+        }
+    }
     // 每次回到会话都从 Room 读取当前状态，避免先闪出缓存里已经结束的运行中任务。
     val cardRuns = cardRunDao.observeForConversation(id, 20)
 

@@ -31,6 +31,29 @@ class AgentTaskManagerTest {
         assertEquals("paused", journal.read(branch)?.state)
     }
 
+    @Test fun amendmentStaysOnItsBranchAndSurvivesAPauseWithoutLosingResults() {
+        val task = manager()
+        task.claim(call("1"))
+        task.finish(done("1"))
+        assertFalse(task.amend("wrong", "different"))
+        assertTrue(task.amend(branch, "keep the current file intact"))
+        assertTrue(task.hasNewGoal())
+        task.stop("finished")
+        assertEquals("paused", journal.read(branch)!!.state)
+        val next = manager()
+        assertTrue(next.hasNewGoal())
+        assertEquals(listOf("keep the current file intact"), next.instructions())
+        assertFalse(next.hasNewGoal())
+        assertEquals(done("1"), next.result(call("1")))
+        next.checkpoint(true)
+        assertFalse(next.amend(branch, "cannot alter an approval"))
+        next.stop("finished")
+        val queued = UUID.randomUUID().toString()
+        manager(queued).checkpoint(false)
+        assertNotEquals(journal.read(branch)!!.id, journal.read(queued)!!.id)
+        assertTrue(manager(queued).instructions().isEmpty())
+    }
+
     @Test fun crashRestoresOnlyExactResultsAndBlocksTheRest() {
         val task = manager()
         val stale = manager()

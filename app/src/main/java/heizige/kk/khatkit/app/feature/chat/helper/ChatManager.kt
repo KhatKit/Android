@@ -441,6 +441,19 @@ class ChatManager(
     fun getConversationJobs(): Flow<Map<Uuid, Job?>> = sessionManager.getConversationJobs()
 
     private val taskRevision = MutableStateFlow(0L)
+    private val activeTasks = java.util.concurrent.ConcurrentHashMap<Uuid, AgentTaskManager>()
+
+    internal suspend fun amendTask(id: Uuid, branch: String, text: String): Boolean {
+        val manager = activeTasks[id] ?: return false
+        return withContext(Dispatchers.IO) {
+            val session = sessionManager.get(id) ?: return@withContext false
+            val chat = session.state.value
+            if (session.getJob()?.isActive != true || chat.groupConfig != null || chat.hasActivePendingTools() ||
+                chat.currentMessages.lastOrNull { it.role == MessageRole.USER }?.id.toString() != branch ||
+                activeTasks[id] !== manager) return@withContext false
+            manager.amend(branch, text)
+        }
+    }
     private fun journal(id: Uuid, assistant: Uuid) =
         AgentExecutionJournal(context.filesDir.resolve("agent-tasks/$id/$assistant"))
 
@@ -620,7 +633,8 @@ class ChatManager(
         }
         synchronized(session) {
             if (session.messageQueue.state.value.messages.isEmpty()) session.messageQueue.resume()
-            session.messageQueue.enqueue(content, answer)
+            session.messageQueue.enqueue(content, answer, independent = session.getJob() != null ||
+                session.state.value.hasActivePendingTools() || session.messageQueue.state.value.messages.isNotEmpty())
             dispatchNextQueuedMessage(conversationId)
         }
     }
@@ -690,7 +704,7 @@ class ChatManager(
 
                 // 开始补全
                 if (answer) {
-                    handleMessageComplete(conversationId)
+                    handleMessageComplete(conversationId, independent = queued.independent)
                 }
 
                 queued.reply?.completeWith(runCatching {
@@ -877,7 +891,8 @@ class ChatManager(
 
     private suspend fun handleMessageComplete(
         conversationId: Uuid,
-        messageRange: ClosedRange<Int>? = null
+        messageRange: ClosedRange<Int>? = null,
+        independent: Boolean = false,
     ) {
         val settings = settingsStore.settingsFlow.first()
         val initialConversation = getConversationFlow(conversationId).value
@@ -1027,9 +1042,15 @@ class ChatManager(
                 withContext(Dispatchers.IO) {
                     AgentTaskManager(journal(conversationId, assistant.id), user.id.toString(), user.toText(),
                         "${assistant.workspaceId}:${conversation.workspaceCwd}", run?.id,
-                        users.getOrNull(users.lastIndex - 1)?.id?.toString()) {
+                        if (independent) null else users.getOrNull(users.lastIndex - 1)?.id?.toString()) {
                         taskRevision.value++
                     }
+                }
+            }
+            if (task != null) {
+                activeTasks[conversationId] = task
+                kotlinx.coroutines.currentCoroutineContext()[Job]?.invokeOnCompletion {
+                    activeTasks.remove(conversationId, task)
                 }
             }
             if (run != null && codingRunManager != null) {
@@ -1169,6 +1190,8 @@ class ChatManager(
                     else if (run != null && codingRunManager != null) codingRunManager.claim(run.id, tool) else true
                 },
                 savedResult = { task?.result(it) },
+                amendments = { task?.instructions().orEmpty() },
+                hasNewGoal = { task?.hasNewGoal() == true },
                 onCheckpoint = { snapshot ->
                     val elapsed = lastTurnCheckpoint.elapsedNow().inWholeSeconds >= 30
                     val calls = snapshot.lastOrNull()?.getTools().orEmpty()

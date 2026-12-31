@@ -16,6 +16,7 @@ data class QueuedMessage(
     val isEditing: Boolean = false,
     // Optional in-memory observer; null result means the queued message was withdrawn.
     val reply: CompletableDeferred<String?>? = null,
+    val independent: Boolean = false,
 )
 
 data class MessageQueueState(

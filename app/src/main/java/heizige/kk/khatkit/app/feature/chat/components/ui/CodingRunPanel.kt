@@ -88,8 +88,21 @@ fun CodingRunPanel(vm: ChatViewModel, generating: Boolean, modifier: Modifier = 
     val run by vm.codingRun.collectAsStateWithLifecycle()
     val conversation by vm.conversation.collectAsStateWithLifecycle()
     val selected = run?.takeIf { conversation.selectsCodingTask(it.binding) }
+    val task by vm.agentTask.collectAsStateWithLifecycle()
+    val active = task?.takeIf { it.state == "running" && generating && conversation.groupConfig == null &&
+        conversation.currentMessages.lastOrNull { m -> m.role == heizige.kk.khatkit.ai.core.MessageRole.USER }
+            ?.id.toString() == it.branch }
+    if (active != null && vm.inputState.messageContent.isEmpty() && vm.inputState.editingMessage == null) {
+        val text = vm.inputState.textContent.text.toString()
+        if (text.isNotBlank() && text.length <= 4096 && active.amendments.size < 16 &&
+            text.length + active.amendments.sumOf { it.length } <= 8192) {
+            ui.feice.mochi.basic.MochiChipGroup(modifier = Modifier.fillMaxWidth()) {
+                ui.feice.mochi.basic.MochiChip(label = stringResource(R.string.chat_agent_amend_goal),
+                    selected = false, onClick = { vm.amendGoal(active.branch, text) })
+            }
+        }
+    }
     if (selected == null) {
-        val task by vm.agentTask.collectAsStateWithLifecycle()
         val current = task ?: return
         if (current.codingRun != null || conversation.groupConfig != null ||
             conversation.currentMessages.lastOrNull { it.role == heizige.kk.khatkit.ai.core.MessageRole.USER }
@@ -104,7 +117,7 @@ fun CodingRunPanel(vm: ChatViewModel, generating: Boolean, modifier: Modifier = 
                     generating || pending -> R.string.chat_agent_task
                     else -> R.string.chat_coding_paused
                 }),
-                subtitle = current.plan.firstOrNull { !it.startsWith("[x]") } ?: current.goal,
+                subtitle = current.plan.firstOrNull { !it.startsWith("[x]") } ?: current.amendments.lastOrNull() ?: current.goal,
                 value = pluralStringResource(R.plurals.chat_coding_tool_count, current.calls.size, current.calls.size),
                 trailing = {
                     if (!unknown && !pending && current.remaining > 0) {

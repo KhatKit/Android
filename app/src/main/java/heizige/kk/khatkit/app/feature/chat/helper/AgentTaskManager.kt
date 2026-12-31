@@ -68,8 +68,27 @@ internal class AgentTaskManager(
 
     @Synchronized fun stop(reason: String) {
         if (current.calls.isNotEmpty() || saved != null || reason == "waiting") {
-            save(current.copy(state = if (current.calls.any { it.result == null }) "unknown" else reason))
+            save(current.copy(state = when {
+                current.calls.any { it.result == null } -> "unknown"
+                reason == "finished" && hasNewGoal() -> "paused"
+                else -> reason
+            }))
         }
+    }
+
+    @Synchronized fun amend(branch: String, text: String): Boolean {
+        if (saved == null || current.branch != branch || current.state != "running" ||
+            text.isBlank() || text.length > 4096 || current.amendments.size >= 16 ||
+            current.amendments.sumOf { it.length } + text.length > 8192) return false
+        save(current.copy(amendments = current.amendments + text, plan = emptyList()))
+        return true
+    }
+
+    fun hasNewGoal(): Boolean = current.let { it.delivered < it.amendments.size }
+
+    @Synchronized fun instructions(): List<String> {
+        if (hasNewGoal()) save(current.copy(delivered = current.amendments.size))
+        return current.amendments
     }
 
     fun result(call: UIMessagePart.Tool): UIMessagePart.Tool? {

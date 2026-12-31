@@ -19,6 +19,8 @@ internal data class AgentTask(
     val state: String = "running",
     val calls: List<AgentCall> = emptyList(),
     val remaining: Int = 256,
+    val amendments: List<String> = emptyList(),
+    val delivered: Int = 0,
 )
 
 @Serializable

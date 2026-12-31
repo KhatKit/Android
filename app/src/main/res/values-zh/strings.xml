@@ -3451,6 +3451,7 @@
   <string name="orca_history_title">CLI 聊天历史</string>
   <string name="orca_history_search">搜索本机保存的 CLI 消息</string>
   <string name="orca_cli_timeline">CLI 执行记录</string>
+  <string name="chat_agent_amend_goal">修改当前目标</string>
   <string name="orca_transfer">交给终端继续</string>
   <string name="orca_transfer_description">停止当前进程并撤销卡片授权，然后在终端恢复同一原生会话？</string>
   <string name="orca_transfer_failed">无法安全交接此会话，请检查原生记录和终端状态。</string>
