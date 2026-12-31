@@ -4,8 +4,6 @@ import heizige.kk.khatkit.app.R
 import heizige.kk.khatkit.app.feature.genui.helper.buildGenerativeUiTool
 import heizige.kk.khatkit.app.feature.lanshare.helper.LanShareCardBridge
 import heizige.kk.khatkit.app.feature.lanshare.helper.LanShareCardEntryPoint
-import heizige.kk.khatkit.app.feature.yunx.helper.YunxCardBridge
-import heizige.kk.khatkit.app.feature.yunx.helper.YunxMediaDownloadHandler
 
 import heizige.kk.khatkit.app.core.util.showTransientNotice
 import android.app.KeyguardManager
@@ -473,7 +471,6 @@ class KhatKitToolProvider(
                 schedule = scheduleImpl,
                 browserProvider = { heizige.kk.khatkit.app.core.data.browser.CardBrowserBridge.create(appContext, it) },
                 lanShare = lanShareBridge,
-                mediaDownloadHandler = YunxMediaDownloadHandler(),
                 onCardApiObservation = apiHealth::record,
                 onToast = { appContext.showTransientNotice(it) },
                 messageResolver = { it.localizedMessage(appContext) },
@@ -488,7 +485,6 @@ class KhatKitToolProvider(
                     },
                 ),
             ).also {
-                it.bridges.registerDynamic("yunx", YunxCardBridge(appContext))
                 executor = it
                 bindDownloadCenter(it)
             }

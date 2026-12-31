@@ -5,6 +5,7 @@ import heizige.kk.khatkit.R
 import android.util.Log
 import dalvik.system.DexClassLoader
 import heizige.kk.khatkit.card.CardManifest
+import heizige.kk.khatkit.bridge.CardBindable
 import java.io.File
 import java.util.concurrent.ConcurrentHashMap
 import java.util.zip.ZipFile
@@ -337,7 +338,8 @@ class DependencyManager(
             val loader = DexClassLoader(codeFile.absolutePath, optimized.absolutePath, null, appContext.classLoader)
             val clazz = Class.forName(entry, true, loader)
             val instance = instantiate(clazz)
-            val bridge = DependencyBridgeWrapper(req.name, instance)
+            // Bind per run before exposing any methods. The shared entry may also serve the queue.
+            val bridge = if (instance is CardBindable) instance else DependencyBridgeWrapper(req.name, instance)
             val dependency = LoadedDependency(req.name, req.version, expected, entry, bridge)
             loaded[key] = dependency
             DependencyEnsureResult.Ok(dependency.name, dependency.version, dependency.sha256, dependency.bridge)

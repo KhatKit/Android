@@ -27,7 +27,6 @@ import org.junit.Assert.*
 import org.junit.Rule
 import org.junit.Test
 import java.io.File
-import heizige.kk.khatkit.app.feature.yunx.helper.YunxCardBridge
 
 
 
@@ -42,7 +41,7 @@ class YunxUiDeviceTest {
         runBlocking {
             val repository = ToolCatalogueRepository(context, provider)
             val entry = repository.load().cards.first { it.name == "yunx_parallel_download" }
-            assertEquals("3.0.1", entry.version)
+            assertEquals("3.1.0", entry.version)
             assertTrue(entry.isUserTool())
             assertTrue(provider.installCard(entry, force = true))
             val installed = repository.installed().first { it.name == entry.name }
@@ -60,17 +59,19 @@ class YunxUiDeviceTest {
         }
         compose.waitUntil(10_000) { host.hostAttached.value }
         try {
-            val executor = runBlocking { BridgeFactory.create(context, scope, host) }
-            executor.bridges.registerDynamic("yunx", YunxCardBridge(context))
+            val executor = runBlocking { BridgeFactory.create(context, scope, host, hubBaseUrl = { provider.hubBaseUrl }) }
+            assertNull(executor.bridges.dynamicBridge("yunx"))
             val manager = CardRunManager(scope, maxConcurrent = 1) { card, args -> executor.execute(card, args) }
             val card = CardCache(File(context.filesDir, "khatkit")).installedCards()
                 .first { it.manifest.name == "yunx_parallel_download" }
-            assertEquals("3.0.1", card.manifest.version)
+            assertEquals("3.1.0", card.manifest.version)
+            assertTrue(card.manifest.requires.dependencies.single { it.name == "yunx" }.signature.isNotBlank())
             val job = scope.async { manager.run(card, emptyMap()) }
-            compose.waitUntil(20_000) {
+            compose.waitUntil(90_000) {
                 compose.onAllNodesWithText("解析分享").fetchSemanticsNodes().isNotEmpty() || job.isCompleted
             }
             if (job.isCompleted) fail(runBlocking { job.await().toString() })
+            assertNotNull(executor.bridges.dynamicBridge("yunx"))
             compose.waitForIdle()
             fun screenshot(name: String) {
                 val dir = File(context.getExternalFilesDir(null), "yunx-evidence").apply { mkdirs() }

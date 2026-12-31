@@ -40,7 +40,7 @@
 - `:ai` SDK 抽象；`:search` / `:speech` / `:document` / `:highlight` / `:common` / `:material3` 基础库。
 - `:web` 内嵌 Ktor；`:workspace` proot 沙箱；`:oauth` 认证。
 - `:mediapicker` 自研媒体选择器；`:card-validator` 卡片校验；`:image-toolbox-dependency` 原生依赖 dex；
-  `:yunx-parser`；`:plugins:*`；`:app:baselineprofile`。
+  `:plugins:*`；`:app:baselineprofile`。YunX 解析和媒体处理在卡片仓 `yunx-dependency/`，随卡片按需下载。
 
 ### 一条数据流（卡片）
 

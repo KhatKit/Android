@@ -76,51 +76,6 @@ object BridgeFactory {
         val rootBridge = if (enableRoot && RootBridgeImpl.isAvailable()) RootBridgeImpl() else null
         val accessibilityBridge = AccessibilityBridgeHolder.current()
 
-        lateinit var registry: BridgeRegistry
-        val host = HostBridgeImpl(appContext, { registry })
-        registry = BridgeRegistry(
-            tool = AndroidToolBridge(appContext),
-            net = AndroidNetBridge(http, onObservation = onCardApiObservation),
-            fs = ScopedFsBridgeImpl(appContext, "", emptySet()),
-            json = JsonBridgeImpl(),
-            crypto = CryptoBridgeImpl(),
-            time = TimeBridgeImpl(),
-            system = if (onToast == null) SystemBridgeImpl(appContext) else SystemBridgeImpl(appContext, onToast),
-            ai = ai ?: UnavailableAiBridge(),
-            mediaPicker = mediaPicker ?: UnavailableMediaPickerBridge(),
-            host = host,
-            ui = ui,
-            web = WebBridgeImpl(appContext, ui),
-            download = DownloadManagerImpl(
-                context = appContext,
-                scope = scope,
-                rootDir = File(root, "downloads"),
-                http = http,
-                maxConcurrent = policy.maxConcurrent,
-                mediaDownloadHandler = mediaDownloadHandler,
-            ),
-            storeProvider = { request ->
-                FileStoreBridge(
-                    context = appContext,
-                    cardName = request.cardName,
-                    quotaMb = request.quotaMb,
-                    embeddingEngine = embeddingEngine,
-                    request = request,
-                )
-            },
-            shizuku = shizukuBridge,
-            root = rootBridge,
-            accessibility = accessibilityBridge,
-            schedule = schedule ?: UnavailableScheduleBridge(),
-            browserProvider = browserProvider,
-            lanShare = lanShare,
-            cardCallHost = cardCallHost,
-            localeTags = {
-                val locales = appContext.resources.configuration.locales
-                (0 until locales.size()).map { locales[it].toLanguageTag() }
-            },
-        )
-
         // 原生依赖包：随云端卡片下载，校验 sha256 + ECDSA 签名后 DexClassLoader 加载为动态 bridge。
         // 固定公钥在 PinnedDependencyKey（构建时写入），另在线核对服务端 pubkey 指纹（best-effort）。
         val dependencyManager = DependencyManager(
@@ -151,6 +106,52 @@ object BridgeFactory {
                             }
                     }
                 }
+            },
+        )
+
+        lateinit var registry: BridgeRegistry
+        val host = HostBridgeImpl(appContext, { registry })
+        registry = BridgeRegistry(
+            tool = AndroidToolBridge(appContext),
+            net = AndroidNetBridge(http, onObservation = onCardApiObservation),
+            fs = ScopedFsBridgeImpl(appContext, "", emptySet()),
+            json = JsonBridgeImpl(),
+            crypto = CryptoBridgeImpl(),
+            time = TimeBridgeImpl(),
+            system = if (onToast == null) SystemBridgeImpl(appContext) else SystemBridgeImpl(appContext, onToast),
+            ai = ai ?: UnavailableAiBridge(),
+            mediaPicker = mediaPicker ?: UnavailableMediaPickerBridge(),
+            host = host,
+            ui = ui,
+            web = WebBridgeImpl(appContext, ui),
+            download = DownloadManagerImpl(
+                context = appContext,
+                scope = scope,
+                rootDir = File(root, "downloads"),
+                http = http,
+                maxConcurrent = policy.maxConcurrent,
+                mediaDownloadHandler = mediaDownloadHandler,
+                dependencies = dependencyManager,
+            ),
+            storeProvider = { request ->
+                FileStoreBridge(
+                    context = appContext,
+                    cardName = request.cardName,
+                    quotaMb = request.quotaMb,
+                    embeddingEngine = embeddingEngine,
+                    request = request,
+                )
+            },
+            shizuku = shizukuBridge,
+            root = rootBridge,
+            accessibility = accessibilityBridge,
+            schedule = schedule ?: UnavailableScheduleBridge(),
+            browserProvider = browserProvider,
+            lanShare = lanShare,
+            cardCallHost = cardCallHost,
+            localeTags = {
+                val locales = appContext.resources.configuration.locales
+                (0 until locales.size()).map { locales[it].toLanguageTag() }
             },
         )
 

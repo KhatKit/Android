@@ -93,10 +93,11 @@ class CardExecutor(
                         return@runCatching EngineResult.Err("LUA_RUNTIME_REQUIRED", "LUA_RUNTIME_REQUIRED")
                     }
                 }
-                ensureDependencies(card.manifest)?.let { return@runCatching it }
+                val resolved = mutableMapOf<CardManifest.DependencyReq, Any>()
+                ensureDependencies(card.manifest, card.bridgeSubset, resolved)?.let { return@runCatching it }
                 when (card.engineKind) {
                     EngineKind.COMMAND -> executeCommand(card.manifest, args)
-                    EngineKind.LUA, EngineKind.JS, EngineKind.WASM -> executeScript(card, args, options)
+                    EngineKind.LUA, EngineKind.JS, EngineKind.WASM -> executeScript(card, args, options, resolved)
                 }
             }.getOrElse { error ->
                 if (error is CancellationException) throw error
@@ -109,8 +110,12 @@ class CardExecutor(
      * 执行前确保卡片声明的原生依赖包已下载、校验并加载为动态 bridge。
      * 返回 null 表示全部就绪；失败返回带中文说明的 Err（离线/校验失败等）。
      */
-    private suspend fun ensureDependencies(manifest: CardManifest): EngineResult? {
-        val requirements = manifest.requires.dependencies
+    private suspend fun ensureDependencies(
+        manifest: CardManifest,
+        subset: Set<String>?,
+        resolved: MutableMap<CardManifest.DependencyReq, Any>,
+    ): EngineResult? {
+        val requirements = manifest.requires.dependencies.filter { subset == null || it.name in subset }
         if (requirements.isEmpty()) return null
         val manager = dependencyManager
             ?: return EngineResult.Err(
@@ -132,6 +137,7 @@ class CardExecutor(
                 )
                 when (val result = manager.ensure(req)) {
                     is DependencyEnsureResult.Ok -> {
+                        resolved[req] = result.bridge
                         bridges.registerDynamic(name, result.bridge)
                         lastError = null
                         break
@@ -157,7 +163,10 @@ class CardExecutor(
         return null
     }
 
-    private suspend fun executeScript(card: LoadedCard, args: Map<String, Any?>, options: CardExecutionOptions): EngineResult {
+    private suspend fun executeScript(
+        card: LoadedCard, args: Map<String, Any?>, options: CardExecutionOptions,
+        resolved: Map<CardManifest.DependencyReq, Any>,
+    ): EngineResult {
         val required = card.bridgeSubset ?: card.manifest.requiredBridges
         val available = bridges.availableBridges(options.uiMode, options.ui)
         val missing = required - available
@@ -190,6 +199,7 @@ class CardExecutor(
                     requiredOverride = card.bridgeSubset, interactionId = options.interactionId,
                     cardCallChain = options.cardCallChain,
                     projectFs = options.projectFs,
+                    resolved = resolved,
                 )
             ) {
                 EngineResult.Err("BRIDGE_INJECT_FAILED", messageResolver(RuntimeText(RuntimeText.Code.RUNTIME_BRIDGE_INJECTION)))

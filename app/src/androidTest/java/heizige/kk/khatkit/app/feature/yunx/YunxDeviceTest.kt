@@ -3,7 +3,10 @@ package heizige.kk.khatkit.app.feature.yunx
 import androidx.test.platform.app.InstrumentationRegistry
 import heizige.kk.khatkit.bridge.impl.DownloadManagerImpl
 import heizige.kk.khatkit.bridge.impl.MediaDownloadHandler
-import heizige.kk.khatkit.yunx.YunxParserManager
+import heizige.kk.khatkit.bridge.CardBindable
+import heizige.kk.khatkit.hub.CardCache
+import heizige.kk.khatkit.dependency.DependencyManager
+import heizige.kk.khatkit.dependency.DependencyEnsureResult
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.cio.CIO
 import kotlinx.coroutines.*
@@ -18,15 +21,25 @@ import kotlin.concurrent.thread
 class YunxDeviceTest {
     private val context get() = InstrumentationRegistry.getInstrumentation().targetContext
 
-    @Test fun rejectsLookalikeHostsBeforeNetwork() {
-        val parser = YunxParserManager(context)
+    /** Run after installing and opening the signed card. No network fallback. */
+    @Test fun rejectsLookalikeHostsBeforeNetwork() = runBlocking {
+        val card = CardCache(File(context.filesDir, "khatkit")).installedCards()
+            .first { it.manifest.name == "yunx_parallel_download" }
+        val req = card.manifest.requires.dependencies.single { it.name == "yunx" }
+        val manager = DependencyManager(context, fetchBytes = { error("Expected cached dependency") })
+        val entry = (manager.ensure(req) as DependencyEnsureResult.Ok).bridge
+        assertTrue(entry is MediaDownloadHandler)
+        val parser = (entry as CardBindable).bindCard(card.manifest.name)
+        assertNotSame(parser, entry.bindCard(card.manifest.name))
+        val call = parser.javaClass.getMethod("call", String::class.java, String::class.java)
+        fun detect(text: String) = JSONObject(call.invoke(parser, "detect", JSONObject().put("text", text).toString()) as String)
         for (url in listOf("https://evil.test/?next=https://pan.quark.cn/s/abc",
             "https://pan.quark.cn@evil.test/s/abc", "https://pan.baidu.com.evil.test/s/1abc",
             "https://pan.quark.cn:1234/s/abc")) {
-            val result = JSONObject(parser.call("detect", JSONObject().put("text", url).toString()))
+            val result = detect(url)
             assertTrue(url, result.has("error"))
         }
-        val good = JSONObject(parser.call("detect", """{"text":"https://pan.quark.cn/s/abc"}"""))
+        val good = detect("https://pan.quark.cn/s/abc")
         assertEquals("quark", good.getString("provider"))
     }
 

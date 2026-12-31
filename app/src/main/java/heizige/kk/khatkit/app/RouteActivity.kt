@@ -298,10 +298,12 @@ class RouteActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        heizige.kk.khatkit.dependency.DependencyActivity.onResume(this)
         AutomationManager.setAppInForeground(true)
     }
 
     override fun onPause() {
+        heizige.kk.khatkit.dependency.DependencyActivity.onPause(this)
         AutomationManager.setAppInForeground(false)
         super.onPause()
     }

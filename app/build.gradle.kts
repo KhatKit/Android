@@ -441,7 +441,6 @@ dependencies {
     implementation(project(":oauth"))
     implementation(project(":mediapicker"))
     implementation(project(":khatkit"))
-    implementation(project(":yunx-parser"))
     implementation(libs.okhttp)
     implementation(project(":khatkit-ui"))
 

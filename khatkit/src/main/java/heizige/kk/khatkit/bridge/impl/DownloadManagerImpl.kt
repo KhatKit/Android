@@ -5,6 +5,9 @@ import heizige.kk.khatkit.R
 import heizige.kk.khatkit.bridge.DownloadBridge
 import heizige.kk.khatkit.bridge.DownloadHandle
 import heizige.kk.khatkit.bridge.DownloadTaskInfo
+import heizige.kk.khatkit.card.CardManifest.DependencyReq
+import heizige.kk.khatkit.dependency.DependencyEnsureResult
+import heizige.kk.khatkit.dependency.DependencyManager
 import io.ktor.client.HttpClient
 import io.ktor.client.request.header
 import io.ktor.client.request.prepareGet
@@ -54,6 +57,7 @@ class DownloadManagerImpl(
     private val maxConcurrent: Int = 3,
     private val userAgent: String = "KhatKit/1.0",
     private val mediaDownloadHandler: MediaDownloadHandler? = null,
+    private val dependencies: DependencyManager? = null,
 ) : DownloadBridge {
 
     @Serializable
@@ -70,6 +74,7 @@ class DownloadManagerImpl(
         val hls: Boolean = false,
         val audioUrl: String = "",
         val audioHeaders: Map<String, String> = emptyMap(),
+        val mediaDependency: DependencyReq? = null,
     )
 
     private inner class Record(
@@ -82,6 +87,7 @@ class DownloadManagerImpl(
         val hls: Boolean = false,
         val audioUrl: String = "",
         val audioHeaders: Map<String, String> = emptyMap(),
+        val mediaDependency: DependencyReq? = null,
         @Volatile var state: String = STATE_QUEUED,
         @Volatile var bytes: Long = 0,
         @Volatile var total: Long = -1,
@@ -126,7 +132,19 @@ class DownloadManagerImpl(
         loadPersisted()
     }
 
-    override fun enqueue(task: Map<String, Any?>): DownloadHandle {
+    // Never take the dependency descriptor from a script's task map. Keep it with the
+    // queued item so a retry after process death still verifies the same signed artifact.
+    internal fun forCard(dependency: DependencyReq?): DownloadBridge {
+        if (dependency == null) return this
+        return object : DownloadBridge by this {
+            override fun enqueue(task: Map<String, Any?>) = this@DownloadManagerImpl.enqueue(task, dependency)
+            override fun start(task: Map<String, Any?>) = enqueue(task).id
+        }
+    }
+
+    override fun enqueue(task: Map<String, Any?>) = enqueue(task, null)
+
+    private fun enqueue(task: Map<String, Any?>, dependency: DependencyReq?): DownloadHandle {
         val url = task["url"]?.toString()?.takeIf { it.isNotBlank() }
             ?: error("下载任务缺少 url")
         val name = task["name"]?.toString()?.takeIf { it.isNotBlank() }
@@ -148,6 +166,9 @@ class DownloadManagerImpl(
                     headers = headers,
                     threads = (task["threads"]?.toString()?.toIntOrNull() ?: 1).coerceIn(1, 32),
                     hls = task["hls"] == true,
+                    mediaDependency = dependency?.takeIf {
+                        task["hls"] == true || !task["audio_url"]?.toString().isNullOrBlank()
+                    },
                     audioUrl = task["audio_url"]?.toString().orEmpty(),
                     audioHeaders = (task["audio_headers"] as? Map<*, *>)?.entries
                         ?.associate { it.key.toString() to it.value.toString() }.orEmpty(),
@@ -266,7 +287,12 @@ class DownloadManagerImpl(
             persist()
 
             if (record.hls || record.audioUrl.isNotBlank()) {
-                val handler = mediaDownloadHandler ?: error("本体尚未提供媒体下载处理")
+                val handler = record.mediaDependency?.let { req ->
+                    when (val result = checkNotNull(dependencies).ensure(req)) {
+                        is DependencyEnsureResult.Ok -> result.bridge as MediaDownloadHandler
+                        is DependencyEnsureResult.Err -> error(result.message)
+                    }
+                } ?: mediaDownloadHandler ?: error("缺少媒体下载依赖，请更新卡片后重新解析")
                 record.bytes = 0
                 var lastTick = System.nanoTime()
                 var lastBytes = 0L
@@ -354,7 +380,7 @@ class DownloadManagerImpl(
         }
     }
 
-    /** YunX 风格 Range 分片下载；每片独立落盘，重启后已完成分片直接复用。 */
+    /** Range 分片下载；每片独立落盘，重启后已完成分片直接复用。 */
     private suspend fun parallelDownload(record: Record): Boolean = coroutineScope {
         val probe = http.prepareGet(record.url) {
             record.headers.forEach { (key, value) -> header(key, value) }
@@ -443,6 +469,7 @@ class DownloadManagerImpl(
                     hls = record.hls,
                     audioUrl = record.audioUrl,
                     audioHeaders = record.audioHeaders,
+                    mediaDependency = record.mediaDependency,
                 )
             }
         }
@@ -477,6 +504,7 @@ class DownloadManagerImpl(
                     hls = persisted.hls,
                     audioUrl = persisted.audioUrl,
                     audioHeaders = persisted.audioHeaders,
+                    mediaDependency = persisted.mediaDependency,
                 )
                 if (record.state == STATE_DONE) record.completion.complete(Unit)
                 tasks[record.id] = record

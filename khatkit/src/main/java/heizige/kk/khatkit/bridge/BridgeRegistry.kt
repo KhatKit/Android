@@ -5,6 +5,8 @@ import heizige.kk.khatkit.card.CardManifest
 import heizige.kk.khatkit.card.CardStrings
 import heizige.kk.khatkit.bridge.impl.CardAiBridge
 import heizige.kk.khatkit.bridge.impl.CardI18nBridge
+import heizige.kk.khatkit.bridge.impl.DownloadManagerImpl
+import heizige.kk.khatkit.bridge.impl.MediaDownloadHandler
 import heizige.kk.khatkit.bridge.impl.EmbeddingEngine
 import heizige.kk.khatkit.bridge.impl.StoreRequest
 import heizige.kk.khatkit.bridge.impl.ScopedFsBridgeImpl
@@ -143,6 +145,7 @@ class BridgeRegistry(
         interactionId: String? = null,
         cardCallChain: CardCallChain? = null,
         projectFs: FsBridge? = null,
+        resolved: Map<CardManifest.DependencyReq, Any> = emptyMap(),
     ): Boolean {
         val required = requiredOverride ?: manifest.requiredBridges
         require(manifest.requiredBridges.containsAll(required))
@@ -211,7 +214,11 @@ class BridgeRegistry(
                 "browser" -> browserProvider?.invoke(context)?.also {
                     if (it is AutoCloseable) runResources?.add(it)
                 }
-                "download" -> download
+                "download" -> if (download is DownloadManagerImpl) {
+                    download.forCard(resolved.entries.firstOrNull {
+                        it.key.name in required && it.value is MediaDownloadHandler
+                    }?.key)
+                } else download
                 "store" -> storeProvider?.invoke(
                     StoreRequest(
                         cardName = manifest.name,
@@ -229,7 +236,8 @@ class BridgeRegistry(
                     is CardBindable -> s.bindCard(manifest.name)
                     else -> s
                 }
-                else -> dynamicBridges[name]?.let { bridge ->
+                else -> (resolved.entries.firstOrNull { it.key.name == name }?.value ?: dynamicBridges[name])?.let { bridge ->
+                    if (bridge is MediaDownloadHandler && resolved.keys.none { it.name == name }) return false
                     if (bridge is CardBindable) bridge.bindCard(manifest.name) else bridge
                 }
             } ?: return false
