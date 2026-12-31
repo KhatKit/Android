@@ -9,6 +9,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
@@ -32,9 +33,12 @@ import heizige.kk.khatkit.app.feature.orca.cliDisplayName
 import heizige.kk.khatkit.app.feature.orca.data.string
 import heizige.kk.khatkit.app.feature.orca.helper.CliChatSession
 import heizige.kk.khatkit.app.feature.orca.helper.CliLiveState
+import heizige.kk.khatkit.app.feature.orca.helper.cliFileQuery
+import heizige.kk.khatkit.app.feature.orca.helper.completeCliFile
 import heizige.kk.khatkit.app.feature.workspace.helper.ImageSupport
 import heizige.kk.khatkit.uikit.mochi.KkActivityIndicator
 import kotlinx.collections.immutable.persistentListOf
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -118,6 +122,26 @@ internal fun CliInputActions(
             }
             heizige.kk.khatkit.app.feature.orca.CliCardControls(structured, selected)
             val draft = input.textContent.text.toString()
+            if (!obscured && "filePaths" in structured.capabilities && (live.chat.canControl || live.chat.busy) &&
+                input.textContent.selection.start == draft.length && input.textContent.selection.collapsed) {
+                cliFileQuery(draft)?.let { query ->
+                    androidx.compose.runtime.key(structured, query) {
+                        val matches by produceState(emptyList<String>()) {
+                            delay(220)
+                            value = structured.files(query)
+                        }
+                        if (matches.isNotEmpty()) MochiChipGroup(modifier = Modifier.fillMaxWidth()) {
+                            matches.forEach { path ->
+                                MochiChip(label = path, selected = false, modifier = Modifier.widthIn(max = 260.dp),
+                                    onClick = {
+                                        if (selected() && input.textContent.text.toString() == draft)
+                                            input.setMessageText(completeCliFile(draft, path))
+                                    })
+                            }
+                        }
+                    }
+                }
+            }
             if (live.chat.canControl && draft.startsWith('/') && ' ' !in draft && live.commands.isNotEmpty()) {
                 MochiChipGroup(modifier = Modifier.fillMaxWidth()) {
                     live.commands.filter { it.startsWith(draft.drop(1), true) }.forEach { command ->

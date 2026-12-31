@@ -69,7 +69,7 @@ class CliSessionManager @Inject constructor(
                 active.value[id]?.execution === runtime && !adapters.isRevoked(release)
             }
         }
-        val session = CliChatSession(workspace, root, id, release, history, archive, execution, host)
+        val session = CliChatSession(workspace, root, id, release, history, archive, execution, host, workspaces)
         check(id !in active.value)
         active.update { it + (id to session) }
         session.job = scope.launch(Dispatchers.IO) {
@@ -174,9 +174,20 @@ internal class CliChatSession(
     private val archive: CliConversationRepository? = null,
     val execution: CliCardExecution? = null,
     val cardHost: CliCardMcpHost? = null,
+    private val projects: WorkspaceRepository? = null,
 ) {
     val agent = release.manifest.id
     val capabilities = CliCapabilities(release.manifest)
+    suspend fun files(query: String): List<String> = withContext(Dispatchers.IO) {
+        if ("filePaths" !in capabilities || projects?.getById(workspace)?.root != root) return@withContext emptyList()
+        try {
+            cliFileMatches(projects.resolveProjectPath(workspace).toPath(), query)
+        } catch (cancel: CancellationException) {
+            throw cancel
+        } catch (_: Exception) {
+            emptyList()
+        }
+    }
     val editor by lazy { ChatInputState() }
     lateinit var job: Job
     @Volatile var process: Process? = null

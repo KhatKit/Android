@@ -72,6 +72,16 @@
 
 **边界**：无 HTTP 能力、无 loadSession、无原生记录、Aider 与普通自定义命令、双开相同项目、撤销包、断开进程。检查中英文、浅深色、玻璃开关、减弱动效、大字、窄屏和预测性返回。
 
+## Codex 项目路径补全
+
+**改动点**：`feature/chat/CliInputActions.kt:125` 根据适配器 `filePaths` 能力显示候选；`feature/orca/helper/CliFileCompletion.kt` 仅检索当前项目的文件名。
+
+**复现路径**：Orca → Codex v2 → 在含 `src/示 例.kt` 的项目中输入“打开 @示” → 点击文件名 → 检查草稿 → 发送。执行时另试排队和追加。
+
+**预期结果**：原文保留，末尾替换为带引号的相对路径，点击不自动发送。与 [Codex 路径补全](https://github.com/openai/codex/blob/main/codex-rs/tui/src/bottom_pane/chat_composer.rs) 的普通文件一致，不把文件伪装成技能，也不自动上传图片。
+
+**边界**：旧版适配器、邮箱、光标在文本中间、切换项目、符号链接、隐藏文件、超大目录（最多扫描 6000 个条目）、窄屏长路径、大字、中英文、深浅色和返回手势。
+
 ## 终端交接
 
 **改动点**：`feature/chat/CliInputActions.kt:103` 空闲时显示交接确认；`feature/workspace/helper/WorkspaceTerminalSessionManager.kt:93` 读取指定原生历史，在旧进程退出后用受信恢复参数打开 PTY。
