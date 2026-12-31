@@ -215,11 +215,14 @@ class CodingRunManager @Inject constructor(
             }
         }
         val running = workspaces.listCommands(run.binding.workspaceId, run.id)
-            .any { it.state.name == "RUNNING" }
-        if (running && reason != GenerationStopReason.WAITING_APPROVAL && reason != GenerationStopReason.REPAIR_PAUSED) {
-            workspaces.stopCommands(run.binding.workspaceId, run.id)
+            .filter { it.state.name == "RUNNING" }
+        if (running.isNotEmpty() && reason != GenerationStopReason.WAITING_APPROVAL && reason != GenerationStopReason.REPAIR_PAUSED) {
+            running.filterNot { it.background }.forEach {
+                workspaces.stopCommand(run.binding.workspaceId, run.id, it.id)
+            }
             repository.refreshVerification(runId, workspaces)
-            repository.setStatus(runId, CodingRunStatus.PAUSED, "commands_stopped_before_finish")
+            repository.setStatus(runId, CodingRunStatus.PAUSED,
+                if (running.any { it.background }) "background_command_running" else "commands_stopped_before_finish")
             return CodingRunStatus.PAUSED
         } else {
             repository.setStatus(runId, status, when {

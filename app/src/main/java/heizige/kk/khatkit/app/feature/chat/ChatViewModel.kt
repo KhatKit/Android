@@ -191,6 +191,16 @@ class ChatViewModel @AssistedInject constructor(
             }
         }
 
+    fun stopCodingCommand(run: CodingRun, sessionId: String) =
+        codingAction(run, R.string.chat_coding_log_failed) {
+            workspaceRepository.stopCommand(run.binding.workspaceId, run.id, sessionId)
+            val commands = workspaceRepository.listCommands(run.binding.workspaceId, run.id)
+            if (isSelected(run)) {
+                _codingDetails.value = _codingDetails.value.copy(commands = commands)
+                _codingCommandLog.value = null
+            }
+        }
+
     fun readCodingCommandLog(run: CodingRun, sessionId: String, next: Boolean = false) =
         codingAction(run, R.string.chat_coding_log_failed) {
             val previous = _codingCommandLog.value?.takeIf { it.session.id == sessionId && next }

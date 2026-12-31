@@ -182,6 +182,7 @@ fun CodingRunPanel(vm: ChatViewModel, generating: Boolean, modifier: Modifier = 
                     onStop = { vm.stopCodingRun(selected) },
                     onRefresh = { vm.refreshCodingDetails(selected) },
                     onReadLog = { sessionId, next -> vm.readCodingCommandLog(selected, sessionId, next) },
+                    onStopCommand = { sessionId -> vm.stopCodingCommand(selected, sessionId) },
                     onRevert = { change -> vm.revertCodingChange(selected, change) },
                     onReview = { change -> vm.reviewCodingChange(selected, change) },
                     onClearFinishedLogs = { vm.clearFinishedCodingCommands(selected) },
@@ -205,6 +206,7 @@ private fun CodingRunDetailsContent(
     onStop: () -> Unit,
     onRefresh: () -> Unit,
     onReadLog: (String, Boolean) -> Unit,
+    onStopCommand: (String) -> Unit,
     onRevert: (CodingFileChange) -> Unit,
     onReview: (CodingFileChange) -> Unit,
     onClearFinishedLogs: () -> Unit,
@@ -355,6 +357,12 @@ private fun CodingRunDetailsContent(
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     CommandLogText(stringResource(R.string.chat_coding_stdout), log.stdout)
                     CommandLogText(stringResource(R.string.chat_coding_stderr), log.stderr)
+                    if (log.session.background && log.session.state == WorkspaceCommandState.RUNNING) {
+                        MochiButton(onClick = { onStopCommand(log.session.id) }, enabled = !busy,
+                            style = MochiButtonStyle.Tonal) {
+                            Text(stringResource(R.string.stop))
+                        }
+                    }
                     if (log.session.truncated) {
                         MochiListSectionFooter(stringResource(R.string.chat_coding_log_truncated))
                     }

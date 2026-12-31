@@ -22,6 +22,7 @@ data class WorkspaceCommandSession(
     val truncated: Boolean = false,
     /** Launch or log IO failures are explicit; they are not fabricated shell exit codes. */
     val failure: String? = null,
+    val background: Boolean = false,
 )
 
 /**

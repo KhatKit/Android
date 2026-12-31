@@ -17,6 +17,22 @@ class WorkspaceCommandManagerTest {
     @get:Rule val temporary = TemporaryFolder()
 
     @Test
+    fun backgroundFlagIsOptInAndRetainedWithTheOwner() {
+        val storage = temporary.newFolder()
+        val id = WorkspaceCommandManager("project", storage, HostShellRunner()).use { manager ->
+            val command = manager.start("task", context("printf finished"), background = true)
+            await { manager.read("task", command.id).session.state == WorkspaceCommandState.EXITED }
+            command.id
+        }
+        WorkspaceCommandManager("project", storage, HostShellRunner()).use { manager ->
+            assertTrue(manager.read("task", id).session.background)
+            assertEquals("finished", manager.read("task", id).stdout)
+            assertTrue(runCatching { manager.stop("another", id) }.isFailure)
+            assertFalse(manager.start("task", context("true")).background)
+        }
+    }
+
+    @Test
     fun emptyStreamsAreAvailableUntilEitherLogIsLost() {
         val root = temporary.newFolder()
         WorkspaceCommandManager("project", root, HostShellRunner()).use { manager ->

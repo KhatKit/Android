@@ -280,6 +280,7 @@ class WorkspaceManager(
         cwd: String = "",
         timeoutMillis: Long = 600_000L,
         shellCompatibilityMode: Boolean = false,
+        background: Boolean = false,
     ): WorkspaceCommandSession {
         ensureWorkspace(root)
         val supplied = cwd.replace('\\', '/').trim()
@@ -309,6 +310,7 @@ class WorkspaceManager(
                 bindMounts = bindMounts,
                 shellCompatibilityMode = shellCompatibilityMode,
             ),
+            background = background,
         )
     }
 

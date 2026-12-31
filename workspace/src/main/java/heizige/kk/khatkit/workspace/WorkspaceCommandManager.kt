@@ -61,7 +61,7 @@ class WorkspaceCommandManager(
         }
     }
 
-    fun start(ownerId: String, context: WorkspaceShellContext): WorkspaceCommandSession {
+    fun start(ownerId: String, context: WorkspaceShellContext, background: Boolean = false): WorkspaceCommandSession {
         require(ownerId.isNotBlank() && ownerId.length <= 512) { "Command owner is required" }
         require(context.root == root) { "Command workspace mismatch" }
         require(context.command.isNotBlank()) { "Command is required" }
@@ -79,6 +79,7 @@ class WorkspaceCommandManager(
                     id = id,
                     root = root,
                     ownerId = ownerId,
+                    background = background,
                     command = context.command,
                     cwd = context.cwd,
                     state = WorkspaceCommandState.RUNNING,
@@ -356,6 +357,7 @@ class WorkspaceCommandManager(
             setProperty("id", value.id)
             setProperty("root", value.root)
             setProperty("ownerId", value.ownerId)
+            setProperty("background", value.background.toString())
             setProperty("command", value.command)
             setProperty("cwd", value.cwd)
             setProperty("state", value.state.name)
@@ -393,6 +395,7 @@ class WorkspaceCommandManager(
             id = properties.getProperty("id"),
             root = properties.getProperty("root"),
             ownerId = properties.getProperty("ownerId"),
+            background = properties.getProperty("background") == "true",
             command = properties.getProperty("command"),
             cwd = properties.getProperty("cwd"),
             state = WorkspaceCommandState.valueOf(properties.getProperty("state")),

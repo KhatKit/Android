@@ -459,6 +459,9 @@ class GenerationLoop(
                                     if (codingTask && toolDef.prepareReview != null || tool.approvalState is ToolApprovalState.Approved) {
                                         check(hookedArgs == args) { "file_arguments_changed_after_review" }
                                     }
+                                    if (hookedArgs != args) {
+                                        check(!toolDef.needsApproval(hookedArgs)) { "tool_arguments_require_new_approval" }
+                                    }
                                     val result = toolDef.execute(review?.input ?: hookedArgs)
                                     tool.copy(
                                         output = result,

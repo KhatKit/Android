@@ -10,6 +10,7 @@ import heizige.kk.khatkit.app.feature.chat.data.VerificationTarget
 import heizige.kk.khatkit.app.feature.chat.helper.verificationTarget
 import heizige.kk.khatkit.workspace.WorkspaceCommandSession
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonObject
@@ -29,6 +30,8 @@ fun createWorkspaceCommandTools(
             "Use workspace_read_command with byte cursors to collect stdout and stderr and check the actual exitCode. " +
             "RUNNING is not success. The session is owned by this task; other tasks cannot read or stop it. " +
             "While a command runs, controlled edits and other commands in this workspace are blocked. " +
+            "For an explicitly requested preview server or background check, background=true requires approval " +
+            "and allows it to continue after generation ends, within its original timeout. " +
             "Shell changes are not individually reversible by coding_revert_change.",
         parameters = {
             InputSchema.Obj(
@@ -36,11 +39,12 @@ fun createWorkspaceCommandTools(
                     put("command", workspaceStringProperty("Shell command to run"))
                     put("cwd", workspaceStringProperty("Absolute project directory or path relative to $cwd"))
                     put("timeout", workspaceIntegerProperty("Wall-clock timeout in seconds; default 600", 1, 600))
+                    put("background", buildJsonObject { put("type", "boolean") })
                 },
                 required = listOf("command"),
             )
         },
-        needsApproval = { needsApproval("workspace_start_command") },
+        needsApproval = { it.jsonObject["background"] == JsonPrimitive(true) || needsApproval("workspace_start_command") },
         execute = { input ->
             val params = input.jsonObject
             val directory = normalizeWorkspacePath(params.string("cwd") ?: cwd, cwd)
@@ -54,6 +58,7 @@ fun createWorkspaceCommandTools(
             val session = repository.startCommand(
                 workspaceId, runId, command, directory,
                 params.commandLong("timeout", 600, 1, 600) * 1_000,
+                background = params["background"] == JsonPrimitive(true),
                 afterStart = { started ->
                     if (run != null) runs?.updateVerification(runId) { it.started(runId, started, target) }
                 },
@@ -141,6 +146,7 @@ fun createWorkspaceCommandTools(
 internal fun WorkspaceCommandSession.commandJson() = buildJsonObject {
     put("session_id", id)
     put("state", state.name.lowercase())
+    put("background", background)
     exitCode?.let { put("exitCode", it) }
     put("cwd", if (cwd.isBlank()) "/workspace" else "/workspace/${cwd.trimStart('/')}")
     put("started_at", startedAt)

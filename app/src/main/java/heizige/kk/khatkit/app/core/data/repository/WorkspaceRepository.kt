@@ -428,6 +428,7 @@ class WorkspaceRepository(
         command: String,
         cwd: String = "",
         timeoutMillis: Long = 600_000,
+        background: Boolean = false,
         afterStart: suspend (WorkspaceCommandSession) -> Unit = {},
         beforeStart: suspend () -> Unit = {},
     ): WorkspaceCommandSession = withProjectMutation(id) {
@@ -437,6 +438,7 @@ class WorkspaceRepository(
             manager.startCommand(
                 workspace.root, ownerId, command, cwd, timeoutMillis,
                 shellCompatibilityMode = workspace.shellCompatibilityMode,
+                background = background,
             )
         }.also { afterStart(it) }
     }
