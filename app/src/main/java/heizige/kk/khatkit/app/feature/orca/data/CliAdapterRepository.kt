@@ -48,6 +48,8 @@ private val versionPattern = Regex("[0-9]{1,6}(\\.[0-9]{1,6}){2}")
 }
 
 @Serializable internal data class CliRelease(val manifest: CliDescriptor, val sha256: String, val signature: String, val status: String)
+internal val CliDescriptor.supportsCards get() = abiVersion == 2 && transport.primary == "stdio" &&
+    id in setOf("codex", "claude", "opencode", "gemini") && "cards" in capabilities
 @Serializable private data class Catalog(val schema: String, val issuedAt: Long, val releases: List<CliRelease>)
 private val codec = Json { ignoreUnknownKeys = true }
 

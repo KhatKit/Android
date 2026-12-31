@@ -55,10 +55,46 @@ internal class CliCardMcpHost(
 
     fun authorization() = "Bearer $secret"
     fun containsSecret(frame: JsonObject) = frame.toString().contains(secret)
+    private fun validate(endpoint: String) {
+        require(!closed && active() && endpoint.matches(Regex("http://127\\.0\\.0\\.1:[0-9]{1,5}/mcp")))
+    }
+
+    fun claudeConfig(endpoint: String): JsonObject {
+        require(owner.adapter == "claude")
+        validate(endpoint)
+        return buildJsonObject {
+            putJsonObject("mcpServers") {
+                putJsonObject("khatkit") {
+                    put("type", "http"); put("url", endpoint)
+                    putJsonObject("headers") { put("Authorization", authorization()) }
+                }
+            }
+        }
+    }
+
+    fun configureAcp(line: JsonObject, endpoint: String, expected: String?, http: Boolean): JsonObject {
+        require(owner.adapter in setOf("opencode", "gemini"))
+        validate(endpoint)
+        val method = line["method"]?.jsonPrimitive?.content
+        if (method != "session/new" && method != "session/load") return line
+        require(http)
+        val params = line.getValue("params").jsonObject
+        require(if (expected == null) method == "session/new" else
+            method == "session/load" && params["sessionId"] == JsonPrimitive(expected))
+        require(params["cwd"] == JsonPrimitive("/workspace") && params["mcpServers"] == JsonArray(emptyList()))
+        val server = buildJsonObject {
+            put("type", "http"); put("name", "khatkit"); put("url", endpoint)
+            putJsonArray("headers") {
+                addJsonObject { put("name", "Authorization"); put("value", authorization()) }
+            }
+        }
+        return JsonObject(line + ("params" to JsonObject(params + ("mcpServers" to JsonArray(listOf(server))))))
+    }
 
     /** Called on host-owned output only, after the parser returns. No environment or argv credential. */
     fun configureCodex(line: JsonObject, endpoint: String, expected: String?): JsonObject {
-        require(owner.adapter == "codex" && endpoint.matches(Regex("http://127\\.0\\.0\\.1:[0-9]{1,5}/mcp")))
+        require(owner.adapter == "codex")
+        validate(endpoint)
         val method = line["method"]?.jsonPrimitive?.content
         if (method != "thread/start" && method != "thread/resume") return line
         val params = line.getValue("params").jsonObject

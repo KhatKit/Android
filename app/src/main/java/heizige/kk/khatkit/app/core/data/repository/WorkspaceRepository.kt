@@ -207,11 +207,12 @@ class WorkspaceRepository(
         requireCodingEnvironment(id, "/workspace")
     }
 
-    internal suspend fun openCli(id: String, executable: String, args: List<String>, images: File?): Process =
+    internal suspend fun openCli(id: String, executable: String, args: List<String>, images: File?,
+                                 claudeConfig: File? = null): Process =
         withProjectMutation(id) {
             requireCodingEnvironment(id, "/workspace")
             val space = checkNotNull(getById(id))
-            manager.openCli(space.root, executable, args, space.shellCompatibilityMode, images)
+            manager.openCli(space.root, executable, args, space.shellCompatibilityMode, images, claudeConfig)
         }
 
     suspend fun installRootfs(

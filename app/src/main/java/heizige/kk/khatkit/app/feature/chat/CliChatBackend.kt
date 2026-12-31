@@ -20,6 +20,7 @@ import heizige.kk.khatkit.app.feature.chat.hooks.ChatInputState
 import heizige.kk.khatkit.app.feature.orca.OrcaHistoryViewModel
 import heizige.kk.khatkit.app.feature.orca.data.OrcaCli
 import heizige.kk.khatkit.app.feature.orca.data.resumeArguments
+import heizige.kk.khatkit.app.feature.orca.data.supportsCards
 import heizige.kk.khatkit.app.feature.orca.helper.CliModel
 import heizige.kk.khatkit.app.feature.orca.helper.cliModels
 import heizige.kk.khatkit.app.feature.orca.helper.matchesCli
@@ -184,7 +185,7 @@ internal fun rememberCliBackend(id: Uuid, original: CliChatTarget, vm: OrcaHisto
                 }
             }
         })
-        val cards = release?.manifest?.let { it.id == "codex" && it.abiVersion == 2 && "cards" in it.capabilities } == true
+        val cards = release?.manifest?.supportsCards == true
         if (authorize && cards && restart != null && space != null) {
             heizige.kk.khatkit.app.feature.orca.CliCardAccess(vm.live, space.name, target.agent,
                 dismiss = { authorize = false }) { grant ->

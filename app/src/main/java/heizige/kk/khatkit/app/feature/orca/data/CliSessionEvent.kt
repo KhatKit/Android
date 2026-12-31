@@ -47,7 +47,7 @@ internal data class CliTimeline(
             val old = events.find { it.id == id }
             if (old?.finishedAt != null) return this
             val detail = event["detail"] as? JsonObject ?: return this
-            val next = CliSessionEvent(id, event.string("kind") ?: return this,
+            val next = CliSessionEvent(id, old?.kind ?: event.string("kind") ?: return this,
                 JsonObject(old?.detail.orEmpty() + detail), old?.startedAt ?: now,
                 if (event.string("finished") == "true") now else null, old?.progress.orEmpty())
             return copy(events = if (old == null) events + next else events.map { if (it == old) next else it })

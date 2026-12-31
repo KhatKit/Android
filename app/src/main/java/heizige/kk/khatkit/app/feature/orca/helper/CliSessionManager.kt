@@ -59,7 +59,7 @@ class CliSessionManager @Inject constructor(
                 it.state.value.session == history.id }?.let { return it }
         }
         val execution = grant?.let {
-            require(release.manifest.id == "codex" && "cards" in CliCapabilities(release.manifest))
+            require(release.manifest.supportsCards)
             cards.create(CliCardOwner(workspace, root, release.manifest.id, release.sha256, id.toString()))
         }
         val host = execution?.let { runtime ->
@@ -85,13 +85,25 @@ class CliSessionManager @Inject constructor(
                     WasmScriptEngine.Parser(bytes).use { parser ->
                         if (history == null && "profile" in release.manifest.capabilities) session.ptyFallback =
                             Json.parseToJsonElement(parser.handle("""{"type":"probe"}""")).jsonObject["pty"]?.jsonPrimitive?.booleanOrNull == true
-                        val process = workspaces.openCli(workspace, session.agent, args, dir)
+                        val server = host?.let(::CliCardServer)
+                        var config: java.io.File? = null
                         try {
-                            session.run(process, parser::handle, bridge) { native ->
-                                bindings.edit().putString("$workspace:${session.agent}:$id", native).apply()
+                            val endpoint = server?.start()
+                            if (host != null && session.agent == "claude") {
+                                config = java.io.File.createTempFile("mcp-", ".json", context.cacheDir).canonicalFile
+                                config.writeText(host.claudeConfig(requireNotNull(endpoint)).toString())
+                            }
+                            val process = workspaces.openCli(workspace, session.agent, args, dir, config)
+                            try {
+                                session.run(process, parser::handle, bridge, endpoint) { native ->
+                                    bindings.edit().putString("$workspace:${session.agent}:$id", native).apply()
+                                }
+                            } finally {
+                                if (process.isAlive) process.terminateWorkspaceTree()
                             }
                         } finally {
-                            if (process.isAlive) process.terminateWorkspaceTree()
+                            config?.delete()
+                            server?.close()
                         }
                     }
                 } finally { dir?.deleteRecursivelyNoFollow() }
@@ -128,6 +140,7 @@ internal data class CliLiveState(
     val question: JsonObject? = null,
     val efforts: Map<String, List<String>> = emptyMap(), val effort: String? = null,
     val skills: List<JsonObject> = emptyList(), val skill: JsonObject? = null,
+    val commands: List<String> = emptyList(),
     val queued: List<String> = emptyList(), val steering: String? = null,
     val epoch: Uuid? = null, val queuePaused: Boolean = false,
     val timeline: CliTimeline = CliTimeline(),
@@ -241,10 +254,8 @@ internal class CliChatSession(
     fun failed() = current.update { it.copy(exited = true, approval = null, question = null, steering = null,
         chat = it.chat.copy(ready = false, sending = false, busy = false, interrupted = true)) }
 
-    suspend fun run(process: Process, parse: (String) -> String, bridge: CliImageBridge?,
+    suspend fun run(process: Process, parse: (String) -> String, bridge: CliImageBridge?, endpoint: String? = null,
                     onBound: (String) -> Unit) = coroutineScope {
-        val server = cardHost?.let(::CliCardServer)
-        val endpoint = try { server?.start() } catch (e: Throwable) { server?.close(); throw e }
         val writer = process.outputStream.bufferedWriter()
         val reader = launch {
             process.inputStream.buffered().use { stream ->
@@ -294,6 +305,7 @@ internal class CliChatSession(
                         if (event.type == "answer") {
                             put("requestId", s.question!!.getValue("id"))
                             put("answers", requireNotNull(event.answers))
+                            s.question["input"]?.let { put("questionInput", it) }
                         } else event.line?.let { put("line", it) }
                         if (event.type == "send" && release.manifest.abiVersion == 2) {
                             s.effort?.let { put("effort", it) }
@@ -308,7 +320,9 @@ internal class CliChatSession(
                     check(writes.size <= 8 && (event.type !in setOf("send", "steer", "answer") || writes.size == 1))
                     if (event.type == "answer") {
                         val requestId = s.question!!.getValue("id")
-                        check(writes.single().jsonObject["id"] == requestId)
+                        val outgoing = writes.single().jsonObject
+                        check(if (agent == "claude") outgoing["response"]?.jsonObject?.get("request_id") == requestId
+                            else outgoing["id"] == requestId)
                         resolve(requestId, true)
                     }
                     // Once initialized, unsolicited frames cannot produce stdin. Only an explicit
@@ -330,9 +344,12 @@ internal class CliChatSession(
                         checkpoint(true)
                     }
                     for (line in writes) {
-                        val outgoing = if (cardHost != null && !s.chat.ready)
-                            cardHost.configureCodex(line.jsonObject, requireNotNull(endpoint), s.session)
-                        else line.jsonObject
+                        val outgoing = when {
+                            cardHost == null || s.chat.ready || agent == "claude" -> line.jsonObject
+                            agent == "codex" -> cardHost.configureCodex(line.jsonObject, requireNotNull(endpoint), s.session)
+                            else -> cardHost.configureAcp(line.jsonObject, requireNotNull(endpoint), s.session,
+                                result.string("mcpHttp") == "true")
+                        }
                         writer.write(outgoing.toString() + "\n")
                     }
                     if (writes.isNotEmpty()) writer.flush()
@@ -358,10 +375,7 @@ internal class CliChatSession(
             reader.cancel()
             errors.cancel()
             timeout.cancel()
-            withContext(NonCancellable) {
-                server?.close()
-                checkpoint(true)
-            }
+            withContext(NonCancellable) { checkpoint(true) }
         }
     }
 
@@ -423,6 +437,13 @@ internal class CliChatSession(
                 !skill.string("name").isNullOrBlank() && !skill.string("path").isNullOrBlank()
             }.distinctBy { skill -> skill.string("path") }) }
         }
+        if ("commands" in capabilities) (result["commands"] as? JsonArray)?.let { commands ->
+            val valid = commands.mapNotNull { entry ->
+                (entry as? JsonObject)?.string("name") ?: (entry as? JsonPrimitive)?.contentOrNull
+            }.filter { it.matches(Regex("[A-Za-z0-9:_-]{1,100}")) }.distinct().take(128)
+            current.update { it.copy(commands = valid) }
+        }
+        (result["events"] as? JsonArray)?.forEach { record(buildJsonObject { put("event", it) }) }
         record(result)
         result["steered"]?.let { accepted ->
             state.value.steering?.let { input ->
@@ -446,7 +467,8 @@ internal class CliChatSession(
             check(request.getValue("description").toString().length <= 512 * 1024)
             enqueueRequest(request)
         }
-        text("delta")?.takeIf { state.value.chat.busy && it.isNotEmpty() }?.let { delta ->
+        (text("delta") ?: text("finalText")?.takeIf { answer.isEmpty() })
+            ?.takeIf { state.value.chat.busy && it.isNotEmpty() }?.let { delta ->
             val first = answer.isEmpty()
             check(answer.length + delta.length <= 2_000_000)
             answer += delta

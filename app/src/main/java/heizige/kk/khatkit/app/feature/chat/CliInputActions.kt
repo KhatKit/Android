@@ -100,6 +100,16 @@ internal fun CliInputActions(
         if (structured != null && cli.canCompose) {
             val live by structured.state.collectAsStateWithLifecycle()
             heizige.kk.khatkit.app.feature.orca.CliCardControls(structured, selected)
+            val draft = input.textContent.text.toString()
+            if (live.chat.canControl && draft.startsWith('/') && ' ' !in draft && live.commands.isNotEmpty()) {
+                MochiChipGroup(modifier = Modifier.fillMaxWidth()) {
+                    live.commands.filter { it.startsWith(draft.drop(1), true) }.forEach { command ->
+                        MochiChip(label = "/$command", selected = false, onClick = {
+                            if (selected()) input.setMessageText("/$command ")
+                        })
+                    }
+                }
+            }
             StructuredCliControls(structured, live, selected, ::dismiss)
             val canQueue = live.chat.busy && live.queued.size < 8 && input.messageContent.isEmpty()
             val canSend = live.chat.canControl || canQueue

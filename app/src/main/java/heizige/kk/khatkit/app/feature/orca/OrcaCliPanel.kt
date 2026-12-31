@@ -28,6 +28,7 @@ import heizige.kk.khatkit.app.feature.orca.data.CliFailure
 import heizige.kk.khatkit.app.feature.orca.data.CliRelease
 import heizige.kk.khatkit.app.feature.orca.data.OrcaCli
 import heizige.kk.khatkit.app.feature.orca.data.selectedWorkspace
+import heizige.kk.khatkit.app.feature.orca.data.supportsCards
 import heizige.kk.khatkit.app.feature.orca.helper.CliChatSession
 import heizige.kk.khatkit.app.feature.workspace.data.WorkspaceTerminalReadiness
 import heizige.kk.khatkit.app.feature.workspace.data.WorkspaceTerminalTabsState
@@ -196,8 +197,7 @@ internal fun orcaCliSections(
                             running != null -> open(Screen.Chat(running.id.toString(), cli = CliChatTarget(space.id, cli.id)))
                             pty != null -> pty.cliChatRoute(space.id)?.let(::open)
                             !available -> confirm = release
-                            cli.id == "codex" && cli.abiVersion == 2 && "cards" in cli.capabilities &&
-                                cli.transport.primary == "stdio" -> authorize = release
+                            cli.supportsCards -> authorize = release
                             cli.transport.primary == "stdio" -> {
                                 val session = vm.live.start(space.id, space.root, release)
                                 open(Screen.Chat(session.id.toString(), cli = CliChatTarget(space.id, cli.id)))

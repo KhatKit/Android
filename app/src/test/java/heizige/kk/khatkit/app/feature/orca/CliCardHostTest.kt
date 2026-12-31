@@ -31,10 +31,29 @@ class CliCardHostTest {
             McpToolResult("ok").also { log += "$name:$fingerprint" }
     }
 
-    private fun host(cloud: Boolean = false) = CliCardMcpHost(
-        CliCardOwner("one", "project", "codex", "signed", "local"),
+    private fun host(cloud: Boolean = false, agent: String = "codex") = CliCardMcpHost(
+        CliCardOwner("one", "project", agent, "signed", "local"),
         CliCardGrant(mapOf("demo" to "hash"), cloud), runtime,
     ) { true }.also { it.bind("native") }
+
+    @Test fun acpRequiresHttpNegotiationAndClaudeConfigIsNotShared() {
+        val url = "http://127.0.0.1:32001/mcp"
+        val rpc = Json.parseToJsonElement("""{"method":"session/load","params":{
+            "sessionId":"native","cwd":"/workspace","mcpServers":[]}}""").jsonObject
+        val claude = host(agent = "claude")
+        for (agent in listOf("gemini", "opencode")) {
+            val acp = host(agent = agent)
+            assertTrue(runCatching { acp.configureAcp(rpc, url, "native", false) }.isFailure)
+            assertTrue(runCatching { acp.configureAcp(rpc, url, "other", true) }.isFailure)
+            val configured = acp.configureAcp(rpc, url, "native", true)
+            assertTrue(acp.containsSecret(configured))
+            assertFalse(claude.containsSecret(configured))
+            assertFalse(acp.containsSecret(claude.claudeConfig(url)))
+            assertTrue(runCatching { acp.claudeConfig(url) }.isFailure)
+            acp.close()
+        }
+        claude.close()
+    }
 
     @Test fun cannotCrossGrantsOrApproveTwiceOrReplayAnEffect() = runBlocking {
         withTimeout(5000) {
