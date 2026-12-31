@@ -28,5 +28,6 @@
   <string name="search_provider_unknown">Unknown</string>
   <string name="search_metaso_description">Metaso search:</string>
   <string name="search_doubao_api_key">Doubao Search API Key</string>
+  <string name="search_provider_kimi">Kimi</string>
+  <string name="search_provider_anysearch">AnySearch</string>
 </resources>
-

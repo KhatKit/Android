@@ -57,6 +57,7 @@ import kotlin.uuid.Uuid
 import heizige.kk.khatkit.app.core.ui.icons.utility.delete
 import heizige.kk.khatkit.app.core.ui.icons.media.playArrow
 import heizige.kk.khatkit.app.core.ui.components.ui.mochi.MochiFormRow
+import ui.feice.mochi.basic.MochiTextField
 import heizige.kk.khatkit.app.core.ui.components.ui.mochi.Md3SwitchFormRow
 import heizige.kk.khatkit.uikit.mochi.KkMultiChoiceSegmentedRow
 
@@ -141,6 +142,34 @@ internal fun ZhipuOptions(
             },
             modifier = Modifier.fillMaxWidth(),
             shape = MochiTheme.shapes.large
+        )
+    }
+}
+
+@Composable
+internal fun SearchApiKey(value: String, optional: Boolean = false, onChange: (String) -> Unit) {
+    val label = if (optional) R.string.search_detail_api_key_optional else R.string.search_detail_api_key
+    MochiFormRow(label = { Text(stringResource(label)) }) {
+        MochiTextField(
+            value = value,
+            onValueChange = onChange,
+            modifier = Modifier.fillMaxWidth(),
+            singleLine = true,
+            secure = true,
+        )
+    }
+}
+
+@Composable
+internal fun KimiOptions(options: SearchOptions.KimiOptions, onUpdate: (SearchOptions.KimiOptions) -> Unit) {
+    SearchApiKey(options.apiKey) { onUpdate(options.copy(apiKey = it)) }
+    MochiFormRow(label = { Text(stringResource(R.string.setting_provider_page_api_base_url)) }) {
+        MochiTextField(
+            value = options.baseUrl,
+            onValueChange = { onUpdate(options.copy(baseUrl = it)) },
+            modifier = Modifier.fillMaxWidth(),
+            singleLine = true,
+            placeholder = heizige.kk.khatkit.search.KimiSearchRepository.DEFAULT_BASE_URL,
         )
     }
 }

@@ -35,6 +35,9 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.withTimeoutOrNull
+import heizige.kk.khatkit.ai.ui.StreamChunk
+import heizige.kk.khatkit.ai.ui.StreamChunkHandler
 import heizige.kk.khatkit.ai.core.MessageRole
 import heizige.kk.khatkit.ai.core.ReasoningLevel
 import heizige.kk.khatkit.ai.core.Tool
@@ -212,6 +215,21 @@ internal fun resolveNotificationSenderName(
 }
 
 private val forkTitleSuffixRegex = Regex("""\((\d+)\)$""")
+
+// 压缩成功后会替换原消息，连接中断或触及输出上限时绝不能保存半截摘要。
+internal suspend fun Flow<StreamChunk>.completeSummary(model: Model): String? {
+    val handler = StreamChunkHandler(model)
+    var reply = UIMessage(role = MessageRole.ASSISTANT, parts = emptyList(), modelId = model.id)
+    var reason: String? = null
+    collect { chunk ->
+        if (chunk is StreamChunk.Finish) reason = chunk.finishReason
+        reply = handler.handle(listOf(reply), chunk).single()
+    }
+    return when (reason?.lowercase()) {
+        "stop", "completed", "end_turn", "stop_sequence" -> reply.toText().trim().ifEmpty { null }
+        else -> null
+    }
+}
 
 internal fun forkConversationTitle(sourceTitle: String, existingTitles: Set<String>): String {
     // 源标题已带 (N) 后缀时递增序号，避免多次 fork 后叠加成 xxx(1)(1)(1)
@@ -1726,14 +1744,13 @@ class ChatManager(
                 "locale" to Locale.getDefault().displayName
             )
 
-            val result = providerHandler.generateText(
-                providerSetting = provider,
-                messages = listOf(UIMessage.user(prompt)),
-                params = backgroundTextGenerationParams(model, conversationId),
-            )
-
-            return result.message.toText().trim().takeIf { it.isNotBlank() }
-                ?: throw IllegalStateException("Failed to generate compressed summary")
+            return withTimeoutOrNull(10 * 60_000L) {
+                providerHandler.streamText(
+                    providerSetting = provider,
+                    messages = listOf(UIMessage.user(prompt)),
+                    params = backgroundTextGenerationParams(model, conversationId),
+                ).completeSummary(model)
+            } ?: throw java.io.IOException(context.getString(R.string.chat_page_compress_incomplete))
         }
 
         val compressedSummaries = coroutineScope {

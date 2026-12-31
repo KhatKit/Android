@@ -28,5 +28,6 @@
   <string name="search_provider_unknown">未知</string>
   <string name="search_metaso_description">秘塔搜索：</string>
   <string name="search_doubao_api_key">豆包搜索 API Key</string>
+  <string name="search_provider_kimi">Kimi</string>
+  <string name="search_provider_anysearch">AnySearch</string>
 </resources>
-

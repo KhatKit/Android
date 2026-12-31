@@ -72,11 +72,10 @@ class WorkspaceFileSystem(
 
     fun delete(root: File, path: String, recursive: Boolean = false): Boolean {
         require(path.isNotBlank() && path != ".") { "Refusing to delete workspace root" }
-        val file = resolvePath(root, path)
-        if (!file.exists()) return false
-        return if (file.isDirectory) {
+        val file = resolveEntry(root, path)
+        return if (Files.isDirectory(file.toPath(), java.nio.file.LinkOption.NOFOLLOW_LINKS)) {
             require(recursive) { "Directory delete requires recursive = true" }
-            file.deleteRecursively()
+            file.deleteRecursivelyNoFollow()
         } else {
             file.delete()
         }
@@ -84,16 +83,13 @@ class WorkspaceFileSystem(
 
     fun move(root: File, source: String, target: String, overwrite: Boolean = false): WorkspaceFileEntry {
         require(source.isNotBlank() && source != ".") { "Refusing to move workspace root" }
-        val sourceFile = resolvePath(root, source)
-        val targetFile = resolvePath(root, target)
+        val sourceFile = resolveEntry(root, source)
+        val targetFile = resolveEntry(root, target)
+        require(!sourceFile.toPath().startsWith(targetFile.toPath())) { "Cannot overwrite source or its ancestor" }
         require(sourceFile.exists()) { "Source does not exist: $source" }
-        if (targetFile.exists()) {
+        if (Files.exists(targetFile.toPath(), java.nio.file.LinkOption.NOFOLLOW_LINKS)) {
             require(overwrite) { "Target already exists: $target" }
-            if (targetFile.isDirectory) {
-                targetFile.deleteRecursively()
-            } else {
-                targetFile.delete()
-            }
+            check(targetFile.deleteRecursivelyNoFollow()) { "Failed to remove target: $target" }
         }
         targetFile.parentFile?.mkdirs()
         require(sourceFile.renameTo(targetFile)) {
@@ -170,6 +166,16 @@ class WorkspaceFileSystem(
         Files.walk(start.toPath()).use { stream ->
             block(stream.iterator().asSequence())
         }
+
+    // 删除与覆盖操作只解析父目录，不能先把末端软链解析成目标再删除。
+    private fun resolveEntry(root: File, path: String): File {
+        val normalized = path.replace('\\', '/').trim().trim('/')
+        val name = normalized.substringAfterLast('/')
+        require(name.isNotBlank() && name != "." && name != ".." && '\u0000' !in name) {
+            "Invalid workspace entry: $path"
+        }
+        return File(resolvePath(root, normalized.substringBeforeLast('/', "")), name)
+    }
 
     private fun resolvePath(root: File, path: String): File {
         root.mkdirs()

@@ -57,6 +57,11 @@ fun S3Tab(vm: BackupViewModel, onShowRestartDialog: () -> Unit, tabs: @Composabl
                     onValueChange = { update(config.copy(bucket = it.trim())) },
                     label = stringResource(R.string.backup_page_s3_bucket),
                 )
+                MochiListTextFieldRow(
+                    value = config.path,
+                    onValueChange = { update(config.copy(path = it)) },
+                    label = stringResource(R.string.backup_page_path),
+                )
                 MochiListRow(
                     title = stringResource(R.string.backup_page_s3_path_style),
                     subtitle = stringResource(R.string.backup_page_s3_path_style_desc),

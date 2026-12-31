@@ -1,6 +1,14 @@
 package heizige.kk.khatkit.app.core.ui.components.webview
 
 import android.annotation.SuppressLint
+import android.content.Context
+import android.webkit.RenderProcessGoneDetail
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.ui.res.stringResource
+import heizige.kk.khatkit.app.R
+import ui.feice.mochi.basic.MochiButton
+import androidx.compose.material3.Text
 import android.net.http.SslError
 import heizige.kk.khatkit.uikit.mochi.KkLoadingSkeleton
 import heizige.kk.khatkit.uikit.mochi.KkProgressIndicator
@@ -82,7 +90,22 @@ internal class MyWebChromeClient(private val state: WebViewState) : WebChromeCli
     }
 }
 
+private class ManagedWebView(context: Context) : WebView(context) {
+    var rendererGone = false
+}
+
 internal class MyWebViewClient(val state: WebViewState) : WebViewClient() {
+    override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
+        (view as? ManagedWebView)?.rendererGone = true
+        if (state.webView === view) {
+            state.webView = null
+            state.rendererGone = true
+            state.hasVisibleDocument = false
+            state.finishLoading(null)
+        }
+        return true
+    }
+
     override fun shouldInterceptRequest(
         view: WebView,
         request: WebResourceRequest
@@ -156,7 +179,11 @@ private fun WebView.resetState(
     }
 }
 
-private fun WebView.release(interfaces: Map<String, Any>) {
+private fun ManagedWebView.release(interfaces: Map<String, Any>) {
+    if (rendererGone) {
+        destroy()
+        return
+    }
     resetState(interfaces, clearClients = true)
     loadUrl("about:blank")
     clearHistory()
@@ -172,117 +199,131 @@ fun WebView(
     onCreated: (WebView) -> Unit = {},
     onUpdated: (WebView) -> Unit = {},
 ) {
-    // Remember the clients based on the state
+    var generation by remember { mutableIntStateOf(0) }
     val webChromeClient = remember(state) { MyWebChromeClient(state) }
     val webViewClient = remember(state) { MyWebViewClient(state) }
 
     Box(
         modifier = modifier
     ) {
-        AndroidView(
-            factory = { context ->
-                WebView(context).apply {
-                    layoutParams = LayoutParams(
-                        LayoutParams.MATCH_PARENT,
-                        LayoutParams.MATCH_PARENT
-                    )
-
-                    // A new native view starts without a rendered document, even when state survives.
-                    state.lastLoadedUrl = null
-                    state.lastLoadedData = null
-                    state.hasVisibleDocument = false
-                    state.webView = this // Assign the WebView instance to the state
-
-                    onCreated(this)
-
-                    // Native scrolling stays owned by WebView; the library toolbar is fixed.
-                    settings.javaScriptEnabled = true // Enable JavaScript
-                    settings.domStorageEnabled = true
-                    settings.allowContentAccess = true
-                    settings.apply(state.settings)
-
-                    // Use the created clients
-                    this.webChromeClient = webChromeClient
-                    this.webViewClient = webViewClient
-
-                    state.interfaces.forEach { (name, obj) ->
-                        addJavascriptInterface(obj, name)
-                    }
-                }
-            },
-            modifier = Modifier.fillMaxWidth(), // Make WebView fill the width
-            onReset = {
-                if (state.isLoading) {
-                    state.lastLoadedUrl = null
-                    state.lastLoadedData = null
-                }
-                it.resetState(state.interfaces)
-                state.finishLoading(it)
-                Log.d(TAG, "AndroidView: Resetting WebView")
-            },
-            onRelease = {
-                if (state.webView === it) {
-                    state.webView = null
-                    state.finishLoading(it)
-                }
-                it.release(state.interfaces)
-                Log.d(TAG, "AndroidView: Releasing WebView")
-            },
-            update = { webView ->
-                val previousState = (webView.webViewClient as? MyWebViewClient)?.state
-                if (previousState != null && previousState !== state) {
-                    state.hasVisibleDocument = previousState.hasVisibleDocument
-                    if (previousState.webView === webView) previousState.webView = null
-                }
-                state.webView = webView
-                state.interfaces.forEach { (name, obj) ->
-                    webView.addJavascriptInterface(obj, name)
-                }
-                Log.d(TAG, "AndroidView: Updating WebView")
-                // A changed remembered state must receive this view's subsequent load callbacks.
-                webView.webChromeClient = webChromeClient
-                webView.webViewClient = webViewClient
-
-                // Update settings that might change
-                webView.settings.javaScriptEnabled = state.javaScriptEnabled
-
-                when (val content = state.content) {
-                    is WebContent.Url -> {
-                        val url = content.url
-                        // Progress and in-page navigation must not resubmit the original URL.
-                        if (url.isNotEmpty() && (content != state.lastLoadedUrl || state.forceReload)) {
-                            state.lastLoadedUrl = content
-                            state.lastLoadedData = null
-                            state.isLoading = true
-                            state.currentUrl = url
-                            state.loadingProgress = 0f
-                            webView.loadUrl(content.url, content.additionalHttpHeaders)
-                            state.forceReload = false // Reset force reload flag
-                        }
-                    }
-
-                    is WebContent.Data -> {
-                        if (content != state.lastLoadedData || state.forceReload) {
-                            state.lastLoadedUrl = null
-                            webView.loadDataWithBaseURL(
-                                content.baseUrl,
-                                content.data,
-                                content.mimeType,
-                                content.encoding,
-                                content.historyUrl
-                            )
-                            state.lastLoadedData = content
-                            state.forceReload = false
-                        }
-                    }
-
-                    WebContent.NavigatorOnly -> {
-                        // NO-OP: State changes related to navigation are handled by the methods in WebViewState
-                    }
-                }
-                onUpdated(webView)
+        if (state.rendererGone) {
+            MochiButton(onClick = state::reload) {
+                Text(stringResource(R.string.webview_renderer_retry))
             }
-        )
+            return@Box
+        }
+        key(generation) {
+            AndroidView(
+                factory = { context ->
+                    ManagedWebView(context).apply {
+                        layoutParams = LayoutParams(
+                            LayoutParams.MATCH_PARENT,
+                            LayoutParams.MATCH_PARENT
+                        )
+
+                        // A new native view starts without a rendered document, even when state survives.
+                        state.lastLoadedUrl = null
+                        state.lastLoadedData = null
+                        state.hasVisibleDocument = false
+                        state.webView = this // Assign the WebView instance to the state
+
+                        onCreated(this)
+
+                        // Native scrolling stays owned by WebView; the library toolbar is fixed.
+                        settings.javaScriptEnabled = true // Enable JavaScript
+                        settings.domStorageEnabled = true
+                        settings.allowContentAccess = true
+                        settings.apply(state.settings)
+
+                        // Use the created clients
+                        this.webChromeClient = webChromeClient
+                        this.webViewClient = webViewClient
+
+                        state.interfaces.forEach { (name, obj) ->
+                            addJavascriptInterface(obj, name)
+                        }
+                    }
+                },
+                modifier = Modifier.fillMaxWidth(), // Make WebView fill the width
+                onReset = reset@{
+                    if (it.rendererGone) return@reset
+                    if (state.isLoading) {
+                        state.lastLoadedUrl = null
+                        state.lastLoadedData = null
+                    }
+                    it.resetState(state.interfaces)
+                    state.finishLoading(it)
+                    Log.d(TAG, "AndroidView: Resetting WebView")
+                },
+                onRelease = {
+                    if (state.webView === it) {
+                        state.webView = null
+                        state.finishLoading(it)
+                    }
+                    it.release(state.interfaces)
+                    Log.d(TAG, "AndroidView: Releasing WebView")
+                },
+                update = update@{ webView ->
+                    if (webView.rendererGone) {
+                        // 列表复用池里的实例也可能已失去渲染进程，不能再访问它。
+                        generation++
+                        return@update
+                    }
+                    val previousState = (webView.webViewClient as? MyWebViewClient)?.state
+                    if (previousState != null && previousState !== state) {
+                        state.hasVisibleDocument = previousState.hasVisibleDocument
+                        if (previousState.webView === webView) previousState.webView = null
+                    }
+                    state.webView = webView
+                    state.interfaces.forEach { (name, obj) ->
+                        webView.addJavascriptInterface(obj, name)
+                    }
+                    Log.d(TAG, "AndroidView: Updating WebView")
+                    // A changed remembered state must receive this view's subsequent load callbacks.
+                    webView.webChromeClient = webChromeClient
+                    webView.webViewClient = webViewClient
+
+                    // Update settings that might change
+                    webView.settings.javaScriptEnabled = state.javaScriptEnabled
+
+                    when (val content = state.content) {
+                        is WebContent.Url -> {
+                            val url = content.url
+                            // Progress and in-page navigation must not resubmit the original URL.
+                            if (url.isNotEmpty() && (content != state.lastLoadedUrl || state.forceReload)) {
+                                state.lastLoadedUrl = content
+                                state.lastLoadedData = null
+                                state.isLoading = true
+                                state.currentUrl = url
+                                state.loadingProgress = 0f
+                                webView.loadUrl(content.url, content.additionalHttpHeaders)
+                                state.forceReload = false // Reset force reload flag
+                            }
+                        }
+
+                        is WebContent.Data -> {
+                            if (content != state.lastLoadedData || state.forceReload) {
+                                state.lastLoadedUrl = null
+                                webView.loadDataWithBaseURL(
+                                    content.baseUrl,
+                                    content.data,
+                                    content.mimeType,
+                                    content.encoding,
+                                    content.historyUrl
+                                )
+                                state.lastLoadedData = content
+                                state.forceReload = false
+                            }
+                        }
+
+                        WebContent.NavigatorOnly -> {
+                            // NO-OP: State changes related to navigation are handled by the methods in WebViewState
+                        }
+                    }
+                    onUpdated(webView)
+                }
+            )
+        }
 
         if (
             state.isLoading && !state.hasVisibleDocument &&
@@ -347,6 +388,7 @@ class WebViewState(
     var loadingProgress: Float by mutableFloatStateOf(0f)
         internal set
     internal var hasVisibleDocument: Boolean by mutableStateOf(false)
+    internal var rendererGone: Boolean by mutableStateOf(false)
 
     // --- Page Information ---
     var pageTitle: String? by mutableStateOf(null)
@@ -382,6 +424,7 @@ class WebViewState(
         forceReload =
             (content is WebContent.Url && (content as WebContent.Url).url == url) || forceReload
         content = WebContent.Url(url, additionalHttpHeaders)
+        rendererGone = false
     }
 
     fun loadData(
@@ -392,6 +435,7 @@ class WebViewState(
         historyUrl: String? = null
     ) {
         content = WebContent.Data(data, baseUrl, encoding, mimeType, historyUrl)
+        rendererGone = false
     }
 
     // --- Navigation Methods ---
@@ -404,6 +448,7 @@ class WebViewState(
     }
 
     fun reload() {
+        rendererGone = false
         // Refresh the current browser location after link/back navigation.
         // Data documents must instead resubmit their original HTML.
         val currentView = webView

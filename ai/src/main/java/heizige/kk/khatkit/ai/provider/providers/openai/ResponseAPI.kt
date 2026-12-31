@@ -115,8 +115,6 @@ class ResponseAPI(
         endpoint.configureRequest(builder)
         val request = builder.build()
 
-        Log.i(TAG, "generateText: ${json.encodeToString(requestBody)}")
-
         // await() waits for the response headers; reading the body can still block.
         client.newCall(request).await().use { response ->
             if (!response.isSuccessful) {
@@ -124,7 +122,6 @@ class ResponseAPI(
             }
 
             val bodyStr = response.body.string()
-            Log.i(TAG, "generateText: $bodyStr")
             val bodyJson = json.parseToJsonElement(bodyStr).jsonObject
             parseResponseOutput(bodyJson)
         }
@@ -152,8 +149,6 @@ class ResponseAPI(
             .post(json.encodeToString(requestBody).toRequestBody("application/json".toMediaType()))
         endpoint.configureRequest(builder)
         val request = builder.build()
-
-        Log.i(TAG, "streamText: ${json.encodeToString(requestBody)}")
 
         val decoder = ResponseApiStreamDecoder()
 
@@ -565,7 +560,6 @@ class ResponseAPI(
     }
 
     internal fun parseResponseOutput(jsonObject: JsonObject): TextGenerationResult {
-        println(jsonObject)
         val outputs = jsonObject["output"]?.jsonArray ?: error("output not found")
         val parts = arrayListOf<UIMessagePart>()
 
@@ -787,7 +781,6 @@ internal fun responseApiStreamListener(
         type: String?,
         data: String
     ) {
-        Log.d(TAG, "onEvent: $id/$type $data")
         try {
             val result = decoder.accept(SseEvent(id = id, event = type, data = data))
             sendChunks(result.chunks)
@@ -801,18 +794,14 @@ internal fun responseApiStreamListener(
         var exception = t
 
         t?.printStackTrace()
-        println("[onFailure] 发生错误: ${t?.javaClass?.name} ${t?.message} / $response")
 
         val bodyRaw = response?.body?.stringSafe()
         try {
             if (!bodyRaw.isNullOrBlank()) {
                 val bodyElement = Json.parseToJsonElement(bodyRaw)
-                println(bodyElement)
                 exception = bodyElement.parseErrorDetail()
-                Log.i(TAG, "onFailure: $exception")
             }
         } catch (e: Throwable) {
-            Log.w(TAG, "onFailure: failed to parse from $bodyRaw")
             e.printStackTrace()
         } finally {
             // 非 2xx 时 KtorEventSource 固定以 t=null 回调（错误信息只能来自响应体）；

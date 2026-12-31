@@ -305,6 +305,15 @@ class WorkspaceRepository(
         }
     }
 
+    suspend fun createDirectory(id: String, area: WorkspaceStorageArea, parent: String, name: String) =
+        withProjectMutation(id) {
+            withContext(Dispatchers.IO) {
+                val workspace = getById(id) ?: error("Workspace not found: $id")
+                manager.ensureWorkspace(workspace.root)
+                manager.createDirectory(workspace.root, parent, area, name)
+            }
+        }
+
     suspend fun importFile(
         id: String,
         area: WorkspaceStorageArea,

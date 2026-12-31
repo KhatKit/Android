@@ -1,6 +1,18 @@
 package heizige.kk.khatkit.app.core.data.repository
 
 import android.database.sqlite.SQLiteBlobTooBigException
+import android.database.sqlite.SQLiteDatabaseCorruptException
+import android.util.Log
+import heizige.kk.khatkit.app.AppScope
+import heizige.kk.khatkit.app.core.util.replaceLoneSurrogates
+import heizige.kk.khatkit.app.core.util.splitSqliteMergedSurrogates
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.SerializationException
 import androidx.paging.Pager
 import androidx.paging.PagingConfig
 import androidx.paging.PagingData
@@ -48,9 +60,14 @@ class ConversationRepository(
     private val filesManager: FilesManager,
     private val messageFtsManager: MessageFtsManager,
     private val forgetTeam: suspend (Uuid) -> Unit = {},
+    private val appScope: AppScope = AppScope(),
     private val discardDraft: suspend (Uuid) -> Unit = {},
 ) {
+    private val rebuildIndexMutex = Mutex()
+
     companion object {
+        private const val TAG = "ConversationRepository"
+        private const val SAVE_NODES_BATCH_SIZE = 32
         private const val PAGE_SIZE = 20
         private const val INITIAL_LOAD_SIZE = 40
     }
@@ -397,7 +414,7 @@ class ConversationRepository(
             )
             saveMessageNodes(conversation.id.toString(), conversation.messageNodes)
         }
-        messageFtsManager.indexConversation(conversation)
+        withIndexRecovery(Unit) { messageFtsManager.indexConversation(conversation) }
     }
 
     suspend fun updateConversation(conversation: Conversation) {
@@ -409,7 +426,7 @@ class ConversationRepository(
             messageNodeDAO.deleteByConversation(conversation.id.toString())
             saveMessageNodes(conversation.id.toString(), conversation.messageNodes)
         }
-        messageFtsManager.indexConversation(conversation)
+        withIndexRecovery(Unit) { messageFtsManager.indexConversation(conversation) }
     }
 
     suspend fun deleteConversation(conversation: Conversation) {
@@ -420,7 +437,7 @@ class ConversationRepository(
             conversation
         }
         forgetTeam(conversation.id)
-        messageFtsManager.deleteConversation(conversation.id.toString())
+        withIndexRecovery(Unit) { messageFtsManager.deleteConversation(conversation.id.toString()) }
         database.withTransaction {
             // message_node 会通过 CASCADE 自动删除
             conversationDAO.delete(
@@ -450,20 +467,53 @@ class ConversationRepository(
         sort: MessageSearchSort = MessageSearchSort.RELEVANCE,
         assistantId: Uuid? = null,
         mode: MessageSearchMode = MessageSearchMode.KEYWORDS,
-    ) = messageFtsManager.search(keyword, sort, assistantId?.toString(), mode)
-
-    suspend fun rebuildAllIndexes(onProgress: (current: Int, total: Int) -> Unit = { _, _ -> }) {
-        messageFtsManager.deleteAll()
-        val allIds = conversationDAO.getAllIds()
-        val total = allIds.size
-        allIds.forEachIndexed { index, id ->
-            val entity = conversationDAO.getConversationById(id) ?: return@forEachIndexed
-            val nodes = loadMessageNodes(entity.id)
-            val conversation = conversationEntityToConversation(entity, nodes)
-            messageFtsManager.indexConversation(conversation)
-            onProgress(index + 1, total)
-        }
+    ) = withIndexRecovery(emptyList()) {
+        messageFtsManager.search(keyword, sort, assistantId?.toString(), mode)
     }
+
+    /**
+     * 消息索引只是搜索用的派生数据，出错不能连累会话的保存和删除。
+     * 索引报 SQLITE_CORRUPT 且主库完好时，重置索引表、在后台重建全部索引，本次操作返回 [fallback]；
+     * 主库本身损坏则原样抛出。
+     */
+    private suspend fun <T> withIndexRecovery(fallback: T, block: suspend () -> T): T = try {
+        block()
+    } catch (e: SQLiteDatabaseCorruptException) {
+        Log.e(TAG, "withIndexRecovery: message index operation hit corruption", e)
+        // 删表和安排重建要一起做完：调用方（比如被 collectLatest 取消的搜索）若在两者之间被取消，
+        // 索引表已经清空又不会再报错，搜索就一直是空的
+        val recovered = withContext(NonCancellable) {
+            messageFtsManager.resetIfOnlyIndexCorrupt().also { reset ->
+                if (reset) {
+                    appScope.launch {
+                        runCatching { rebuildAllIndexes() }.onFailure {
+                            if (it is CancellationException) throw it
+                            Log.e(TAG, "withIndexRecovery: rebuilding message index failed", it)
+                        }
+                    }
+                }
+            }
+        }
+        if (!recovered) throw e
+        fallback
+    }
+
+    suspend fun rebuildAllIndexes(onProgress: (current: Int, total: Int) -> Unit = { _, _ -> }) =
+        rebuildIndexMutex.withLock {
+            messageFtsManager.deleteAll()
+            val allIds = conversationDAO.getAllIds()
+            val total = allIds.size
+            allIds.forEachIndexed { index, id ->
+                // 读会话和写索引放进同一个事务：事务持有写锁，并发的保存只能整个排在它之前或之后，
+                // 不会在读出旧消息之后、写索引之前插进来，被这里用旧内容覆盖掉新索引
+                database.withTransaction {
+                    val entity = conversationDAO.getConversationById(id) ?: return@withTransaction
+                    val nodes = loadMessageNodes(entity.id)
+                    messageFtsManager.indexConversation(conversationEntityToConversation(entity, nodes))
+                }
+                onProgress(index + 1, total)
+            }
+        }
 
     suspend fun deleteConversationOfAssistant(assistantId: Uuid) {
         getConversationsOfAssistant(assistantId).first().forEach { conversation ->
@@ -480,7 +530,7 @@ class ConversationRepository(
             createAt = conversation.createAt.toEpochMilli(),
             updateAt = conversation.updateAt.toEpochMilli(),
             assistantId = conversation.assistantId.toString(),
-            chatSuggestions = JsonInstant.encodeToString(conversation.chatSuggestions),
+            chatSuggestions = JsonInstant.encodeToString(conversation.chatSuggestions).replaceLoneSurrogates(),
             isPinned = conversation.isPinned,
             customSystemPrompt = conversation.customSystemPrompt ?: "",
             modeInjectionIds = JsonInstant.encodeToString(conversation.modeInjectionIds),
@@ -488,8 +538,8 @@ class ConversationRepository(
             workspaceCwd = conversation.workspaceCwd ?: "",
             folderId = conversation.folderId?.toString() ?: "",
             type = conversation.type,
-            groupConfig = conversation.groupConfig?.let { GroupChat.encodeConfig(it) }.orEmpty(),
-            groupCards = conversation.groupCards?.let { GroupChat.encodeRoleCards(it) }.orEmpty(),
+            groupConfig = conversation.groupConfig?.let { GroupChat.encodeConfig(it).replaceLoneSurrogates() }.orEmpty(),
+            groupCards = conversation.groupCards?.let { GroupChat.encodeRoleCards(it).replaceLoneSurrogates() }.orEmpty(),
         )
     }
 
@@ -593,7 +643,7 @@ class ConversationRepository(
                 }
                 if (page.isEmpty()) break
                 page.forEach { entity ->
-                    val messages = JsonInstant.decodeFromString<List<UIMessage>>(entity.messages)
+                    val messages = decodeNodeMessages(entity) ?: return@forEach
                     val nodeId = Uuid.parse(entity.id)
                     nodes.add(
                         MessageNode(
@@ -609,17 +659,40 @@ class ConversationRepository(
         }
     }
 
+    private fun decodeNodeMessages(entity: MessageNodeEntity): List<UIMessage>? {
+        try {
+            return JsonInstant.decodeFromString<List<UIMessage>>(entity.messages)
+        } catch (e: SerializationException) {
+            // 旧版本写入的落单代理字符可能吞掉了 JSON 里的引号或反斜杠，先尝试还原
+            val repaired = entity.messages.splitSqliteMergedSurrogates()
+            if (repaired != entity.messages) {
+                try {
+                    return JsonInstant.decodeFromString<List<UIMessage>>(repaired).also {
+                        Log.w(TAG, "decodeNodeMessages: repaired node ${entity.id}", e)
+                    }
+                } catch (_: SerializationException) {
+                }
+            }
+            Log.e(TAG, "decodeNodeMessages: skip broken node ${entity.id}", e)
+            return null
+        }
+    }
+
     private suspend fun saveMessageNodes(conversationId: String, nodes: List<MessageNode>) {
-        val entities = nodes.mapIndexed { index, node ->
-            MessageNodeEntity(
-                id = node.id.toString(),
-                conversationId = conversationId,
-                nodeIndex = index,
-                messages = JsonInstant.encodeToString(node.messages),
-                selectIndex = node.selectIndex
+        // 分批序列化和写入：长对话整份 JSON 可能有几十 MB，不能一次全部放在内存里
+        nodes.asSequence().withIndex().chunked(SAVE_NODES_BATCH_SIZE).forEach { batch ->
+            messageNodeDAO.insertAll(
+                batch.map { (index, node) ->
+                    MessageNodeEntity(
+                        id = node.id.toString(),
+                        conversationId = conversationId,
+                        nodeIndex = index,
+                        messages = JsonInstant.encodeToString(node.messages).replaceLoneSurrogates(),
+                        selectIndex = node.selectIndex
+                    )
+                }
             )
         }
-        messageNodeDAO.insertAll(entities)
     }
 }
 

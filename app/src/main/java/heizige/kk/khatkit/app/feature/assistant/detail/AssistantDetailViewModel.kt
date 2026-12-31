@@ -9,6 +9,9 @@ import androidx.core.net.toUri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import android.content.ContentResolver
+import android.net.Uri
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -114,6 +117,26 @@ class AssistantDetailViewModel @AssistedInject constructor(
 
     suspend fun readRoleMemory(path: String = "MEMORY.md") =
         roleMemoryRepository.read(assistantId, path)
+
+    suspend fun exportRoleMemory(resolver: ContentResolver, uri: Uri) = withContext(Dispatchers.IO) {
+        val bytes = roleMemoryRepository.exportArchive(assistantId)
+        checkNotNull(resolver.openOutputStream(uri, "wt")).use { it.write(bytes) }
+    }
+
+    suspend fun importRoleMemory(resolver: ContentResolver, uri: Uri): Int = withContext(Dispatchers.IO) {
+        val bytes = checkNotNull(resolver.openInputStream(uri)).use { input ->
+            val output = java.io.ByteArrayOutputStream()
+            val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+            while (true) {
+                val count = input.read(buffer)
+                if (count < 0) break
+                require(output.size() + count <= RoleMemoryRepository.MAX_ARCHIVE_BYTES)
+                output.write(buffer, 0, count)
+            }
+            output.toByteArray()
+        }
+        roleMemoryRepository.importArchive(assistantId, bytes)
+    }
 
     suspend fun roleMemoryFiles(): List<String> {
         roleMemoryRepository.importLegacy(assistantId, assistantId.toString(),

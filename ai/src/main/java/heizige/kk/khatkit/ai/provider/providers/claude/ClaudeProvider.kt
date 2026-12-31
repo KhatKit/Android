@@ -309,8 +309,6 @@ class ClaudeProvider(private val client: OkHttpClient, context: Context? = null)
             .configureSessionHeaders(providerSetting.baseUrl, params.sessionId)
             .build()
 
-        Log.i(TAG, "generateText: ${json.encodeToString(requestBody)}")
-
         val response = client.newCall(request).await()
         if (!response.isSuccessful) {
             throw Exception("Failed to get response: ${response.code} ${response.body?.string()}")
@@ -359,12 +357,6 @@ class ClaudeProvider(private val client: OkHttpClient, context: Context? = null)
             .configureReferHeaders(providerSetting.baseUrl)
             .configureSessionHeaders(providerSetting.baseUrl, params.sessionId)
             .build()
-
-        Log.i(TAG, "streamText: ${json.encodeToString(requestBody)}")
-
-        requestBody["messages"]!!.jsonArray.forEach {
-            Log.i(TAG, "streamText: $it")
-        }
 
         val decoder = ClaudeStreamDecoder()
 
@@ -923,7 +915,6 @@ internal fun claudeStreamListener(
         type: String?,
         data: String
     ) {
-        Log.d(TAG, "onEvent: type=$type, data=$data")
         try {
             val result = decoder.accept(SseEvent(id = id, event = type, data = data))
             sendChunks(result.chunks)
@@ -941,12 +932,9 @@ internal fun claudeStreamListener(
             if (!bodyRaw.isNullOrBlank()) {
                 val bodyElement = Json.parseToJsonElement(bodyRaw)
                 exception = bodyElement.parseErrorDetail()
-                Log.i(TAG, "Error response: $bodyElement")
             }
             t?.printStackTrace()
-            Log.e(TAG, "onFailure: ${t?.javaClass?.name} ${t?.message} / $response")
         } catch (e: Throwable) {
-            Log.w(TAG, "onFailure: failed to parse from $bodyRaw")
             e.printStackTrace()
             // 响应体存在但无法解析（乱码/非 JSON）时也要保留真实异常，
             // 否则 t==null 会让 exception 退回 null 并 close(null) 静默收场。

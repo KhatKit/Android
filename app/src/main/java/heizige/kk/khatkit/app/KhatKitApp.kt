@@ -1,5 +1,6 @@
 package heizige.kk.khatkit.app
 
+import heizige.kk.khatkit.workspace.deleteRecursivelyNoFollow
 import android.app.Application
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -266,7 +267,7 @@ class KhatKitApp : Application(), SingletonImageLoader.Factory {
         appScope.launch(Dispatchers.IO) {
             val dir = appTempFolder
             if (dir.exists()) {
-                dir.deleteRecursively()
+                dir.deleteRecursivelyNoFollow()
             }
         }
     }
@@ -276,7 +277,7 @@ class KhatKitApp : Application(), SingletonImageLoader.Factory {
             runCatching {
                 val dir = File(filesDir, FileFolders.TOOL_OUTPUTS)
                 if (dir.exists()) {
-                    dir.deleteRecursively()
+                    dir.deleteRecursivelyNoFollow()
                 }
             }.onFailure {
                 Log.e(TAG, "cleanupToolOutputs failed", it)

@@ -1,5 +1,6 @@
 package heizige.kk.khatkit.app.core.data.files
 
+import heizige.kk.khatkit.workspace.deleteRecursivelyNoFollow
 import android.content.Context
 import android.graphics.BitmapFactory
 import android.net.Uri
@@ -384,7 +385,7 @@ class FilesManager(
 
         var allDeletedFromDisk = true
         entries.orEmpty().forEach { entry ->
-            if (!runCatching { entry.deleteRecursively() }.getOrDefault(false)) {
+            if (!runCatching { entry.deleteRecursivelyNoFollow() }.getOrDefault(false)) {
                 allDeletedFromDisk = false
             }
         }
@@ -412,7 +413,7 @@ class FilesManager(
             .forEach { entity ->
                 val file = getFile(entity)
                 val deletedFromDisk = !file.exists() || runCatching {
-                    file.deleteRecursively()
+                    file.deleteRecursivelyNoFollow()
                 }.getOrDefault(false)
 
                 if (deletedFromDisk) {

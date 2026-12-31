@@ -27,14 +27,14 @@ class S3Sync(
     suspend fun testS3(config: S3Config) = withContext(Dispatchers.IO) {
         val client = getS3Client(config)
         // Test by listing objects with max 1 result
-        client.listObjects(maxKeys = 1).getOrThrow()
+        client.listObjects(prefix = config.backupPrefix(), maxKeys = 1).getOrThrow()
         Log.i(TAG, "testS3: Connection successful")
     }
 
     suspend fun backupToS3(config: S3Config) = withContext(Dispatchers.IO) {
         val file = prepareBackupFile(config)
         val client = getS3Client(config)
-        val key = "rikkahub_backups/${file.name}"
+        val key = "${config.backupPrefix()}${file.name}"
 
         client.putObject(
             key = key,
@@ -50,13 +50,14 @@ class S3Sync(
 
     suspend fun listBackupFiles(config: S3Config): List<S3BackupItem> = withContext(Dispatchers.IO) {
         val client = getS3Client(config)
+        val prefix = config.backupPrefix()
         val result = client.listObjects(
-            prefix = "rikkahub_backups/",
+            prefix = prefix,
             maxKeys = 1000
         ).getOrThrow()
 
         result.objects
-            .filter { it.key.startsWith("rikkahub_backups/backup_") && it.key.endsWith(".zip") }
+            .filter { config.matchesBackup(it.key) }
             .map { obj ->
                 S3BackupItem(
                     key = obj.key,
@@ -69,6 +70,7 @@ class S3Sync(
     }
 
     suspend fun restoreFromS3(config: S3Config, item: S3BackupItem) = withContext(Dispatchers.IO) {
+        require(config.matchesBackup(item.key)) { "Backup directory changed" }
         val client = getS3Client(config)
         val backupFile = File.createTempFile("restore-", ".zip", context.cacheDir)
 
@@ -91,6 +93,7 @@ class S3Sync(
     }
 
     suspend fun deleteS3BackupFile(config: S3Config, item: S3BackupItem) = withContext(Dispatchers.IO) {
+        require(config.matchesBackup(item.key)) { "Backup directory changed" }
         val client = getS3Client(config)
         client.deleteObject(item.key).getOrThrow()
         Log.i(TAG, "deleteS3BackupFile: Deleted ${item.key}")

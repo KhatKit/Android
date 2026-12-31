@@ -22,7 +22,7 @@ import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.io.File
-import java.io.InputStream
+import android.provider.OpenableColumns
 import java.io.OutputStream
 import heizige.kk.khatkit.app.core.data.db.entity.WorkspaceEntity
 import heizige.kk.khatkit.app.core.data.repository.WorkspaceRepository
@@ -203,20 +203,47 @@ class WorkspaceDetailViewModel @AssistedInject constructor(
         }
     }
 
-    fun importFile(inputStream: InputStream, fileName: String) {
+    fun createDirectory(name: String) {
+        val target = state.value
         viewModelScope.launch {
-            runCatching {
-                repository.importFile(
-                    id = id,
-                    area = state.value.area,
-                    destinationPath = state.value.path,
-                    fileName = fileName,
-                    inputStream = inputStream,
-                )
-            }.onSuccess {
+            try {
+                repository.createDirectory(id, target.area, target.path, name.trim())
                 refresh()
-            }.onFailure { error ->
-                _state.update { it.copy(error = error.message ?: context.getString(R.string.workspace_import_failed)) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                _state.update { it.copy(error = context.getString(R.string.workspace_folder_failed)) }
+            }
+        }
+    }
+
+    fun importFiles(uris: List<Uri>) {
+        if (uris.isEmpty()) return
+        val target = state.value
+        viewModelScope.launch {
+            val failures = withContext(Dispatchers.IO) {
+                val resolver = context.contentResolver
+                uris.count { uri ->
+                    ensureActive()
+                    try {
+                        val name = resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
+                            ?.use { if (it.moveToFirst()) it.getString(0) else null }
+                            ?: uri.lastPathSegment?.substringAfterLast('/') ?: "imported_file"
+                        checkNotNull(resolver.openInputStream(uri)).use { input ->
+                            repository.importFile(id, target.area, target.path, name, input)
+                        }
+                        false
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (_: Exception) {
+                        true
+                    }
+                }
+            }
+            refresh().join()
+            if (failures > 0) {
+                val error = context.resources.getQuantityString(R.plurals.workspace_import_failures, failures, failures)
+                _state.update { it.copy(error = error) }
             }
         }
     }

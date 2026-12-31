@@ -48,19 +48,7 @@ internal object AppDatabaseFactory {
                 override fun onOpen(db: SupportSQLiteDatabase) {
                     // 旧版本搜索用 jieba 分词，会把词典解压到这里（约 14MB），现在不再需要
                     File(context.filesDir, "simple_dict").takeIf { it.exists() }?.deleteRecursively()
-                    db.execSQL(
-                        """
-                        CREATE VIRTUAL TABLE IF NOT EXISTS message_fts USING fts5(
-                            text,
-                            node_id UNINDEXED,
-                            message_id UNINDEXED,
-                            conversation_id UNINDEXED,
-                            title UNINDEXED,
-                            update_at UNINDEXED,
-                            tokenize = 'simple'
-                        )
-                        """.trimIndent()
-                    )
+                    createMessageFtsTable(db)
                     // A2: 外部内容 FTS5 + 触发器同步（旧 memory_fts 随 MemoryEntity 一起废弃）
                     db.execSQL("DROP TABLE IF EXISTS memory_fts")
                     db.execSQL(
@@ -110,4 +98,20 @@ internal object AppDatabaseFactory {
             })
             .openHelperFactory(SQLiteConfiguration.openHelperFactory(context))
             .build()
+}
+
+internal fun createMessageFtsTable(db: SupportSQLiteDatabase) {
+    db.execSQL(
+        """
+        CREATE VIRTUAL TABLE IF NOT EXISTS message_fts USING fts5(
+            text,
+            node_id UNINDEXED,
+            message_id UNINDEXED,
+            conversation_id UNINDEXED,
+            title UNINDEXED,
+            update_at UNINDEXED,
+            tokenize = 'simple'
+        )
+        """.trimIndent()
+    )
 }

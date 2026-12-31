@@ -28,10 +28,8 @@ import androidx.compose.material3.ProvideTextStyle
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -50,18 +48,12 @@ import heizige.kk.khatkit.app.core.ui.icons.automation.schedule
 import heizige.kk.khatkit.app.core.ui.icons.files.upload
 import heizige.kk.khatkit.app.core.util.formatNumber
 import heizige.kk.khatkit.app.core.util.toFixed
-import heizige.kk.khatkit.uikit.mochi.MochiDialog
+import heizige.kk.khatkit.app.core.ui.components.ui.PrimaryBottomSheet
+import ui.feice.mochi.basic.rememberMochiSheetState
 import java.time.Duration
 import kotlinx.datetime.toJavaLocalDateTime
 
-/**
- * UI-4：消息下方的统计行 —— 速度（tok/s）、耗时、上下文占用；点开弹 [MochiDialog] 看用量明细与占用条。
- *
- * 数据来源说明（本 fork 的 UIMessage 目前只有 usage/createdAt/finishedAt）：
- *  - 速度/耗时用 usage.completionTokens 与 createdAt→finishedAt 的时长算；
- *  - 上下文占用只有累计 usage（prompt+completion）；上游新增的 lastUsage/stepCount 还没进本 fork 的
- *    ai 模型（不在本任务 inScope），所以「步数」一行先不显示、占用按累计值标注。
- */
+/** 上下文取最后一次请求；速度和明细取整条消息的累计用量。 */
 @Composable
 fun ChatMessageNerdLine(
     message: UIMessage,
@@ -71,7 +63,8 @@ fun ChatMessageNerdLine(
     val settings = LocalSettings.current.displaySetting
     val usage = message.usage
     if (!settings.showTokenUsage || usage == null) return
-    var showDetails by remember(message.id) { mutableStateOf(false) }
+    val details = rememberMochiSheetState()
+    val detailsLabel = stringResource(R.string.stats_usage_details)
     val stats = remember(message) { message.nerdStats(usage) }
 
     ProvideTextStyle(MaterialTheme.typography.labelSmall.copy(color = color)) {
@@ -81,38 +74,38 @@ fun ChatMessageNerdLine(
                 itemVerticalAlignment = Alignment.CenterVertically,
                 modifier = modifier
                     .clip(MochiTheme.shapes.small)
-                    .clickable { showDetails = true }
+                    .clickable(onClickLabel = detailsLabel) { details.show() }
+                    .heightIn(min = 44.dp)
                     .padding(horizontal = 4.dp, vertical = 2.dp),
             ) {
                 stats.tps?.let { tps ->
                     StatsItem(icon = { StatsIcon(bolt, stringResource(R.string.stats_speed)) }) {
-                        Text(text = tps.toFixed(1) + " tok/s")
+                        Text(stringResource(R.string.stats_speed_value, tps.toFixed(1)))
                     }
                 }
                 if (stats.durationMillis != null) {
                     StatsItem(icon = { StatsIcon(schedule, stringResource(R.string.stats_elapsed)) }) {
-                        Text(text = (stats.durationMillis / 1000f).toFixed(1) + "s")
+                        Text(stringResource(R.string.stats_elapsed_value, (stats.durationMillis / 1000f).toFixed(1)))
                     }
                 }
                 StatsItem(icon = { StatsIcon(upload, stringResource(R.string.stats_context)) }) {
                     Text(text = stringResource(R.string.stats_context_value, stats.contextTokens.formatNumber()))
-                    val cached = usage.cachedTokens
+                    val cached = stats.lastRequest.cachedTokens
                     if (cached > 0) {
-                        Text(text = " (" + cached.formatNumber() + " cached)")
+                        Text(stringResource(R.string.stats_cached_value, cached.formatNumber()))
                     }
                 }
             }
         }
     }
 
-    if (showDetails) {
-        MochiDialog(
-            show = true,
-            onDismissRequest = { showDetails = false },
-            title = stringResource(R.string.stats_usage_details),
-        ) {
-            UsageDetails(stats)
-        }
+    PrimaryBottomSheet(
+        state = details,
+        imageVector = bolt,
+        title = detailsLabel,
+        onDismiss = {},
+    ) {
+        UsageDetails(stats)
     }
 }
 
@@ -122,7 +115,7 @@ private fun UsageDetails(stats: NerdStats) {
         verticalArrangement = Arrangement.spacedBy(2.dp),
         modifier = Modifier.padding(vertical = 4.dp),
     ) {
-        ContextUsageBar(usage = stats.usage, modifier = Modifier.padding(bottom = 8.dp))
+        ContextUsageBar(usage = stats.lastRequest, modifier = Modifier.padding(bottom = 8.dp))
         UsageDetailRow(stringResource(R.string.stats_input), stats.usage.promptTokens.formatNumber())
         if (stats.usage.cachedTokens > 0) {
             UsageDetailRow(stringResource(R.string.stats_cached), stats.usage.cachedTokens.formatNumber())
@@ -162,7 +155,7 @@ private fun ContextUsageBar(usage: TokenUsage, modifier: Modifier = Modifier) {
                 color = LocalContentColor.current.copy(alpha = 0.7f),
                 modifier = Modifier.weight(1f),
             )
-            Text(text = contextTokens.formatNumber() + " tokens")
+            Text(stringResource(R.string.stats_tokens_value, contextTokens.formatNumber()))
         }
         Canvas(modifier = Modifier.fillMaxWidth().height(8.dp)) {
             val gap = 2.dp.toPx()
@@ -229,10 +222,12 @@ fun StatsItem(icon: @Composable () -> Unit, content: @Composable () -> Unit) {
 
 private data class NerdStats(
     val usage: TokenUsage,
-    val contextTokens: Int,
+    val lastRequest: TokenUsage,
     val durationMillis: Long?,
     val tps: Float?,
-)
+) {
+    val contextTokens get() = lastRequest.promptTokens + lastRequest.completionTokens
+}
 
 private fun UIMessage.nerdStats(usage: TokenUsage): NerdStats {
     val durationMillis = finishedAt?.let {
@@ -241,7 +236,7 @@ private fun UIMessage.nerdStats(usage: TokenUsage): NerdStats {
     val tps = durationMillis?.takeIf { it > 0 }?.let { ms -> usage.completionTokens.toFloat() / ms * 1000 }
     return NerdStats(
         usage = usage,
-        contextTokens = usage.promptTokens + usage.completionTokens,
+        lastRequest = lastRequestUsage() ?: usage,
         durationMillis = durationMillis,
         tps = tps,
     )

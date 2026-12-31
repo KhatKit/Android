@@ -1,5 +1,6 @@
 package heizige.kk.khatkit.app.core.data.files
 
+import heizige.kk.khatkit.workspace.deleteRecursivelyNoFollow
 import android.content.Context
 import android.content.res.AssetManager
 import java.io.File
@@ -32,7 +33,7 @@ internal object BuiltinSkills {
 
         // 先完整解压到临时目录再替换，避免中途失败留下半套文件
         val staging = targetDir.resolveSibling(".${targetDir.name}.staging")
-        staging.deleteRecursively()
+        staging.deleteRecursivelyNoFollow()
         staging.mkdirs()
         val assets = context.assets
         assets.list(ASSETS_ROOT).orEmpty().forEach { name ->
@@ -40,9 +41,9 @@ internal object BuiltinSkills {
         }
         staging.resolve(VERSION_FILE).writeText(stamp)
 
-        targetDir.deleteRecursively()
+        targetDir.deleteRecursivelyNoFollow()
         if (!staging.renameTo(targetDir)) {
-            staging.deleteRecursively()
+            staging.deleteRecursivelyNoFollow()
             error("Failed to move builtin skills into ${targetDir.absolutePath}")
         }
     }

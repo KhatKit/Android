@@ -1,5 +1,6 @@
 package heizige.kk.khatkit.app.feature.orca.helper
 
+import heizige.kk.khatkit.workspace.deleteRecursivelyNoFollow
 import android.content.Context
 import dagger.hilt.android.qualifiers.ApplicationContext
 import heizige.kk.khatkit.ai.ui.UIMessage
@@ -81,7 +82,7 @@ class CliSessionManager @Inject constructor(
                             if (process.isAlive) process.terminateWorkspaceTree()
                         }
                     }
-                } finally { dir?.deleteRecursively() }
+                } finally { dir?.deleteRecursivelyNoFollow() }
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {

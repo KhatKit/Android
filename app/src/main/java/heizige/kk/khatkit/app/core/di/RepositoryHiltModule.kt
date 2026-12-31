@@ -54,6 +54,7 @@ object RepositoryHiltModule {
         settings: dagger.Lazy<SettingsRepository>,
         codingRuns: dagger.Lazy<heizige.kk.khatkit.app.feature.chat.helper.CodingRunManager>,
         codingChanges: dagger.Lazy<heizige.kk.khatkit.app.feature.chat.data.CodingChangeRepository>,
+        appScope: AppScope,
         drafts: heizige.kk.khatkit.app.core.data.files.ChatDraftRepository,
     ): ConversationRepository = ConversationRepository(
         conversationDAO,
@@ -67,6 +68,7 @@ object RepositoryHiltModule {
                 if (chat in current.conversationTeams) current.copy(conversationTeams = current.conversationTeams - chat) else current
             }
         },
+        appScope = appScope,
         discardDraft = drafts::discard,
     )
 

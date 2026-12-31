@@ -73,6 +73,8 @@ import heizige.kk.khatkit.app.feature.settings.search.TavilyOptions
 import heizige.kk.khatkit.app.feature.settings.search.ExaOptions
 import heizige.kk.khatkit.app.feature.settings.search.ZhipuOptions
 import heizige.kk.khatkit.app.feature.settings.search.DeepSeekOptions
+import heizige.kk.khatkit.app.feature.settings.search.SearchApiKey
+import heizige.kk.khatkit.app.feature.settings.search.KimiOptions
 import heizige.kk.khatkit.app.feature.settings.search.DoubaoOptions
 import heizige.kk.khatkit.app.feature.settings.search.SearXNGOptions
 import heizige.kk.khatkit.app.feature.settings.search.SearchLinkUpOptions
@@ -227,6 +229,10 @@ internal fun SearchOptionsEditor(
         }
         is SearchOptions.DeepSeekOptions -> {
             DeepSeekOptions(options) { onUpdateOptions(it) }
+        }
+        is SearchOptions.KimiOptions -> KimiOptions(options) { onUpdateOptions(it) }
+        is SearchOptions.AnySearchOptions -> SearchApiKey(options.apiKey, optional = true) {
+            onUpdateOptions(options.copy(apiKey = it))
         }
         is SearchOptions.DoubaoOptions -> {
             DoubaoOptions(options) { onUpdateOptions(it) }

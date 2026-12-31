@@ -366,14 +366,18 @@ private fun ChatListNormal(
     // 或多 Activity 场景下可能拿到非 Activity 上下文）
     val activity = LocalActivity.current as? heizige.kk.khatkit.app.RouteActivity
 
-    DisposableEffect(Unit) {
+    val currentDisplaySetting by rememberUpdatedState(settings.displaySetting)
+    val currentInnerPadding by rememberUpdatedState(innerPadding)
+    DisposableEffect(activity, state, density) {
         val listener: (Boolean) -> Boolean = { isVolumeUp ->
-            if (settings.displaySetting.enableVolumeKeyScroll) {
-                val bottomPaddingPx = with(density) {
-                    innerPadding.calculateBottomPadding().toPx()
+            val displaySetting = currentDisplaySetting
+            if (displaySetting.enableVolumeKeyScroll) {
+                val padding = currentInnerPadding
+                val coveredPx = with(density) {
+                    (padding.calculateTopPadding() + padding.calculateBottomPadding()).toPx()
                 }
-                val scrollAmount = (state.layoutInfo.viewportSize.height - bottomPaddingPx) *
-                    settings.displaySetting.volumeKeyScrollRatio
+                val scrollAmount = (state.layoutInfo.viewportSize.height - coveredPx).coerceAtLeast(0f) *
+                    displaySetting.volumeKeyScrollRatio
                 scope.launch { state.scrollBy(if (isVolumeUp) -scrollAmount else scrollAmount) }
                 true
             } else false

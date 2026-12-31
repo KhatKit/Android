@@ -1,5 +1,6 @@
 package heizige.kk.khatkit.app.feature.chat.data
 
+import heizige.kk.khatkit.workspace.deleteRecursivelyNoFollow
 import heizige.kk.khatkit.app.core.data.ai.transformers.normalizeWorkspacePath
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
@@ -125,7 +126,7 @@ internal class CodingChangeFileRepository(
             if (File(entry, MANIFEST).exists()) {
                 runCatching { File(entry, MANIFEST).delete() }
             }
-            runCatching { entry.deleteRecursively() }
+            runCatching { entry.deleteRecursivelyNoFollow() }
             throw failure
         }
         return change

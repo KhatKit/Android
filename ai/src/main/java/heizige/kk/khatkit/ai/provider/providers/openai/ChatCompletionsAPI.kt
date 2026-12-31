@@ -100,8 +100,6 @@ class ChatCompletionsAPI(
             .configureSessionHeaders(providerSetting.baseUrl, params.sessionId)
             .build()
 
-        Log.i(TAG, "generateText: ${json.encodeToString(requestBody)}")
-
         val response = client.newCall(request).await()
         if (!response.isSuccessful) {
             throw Exception("Failed to get response: ${response.code} ${response.body?.string()}")
@@ -153,10 +151,7 @@ class ChatCompletionsAPI(
             .configureSessionHeaders(providerSetting.baseUrl, params.sessionId)
             .build()
 
-        Log.i(TAG, "streamText: ${json.encodeToString(requestBody)}")
-
         // just for debugging response body
-        // println(client.newCall(request).await().body?.string())
 
         val decoder = ChatCompletionsStreamDecoder()
 
@@ -827,7 +822,6 @@ internal fun chatCompletionsStreamListener(
         type: String?,
         data: String
     ) {
-        Log.d(TAG, "onEvent: $data")
         try {
             val result = decoder.accept(SseEvent(id = id, event = type, data = data))
             sendChunks(result.chunks)
@@ -841,18 +835,14 @@ internal fun chatCompletionsStreamListener(
         var exception = t
 
         t?.printStackTrace()
-        println("[onFailure] 发生错误: ${t?.javaClass?.name} ${t?.message} / $response")
 
         val bodyRaw = response?.body?.stringSafe()
         try {
             if (!bodyRaw.isNullOrBlank()) {
                 val bodyElement = Json.parseToJsonElement(bodyRaw)
-                println(bodyElement)
                 exception = bodyElement.parseErrorDetail()
-                Log.i(TAG, "onFailure: $exception")
             }
         } catch (e: Throwable) {
-            Log.w(TAG, "onFailure: failed to parse from $bodyRaw")
             e.printStackTrace()
             exception = e
         } finally {

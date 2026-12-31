@@ -4,6 +4,8 @@ import ui.feice.mochi.effect.overscroll.MochiScrollDefaults
 import heizige.kk.khatkit.app.LocalPageRoute
 import heizige.kk.khatkit.app.R
 import android.content.Intent
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import android.provider.DocumentsContract
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -79,7 +81,7 @@ internal fun RoleMemoryPanel(
     // 登记时带上所在页：只拦本页的返回，压在下面的页里还开着的浮层不会吞掉栈顶页的返回
     val memoryBackTokenRoute = LocalPageRoute.current
     val memoryBackToken = remember { Any() }
-    DisposableEffect(dirty || busy) {
+    DisposableEffect(dirty, busy) {
         if (dirty || busy) {
             PageBackInterceptor.push(memoryBackToken, memoryBackTokenRoute) {
                 if (!busy) confirmExit = true
@@ -118,6 +120,36 @@ internal fun RoleMemoryPanel(
                 busy = false
             }
         }
+    }
+
+    fun transferMemory(uri: android.net.Uri?, importing: Boolean) {
+        if (uri == null || busy || dirty) return
+        busy = true
+        scope.launch {
+            try {
+                if (importing) {
+                    val count = vm.importRoleMemory(context.contentResolver, uri)
+                    files = vm.roleMemoryFiles()
+                    open(document?.path ?: "MEMORY.md")
+                    Toast.show(resources.getQuantityString(R.plurals.role_memory_imported, count, count))
+                } else {
+                    vm.exportRoleMemory(context.contentResolver, uri)
+                    Toast.show(resources.getString(R.string.role_memory_exported))
+                }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                Toast.show(resources.getString(if (importing) R.string.role_memory_import_failed else R.string.role_memory_export_failed))
+            } finally {
+                busy = false
+            }
+        }
+    }
+    val export = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) {
+        transferMemory(it, importing = false)
+    }
+    val importArchive = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) {
+        transferMemory(it, importing = true)
     }
 
     LaunchedEffect(assistant.id) {
@@ -201,6 +233,20 @@ internal fun RoleMemoryPanel(
                             onCheckedChange = { vm.update(assistant.copy(autoExtractMemory = it)) },
                         )
                     },
+                )
+            }
+        }
+        item(key = "transfer") {
+            MochiListSection(footer = stringResource(R.string.role_memory_transfer_hint)) {
+                MochiListRow(
+                    title = stringResource(R.string.role_memory_export),
+                    enabled = !busy && !dirty && current != null,
+                    onClick = { export.launch("memory.json") },
+                )
+                MochiListRow(
+                    title = stringResource(R.string.role_memory_import),
+                    enabled = !busy && !dirty && current != null,
+                    onClick = { importArchive.launch(arrayOf("application/json", "text/plain")) },
                 )
             }
         }

@@ -65,6 +65,8 @@ interface SearchRepository<T : SearchOptions> {
                 is SearchOptions.SerperOptions -> SerperSearchRepository
                 is SearchOptions.CustomJsOptions -> CustomJsSearchRepository
                 is SearchOptions.DeepSeekOptions -> DeepSeekSearchRepository
+                is SearchOptions.KimiOptions -> KimiSearchRepository
+                is SearchOptions.AnySearchOptions -> AnySearchRepository
             } as SearchRepository<T>
         }
 
@@ -180,6 +182,8 @@ sealed class SearchOptions {
             SerperOptions::class to R.string.search_provider_serper,
             CustomJsOptions::class to R.string.search_provider_custom_js,
             DeepSeekOptions::class to R.string.search_provider_deepseek,
+            KimiOptions::class to R.string.search_provider_kimi,
+            AnySearchOptions::class to R.string.search_provider_anysearch,
         )
 
         /** Stable SDK names, not localized display labels. */
@@ -204,6 +208,8 @@ sealed class SearchOptions {
             SerperOptions::class to "Serper",
             CustomJsOptions::class to "Custom JS",
             DeepSeekOptions::class to "DeepSeek",
+            KimiOptions::class to "Kimi",
+            AnySearchOptions::class to "AnySearch",
         )
 
         /** SZ-D：各类型的默认配置工厂表。原来用 primaryConstructor 反射构造，运行期不再打包 kotlin-reflect（约 0.7MB dex），改成显式注册。 */
@@ -228,8 +234,26 @@ sealed class SearchOptions {
             SerperOptions::class to { SerperOptions() },
             CustomJsOptions::class to { CustomJsOptions() },
             DeepSeekOptions::class to { DeepSeekOptions() },
+            KimiOptions::class to { KimiOptions() },
+            AnySearchOptions::class to { AnySearchOptions() },
         )
     }
+
+    @Serializable
+    @SerialName("kimi")
+    data class KimiOptions(
+        override val id: Uuid = Uuid.random(),
+        val apiKey: String = "",
+        val baseUrl: String = KimiSearchRepository.DEFAULT_BASE_URL,
+    ) : SearchOptions()
+
+    @Serializable
+    @SerialName("anysearch")
+    data class AnySearchOptions(
+        override val id: Uuid = Uuid.random(),
+        /** 可留空，留空时使用按 IP 限制的匿名额度 */
+        val apiKey: String = "",
+    ) : SearchOptions()
 
     @Serializable
     @SerialName("bing_local")

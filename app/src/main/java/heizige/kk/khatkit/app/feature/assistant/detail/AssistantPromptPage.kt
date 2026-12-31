@@ -13,7 +13,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyListScope
-import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -138,16 +139,15 @@ private fun LazyListScope.AssistantPromptItems(
 ) {
     // 系统提示词、模板、预设消息与正则规则分别使用 Mochi 分组；长列表由 Mochi scaffold 懒加载。
     item("systemPrompt") {
-                val systemPromptValue = rememberTextFieldState(
-                    initialText = assistant.systemPrompt,
-                )
-                LaunchedEffect(Unit) {
-                    snapshotFlow { systemPromptValue.text }.collect {
-                        onUpdate(
-                            assistant.copy(
-                                systemPrompt = it.toString()
-                            )
-                        )
+                // 已实时保存，避免把长提示词和撤销栈再次写入 Activity 的 saved state。
+                val systemPromptValue = remember(assistant.id) { TextFieldState(assistant.systemPrompt) }
+                val currentAssistant by rememberUpdatedState(assistant)
+                val currentUpdate by rememberUpdatedState(onUpdate)
+                LaunchedEffect(systemPromptValue) {
+                    snapshotFlow { systemPromptValue.text.toString() }.collect { prompt ->
+                        if (prompt != currentAssistant.systemPrompt) {
+                            currentUpdate(currentAssistant.copy(systemPrompt = prompt))
+                        }
                     }
                 }
 

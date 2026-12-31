@@ -16,6 +16,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
+import heizige.kk.khatkit.app.R
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontFamily
@@ -82,7 +84,7 @@ fun DiffView(
         }
         if (truncated > 0) {
             Text(
-                text = "… +$truncated lines",
+                text = pluralStringResource(R.plurals.diff_hidden_lines, truncated, truncated),
                 color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
                 fontFamily = FontFamily.Monospace,
                 fontSize = MochiTheme.textStyles.labelSmall.fontSize,
@@ -93,8 +95,17 @@ fun DiffView(
     }
 }
 
+// IntrinsicSize.Max 会用最长行测量宽度，超长行会超出 Compose Constraints 的范围。
+internal fun diffPreviewEnd(line: String): Int = when {
+    line.length <= 1000 -> line.length
+    line[999].isHighSurrogate() -> 999
+    else -> 1000
+}
+
 @Composable
 private fun DiffLine(line: String) {
+    val end = diffPreviewEnd(line)
+    val omitted = remember(line) { line.codePointCount(end, line.length) }
     val (textColor, background) = when {
         line.startsWith("+++") || line.startsWith("---") ->
             MaterialTheme.colorScheme.onSurfaceVariant to Color.Transparent
@@ -112,7 +123,9 @@ private fun DiffLine(line: String) {
             MaterialTheme.colorScheme.onSurface to Color.Transparent
     }
     Text(
-        text = line.ifEmpty { " " },
+        text = if (omitted == 0) line.ifEmpty { " " } else {
+            pluralStringResource(R.plurals.diff_hidden_characters, omitted, line.take(end), omitted)
+        },
         color = textColor,
         fontFamily = FontFamily.Monospace,
         fontSize = MochiTheme.textStyles.labelSmall.fontSize,

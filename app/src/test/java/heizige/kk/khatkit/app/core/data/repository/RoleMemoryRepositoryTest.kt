@@ -21,6 +21,31 @@ class RoleMemoryRepositoryTest {
     private val clock = Clock.fixed(Instant.parse("2026-10-17T08:00:00Z"), ZoneOffset.UTC)
     private fun repository() = RoleMemoryRepository(temp.newFolder(), clock)
 
+    @Test fun `archive is scoped and import never replaces a local memory`() = runBlocking {
+        val repo = repository()
+        val other = Uuid.random()
+        repo.remember(role, "Source")
+        repo.remember(other, "Local")
+        repo.save(role, "topics/test.md", "Hello", repo.read(role, "topics/test.md").version)
+        val bytes = repo.exportArchive(role)
+        assertFalse(bytes.decodeToString().contains("Local"))
+        assertEquals(1, repo.importArchive(other, bytes))
+        assertEquals(0, repo.importArchive(other, bytes))
+        assertEquals("Hello", repo.read(other, "topics/test.md").content)
+        assertTrue(repo.read(other).content.contains("Local"))
+        assertFalse(repo.read(other).content.contains("Source"))
+    }
+
+    @Test fun `invalid archive entries are rejected before any write`() = runBlocking {
+        val repo = repository()
+        for (badPath in listOf("../MEMORY.md", "/other.md", "topics/first.md")) {
+            val bytes = """{"version":1,"type":"memory","data":{"files":[
+                {"path":"topics/first.md","content":"first"},{"path":"$badPath","content":"bad"}]}}"""
+            assertTrue(runCatching { repo.importArchive(role, bytes.encodeToByteArray()) }.isFailure)
+            assertTrue(repo.list(role).isEmpty())
+        }
+    }
+
     @Test fun `facts persist across repository instances but never across roles`() = runBlocking {
         val repo = repository()
         repo.remember(role, "User prefers brief replies")

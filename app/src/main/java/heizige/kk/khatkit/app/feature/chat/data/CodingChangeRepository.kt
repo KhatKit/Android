@@ -1,5 +1,6 @@
 package heizige.kk.khatkit.app.feature.chat.data
 
+import heizige.kk.khatkit.workspace.deleteRecursivelyNoFollow
 import android.content.Context
 import dagger.hilt.android.qualifiers.ApplicationContext
 import heizige.kk.khatkit.app.core.data.ai.transformers.normalizeWorkspacePath
@@ -86,7 +87,7 @@ class CodingChangeRepository @Inject constructor(
         // journal must not prevent explicit deletion of that conversation's private history.
         val directory = File(journalRoot, runId)
         require(directory.canonicalFile.parentFile == journalRoot.canonicalFile) { "Invalid task history path" }
-        if (directory.exists()) check(directory.deleteRecursively()) { "Could not delete task snapshots" }
+        if (directory.exists()) check(directory.deleteRecursivelyNoFollow()) { "Could not delete task snapshots" }
     }
 
     suspend fun snapshot(workspaceId: String, path: String): CodingFileSnapshot {

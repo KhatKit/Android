@@ -58,7 +58,6 @@ class OpenAIProvider(
     private val responseAPI = ResponseAPI(client = client, keyRoulette = keyRoulette)
     private val apiMartImageAPI = ApiMartMediaGenerationHelper(client, keyRoulette)
 
-
     override suspend fun listModels(providerSetting: ProviderSetting.OpenAI): List<Model> =
         withContext(Dispatchers.IO) {
             if (providerSetting.useApiMartMediaApi) return@withContext providerSetting.models
@@ -236,8 +235,6 @@ class OpenAIProvider(
             }
                 .mergeCustomBody(params.customBody)
         )
-
-        Log.i(TAG, "generateImage: $requestBody")
 
         val request = Request.Builder()
             .url("${providerSetting.baseUrl}/images/generations")

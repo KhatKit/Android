@@ -1563,7 +1563,20 @@
   <string name="workspace_detail_title">Workspace Details</string>
   <string name="workspace_detail_tab_basic">Basic</string>
   <string name="workspace_detail_tab_files">Files</string>
-  <string name="workspace_detail_import_file">Import File</string>
+  <string name="workspace_detail_import_file">Import files</string>
+  <string name="workspace_folder_failed">Could not create folder. Check the name and write permissions.</string>
+  <plurals name="workspace_import_failures">
+    <item quantity="one">Could not import %1$d file</item>
+    <item quantity="other">Could not import %1$d files</item>
+  </plurals>
+  <plurals name="diff_hidden_lines">
+    <item quantity="one">… %1$d more line</item>
+    <item quantity="other">… %1$d more lines</item>
+  </plurals>
+  <plurals name="diff_hidden_characters">
+    <item quantity="one">%1$s… %2$d more character</item>
+    <item quantity="other">%1$s… %2$d more characters</item>
+  </plurals>
   <string name="workspace_detail_rootfs_install_failed">Rootfs Installation Failed</string>
   <string name="workspace_detail_delete_directory">Delete Directory</string>
   <string name="workspace_detail_delete_file">Delete File</string>
@@ -2736,6 +2749,16 @@
   <string name="role_memory_provider_title">KhatKit memory</string>
   <string name="role_memory_read_failed">Failed to read: %1$s</string>
   <string name="role_memory_saved">Saved</string>
+  <string name="role_memory_export">Export role memory</string>
+  <string name="role_memory_import">Import role memory</string>
+  <string name="role_memory_transfer_hint">Save edits first. The JSON file includes daily logs and topic notes. Import keeps existing files with the same name.</string>
+  <string name="role_memory_exported">Memory exported</string>
+  <string name="role_memory_export_failed">Could not export memory. Check the destination and archive size.</string>
+  <string name="role_memory_import_failed">Could not finish importing. Check the JSON archive and available storage.</string>
+  <plurals name="role_memory_imported">
+    <item quantity="one">Imported %1$d new file</item>
+    <item quantity="other">Imported %1$d new files</item>
+  </plurals>
   <string name="role_memory_save_failed">Failed to save: %1$s</string>
   <string name="role_memory_open_folder_failed">No file manager found</string>
   <string name="role_memory_new_topic">New topic note</string>
@@ -3148,6 +3171,10 @@
   <string name="floating_preparing">Preparing…</string>
   <string name="floating_reply_done">Reply complete</string>
   <string name="stats_speed">Speed</string>
+  <string name="stats_speed_value">%1$s tok/s</string>
+  <string name="stats_elapsed_value">%1$s s</string>
+  <string name="stats_cached_value">(%1$s cached)</string>
+  <string name="stats_tokens_value">%1$s tokens</string>
   <string name="stats_elapsed">Elapsed</string>
   <string name="stats_context">Context</string>
   <string name="stats_context_value">Context %1$s</string>
@@ -3506,4 +3533,7 @@
   <string name="orca_cli_prepare">Install %1$s %2$s in %3$s. KhatKit will download the signed adapter and any missing Linux environment or dependencies. Existing versions and sign-ins are preserved.</string>
   <string name="orca_cli_catalog_error">CLI catalog unavailable. Retry</string>
   <string name="orca_cli_version">Requires %1$s. Check the installed version in the terminal.</string>
+  <string name="search_detail_api_key_optional">API key (optional)</string>
+  <string name="webview_renderer_retry">Page closed. Reload</string>
+  <string name="chat_page_compress_incomplete">The summary was incomplete. Your chat was kept. Try compressing again.</string>
 </resources>

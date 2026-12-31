@@ -18,6 +18,16 @@ import java.time.Clock
 import java.time.LocalDate
 import java.time.Instant
 import kotlin.uuid.Uuid
+import kotlinx.serialization.Serializable
+
+@Serializable
+private data class MemoryArchive(val type: String, val data: FilesData, val version: Int = 1) {
+    @Serializable
+    data class FilesData(val files: List<Entry>)
+
+    @Serializable
+    data class Entry(val path: String, val content: String, val updatedAt: Long = 0)
+}
 
 data class RoleMemoryDocument(val path: String, val content: String, val version: String)
 data class RoleMemoryHit(val path: String, val line: Int, val text: String)
@@ -32,6 +42,10 @@ class RoleMemoryRepository(
         const val CURATED_BUDGET = 4_000
         const val RECENT_BUDGET = 1_400
         const val MAX_FILE_CHARS = 128_000
+        const val MAX_ARCHIVE_BYTES = 16 * 1024 * 1024
+        private const val MAX_ARCHIVE_CHARS = 4_000_000
+        private const val MAX_ARCHIVE_FILES = 2048
+        private val archiveJson = kotlinx.serialization.json.Json { encodeDefaults = true }
     }
 
     private val mutex = Mutex()
@@ -76,6 +90,40 @@ class RoleMemoryRepository(
     suspend fun list(roleId: Uuid): List<String> = io {
         memoryFiles(roleId)
             .map { it.relativeTo(directory(roleId)).invariantSeparatorsPath }.sorted().toList()
+    }
+
+    // 与上游 memory 归档共用 version/type/data.files 格式，不导出角色标识、索引和迁移标记。
+    suspend fun exportArchive(roleId: Uuid): ByteArray = io {
+        val dir = directory(roleId)
+        var size = 0
+        val entries = memoryFiles(roleId).mapIndexed { index, source ->
+            require(index < MAX_ARCHIVE_FILES)
+            val path = source.relativeTo(dir).invariantSeparatorsPath
+            val text = readLocked(roleId, path).content
+            size += text.length
+            require(text.length <= MAX_FILE_CHARS && size <= MAX_ARCHIVE_CHARS)
+            MemoryArchive.Entry(path, text, source.lastModified())
+        }.toList()
+        val archive = MemoryArchive("memory", MemoryArchive.FilesData(entries))
+        archiveJson.encodeToString(archive).encodeToByteArray().also { require(it.size <= MAX_ARCHIVE_BYTES) }
+    }
+
+    suspend fun importArchive(roleId: Uuid, bytes: ByteArray): Int = io {
+        require(bytes.size <= MAX_ARCHIVE_BYTES)
+        val archive = archiveJson.decodeFromString<MemoryArchive>(bytes.decodeToString(throwOnInvalidSequence = true))
+        require(archive.version == 1 && archive.type == "memory")
+        val entries = archive.data.files
+        require(entries.size <= MAX_ARCHIVE_FILES)
+        require(entries.sumOf { it.content.length } <= MAX_ARCHIVE_CHARS)
+        val paths = mutableSetOf<String>()
+        val pending = entries.filter { entry ->
+            require(paths.add(entry.path) && entry.content.length <= MAX_FILE_CHARS)
+            val target = file(roleId, entry.path)
+            require(!Files.isSymbolicLink(target.parentFile!!.toPath()))
+            Files.notExists(target.toPath(), java.nio.file.LinkOption.NOFOLLOW_LINKS)
+        }
+        pending.forEach { writeLocked(roleId, it.path, it.content) }
+        pending.size
     }
 
     suspend fun save(

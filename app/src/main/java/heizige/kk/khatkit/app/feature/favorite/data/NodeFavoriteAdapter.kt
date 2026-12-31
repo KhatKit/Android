@@ -9,6 +9,7 @@ import heizige.kk.khatkit.app.core.data.model.NodeFavoriteRef
 import heizige.kk.khatkit.app.core.data.model.NodeFavoriteTarget
 import heizige.kk.khatkit.app.core.data.model.buildFavoritePreview
 import heizige.kk.khatkit.app.core.util.JsonInstant
+import heizige.kk.khatkit.app.core.util.replaceLoneSurrogates
 
 object NodeFavoriteAdapter : FavoriteAdapter<NodeFavoriteTarget> {
     override val type: FavoriteType = FavoriteType.NODE
@@ -40,7 +41,7 @@ object NodeFavoriteAdapter : FavoriteAdapter<NodeFavoriteTarget> {
             refKey = buildRefKey(target),
             refJson = JsonInstant.encodeToString(ref),
             snapshotJson = "",
-            metaJson = JsonInstant.encodeToString(meta),
+            metaJson = JsonInstant.encodeToString(meta).replaceLoneSurrogates(),
             createdAt = existing?.createdAt ?: now,
             updatedAt = now,
         )

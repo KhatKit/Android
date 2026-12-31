@@ -5,6 +5,8 @@ import java.io.InputStream
 import java.io.OutputStream
 import java.nio.charset.Charset
 import java.nio.charset.StandardCharsets
+import java.nio.file.Files
+import java.nio.file.LinkOption
 import java.util.concurrent.ConcurrentHashMap
 
 class WorkspaceManager(
@@ -67,7 +69,7 @@ class WorkspaceManager(
 
     fun deleteWorkspace(root: String): Boolean {
         commandManagers.remove(root)?.close()
-        val deleted = workspaceDir(root).deleteRecursively()
+        val deleted = workspaceDir(root).deleteRecursivelyNoFollow()
         externalFilesDirs.remove(root)
         return deleted
     }
@@ -93,6 +95,12 @@ class WorkspaceManager(
         charset: Charset = StandardCharsets.UTF_8,
     ): WorkspaceFileEntry = fileSystem.writeText(filesDir(root), path, text, overwrite, charset)
 
+    fun createDirectory(root: String, parent: String, area: WorkspaceStorageArea, name: String) {
+        require(isValidEntryName(name)) { "Invalid directory name" }
+        val directory = fileSystem.resolve(areaDir(root, area), parent)
+        check(File(directory, name).mkdir()) { "Cannot create directory" }
+    }
+
     fun importFile(
         root: String,
         destinationPath: String,
@@ -100,6 +108,7 @@ class WorkspaceManager(
         fileName: String,
         inputStream: InputStream,
     ): WorkspaceFileEntry {
+        require(isValidEntryName(fileName)) { "Invalid file name" }
         val areaRoot = areaDir(root, area)
         val targetPath = if (destinationPath.isBlank()) fileName else "$destinationPath/$fileName"
         return fileSystem.importBytes(areaRoot, targetPath, inputStream)
@@ -340,19 +349,32 @@ class WorkspaceManager(
     }
 
     fun cleanupAllTempDirs() {
-        val roots = baseDir.listFiles()?.filter { it.isDirectory } ?: return
+        val roots = baseDir.listFiles()?.filter { Files.isDirectory(it.toPath(), LinkOption.NOFOLLOW_LINKS) } ?: return
         for (dir in roots) {
             val root = dir.name
             if (!root.matches(ROOT_NAME_REGEX)) continue
             // PRoot temp files
-            tempDir(root).let { if (it.exists()) it.deleteRecursively() }
+            deleteTempDir(tempDir(root))
             // Rootfs /tmp and /var/tmp
-            File(linuxDir(root), "tmp").let { if (it.exists()) it.deleteRecursively() }
-            File(linuxDir(root), "var/tmp").let { if (it.exists()) it.deleteRecursively() }
+            val linuxDir = linuxDir(root)
+            if (!Files.isDirectory(linuxDir.toPath(), LinkOption.NOFOLLOW_LINKS)) continue
+            deleteTempDir(File(linuxDir, "tmp"))
+            // /var 本身是软链时, var/tmp 会落到 Rootfs 之外
+            if (!Files.isSymbolicLink(File(linuxDir, "var").toPath())) {
+                deleteTempDir(File(linuxDir, "var/tmp"))
+            }
         }
     }
 
+    /** 只清理真实目录: 临时目录本身是软链时 (如 /var/tmp -> /tmp) 保留链接, 不碰它指向的内容 */
+    private fun deleteTempDir(dir: File) {
+        if (Files.isDirectory(dir.toPath(), LinkOption.NOFOLLOW_LINKS)) dir.deleteRecursivelyNoFollow()
+    }
+
     companion object {
+        fun isValidEntryName(name: String): Boolean =
+            name.isNotBlank() && name != "." && name != ".." && name.none { it == '/' || it == '\\' || it == '\u0000' }
+
         private const val FILES_DIR = "files"
         private const val LINUX_DIR = "linux"
         private const val TEMP_DIR = "tmp"

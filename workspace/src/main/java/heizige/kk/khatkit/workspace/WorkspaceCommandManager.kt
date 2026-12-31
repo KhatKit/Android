@@ -158,7 +158,7 @@ class WorkspaceCommandManager(
             require(record.session.state != WorkspaceCommandState.RUNNING) { "Stop the command before removing it" }
             require(!record.collecting) { "Command output is still being collected" }
             synchronized(storageLock) {
-                if (!record.directory.deleteRecursively()) return false
+                if (!record.directory.deleteRecursivelyNoFollow()) return false
                 records.remove(sessionId, record)
                 retainedWorkspaceBytes = (retainedWorkspaceBytes - record.retainedBytes).coerceAtLeast(0)
             }

@@ -46,7 +46,7 @@ import heizige.kk.khatkit.app.core.ui.components.ui.roleAvatarShape
 import heizige.kk.khatkit.app.core.ui.components.ui.roleAvatarShapeLabel
 import heizige.kk.khatkit.app.core.ui.components.ui.sliderValueText
 import heizige.kk.khatkit.app.core.ui.hooks.heroAnimation
-import heizige.kk.khatkit.app.core.util.toFixed
+import kotlin.math.roundToInt
 import heizige.kk.khatkit.app.core.ui.components.theme.ThemeCustomColorSheet
 import heizige.kk.khatkit.app.feature.assistant.components.ui.AvatarShapeSheet
 import kotlinx.collections.immutable.toImmutableList
@@ -310,13 +310,13 @@ internal fun AssistantBasicContent(
                     var temperatureInput by remember(assistant.id) {
                         mutableStateOf(assistant.temperature.toString())
                     }
-                    val temperatureValue = temperatureInput.toFloatOrNull()
+                    val temperatureValue = temperatureInput.parseDecimalOrNull()
                     SectionBlock {
                         MochiTextField(
                             value = temperatureInput,
                             onValueChange = { value ->
                                 temperatureInput = value
-                                value.toFloatOrNull()?.takeIf { it in 0f..2f }?.let { temperature ->
+                                value.parseDecimalOrNull()?.takeIf { it in 0f..2f }?.let { temperature ->
                                     onUpdate(
                                         assistant.copy(
                                             temperature = temperature
@@ -363,13 +363,13 @@ internal fun AssistantBasicContent(
                     var topPInput by remember(assistant.id) {
                         mutableStateOf(topP.toString())
                     }
-                    val topPValue = topPInput.toFloatOrNull()
+                    val topPValue = topPInput.parseDecimalOrNull()
                     SectionBlock {
                         MochiTextField(
                             value = topPInput,
                             onValueChange = { value ->
                                 topPInput = value
-                                value.toFloatOrNull()?.takeIf { it in 0f..1f }?.let { nextTopP ->
+                                value.parseDecimalOrNull()?.takeIf { it in 0f..1f }?.let { nextTopP ->
                                     onUpdate(
                                         assistant.copy(
                                             topP = nextTopP
@@ -631,7 +631,7 @@ internal fun AssistantBasicContent(
 private fun onBackgroundOpacityChange(assistant: Assistant, onUpdate: (Assistant) -> Unit, value: Float) {
     onUpdate(
         assistant.copy(
-            backgroundOpacity = value.toFixed(2).toFloatOrNull()?.coerceIn(0f, 1f) ?: 1.0f
+            backgroundOpacity = (value.coerceIn(0f, 1f) * 100).roundToInt() / 100f
         )
     )
 }
@@ -651,3 +651,5 @@ private fun SectionBlock(content: @Composable () -> Unit) {
         content()
     }
 }
+
+private fun String.parseDecimalOrNull(): Float? = replace(',', '.').toFloatOrNull()

@@ -31,7 +31,7 @@ class RootfsInstaller(
         val linuxDir = manager.linuxDir(root)
 
         try {
-            stagingDir.deleteRecursively()
+            stagingDir.deleteRecursivelyNoFollow()
             stagingDir.mkdirs()
             download(url, archive, onProgress)
             if (freshSha256 != null) {
@@ -49,7 +49,7 @@ class RootfsInstaller(
             extractTar(archive, stagingDir, format, onProgress)
             if (freshSha256 != null) {
                 check(linuxDir.list()?.isEmpty() == true && linuxDir.delete())
-            } else linuxDir.deleteRecursively()
+            } else linuxDir.deleteRecursivelyNoFollow()
             require(stagingDir.renameTo(linuxDir)) {
                 "Failed to move rootfs into workspace"
             }
@@ -57,7 +57,7 @@ class RootfsInstaller(
             onProgress(RootfsInstallProgress(stage = RootfsInstallStage.INSTALLED))
         } finally {
             archive.delete()
-            stagingDir.deleteRecursively()
+            stagingDir.deleteRecursivelyNoFollow()
         }
     }
 

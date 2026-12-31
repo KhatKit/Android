@@ -60,6 +60,11 @@ internal class ScriptedProvider(
         providerSetting: ProviderSetting.OpenAI, messages: List<UIMessage>, params: TextGenerationParams,
     ) = flow {
         val message = replay.respond(requests++, messages)
+        message.toText().takeIf { it.isNotBlank() }?.let { text ->
+            emit(StreamChunk.TextStart("text"))
+            emit(StreamChunk.TextDelta("text", text))
+            emit(StreamChunk.TextEnd("text"))
+        }
         for (tool in message.getTools()) {
             emit(StreamChunk.ToolCallStart(tool.toolCallId, tool.toolName))
             emit(StreamChunk.ToolCallDelta(tool.toolCallId, inputDelta = tool.input))
@@ -67,7 +72,7 @@ internal class ScriptedProvider(
         }
         message.usage?.let { repeat(2) { _ -> emit(StreamChunk.Usage(it)) } }
         when (streamEnding) {
-            StreamEnding.FINISH -> emit(StreamChunk.Finish())
+            StreamEnding.FINISH -> emit(StreamChunk.Finish("stop"))
             StreamEnding.DISCONNECT -> throw java.io.IOException("partial response")
             StreamEnding.EOF -> Unit
         }

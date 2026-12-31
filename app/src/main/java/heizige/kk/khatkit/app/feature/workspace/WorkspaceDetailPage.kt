@@ -1,6 +1,13 @@
 package heizige.kk.khatkit.app.feature.workspace
 
-import ui.feice.mochi.basic.MochiBarIconButton
+import heizige.kk.khatkit.workspace.WorkspaceManager
+import kotlinx.collections.immutable.persistentListOf
+import ui.feice.mochi.basic.MochiBarGroup
+import ui.feice.mochi.basic.MochiBarGroupItem
+import ui.feice.mochi.basic.MochiDialog
+import ui.feice.mochi.basic.MochiDialogAction
+import ui.feice.mochi.basic.MochiDialogActionRole
+import ui.feice.mochi.basic.MochiTextField
 
 import ui.feice.mochi.effect.overscroll.MochiScrollDefaults
 import ui.feice.mochi.navigation.MochiTabScaffoldDefaults
@@ -15,7 +22,6 @@ import heizige.kk.khatkit.uikit.mochi.MochiIconButton
 import heizige.kk.khatkit.uikit.mochi.KkSwitch
 import heizige.kk.khatkit.uikit.mochi.KkCard
 import android.content.Intent
-import android.provider.OpenableColumns
 import android.webkit.MimeTypeMap
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -140,19 +146,9 @@ fun WorkspaceDetailPage(id: String) {
     var showInstallDialog by remember { mutableStateOf(false) }
     var previewImageUri by remember { mutableStateOf<String?>(null) }
     val context = LocalContext.current
-    val filePicker = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.OpenDocument(),
-    ) { uri ->
-        if (uri == null) return@rememberLauncherForActivityResult
-        val fileName = context.contentResolver.query(uri, null, null, null, null)?.use { cursor ->
-            if (cursor.moveToFirst()) {
-                val nameIndex = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
-                if (nameIndex >= 0) cursor.getString(nameIndex) else null
-            } else null
-        } ?: uri.lastPathSegment ?: "imported_file"
-        val inputStream = context.contentResolver.openInputStream(uri) ?: return@rememberLauncherForActivityResult
-        vm.importFile(inputStream, fileName)
-    }
+    var creatingFolder by rememberSaveable(id) { mutableStateOf(false) }
+    var folderName by rememberSaveable(id) { mutableStateOf("") }
+    val filePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments(), vm::importFiles)
     var exportTarget by remember { mutableStateOf<WorkspaceFileEntry?>(null) }
     val exportLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.CreateDocument("*/*"),
@@ -190,12 +186,19 @@ fun WorkspaceDetailPage(id: String) {
         scrollEdgeProgress = navPages::scrollEdgeProgress,
         actions = {
             if (navPages.currentPage == 1) {
-                MochiBarIconButton(navId = "workspace.import", contentKey = uploadFile.name, onClick = { filePicker.launch(arrayOf("*/*")) }) {
-                    Icon(
-                        uploadFile,
-                        contentDescription = stringResource(R.string.workspace_detail_import_file),
-                        tint = ui.feice.mochi.theme.LocalContentColor.current,
-                    )
+                MochiBarGroup(navId = "actions") {
+                    MochiBarGroupItem(
+                        navId = "workspace.createFolder", contentKey = "folder-plus",
+                        onClick = { folderName = ""; creatingFolder = true },
+                    ) {
+                        MochiLucideIcon("folder-plus", contentDescription = stringResource(R.string.chat_page_create_folder))
+                    }
+                    MochiBarGroupItem(
+                        navId = "workspace.import", contentKey = uploadFile.name,
+                        onClick = { filePicker.launch(arrayOf("*/*")) },
+                    ) {
+                        Icon(uploadFile, contentDescription = stringResource(R.string.workspace_detail_import_file))
+                    }
                 }
             }
         },
@@ -307,6 +310,26 @@ fun WorkspaceDetailPage(id: String) {
                 )
             }
         }
+    }
+
+    MochiDialog(
+        visible = creatingFolder,
+        title = stringResource(R.string.chat_page_create_folder),
+        onDismissRequest = { creatingFolder = false },
+        actions = persistentListOf(
+            MochiDialogAction(stringResource(R.string.common_cancel), role = MochiDialogActionRole.Cancel),
+            MochiDialogAction(
+                label = stringResource(R.string.chat_page_create_folder),
+                role = MochiDialogActionRole.Primary,
+                enabled = WorkspaceManager.isValidEntryName(folderName.trim()),
+                onClick = { creatingFolder = false; vm.createDirectory(folderName) },
+            ),
+        ),
+    ) {
+        MochiTextField(
+            value = folderName, onValueChange = { folderName = it }, singleLine = true,
+            placeholder = stringResource(R.string.chat_page_folder_name), modifier = Modifier.fillMaxWidth(),
+        )
     }
 
     state.exportResult?.let { result ->
