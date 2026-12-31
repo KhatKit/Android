@@ -31,6 +31,7 @@ class CliSessionManager @Inject constructor(
     internal val adapters: CliAdapterRepository,
     private val workspaces: WorkspaceRepository,
     internal val archive: CliConversationRepository,
+    internal val cards: CliCardExecutions,
     @ApplicationContext private val context: Context,
 ) {
     private val active = MutableStateFlow<Map<Uuid, CliChatSession>>(emptyMap())
@@ -50,16 +51,25 @@ class CliSessionManager @Inject constructor(
     }
 
     @Synchronized internal fun start(workspace: String, root: String, release: CliRelease, id: Uuid = Uuid.random(),
-                       history: CliHistoryEntry? = null): CliChatSession {
+                       history: CliHistoryEntry? = null, grant: CliCardGrant? = null): CliChatSession {
         require(release in adapters.releases.value.orEmpty() && release.manifest.transport.primary == "stdio")
         require(history == null || (history.cli.executable == release.manifest.id && history.resumeArguments() != null))
         if (history != null) {
             active.value.values.find { it.workspace == workspace && it.agent == release.manifest.id &&
                 it.state.value.session == history.id }?.let { return it }
         }
-        val session = CliChatSession(workspace, root, id, release, history, archive)
+        val execution = grant?.let {
+            require(release.manifest.id == "codex" && "cards" in CliCapabilities(release.manifest))
+            cards.create(CliCardOwner(workspace, root, release.manifest.id, release.sha256, id.toString()))
+        }
+        val host = execution?.let { runtime ->
+            CliCardMcpHost(runtime.owner, requireNotNull(grant), runtime) {
+                active.value[id]?.execution === runtime && !adapters.isRevoked(release)
+            }
+        }
+        val session = CliChatSession(workspace, root, id, release, history, archive, execution, host)
         check(id !in active.value)
-        active.value += id to session
+        active.update { it + (id to session) }
         session.job = scope.launch(Dispatchers.IO) {
             try {
                 if (history != null) session.restore(history.id)
@@ -89,6 +99,9 @@ class CliSessionManager @Inject constructor(
                 throw e
             } catch (_: Exception) {
                 session.failed()
+            } finally {
+                host?.close()
+                withContext(NonCancellable) { execution?.close() }
             }
         }
         return session
@@ -96,6 +109,7 @@ class CliSessionManager @Inject constructor(
 
     @Synchronized internal fun close(session: CliChatSession) {
         if (active.value[session.id] !== session) return
+        session.cardHost?.close()
         session.job.cancel()
         session.job.invokeOnCompletion {
             active.update { if (it[session.id] === session) it - session.id else it }
@@ -123,6 +137,8 @@ internal data class CliLiveState(
 internal class CliChatSession(
     val workspace: String, val root: String, val id: Uuid, val release: CliRelease, history: CliHistoryEntry?,
     private val archive: CliConversationRepository? = null,
+    val execution: CliCardExecution? = null,
+    val cardHost: CliCardMcpHost? = null,
 ) {
     val agent = release.manifest.id
     val capabilities = CliCapabilities(release.manifest)
@@ -227,12 +243,18 @@ internal class CliChatSession(
 
     suspend fun run(process: Process, parse: (String) -> String, bridge: CliImageBridge?,
                     onBound: (String) -> Unit) = coroutineScope {
+        val server = cardHost?.let(::CliCardServer)
+        val endpoint = try { server?.start() } catch (e: Throwable) { server?.close(); throw e }
         val writer = process.outputStream.bufferedWriter()
         val reader = launch {
             process.inputStream.buffered().use { stream ->
                 while (true) {
                     val line = stream.frame() ?: break
-                    if (line.isNotBlank()) queue.send(Event("line", line = Json.parseToJsonElement(line).jsonObject))
+                    if (line.isNotBlank()) {
+                        val frame = Json.parseToJsonElement(line).jsonObject
+                        check(cardHost?.containsSecret(frame) != true)
+                        queue.send(Event("line", line = frame))
+                    }
                 }
             }
             queue.close()
@@ -307,7 +329,12 @@ internal class CliChatSession(
                         dirty = true
                         checkpoint(true)
                     }
-                    for (line in writes) writer.write(line.jsonObject.toString() + "\n")
+                    for (line in writes) {
+                        val outgoing = if (cardHost != null && !s.chat.ready)
+                            cardHost.configureCodex(line.jsonObject, requireNotNull(endpoint), s.session)
+                        else line.jsonObject
+                        writer.write(outgoing.toString() + "\n")
+                    }
                     if (writes.isNotEmpty()) writer.flush()
                     reduce(result)
                     if (s.session == null) state.value.session?.let(onBound)
@@ -331,7 +358,10 @@ internal class CliChatSession(
             reader.cancel()
             errors.cancel()
             timeout.cancel()
-            withContext(NonCancellable) { checkpoint(true) }
+            withContext(NonCancellable) {
+                server?.close()
+                checkpoint(true)
+            }
         }
     }
 
@@ -372,6 +402,7 @@ internal class CliChatSession(
         text("session")?.let { native ->
             require(native.matches(Regex("[A-Za-z0-9][A-Za-z0-9._:-]{0,159}")))
             check(state.value.session == null || state.value.session == native)
+            cardHost?.bind(native)
             current.update { it.copy(session = native) }
         }
         if (result["ready"]?.jsonPrimitive?.booleanOrNull == true) updateChat { it.copy(ready = true) }

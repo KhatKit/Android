@@ -3451,6 +3451,10 @@
   <string name="orca_history_title">CLI 聊天历史</string>
   <string name="orca_history_search">搜索本机保存的 CLI 消息</string>
   <string name="orca_cli_timeline">CLI 执行记录</string>
+  <string name="orca_cards_allow">允许使用 KhatKit 卡片</string>
+  <string name="orca_cards_scope">只对本次进程有效。每次调用都会请求确认，结果可能发送给 CLI 的模型服务商。</string>
+  <string name="orca_cards_cloud">允许发现云卡和请求安装</string>
+  <string name="orca_cards_revert_failed">撤回失败，请检查文件是否已有新修改。</string>
   <string name="orca_cli_queue">排到下一轮</string>
   <string name="orca_cli_steer">追加到当前轮</string>
   <string name="orca_cli_withdraw">撤回：%1$s</string>

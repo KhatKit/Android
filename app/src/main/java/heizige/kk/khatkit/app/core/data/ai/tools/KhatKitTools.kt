@@ -1254,8 +1254,7 @@ class KhatKitToolProvider(
      * 保留原工具名，已安装卡片优先，只有未命中才检索 Hub。
      *
      * 让模型先「找脚本」再运行：返回卡片名、说明、价格、依赖与安装状态；
-     * 可用 run 参数指定已安装卡片名，
-     * 自动安装（含 requires.dependencies 原生依赖）后运行。
+     * 可用 run 参数指定已安装卡片名。云卡只提供检索信息，安装需要独立确认。
      */
     private fun cloudScriptsTool(
         conversationId: kotlin.uuid.Uuid?,
@@ -2526,6 +2525,73 @@ class KhatKitToolProvider(
     override fun removeCardSecret(cardName: String, key: String) {
         FileStoreBridge(appContext, cardName).secretRemove(key)
     }
+
+    /** CLI gets selected implementations only. Never expose tools(), run_flow or a generic run-by-name bridge. */
+    internal suspend fun cliCards() = withContext(Dispatchers.IO) {
+        aiCatalogue.snapshot(false, null).mapNotNull { spec ->
+            val card = spec.card ?: return@mapNotNull null
+            if (spec.name in setOf("install_card", "search_cards", "read_card_result") || isVflowCard(spec.name) && !vflowConfigured())
+                return@mapNotNull null
+            val digest = java.security.MessageDigest.getInstance("SHA-256")
+            digest.update(Json.encodeToString(card.manifest).toByteArray())
+            digest.update(card.scriptText.toByteArray())
+            digest.update(card.wasmManifestJson.orEmpty().toByteArray())
+            card.wasmBytes?.let { digest.update(it) }
+            val pin = digest.digest().joinToString("") { "%02x".format(it) }
+            CliCardChoice(pin, spec, McpToolDescriptor("khatkit__${spec.name}",
+                spec.descriptionText(), inputSchemaJson(spec.inputSchema())))
+        }
+    }
+
+    internal suspend fun cliSearch(query: String, allowed: Set<String>, cloud: Boolean) = withContext(Dispatchers.IO) {
+        val installed = loadInstalledCards().mapTo(hashSetOf()) { it.manifest.name }
+        val specs = aiCatalogue.search(query, false, CLOUD_SEARCH_LIMIT, cloud, null,
+            allowed = { it !in installed || it in allowed }) { key ->
+            withTimeoutOrNull(INDEX_FETCH_TIMEOUT_MS) {
+                hub().search(key, capabilities(), INDEX_FETCH_LIMIT).cards
+            }.orEmpty()
+        }
+        val prices = if (cloud && specs.any { it.entry != null }) withTimeoutOrNull(INDEX_FETCH_TIMEOUT_MS) {
+            hubMarketCards().associate { it.name to it.priceCents }
+        }.orEmpty() else emptyMap()
+        buildJsonObject {
+            put("cards", JsonArray(specs.map { spec ->
+                val local = spec.card?.manifest
+                val remote = spec.entry
+                buildJsonObject {
+                    put("name", spec.name)
+                    put("installed", local != null)
+                    put("version", local?.version ?: remote?.version)
+                    put("hash", remote?.hash)
+                    put("description", spec.descriptionText())
+                    put("parameters", inputSchemaJson(spec.inputSchema()))
+                    put("dependencies", Json.parseToJsonElement(Json.encodeToString(
+                        local?.requires?.dependencies ?: remote?.dependencies.orEmpty())))
+                    put("bridges", JsonArray((local?.requiredBridges ?: remote?.bridges.orEmpty()).map(::JsonPrimitive)))
+                    put("permissions", local?.let { Json.parseToJsonElement(Json.encodeToString(it.permissions)) } ?: JsonNull)
+                    put("privilege", local?.privilege ?: remote?.privilege)
+                    put("price", local?.pricing?.let { "${it.price} ${it.currency}" })
+                    put("priceCents", prices[spec.name])
+                }
+            }))
+        }
+    }
+
+    internal suspend fun cliInstall(arguments: JsonObject): McpToolResult {
+        installTool(null).execute(arguments)
+        return McpToolResult("""{"installed":true,"executed":false,"requiresNewGrant":true}""")
+    }
+
+    internal suspend fun cliRun(name: String, pin: String, args: JsonObject, workspace: CardWorkspace): McpToolResult {
+        val choice = cliCards().singleOrNull { it.spec.name == name && it.pin == pin }
+            ?: return McpToolResult("""{"error":"CARD_GRANT_STALE"}""", true)
+        val parts = choice.spec.toTool(null, workspace).execute(args)
+        val output = parts.filterIsInstance<UIMessagePart.Text>().joinToString("\n") { it.text }
+        val json = runCatching { Json.parseToJsonElement(output) as? JsonObject }.getOrNull()
+        return McpToolResult(output, json?.get("error")?.let { it != JsonNull } == true)
+    }
+
+    internal data class CliCardChoice(val pin: String, val spec: AiCardSpec, val descriptor: McpToolDescriptor)
 
     /** MCP 出口：已安装卡片 → MCP tool 描述。 */
     suspend fun mcpToolDescriptors(): List<McpToolDescriptor> = withContext(Dispatchers.IO) {

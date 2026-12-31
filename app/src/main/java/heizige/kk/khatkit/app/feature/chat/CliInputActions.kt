@@ -99,6 +99,7 @@ internal fun CliInputActions(
         val structured = cli.structured
         if (structured != null && cli.canCompose) {
             val live by structured.state.collectAsStateWithLifecycle()
+            heizige.kk.khatkit.app.feature.orca.CliCardControls(structured, selected)
             StructuredCliControls(structured, live, selected, ::dismiss)
             val canQueue = live.chat.busy && live.queued.size < 8 && input.messageContent.isEmpty()
             val canSend = live.chat.canControl || canQueue

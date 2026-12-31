@@ -165,7 +165,9 @@ internal fun rememberCliBackend(id: Uuid, original: CliChatTarget, vm: OrcaHisto
             else -> R.string.orca_history_read_only
         }
         val scope = androidx.compose.runtime.rememberCoroutineScope()
-        val resume: (() -> Unit)? = if (!available || opening || target.sessionId == null) null else ({
+        var authorize by remember(id) { mutableStateOf(false) }
+        val restart: ((heizige.kk.khatkit.app.feature.orca.helper.CliCardGrant?) -> Unit)? =
+            if (!available || opening || target.sessionId == null) null else ({ grant ->
             if (controller?.current == route && !opening) {
                 failed = false
                 opening = true
@@ -173,7 +175,7 @@ internal fun rememberCliBackend(id: Uuid, original: CliChatTarget, vm: OrcaHisto
                     val entry = vm.history.read(space.root, tool, sessionId = target.sessionId, limit = 1).singleOrNull()
                     if (controller.current == route && entry?.resumeArguments() != null &&
                         release in vm.adapters.releases.value.orEmpty()) {
-                        vm.live.start(space.id, space.root, release, id, entry)
+                        vm.live.start(space.id, space.root, release, id, entry, grant)
                         opening = false
                     } else {
                         opening = false
@@ -182,6 +184,15 @@ internal fun rememberCliBackend(id: Uuid, original: CliChatTarget, vm: OrcaHisto
                 }
             }
         })
+        val cards = release?.manifest?.let { it.id == "codex" && it.abiVersion == 2 && "cards" in it.capabilities } == true
+        if (authorize && cards && restart != null && space != null) {
+            heizige.kk.khatkit.app.feature.orca.CliCardAccess(vm.live, space.name, target.agent,
+                dismiss = { authorize = false }) { grant ->
+                authorize = false
+                restart(grant)
+            }
+        }
+        val resume: (() -> Unit)? = restart?.let { action -> { if (cards) authorize = true else action(null) } }
         return CliChatBackend(target.agent, space?.name.orEmpty(), TerminalChatState(conversation = saved ?: empty),
             workspaceId = target.workspaceId, sessionId = target.sessionId, notice = notice, resume = resume)
     }

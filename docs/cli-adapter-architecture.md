@@ -39,6 +39,7 @@ Android 请求 `index.json?maxAbi=2`，继续验签并选择同一 ID 的最新�
 - `question {id,questions}` 由宿主排队；显式回答发 `answer {requestId,answers}`，只允许写回同一个请求。`resolved`、断开和轮次结束使按钮失效。原有 `approval` 仍只在明确操作时写入。
 - `steer {turn,session,text}` 对应 `turn/steer` 的 `expectedTurnId`；`steered` 为回执。排队是宿主行为，不走 steer，停止或失败后需手动继续。`skills`、`efforts` 仅使用协议实际返回的候选项。
 - 历史检索限本机库；原生旧档案仍经 v1 阅读器导入。设备验收见 [Agent 与 CLI 手动验收](agent-cli-verification.md)。
+- `cards` 仅在用户勾选时启动独立回环 HTTP 服务。宿主在 WASM 输出之后对 `thread/start` 或已核验 ID 的 `thread/resume` 注入 `config.mcp_servers.khatkit`，不通过命令行、环境或 WASM 传递授权头。协议依据：[ThreadStartParams](https://github.com/openai/codex/blob/main/codex-rs/app-server-protocol/schema/json/v2/ThreadStartParams.json)、[ThreadResumeParams](https://github.com/openai/codex/blob/main/codex-rs/app-server-protocol/schema/json/v2/ThreadResumeParams.json)、[配置 Schema](https://github.com/openai/codex/blob/main/codex-rs/core/config.schema.json)。固定 CLI 版本的真实连接仍待测试。长文本及卡片私有目录下的文件快照仅可在本进程通过引用读取，默认不开放任意文件路径。
 
 ## 适配器 ABI v1
 

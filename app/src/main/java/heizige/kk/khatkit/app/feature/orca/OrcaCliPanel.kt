@@ -144,6 +144,16 @@ internal fun orcaCliSections(
         open(terminal)
     }
     val busy = job?.running == true || tabs?.isCreating == true || preparing != null
+    var authorize by remember(space.id) { mutableStateOf<CliRelease?>(null) }
+    authorize?.let { release ->
+        CliCardAccess(vm.live, space.name, release.manifest.id, dismiss = { authorize = null }) { grant ->
+            if (authorize == release && release in vm.installer.adapters.releases.value.orEmpty() && !busy) {
+                authorize = null
+                val session = vm.live.start(space.id, space.root, release, grant = grant)
+                open(Screen.Chat(session.id.toString(), cli = CliChatTarget(space.id, release.manifest.id)))
+            }
+        }
+    }
     val programs: @Composable () -> Unit = {
         if (catalogFailed || releases?.isEmpty() == true) {
             MochiListRow(title = stringResource(R.string.orca_cli_catalog_error), onClick = { reload++ })
@@ -186,6 +196,8 @@ internal fun orcaCliSections(
                             running != null -> open(Screen.Chat(running.id.toString(), cli = CliChatTarget(space.id, cli.id)))
                             pty != null -> pty.cliChatRoute(space.id)?.let(::open)
                             !available -> confirm = release
+                            cli.id == "codex" && cli.abiVersion == 2 && "cards" in cli.capabilities &&
+                                cli.transport.primary == "stdio" -> authorize = release
                             cli.transport.primary == "stdio" -> {
                                 val session = vm.live.start(space.id, space.root, release)
                                 open(Screen.Chat(session.id.toString(), cli = CliChatTarget(space.id, cli.id)))

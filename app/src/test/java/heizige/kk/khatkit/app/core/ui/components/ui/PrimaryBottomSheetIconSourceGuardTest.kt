@@ -298,7 +298,8 @@ class PrimaryBottomSheetIconSourceGuardTest {
             // feature/chat/ProjectTabSheet.kt 新增项目标签选择器，显式传入 imageVector，43 → 44。
             // 2026-12-31：侧栏移除角色列表，ChatDrawer.kt 里不可达的「移动到助手」弹层随之删除，44 → 43。
             // core/ui/components/message/ChatMessageNerdLine.kt：用量明细显式传入 bolt，43 → 44。
-            44,
+            // feature/orca/CliCardAccess.kt：授权、确认、改动列表和撤回显式传入 Mochi Lucide，44 → 48。
+            48,
             sites.size,
         )
         assertTrue("群配置面板已移除", sites.none { it.file.endsWith("feature/chat/GroupChatPage.kt") })

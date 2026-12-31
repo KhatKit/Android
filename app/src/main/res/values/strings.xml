@@ -3486,6 +3486,10 @@
   <string name="orca_history_title">CLI chat history</string>
   <string name="orca_history_search">Search locally saved CLI messages</string>
   <string name="orca_cli_timeline">CLI activity</string>
+  <string name="orca_cards_allow">Allow KhatKit cards</string>
+  <string name="orca_cards_scope">Only for this process. Each call requires confirmation and may send results to your CLI provider.</string>
+  <string name="orca_cards_cloud">Allow cloud card discovery and installation requests</string>
+  <string name="orca_cards_revert_failed">Could not revert. Check for newer edits.</string>
   <string name="orca_cli_queue">Queue for next turn</string>
   <string name="orca_cli_steer">Add to current turn</string>
   <string name="orca_cli_withdraw">Withdraw: %1$s</string>
