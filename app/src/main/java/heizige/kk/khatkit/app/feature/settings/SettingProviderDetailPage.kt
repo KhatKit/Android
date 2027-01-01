@@ -105,6 +105,7 @@ import heizige.kk.khatkit.app.core.ui.theme.CustomColors
 import heizige.kk.khatkit.app.core.ui.theme.extendColors
 import heizige.kk.khatkit.app.core.util.UiState
 import heizige.kk.khatkit.app.core.util.plus
+import ui.feice.mochi.theme.LocalMochiContentMaxWidth
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import heizige.kk.khatkit.app.core.di.rememberAppEntryPoint
 import sh.calvin.reorderable.ReorderableItem
@@ -169,6 +170,7 @@ fun SettingProviderDetailPage(id: Uuid, vm: SettingViewModel = hiltViewModel()) 
     val settingProviderPageSaveSuccess = stringResource(R.string.setting_provider_page_save_success)
 
     MochiPageScaffold(
+        contentMaxWidth = LocalMochiContentMaxWidth.current,
         scrollUnderTopBar = true,
         scrollEdgeProgress = navPages::scrollEdgeProgress,
         edgeFade = false,

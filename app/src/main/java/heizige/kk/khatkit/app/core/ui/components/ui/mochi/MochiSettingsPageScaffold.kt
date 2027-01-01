@@ -4,16 +4,16 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.Dp
 import heizige.kk.khatkit.app.LocalPageRoute
 import heizige.kk.khatkit.app.core.ui.components.nav.BackButton
 import heizige.kk.khatkit.app.core.ui.components.ui.LocalSettingFocusKey
 import heizige.kk.khatkit.app.core.ui.components.ui.rememberSettingFocusKey
 import heizige.kk.khatkit.app.core.ui.shell.LocalKkBarBackdrop
+import heizige.kk.khatkit.app.core.ui.shell.CenteredContent
 import heizige.kk.khatkit.uikit.mochi.KkBarIconScope
 import ui.feice.mochi.navigation.MochiTitleBar
 import ui.feice.mochi.theme.LocalMochiContentMaxWidth
@@ -70,6 +70,8 @@ fun MochiSettingsPageScaffold(
     overlayTitle: (@Composable androidx.compose.foundation.layout.BoxScope.() -> Unit)? = null,
     /** 顶栏背景内的搜索栏；与标题共享材质，正文把 innerPadding 作为列表 contentPadding 使用。 */
     searchBar: (@Composable () -> Unit)? = null,
+    /** Multi-column and editor pages size their own panes inside the safe area. */
+    contentMaxWidth: Dp = LocalMochiContentMaxWidth.current,
     content: @Composable (PaddingValues) -> Unit,
 ) {
     // 设置搜索定位：搜索页在 navigate 之前请求「本页的哪一行」，这里消费掉并下发给组内的行。
@@ -95,9 +97,8 @@ fun MochiSettingsPageScaffold(
                         backgroundProgress = LocalMochiScrollEdgeProgress.current,
                         bottomContent = searchBar?.let { search ->
                             {
-                                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
-                                    val width = if (rail == null) Modifier.widthIn(max = LocalMochiContentMaxWidth.current) else Modifier
-                                    Column(width.fillMaxWidth()) { search() }
+                                CenteredContent {
+                                    Column(Modifier.fillMaxWidth()) { search() }
                                 }
                             }
                         },
@@ -110,6 +111,7 @@ fun MochiSettingsPageScaffold(
         },
         bottomBar = bottomBar,
         rail = rail,
+        contentMaxWidth = contentMaxWidth.takeIf { showTopBar && !largeTitle },
         floatingActionButton = floatingActionButton,
         floatingActionButtonPosition = floatingActionButtonPosition,
         containerColor = MochiDefaults.groupedBackground(),
@@ -117,18 +119,7 @@ fun MochiSettingsPageScaffold(
         scrollUnderTopBar = scrollUnderTopBar && showTopBar,
         scrollEdgeProgress = scrollEdgeProgress,
     ) { innerPadding ->
-        CompositionLocalProvider(LocalSettingFocusKey provides focusKey) {
-            // 与 Mochi 标题骨架一致：背景和顶栏铺满窗口，只限制单栏正文宽度。
-            if (rail == null && showTopBar && !largeTitle) {
-                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
-                    Box(Modifier.widthIn(max = LocalMochiContentMaxWidth.current).fillMaxWidth()) {
-                        content(innerPadding)
-                    }
-                }
-            } else {
-                content(innerPadding)
-            }
-        }
+        CompositionLocalProvider(LocalSettingFocusKey provides focusKey) { content(innerPadding) }
     }
 }
 

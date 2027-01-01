@@ -46,7 +46,8 @@ import heizige.kk.khatkit.app.core.ui.theme.CustomColors
 import heizige.kk.khatkit.app.core.ui.theme.JetbrainsMono
 import heizige.kk.khatkit.workspace.WorkspaceStorageArea
 import heizige.kk.khatkit.app.core.di.rememberAppEntryPoint
-import heizige.kk.khatkit.app.core.ui.shell.MochiSettingsPageScaffold
+import heizige.kk.khatkit.app.core.ui.components.ui.mochi.MochiSettingsPageScaffold
+import androidx.compose.ui.unit.Dp
 import ui.feice.mochi.theme.MochiTheme
 
 /**
@@ -93,6 +94,7 @@ fun WorkspaceFileEditorPage(
     }
 
     MochiSettingsPageScaffold(
+        contentMaxWidth = Dp.Infinity,
         scrollUnderTopBar = false,
         // 正文里有固定的搜索栏 / 工具条 / 全屏视图，骨架级的交界渐隐会糊到它们
         edgeFade = false,

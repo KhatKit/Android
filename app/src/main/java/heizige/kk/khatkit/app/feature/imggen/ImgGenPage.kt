@@ -38,6 +38,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridCells
+import heizige.kk.khatkit.app.core.ui.shell.CenteredContent
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import heizige.kk.khatkit.app.core.ui.shell.MochiNavPages
@@ -208,7 +209,7 @@ fun ImageGenPage(
                 .consumeWindowInsets(innerPadding)
         ) { page ->
             when (page) {
-                0 -> ImageGenScreen(vm = vm)
+                0 -> CenteredContent { ImageGenScreen(vm = vm) }
                 1 -> ImageGalleryScreen(vm = vm, isActive = navPages.currentPage == 1)
             }
         }
@@ -741,7 +742,8 @@ private fun ImageGalleryScreen(
             } else {
                 LazyVerticalGrid(
                     state = gridState,
-                    columns = GridCells.Fixed(2),
+                    // Leave room for three touch targets plus the card's horizontal padding.
+                    columns = GridCells.Adaptive(152.dp),
                     contentPadding = PaddingValues(
                         start = 16.dp, end = 16.dp, bottom = 16.dp,
                         top = if (selectionMode) 16.dp else topInset + 16.dp,
@@ -827,7 +829,7 @@ private fun ImageGalleryScreen(
                                                         isError = false
                                                     )
                                                 },
-                                                modifier = Modifier.size(32.dp),
+                                                modifier = Modifier.size(44.dp),
                                                 shapes = IconButtonDefaults.shapes(),
                                             ) {
                                                 Icon(
@@ -859,7 +861,7 @@ private fun ImageGalleryScreen(
                                                         }
                                                     }
                                                 },
-                                                modifier = Modifier.size(32.dp),
+                                                modifier = Modifier.size(44.dp),
                                                 shapes = IconButtonDefaults.shapes(),
                                             ) {
                                                 Icon(
@@ -872,7 +874,7 @@ private fun ImageGalleryScreen(
                                             MochiIconButton(
                                                 onClick = { vm.deleteImage(it) },
                                                 colors = MochiButtonDefaults.destructiveColors(MochiButtonStyle.Text),
-                                                modifier = Modifier.size(32.dp),
+                                                modifier = Modifier.size(44.dp),
                                                 shapes = IconButtonDefaults.shapes(),
                                             ) {
                                                 Icon(

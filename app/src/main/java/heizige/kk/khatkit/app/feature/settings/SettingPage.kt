@@ -1,13 +1,11 @@
 package heizige.kk.khatkit.app.feature.settings
 
-import heizige.kk.khatkit.app.core.ui.shell.LocalAppLayout
-import heizige.kk.khatkit.app.core.ui.shell.useTwoColumns
+import heizige.kk.khatkit.app.core.ui.shell.AdaptiveColumns
+import heizige.kk.khatkit.app.core.ui.shell.CenteredContent
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -17,7 +15,6 @@ import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
@@ -25,6 +22,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -68,6 +66,7 @@ internal fun SettingsSearchScaffold(
     KkSearchHost(search.query, search::change) { openSearch, searching, dismissSearch ->
         MochiSettingsPageScaffold(
             title = stringResource(R.string.settings),
+            contentMaxWidth = Dp.Infinity,
             navigationIcon = { BackButton(onClick = if (searching) dismissSearch else null) },
             scrollEdgeProgress = if (searching) resultsEdge else gridEdge,
             searchBar = {
@@ -84,10 +83,12 @@ internal fun SettingsSearchScaffold(
             // 搜索框留在标题栏，只有正文切换；输入时不重复播放入场。
             MochiBlurCrossfade(searching, Modifier.fillMaxSize(), transition = MochiBlurTransitions.Subtle) { results ->
                 if (results) {
-                    SettingSearchResults(
-                        search, Modifier.imePadding(),
-                        padding + PaddingValues(horizontal = MochiDefaults.PageHorizontalPadding),
-                    )
+                    CenteredContent {
+                        SettingSearchResults(
+                            search, Modifier.imePadding(),
+                            padding + PaddingValues(horizontal = MochiDefaults.PageHorizontalPadding),
+                        )
+                    }
                 } else {
                     content(padding)
                 }
@@ -108,7 +109,6 @@ fun SettingPage(vm: SettingViewModel = hiltViewModel()) {
             if (settings.getCurrentChatModel() == null) {
                 item("connectModel", span = { GridItemSpan(maxLineSpan) }) {
                     MochiListSection(
-                        modifier = Modifier.padding(horizontal = 8.dp),
                         footer = stringResource(R.string.chat_welcome_model_required),
                     ) {
                         MochiListRow(
@@ -122,7 +122,6 @@ fun SettingPage(vm: SettingViewModel = hiltViewModel()) {
             settingNavigationGroups.forEach { group ->
                 item(group.title) {
                     MochiListSection(
-                        modifier = Modifier.padding(horizontal = 8.dp),
                         header = stringResource(group.title),
                     ) {
                         group.entries.forEach { entry ->
@@ -148,17 +147,19 @@ fun SettingPage(vm: SettingViewModel = hiltViewModel()) {
 }
 
 @Composable
-private fun SettingsGroupGrid(insets: PaddingValues, state: LazyGridState, content: androidx.compose.foundation.lazy.grid.LazyGridScope.() -> Unit) {
-    BoxWithConstraints(Modifier.fillMaxSize()) {
+internal fun SettingsGroupGrid(insets: PaddingValues, state: LazyGridState, content: androidx.compose.foundation.lazy.grid.LazyGridScope.() -> Unit) {
+    AdaptiveColumns { twoColumns ->
         LazyVerticalGrid(
-            columns = GridCells.Fixed(if (LocalAppLayout.current.useTwoColumns(maxWidth)) 2 else 1),
+            columns = GridCells.Fixed(if (twoColumns) 2 else 1),
             state = state,
             modifier = Modifier.fillMaxSize(),
             contentPadding = insets + PaddingValues(
-                start = 8.dp, end = 8.dp, top = PageMetrics.TopContentPadding,
+                start = MochiDefaults.PageHorizontalPadding, end = MochiDefaults.PageHorizontalPadding,
+                top = PageMetrics.TopContentPadding,
                 bottom = 8.dp + PageMetrics.BottomContentPadding,
             ),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
+            horizontalArrangement = Arrangement.spacedBy(MochiDefaults.PageHorizontalPadding),
+            verticalArrangement = Arrangement.spacedBy(MochiDefaults.SectionSpacing),
             content = content,
             flingBehavior = MochiScrollDefaults.flingBehavior(),
         )

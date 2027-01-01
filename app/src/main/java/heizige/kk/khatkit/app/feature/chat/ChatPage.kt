@@ -7,7 +7,6 @@ import heizige.kk.khatkit.app.feature.chat.data.ChatTab
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.draw.clipToBounds
 import ui.feice.mochi.navigation.MochiScrollEdgeDefaults
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
@@ -25,23 +24,21 @@ import heizige.kk.khatkit.app.core.ui.theme.CustomColors
 import android.net.Uri
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.navigationBarsIgnoringVisibility
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import ui.feice.mochi.navigation.MochiSidebarLayout
+import ui.feice.mochi.theme.MochiDefaults
+import heizige.kk.khatkit.app.core.ui.shell.CenteredContent
 import heizige.kk.khatkit.app.core.ui.theme.activeLook
 import heizige.kk.khatkit.app.core.ui.shell.LocalAppLayout
 import heizige.kk.khatkit.app.core.ui.shell.useTwoColumns
@@ -51,7 +48,7 @@ import ui.feice.mochi.navigation.rememberMochiSidebarState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.adaptive.currentWindowDpSize
+import androidx.compose.runtime.key
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import heizige.kk.khatkit.app.feature.genui.LocalGenerativeUiAction
@@ -151,27 +148,19 @@ fun ChatPage(
     val enableWebSearch = vm?.enableWebSearch?.collectAsStateWithLifecycle()?.value ?: false
     val errors = vm?.errors?.collectAsStateWithLifecycle()?.value.orEmpty()
 
-    // SIDE1：侧边栏状态交给 Mochi（开合/遮罩/跟手拖拽/预测性返回都在 MochiSidebarLayout 里）
-    val sidebarState = rememberMochiSidebarState()
+    val sidebarStyle = chatSidebarStyle(setting.displaySetting.chatSidebarStyle)
+    val isBigScreen = sidebarStyle == MochiSidebarStyle.Docked
+    val sidebarState = rememberChatSidebarState(isBigScreen)
     val softwareKeyboardController = LocalSoftwareKeyboardController.current
     val focusManager = LocalFocusManager.current
 
     // Clear input focus so popup transitions cannot reopen the keyboard.
-    LaunchedEffect(sidebarState.isOpen) {
-        if (sidebarState.isOpen) {
+    LaunchedEffect(isBigScreen, sidebarState.isOpen) {
+        if (!isBigScreen && sidebarState.isOpen) {
             focusManager.clearFocus(force = true)
             softwareKeyboardController?.hide()
         }
     }
-
-    val windowAdaptiveInfo = currentWindowDpSize()
-    val sidebarStyle = when (setting.displaySetting.chatSidebarStyle) {
-        ChatSidebarStyle.PUSH -> MochiSidebarStyle.Push
-        ChatSidebarStyle.FLOATING -> MochiSidebarStyle.Floating
-    }
-    // 浮动样式始终走面板；常驻侧栏还需给正文留够宽度。
-    val isBigScreen = LocalAppLayout.current.useTwoColumns(windowAdaptiveInfo.width) &&
-        sidebarStyle == MochiSidebarStyle.Push
 
     // Track visits even if the drawer was never opened. Covered pages stay composed during
     // navigation and must not bring back a tab closed from the foreground page.
@@ -225,14 +214,6 @@ fun ChatPage(
         )
     }
 
-    // 进入大屏（永久抽屉）模式时重置抽屉状态为关闭，
-    // 避免从横屏旋转回竖屏后，模态抽屉残留为打开状态且无法关闭（#1304）
-    LaunchedEffect(isBigScreen) {
-        if (isBigScreen && sidebarState.isOpen) {
-            sidebarState.close()
-        }
-    }
-
     val startVoiceMode: () -> Unit = if (vm != null) rememberVoiceModeStarter(vm, setting) else ({})
     val inputState = if (cli != null) rememberCliEditor(cli) else requireNotNull(vm).inputState
     val adopted by drawerVm.adoptedAnswer.collectAsStateWithLifecycle()
@@ -240,7 +221,7 @@ fun ChatPage(
         val answer = adopted ?: return@LaunchedEffect
         if (vm != null && foreground && answer.first == id.toString() &&
             drawerVm.adoptedAnswer.compareAndSet(answer, null)) {
-            sidebarState.close()
+            if (!isBigScreen) sidebarState.close()
             inputState.appendText(answer.second)
         }
     }
@@ -274,7 +255,11 @@ fun ChatPage(
 
     val archived = conversation.isArchivedGroupConversation()
 
-    val scaffold: @Composable (Boolean) -> Unit = { bigScreen ->
+    MochiSidebarLayout(
+        state = sidebarState,
+        style = sidebarStyle,
+        sidebar = { drawer() },
+    ) {
         ChatScaffold(
             onStartVoiceMode = startVoiceMode,
             inputState = inputState,
@@ -288,7 +273,7 @@ fun ChatPage(
             chatListState = chatListState,
             enableWebSearch = enableWebSearch,
             currentChatModel = currentChatModel,
-            bigScreen = bigScreen,
+            bigScreen = isBigScreen,
             errors = errors,
             cli = cli,
             onDismissError = { vm?.dismissError(it) },
@@ -297,38 +282,6 @@ fun ChatPage(
         )
     }
 
-    when {
-        isBigScreen -> {
-            // 大屏（永久侧栏）：Mochi 没有"常驻"样式，这里用一排定宽栏放同一份内容，
-            // 侧栏开着时抽屉语义不需要（没有遮罩/手势），所以 state 传 null。
-            Row(modifier = Modifier.fillMaxSize()) {
-                // 常驻侧栏不经过 MochiSidebarLayout，系统栏 insets 在这里自己垫（抽屉内容不再垫）
-                Box(
-                    modifier = Modifier
-                        .width(320.dp)
-                        .fillMaxHeight()
-                        .statusBarsPadding()
-                        .navigationBarsPadding(),
-                ) {
-                    drawer()
-                }
-                Box(modifier = Modifier.weight(1f)) { scaffold(true) }
-            }
-        }
-
-        else -> {
-            // SIDE1：外层换成 Mochi 的侧栏布局 —— 遮罩、左缘拖出、跟手收起、
-            // 预测性返回先收侧栏、圆角与按压反馈全部由 Mochi 负责；
-            // 页面里没有任何外观分支。
-            MochiSidebarLayout(
-                state = sidebarState,
-                style = sidebarStyle,
-                sidebar = { drawer() },
-            ) {
-                scaffold(false)
-            }
-        }
-    }
     ProjectTabSheet(
         projectId = newTabProject,
         settings = setting,
@@ -347,6 +300,19 @@ fun ChatPage(
     )
 }
 
+@Composable
+internal fun chatSidebarStyle(preference: ChatSidebarStyle): MochiSidebarStyle = when {
+    preference == ChatSidebarStyle.FLOATING -> MochiSidebarStyle.Floating
+    LocalAppLayout.current.useTwoColumns(MochiDefaults.availableWidth()) -> MochiSidebarStyle.Docked
+    else -> MochiSidebarStyle.Push
+}
+
+// Only reset the drawer, never the chat subtree. A docked panel must not reopen as a modal.
+@Composable
+internal fun rememberChatSidebarState(docked: Boolean): MochiSidebarState = key(docked) {
+    rememberMochiSidebarState(initiallyOpen = docked)
+}
+
 /** ChatPage, live CLI and CLI history use the same edge effects and measured, floating composer.
  * The caller supplies only the actions that its backend actually supports. */
 @Composable
@@ -355,6 +321,7 @@ internal fun ChatPageLayout(
     scrollState: LazyListState,
     topBar: @Composable () -> Unit,
     composer: @Composable () -> Unit,
+    background: @Composable () -> Unit = {},
     overlay: (@Composable () -> Unit)? = null,
     content: @Composable BoxScope.(PaddingValues) -> Unit,
 ) {
@@ -370,7 +337,7 @@ internal fun ChatPageLayout(
         scrollEdgeProgress = MochiScrollEdgeDefaults.progress(scrollState),
         topBar = topBar,
         floatingActionButton = {
-            Box(Modifier.fillMaxWidth().onSizeChanged { heightPx = it.height }) {
+            CenteredContent(Modifier.onSizeChanged { heightPx = it.height }) {
                 CompositionLocalProvider(LocalMochiBackdrop provides backdrop, content = composer)
             }
         },
@@ -379,11 +346,16 @@ internal fun ChatPageLayout(
     ) { insets ->
         // The measured height already includes IME/navigation bar insets.
         val padding = PaddingValues(top = insets.calculateTopPadding(), bottom = height)
-        Box(Modifier.fillMaxSize().mochiBackdropSource(backdrop)) { content(padding) }
+        Box(Modifier.fillMaxSize().mochiBackdropSource(backdrop)) {
+            background()
+            CenteredContent { Box(Modifier.fillMaxSize()) { content(padding) } }
+        }
         if (overlay != null) {
             CompositionLocalProvider(LocalMochiBackdrop provides backdrop) {
-                Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.BottomCenter) {
-                    overlay()
+                CenteredContent {
+                    Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.BottomCenter) {
+                        overlay()
+                    }
                 }
             }
         }
@@ -508,7 +480,7 @@ internal fun ChatScaffold(
         val inputBarOverlay: @Composable () -> Unit = composer@{
             if (cli != null) {
                 CliInputActions(
-                    cli, inputState, chatScrollAnchor, sidebarState.isOpen || previewMode,
+                    cli, inputState, chatScrollAnchor, (!bigScreen && sidebarState.isOpen) || previewMode,
                     attachments = attachmentPickerActions, settings = setting,
                     configureVoice = { navController.navigate(Screen.SettingSpeech(openAsr = true)) },
                 )
@@ -654,6 +626,7 @@ internal fun ChatScaffold(
                 else -> chatListState
             },
             composer = inputBarOverlay,
+            background = { AssistantBackground(assistant = assistant, modifier = Modifier) },
             overlay = if (previewMode || vm == null) null else ({ ErrorCardsDisplay(errors, onDismissError, onClearAllErrors) }),
             topBar = {
                 TopBar(
@@ -685,9 +658,6 @@ internal fun ChatScaffold(
                 )
             },
         ) { innerPadding ->
-            // 角色由本函数 :315 解析好的 `assistant`（= getAssistantById(会话角色) ?: 当前角色）
-            // 传入，与顶栏、ChatInput 全部同源。背景图/流光不再自己解析全局 currentAssistant。
-            AssistantBackground(assistant = assistant, modifier = Modifier)
             CompositionLocalProvider(
                 LocalChatMessageSelectionManager provides messageSelection.takeUnless { cli != null || archived || previewMode },
                 LocalGenerativeUiAction provides

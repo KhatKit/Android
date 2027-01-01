@@ -47,26 +47,30 @@ import heizige.kk.khatkit.uikit.mochi.KkBarIconScope
 import ui.feice.mochi.theme.MochiTheme
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.material3.Text
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import ui.feice.mochi.navigation.MochiNavigationPlacement
+import ui.feice.mochi.navigation.MochiNavigationPlacementDefaults
+import ui.feice.mochi.navigation.MochiNavigationRail
+import ui.feice.mochi.navigation.MochiNavigationRailDefaults
 import ui.feice.mochi.navigation.MochiSidebarItem
+import ui.feice.mochi.theme.MochiWidthClass
 import heizige.kk.khatkit.app.core.ui.components.nav.BackButton
 import heizige.kk.khatkit.uikit.mochi.LocalMochiScrollEdgeProgress
 import heizige.kk.khatkit.uikit.mochi.rememberMochiPageScrollState
@@ -88,15 +92,17 @@ class MochiNavTab(
     val onClick: () -> Unit,
 )
 
-internal enum class TabPlacement(val sideWidth: Dp) { Bottom(0.dp), Rail(96.dp), Sidebar(216.dp) }
+internal enum class TabPlacement(val sideWidth: Dp) {
+    Bottom(0.dp), Rail(MochiNavigationRailDefaults.Width), Sidebar(216.dp)
+}
 
 internal val LocalAppLayout = staticCompositionLocalOf { MochiLayout.AUTO }
 internal val LocalAppNavigation = staticCompositionLocalOf { MochiNavigation.AUTO }
 
 internal fun MochiLayout.useTwoColumns(available: Dp): Boolean = when (this) {
-    MochiLayout.AUTO -> available >= 840.dp
+    MochiLayout.AUTO -> MochiDefaults.widthClass(available) == MochiWidthClass.Expanded
     MochiLayout.PHONE -> false
-    MochiLayout.TABLET -> available >= 640.dp
+    MochiLayout.TABLET -> available >= MochiDefaults.ContentMaxWidth
 }
 
 internal fun tabPlacement(
@@ -105,10 +111,9 @@ internal fun tabPlacement(
     navigation: MochiNavigation = MochiNavigation.AUTO,
 ) = when {
     layout == MochiLayout.PHONE -> TabPlacement.Bottom
-    layout == MochiLayout.AUTO && available < 600.dp -> TabPlacement.Bottom
-    navigation == MochiNavigation.RAIL -> TabPlacement.Rail
-    navigation == MochiNavigation.SIDEBAR && available >= TabPlacement.Sidebar.sideWidth + 320.dp -> TabPlacement.Sidebar
-    available >= 840.dp -> TabPlacement.Sidebar
+    // These tabs have no secondary directory. Only widen the rail on explicit request.
+    MochiNavigationPlacementDefaults.resolve(available) == MochiNavigationPlacement.BottomBar -> TabPlacement.Bottom
+    navigation == MochiNavigation.SIDEBAR -> TabPlacement.Sidebar
     else -> TabPlacement.Rail
 }
 
@@ -134,11 +139,10 @@ fun MochiNavBottomBar(
         NavBarLabelStyle.ICONS -> MochiTabBarDefaults.iconOnlyBehavior()
     }
     val placement = LocalTabPlacement.current
-    if (placement != TabPlacement.Bottom) {
+    if (placement == TabPlacement.Sidebar) {
         Column(
             modifier = modifier
                 .fillMaxHeight()
-                .safeDrawingPadding()
                 .verticalScroll(rememberScrollState(), flingBehavior = MochiScrollDefaults.flingBehavior())
                 .selectableGroup()
                 .padding(vertical = 8.dp),
@@ -146,47 +150,37 @@ fun MochiNavBottomBar(
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             items.forEachIndexed { index, tab ->
-                val active = index == selected
-                val showLabel = navStyle.labelStyle == NavBarLabelStyle.LABELS ||
-                    (navStyle.labelStyle == NavBarLabelStyle.SELECTED && active)
-                if (placement == TabPlacement.Sidebar && showLabel) {
-                    MochiSidebarItem(
-                        title = tab.label,
-                        selected = active,
-                        onClick = tab.onClick,
-                        leading = { Icon(tab.icon, null, Modifier.size(24.dp)) },
-                    )
-                    return@forEachIndexed
-                }
-                val tint = if (active) MochiTheme.colorScheme.primary else MochiTheme.colorScheme.onSurfaceVariant
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .selectable(selected = active, role = Role.Tab, onClick = tab.onClick)
-                        .semantics { if (!showLabel) contentDescription = tab.label }
-                        .padding(vertical = 8.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(2.dp),
-                ) {
-                    Icon(
-                        imageVector = tab.icon,
-                        contentDescription = null,
-                        modifier = Modifier.size(24.dp),
-                        tint = tint,
-                    )
-                    // 和底部标签栏同一套标签样式：仅图标 / 仅选中项显示文字 / 都显示
-                    if (showLabel) {
-                        Text(
-                            text = tab.label,
-                            style = MochiTheme.textStyles.labelSmall,
-                            color = tint,
-                            textAlign = TextAlign.Center,
-                            maxLines = 1,
-                        )
-                    }
-                }
+                MochiSidebarItem(
+                    title = tab.label,
+                    selected = index == selected,
+                    onClick = tab.onClick,
+                    leading = { Icon(tab.icon, null, Modifier.size(24.dp)) },
+                )
             }
         }
+        return
+    }
+    val tabs = persistentListOf(
+        *items.map { tab ->
+            MochiTabItem(
+                label = tab.label,
+                icon = { tint: Color ->
+                    Icon(imageVector = tab.icon, contentDescription = tab.label, tint = tint)
+                },
+            )
+        }.toTypedArray(),
+    )
+    if (placement == TabPlacement.Rail) {
+        MochiNavigationRail(
+            items = tabs,
+            selectedIndex = selected,
+            onSelect = { index -> items[index].onClick() },
+            behavior = MochiNavigationRailDefaults.behavior(
+                showLabels = navStyle.labelStyle != NavBarLabelStyle.ICONS,
+                selectedLabelOnly = navStyle.labelStyle == NavBarLabelStyle.SELECTED,
+            ),
+            modifier = modifier,
+        )
         return
     }
     // 设置里关掉「滚动收起」就不接滚动行为：底栏始终展开
@@ -208,16 +202,7 @@ fun MochiNavBottomBar(
         behavior = behavior,
         // 玻璃标签栏取样的是骨架录下的正文（栏浮在正文上，透出的就是它）
         backdrop = LocalKkBarBackdrop.current,
-        items = persistentListOf(
-            *items.map { tab ->
-                MochiTabItem(
-                    label = tab.label,
-                    icon = { tint: Color ->
-                        Icon(imageVector = tab.icon, contentDescription = tab.label, tint = tint)
-                    },
-                )
-            }.toTypedArray(),
-        ),
+        items = tabs,
         modifier = modifier,
     )
 }
@@ -340,7 +325,7 @@ fun MochiPageScaffold(
     topBar: @Composable () -> Unit = {},
     bottomBar: @Composable () -> Unit = {},
     /**
-     * 自适应导航槽：窄布局用底栏，中宽用侧轨，展开时用带标签的 Mochi 侧栏。
+     * 自适应导航槽：窄布局用底栏，宽布局用侧轨或用户选择的带标签侧栏。
      * 传了 rail 就别再传 bottomBar。
      */
     rail: (@Composable () -> Unit)? = null,
@@ -373,6 +358,8 @@ fun MochiPageScaffold(
     scrollEdgeProgress: (() -> Float)? = null,
     /** Other floating surfaces on this page can sample the body even with solid bar buttons. */
     captureBodyBackdrop: Boolean = false,
+    /** Custom pages can retain a full-width backdrop and constrain only the body. */
+    contentMaxWidth: Dp? = null,
     content: @Composable (PaddingValues) -> Unit,
 ) {
     if (title != null) {
@@ -436,27 +423,23 @@ fun MochiPageScaffold(
     val pageContent: @Composable (PaddingValues) -> Unit = { padding ->
         CompositionLocalProvider(
             LocalKkPageContentPadding provides padding,
-        ) { content(padding) }
+        ) {
+            if (contentMaxWidth == null) content(padding)
+            else CenteredContent(maxWidth = contentMaxWidth) { content(padding) }
+        }
     }
     val scrollObserver = Modifier.nestedScroll(pageScroll.nestedScrollConnection)
     // 栏量出来高度为 0 = 这一页没有那条栏，那一边就没有交界、不遮
     var bottomBarHeight by remember { mutableIntStateOf(0) }
     CompositionLocalProvider(LocalKkBarBackdrop provides barBackdrop) {
-        BoxWithConstraints(modifier = modifier.fillMaxSize().background(containerColor)) {
-            val placement = tabPlacement(maxWidth, LocalAppLayout.current, LocalAppNavigation.current)
-            if (rail != null && placement != TabPlacement.Bottom) {
-                androidx.compose.foundation.layout.Row(modifier = Modifier.fillMaxSize()) {
-                    val sideWidth = if (LocalKkNavBarStyle.current.labelStyle == NavBarLabelStyle.ICONS) TabPlacement.Rail.sideWidth else placement.sideWidth
-                    Box(modifier = Modifier.width(sideWidth).fillMaxHeight()) {
-                        CompositionLocalProvider(LocalTabPlacement provides placement, content = rail)
-                    }
-                    Box(modifier = Modifier.weight(1f).fillMaxHeight()) {
-                        PageTopBarLayout(pageTopBar, barBackdrop, scrollUnderTopBar, edgeProgress, edgeFade, bottomEdge = false,
-                            bodyModifier = scrollObserver, content = pageContent)
-                    }
-                }
-            } else if (rail != null) {
-                FloatingRailLayout(
+        val canvas = modifier.fillMaxSize().background(containerColor)
+        BoxWithConstraints(modifier = if (rail == null) canvas else canvas.horizontalSafePadding()) {
+            if (rail != null) {
+                val navigation = if (LocalKkNavBarStyle.current.labelStyle == NavBarLabelStyle.ICONS) {
+                    MochiNavigation.RAIL
+                } else LocalAppNavigation.current
+                AdaptiveRailLayout(
+                    placement = tabPlacement(maxWidth, LocalAppLayout.current, navigation),
                     barBackdrop = barBackdrop,
                     background = containerColor,
                     topBar = pageTopBar,
@@ -483,7 +466,7 @@ fun MochiPageScaffold(
 }
 
 /**
- * 底部 rail（[MochiNavBottomBar]）浮在正文上，和 Mochi 的 [ui.feice.mochi.navigation.MochiTabScaffold] 同一套：
+ * 底栏与侧栏共用同一个正文调用点，跨断点时保留各标签的编辑状态与滚动位置。
  * - 正文铺到屏幕底，玻璃栏取样正文，手势区用页面底色向上渐隐
  * - 栏连同留白的整块高度经 [LocalMochiBottomBarInset] 下发，content 拿到的 PaddingValues.bottom 也是它：
  *   页面把它当列表的 contentPadding（或用 [MochiTabScaffoldDefaults.contentBottomPadding]），
@@ -492,7 +475,8 @@ fun MochiPageScaffold(
  * 内容从悬浮底栏下面透出来。
  */
 @Composable
-private fun FloatingRailLayout(
+private fun AdaptiveRailLayout(
+    placement: TabPlacement,
     barBackdrop: MochiBackdrop?,
     background: Color,
     topBar: @Composable () -> Unit,
@@ -506,23 +490,36 @@ private fun FloatingRailLayout(
     val density = LocalDensity.current
     val scrollBehavior = rememberMochiTabBarScrollBehavior()
     var railPx by remember { mutableIntStateOf(0) }
-    val railInset = with(density) { railPx.toDp() }
-    Box(modifier = Modifier.fillMaxSize()) {
-        CompositionLocalProvider(LocalMochiBottomBarInset provides railInset) {
-            PageTopBarLayout(topBar, barBackdrop, scrollUnderTopBar, scrollEdgeProgress, edgeFade, bottomEdge = false,
-                bottomInset = railInset,
-                bodyModifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection).then(bodyModifier),
-                content = content)
-        }
-        NavigationBarScrim(background, Modifier.align(Alignment.BottomCenter))
-        CompositionLocalProvider(LocalKkNavBarScrollBehavior provides scrollBehavior) {
+    val bottom = placement == TabPlacement.Bottom
+    val railInset = if (bottom) with(density) { railPx.toDp() } else 0.dp
+    Row(Modifier.fillMaxSize()) {
+        if (!bottom) {
             Box(
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    // 量的是含留白的整块高度；收起时的位移不影响它，正文底部不跟着跳
-                    .onSizeChanged { railPx = it.height }
-                    .padding(horizontal = 24.dp, vertical = 12.dp),
-            ) { rail() }
+                Modifier.width(placement.sideWidth).fillMaxHeight()
+                    .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Vertical)),
+            ) {
+                CompositionLocalProvider(LocalTabPlacement provides placement, content = rail)
+            }
+        }
+        Box(Modifier.weight(1f).fillMaxHeight()) {
+            CompositionLocalProvider(LocalMochiBottomBarInset provides railInset) {
+                val scroll = if (bottom) Modifier.nestedScroll(scrollBehavior.nestedScrollConnection) else Modifier
+                PageTopBarLayout(topBar, barBackdrop, scrollUnderTopBar, scrollEdgeProgress, edgeFade, bottomEdge = false,
+                    bottomInset = railInset,
+                    bodyModifier = scroll.then(bodyModifier),
+                    content = content)
+            }
+            if (bottom) {
+                NavigationBarScrim(background, Modifier.align(Alignment.BottomCenter))
+                CompositionLocalProvider(LocalKkNavBarScrollBehavior provides scrollBehavior) {
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .onSizeChanged { railPx = it.height }
+                            .padding(horizontal = 24.dp, vertical = 12.dp),
+                    ) { rail() }
+                }
+            }
         }
     }
 }

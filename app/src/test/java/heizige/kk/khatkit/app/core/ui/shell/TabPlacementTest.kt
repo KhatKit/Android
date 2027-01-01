@@ -19,15 +19,17 @@ class TabPlacementTest {
 
     @Test fun manualPlacementPreservesRoomForContent() {
         assertEquals(TabPlacement.Bottom, tabPlacement(960.dp, MochiLayout.PHONE, MochiNavigation.SIDEBAR))
-        assertEquals(TabPlacement.Rail, tabPlacement(390.dp, MochiLayout.TABLET, MochiNavigation.SIDEBAR))
+        assertEquals(TabPlacement.Bottom, tabPlacement(390.dp, MochiLayout.TABLET, MochiNavigation.SIDEBAR))
+        assertEquals(TabPlacement.Bottom, tabPlacement(599.dp, MochiLayout.TABLET, MochiNavigation.RAIL))
+        assertEquals(TabPlacement.Sidebar, tabPlacement(600.dp, MochiLayout.AUTO, MochiNavigation.SIDEBAR))
         assertEquals(TabPlacement.Sidebar, tabPlacement(720.dp, MochiLayout.TABLET, MochiNavigation.SIDEBAR))
         assertEquals(TabPlacement.Rail, tabPlacement(1024.dp, MochiLayout.AUTO, MochiNavigation.RAIL))
     }
 
-    @Test fun tabBarRailAndSidebarFollowAvailablePaneWidth() {
+    @Test fun tabsWithoutDirectoryUseRailEvenOnExpandedScreens() {
         for ((width, expected) in listOf(360 to TabPlacement.Bottom, 599 to TabPlacement.Bottom,
-            600 to TabPlacement.Rail, 839 to TabPlacement.Rail, 840 to TabPlacement.Sidebar,
-            1280 to TabPlacement.Sidebar)) {
+            600 to TabPlacement.Rail, 839 to TabPlacement.Rail, 840 to TabPlacement.Rail,
+            1280 to TabPlacement.Rail)) {
             assertEquals("width=$width", expected, tabPlacement(width.dp))
         }
     }

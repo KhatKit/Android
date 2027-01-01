@@ -22,9 +22,18 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyGridState
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.ui.unit.Dp
+import heizige.kk.khatkit.app.core.ui.shell.AdaptiveColumns
+import heizige.kk.khatkit.app.core.ui.shell.CenteredContent
+import heizige.kk.khatkit.app.core.util.plus
+import ui.feice.mochi.theme.MochiDefaults
 import androidx.compose.foundation.text.selection.SelectionContainer
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
@@ -93,8 +102,9 @@ fun TranslatorPage(vm: TranslatorViewModel = hiltViewModel()) {
         }
     }
 
-    val barScrollState = rememberScrollState()
+    val barScrollState = rememberLazyGridState()
     MochiSettingsPageScaffold(
+        contentMaxWidth = Dp.Infinity,
         scrollEdgeProgress = MochiScrollEdgeDefaults.progress(barScrollState),
         title = stringResource(R.string.translator_page_title),
         bottomBar = {
@@ -113,16 +123,10 @@ fun TranslatorPage(vm: TranslatorViewModel = hiltViewModel()) {
             )
         },
     ) { paddingValues ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .verticalScroll(barScrollState, flingBehavior = MochiScrollDefaults.flingBehavior())
-                .padding(paddingValues)
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
-        ) {
-            // 输入区域
-            Column {
+        TranslationPanes(
+            state = barScrollState,
+            insets = paddingValues,
+            input = {
                 Md3OutlinedTextFieldWithSlots(
                     value = inputText,
                     onValueChange = { vm.updateInputText(it) },
@@ -150,19 +154,17 @@ fun TranslatorPage(vm: TranslatorViewModel = hiltViewModel()) {
                     Icon(contentPaste, null)
                     Text(stringResource(R.string.translator_page_paste_text), modifier = Modifier.padding(start = 4.dp))
                 }
-            }
-
-            // 翻译进度条
+            },
+        ) { sideBySide ->
             MochiBlurCrossfade(translating) { isTranslating ->
                 if (isTranslating) {
                     KkProgressIndicator(
-                    type = KkProgressIndicatorType.Linear,
+                        type = KkProgressIndicatorType.Linear,
                         modifier = Modifier
                             .padding(8.dp)
                             .fillMaxWidth()
                     )
-                } else {
-                    // Miuix 的分隔线颜色比 MD3 淡，直接用 MD3 会显得过重
+                } else if (!sideBySide) {
                     MochiHorizontalDivider()
                 }
             }
@@ -200,6 +202,33 @@ fun TranslatorPage(vm: TranslatorViewModel = hiltViewModel()) {
                 ) {
                     Icon(contentPaste, null)
                     Text(stringResource(R.string.translator_page_copy_result), modifier = Modifier.padding(start = 4.dp))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+internal fun TranslationPanes(
+    state: LazyGridState,
+    insets: PaddingValues,
+    input: @Composable () -> Unit,
+    result: @Composable (Boolean) -> Unit,
+) {
+    AdaptiveColumns { sideBySide ->
+        LazyVerticalGrid(
+            columns = GridCells.Fixed(if (sideBySide) 2 else 1),
+            state = state,
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = insets + PaddingValues(MochiDefaults.PageHorizontalPadding),
+            horizontalArrangement = Arrangement.spacedBy(MochiDefaults.SectionSpacing),
+            verticalArrangement = Arrangement.spacedBy(MochiDefaults.PageHorizontalPadding),
+            flingBehavior = MochiScrollDefaults.flingBehavior(),
+        ) {
+            item("source") { Column { input() } }
+            item("translation") {
+                Column(verticalArrangement = Arrangement.spacedBy(MochiDefaults.PageHorizontalPadding)) {
+                    result(sideBySide)
                 }
             }
         }
@@ -281,21 +310,16 @@ private fun BottomBar(
     onTranslate: () -> Unit,
     onCancelTranslation: () -> Unit
 ) {
-    // 不用 MD3 BottomAppBar：它自带底色/内边距，会在 Miuix 下漏出 MD3 容器。
-    // 这里自己排：左侧语言选择，右侧翻译/取消按钮，都浮在内容之上。
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .navigationBarsPadding()
-            .padding(horizontal = 12.dp, vertical = 8.dp),
-    ) {
-        LanguageSelector(
-            targetLanguage = targetLanguage,
-            onLanguageSelected = { onLanguageSelected(it) },
-        )
-        Box(
-            modifier = Modifier.align(Alignment.CenterEnd),
+    CenteredContent {
+        Row(
+            modifier = Modifier.fillMaxWidth().navigationBarsPadding().imePadding()
+                .padding(horizontal = MochiDefaults.PageHorizontalPadding, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
+            Box(Modifier.weight(1f)) {
+                LanguageSelector(targetLanguage, onLanguageSelected)
+            }
             KkFloatingActionButton(
                 onClick = {
                     if (translating) {
