@@ -78,7 +78,7 @@ import kotlin.uuid.Uuid
  * 侧边栏（工作区视图）。
  *
  * 角色不再在侧栏列出：切换角色走聊天页顶栏的角色 chip（AssistantPickerSheet），
- * 管理角色走侧栏头部的角色按钮。侧栏主体只显示工作区分组 —— 可折叠，
+ * 管理角色走侧栏头部的角色按钮。未绑定的对话单独列在工作区分组之前。工作区可折叠，
  * 组头带「活跃会话数」（正在生成的 Agent 数）徽标。
  */
 @Composable
@@ -89,6 +89,7 @@ internal fun ChatDrawerContent(
     current: Conversation?,
     drawerVm: ChatDrawerViewModel,
     currentTab: ChatTab,
+    onChatOnly: () -> Unit,
     onNewProjectTab: (String) -> Unit,
     sidebarState: MochiSidebarState? = null,
 ) {
@@ -207,6 +208,7 @@ internal fun ChatDrawerContent(
                         }
                     },
                     onExpand = drawerVm::setProjectExpanded,
+                    onChatOnly = onChatOnly,
                     onNewProjectTab = onNewProjectTab,
                     onOpenCardRuns = {
                         sidebarState?.close()
@@ -269,6 +271,7 @@ private fun WorkspaceDrawerList(
     onSelectTab: (ChatTab) -> Unit,
     onCloseTab: (ChatTab) -> Unit,
     onExpand: (String, Boolean) -> Unit,
+    onChatOnly: () -> Unit,
     onNewProjectTab: (String) -> Unit,
     onOpenCardRuns: () -> Unit,
     onOpenHistory: () -> Unit,
@@ -277,6 +280,7 @@ private fun WorkspaceDrawerList(
     onBackupReminder: () -> Unit,
 ) {
     val reduceMotion = rememberKkReduceMotion()
+    val chatOnlyTitle = chatOnlyActionTitle(settings)
     LazyColumn(
         modifier = Modifier
             .fillMaxSize()
@@ -315,6 +319,8 @@ private fun WorkspaceDrawerList(
             onExpand = onExpand,
             onSelect = onSelectTab,
             onClose = onCloseTab,
+            chatOnlyTitle = chatOnlyTitle,
+            onChatOnly = onChatOnly,
             onNew = onNewProjectTab,
             onCli = onOpenCli,
             onManage = onManageWorkspaces,

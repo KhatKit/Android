@@ -20,8 +20,10 @@ import androidx.compose.ui.semantics.expand
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import heizige.kk.khatkit.app.R
+import heizige.kk.khatkit.app.core.data.datastore.Settings
 import heizige.kk.khatkit.app.core.data.db.entity.WorkspaceEntity
 import heizige.kk.khatkit.app.feature.chat.data.ChatTab
+import heizige.kk.khatkit.app.feature.chat.data.chatOnlyRole
 import heizige.kk.khatkit.app.feature.orca.cliDisplayName
 import kotlinx.collections.immutable.persistentListOf
 import ui.feice.mochi.basic.MochiContextMenu
@@ -37,6 +39,14 @@ import ui.feice.mochi.shape.MochiCapsule
 import ui.feice.mochi.theme.MochiTheme
 import kotlin.uuid.Uuid
 
+@Composable
+internal fun chatOnlyActionTitle(settings: Settings): String {
+    val role = settings.chatOnlyRole() ?: return stringResource(R.string.chat_drawer_create_chat_role)
+    if (role.id == settings.assistantId) return stringResource(R.string.chat_role_panel_new_chat)
+    val name = role.name.ifBlank { stringResource(R.string.assistant_page_default_assistant) }
+    return stringResource(R.string.chat_drawer_chat_with_role, name)
+}
+
 internal fun LazyListScope.drawerProjects(
     projects: List<WorkspaceEntity>,
     tabs: Map<String?, List<ChatTab>>,
@@ -48,57 +58,17 @@ internal fun LazyListScope.drawerProjects(
     onExpand: (String, Boolean) -> Unit,
     onSelect: (ChatTab) -> Unit,
     onClose: (ChatTab) -> Unit,
+    chatOnlyTitle: String,
+    onChatOnly: () -> Unit,
     onNew: (String) -> Unit,
     onCli: (String) -> Unit,
     onManage: () -> Unit,
 ) {
-    item("projects-header") {
-        MochiSidebarSectionHeader(stringResource(R.string.chat_drawer_projects))
-    }
-    if (projects.isEmpty()) {
-        item("projects-empty") {
-            MochiSidebarItem(
-                title = stringResource(R.string.workspace_page_create),
-                leading = { MochiLucideIcon("folder", size = 20.dp, tint = MochiTheme.colorScheme.onSurfaceVariant) },
-                onClick = onManage,
-            )
-        }
-    }
-    projects.forEach { project ->
-        val id = project.id
-        val open = tabs[id].orEmpty()
-        val expanded = id !in collapsed
-        // 当前工作区下正在运行的会话数（有 Agent 在干活）
-        val runningCount = open.count { tab ->
-            runCatching { Uuid.parse(tab.id) }.getOrNull()?.let { it in runningConversationIds } == true
-        }
-        item("project-$id") {
-            MochiSidebarItem(
-                title = project.name,
-                leading = { DisclosureArrow(expanded) },
-                onClick = { onExpand(id, !expanded) },
-                modifier = Modifier.semantics {
-                    if (expanded) collapse { onExpand(id, false); true }
-                    else expand { onExpand(id, true); true }
-                },
-                trailing = {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        if (open.isNotEmpty()) {
-                            MochiCounterText(
-                                value = (if (runningCount > 0) runningCount else open.size).toLong(),
-                                style = MochiTheme.textStyles.subhead,
-                                color = if (runningCount > 0) MochiTheme.colorScheme.primary else MochiTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                        ProjectActions(project.name, onNew = { onNew(id) }, onCli = { onCli(id) }, onManage = onManage)
-                    }
-                },
-            )
-        }
-        itemsIndexed(open, key = { _, tab -> "tab-$id:${tab.cli?.agent}:${tab.id}" }) { index, tab ->
+    fun drawerTabs(open: List<ChatTab>, expanded: Boolean) {
+        itemsIndexed(open, key = { _, tab -> "tab-${tab.cli?.workspaceId}:${tab.cli?.agent}:${tab.id}" }) { index, tab ->
             ExpandAgentContent(expanded) {
                 val agent = tab.cli?.let { cliDisplayName(it.agent) }
-                val tabRunning = runCatching { Uuid.parse(tab.id) }.getOrNull()?.let { it in runningConversationIds } == true
+                val tabRunning = Uuid.parseOrNull(tab.id) in runningConversationIds
                 val title = (if (agent == null) titles[tab.id].orEmpty() else "").ifBlank { tab.title }.ifBlank {
                     if (agent == null) stringResource(R.string.chat_page_new_chat)
                     else stringResource(R.string.chat_drawer_tab_label, agent, index + 1)
@@ -126,6 +96,61 @@ internal fun LazyListScope.drawerProjects(
                 }
             }
         }
+    }
+
+    item("chat-only-header") {
+        MochiSidebarSectionHeader(stringResource(R.string.chat_drawer_chat_only))
+    }
+    item("chat-only-new") {
+        MochiSidebarItem(
+            title = chatOnlyTitle,
+            leading = { MochiLucideIcon("square-pen", size = 20.dp, tint = MochiTheme.colorScheme.onSurfaceVariant) },
+            onClick = onChatOnly,
+        )
+    }
+    drawerTabs(tabs[null].orEmpty(), expanded = true)
+    item("projects-header") {
+        MochiSidebarSectionHeader(stringResource(R.string.chat_drawer_projects))
+    }
+    if (projects.isEmpty()) {
+        item("projects-empty") {
+            MochiSidebarItem(
+                title = stringResource(R.string.workspace_page_create),
+                leading = { MochiLucideIcon("folder", size = 20.dp, tint = MochiTheme.colorScheme.onSurfaceVariant) },
+                onClick = onManage,
+            )
+        }
+    }
+    projects.forEach { project ->
+        val id = project.id
+        val open = tabs[id].orEmpty()
+        val expanded = id !in collapsed
+        // 当前工作区下正在运行的会话数（有 Agent 在干活）
+        val runningCount = open.count { Uuid.parseOrNull(it.id) in runningConversationIds }
+        item("project-$id") {
+            MochiSidebarItem(
+                title = project.name,
+                leading = { DisclosureArrow(expanded) },
+                onClick = { onExpand(id, !expanded) },
+                modifier = Modifier.semantics {
+                    if (expanded) collapse { onExpand(id, false); true }
+                    else expand { onExpand(id, true); true }
+                },
+                trailing = {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        if (open.isNotEmpty()) {
+                            MochiCounterText(
+                                value = (if (runningCount > 0) runningCount else open.size).toLong(),
+                                style = MochiTheme.textStyles.subhead,
+                                color = if (runningCount > 0) MochiTheme.colorScheme.primary else MochiTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        ProjectActions(project.name, onNew = { onNew(id) }, onCli = { onCli(id) }, onManage = onManage)
+                    }
+                },
+            )
+        }
+        drawerTabs(open, expanded)
     }
 }
 

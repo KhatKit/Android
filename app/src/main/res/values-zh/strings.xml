@@ -1692,7 +1692,11 @@
   <string name="chat_drawer_close_tab_action">关闭标签页</string>
   <string name="chat_drawer_main_chat">主聊天</string>
   <string name="chat_drawer_new_project_tab">在「%1$s」中新建标签页</string>
-  <string name="chat_drawer_bind_role">将角色绑定到此工作区后，即可新建普通聊天。</string>
+  <string name="chat_drawer_chat_only">仅聊天</string>
+  <string name="chat_drawer_chat_with_role">与「%1$s」新建聊天</string>
+  <string name="chat_drawer_create_chat_role">创建角色并聊天</string>
+  <string name="chat_drawer_without_workspace">仅聊天，不使用工作区</string>
+  <string name="chat_drawer_bind_role">绑定角色后，可在聊天中使用此工作区。</string>
   <string name="chat_drawer_close_tab">关闭标签页：%1$s</string>
   <string name="chat_drawer_tab_label">%1$s #%2$d</string>
   <string name="chat_drawer_search_clear">关闭搜索</string>

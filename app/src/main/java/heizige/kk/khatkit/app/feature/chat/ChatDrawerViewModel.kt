@@ -35,6 +35,7 @@ import heizige.kk.khatkit.app.core.data.repository.ConversationRepository
 import heizige.kk.khatkit.app.core.data.repository.WorkspaceRepository
 import heizige.kk.khatkit.app.core.data.repository.FolderRepository
 import heizige.kk.khatkit.app.feature.chat.helper.ChatManager
+import heizige.kk.khatkit.app.feature.chat.data.selectChatOnlyRole
 import heizige.kk.khatkit.app.feature.chat.data.selectRoleChat
 import heizige.kk.khatkit.app.feature.chat.data.ChatTab
 import heizige.kk.khatkit.app.feature.chat.data.openTab
@@ -93,6 +94,10 @@ class ChatDrawerViewModel @Inject constructor(
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     val jobs = chat.getConversationJobs().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyMap())
+
+    suspend fun prepareChatOnly(newRoleName: String) {
+        settingsStore.update { it.selectChatOnlyRole(newRoleName) }
+    }
 
     fun switchRole(roleId: Uuid, current: Conversation?, ready: (Uuid) -> Unit) = viewModelScope.launch {
         if (settingsStore.settingsFlow.value.assistants.none { it.id == roleId }) return@launch

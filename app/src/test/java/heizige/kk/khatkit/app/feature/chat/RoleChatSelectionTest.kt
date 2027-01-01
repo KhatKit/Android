@@ -1,5 +1,8 @@
 package heizige.kk.khatkit.app.feature.chat
 
+import heizige.kk.khatkit.app.core.data.datastore.Settings
+import heizige.kk.khatkit.app.core.data.datastore.getCurrentAssistant
+import heizige.kk.khatkit.app.core.data.model.Assistant
 import heizige.kk.khatkit.app.core.data.model.Conversation
 import heizige.kk.khatkit.app.core.data.model.GroupChat
 import org.junit.Assert.*
@@ -7,6 +10,7 @@ import org.junit.Test
 import java.time.Instant
 import kotlin.uuid.Uuid
 import heizige.kk.khatkit.app.feature.chat.data.selectRoleChat
+import heizige.kk.khatkit.app.feature.chat.data.selectChatOnlyRole
 
 class RoleChatSelectionTest {
     private val a = Uuid.random()
@@ -14,6 +18,31 @@ class RoleChatSelectionTest {
     private val current = Conversation(assistantId = a, messageNodes = emptyList())
     private val old = Conversation(assistantId = b, updateAt = Instant.ofEpochSecond(1), messageNodes = emptyList())
     private val recent = Conversation(assistantId = b, updateAt = Instant.ofEpochSecond(10), messageNodes = emptyList())
+
+    @Test fun `chat only prefers current unbound role and otherwise selects an existing one`() {
+        val unbound = Assistant(id = a)
+        val active = Assistant(id = b)
+        val settings = Settings(assistantId = b, assistants = listOf(unbound, active))
+        assertSame(settings, settings.selectChatOnlyRole("Chat only"))
+        val bound = settings.copy(assistants = listOf(unbound, active.copy(workspaceId = Uuid.random())))
+        val selected = bound.selectChatOnlyRole("Chat only")
+        assertEquals(unbound, selected.getCurrentAssistant())
+        assertEquals(bound.assistants, selected.assistants)
+    }
+
+    @Test fun `all roles bound creates an independent role once and retains the model`() {
+        val project = Assistant(id = a, chatModelId = b, workspaceId = Uuid.random(), systemPrompt = "Project only")
+        val settings = Settings(assistantId = a, assistants = listOf(project))
+        val selected = settings.selectChatOnlyRole("Chat only")
+        val role = selected.getCurrentAssistant()
+        assertEquals(listOf(project, role), selected.assistants)
+        assertNotEquals(project.id, role.id)
+        assertNull(role.workspaceId)
+        assertEquals("Chat only", role.name)
+        assertEquals("", role.systemPrompt)
+        assertEquals(project.chatModelId, role.chatModelId)
+        assertSame(selected, selected.selectChatOnlyRole("Chat only"))
+    }
 
     @Test fun `reselecting current role keeps its current chat`() {
         assertEquals(current.id, selectRoleChat(a, current, listOf(recent, old), emptySet()))

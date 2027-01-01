@@ -15,6 +15,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import heizige.kk.khatkit.app.CliChatTarget
 import heizige.kk.khatkit.app.R
+import heizige.kk.khatkit.app.core.data.datastore.Settings
 import heizige.kk.khatkit.app.core.data.db.entity.WorkspaceEntity
 
 import heizige.kk.khatkit.app.core.data.model.Conversation
@@ -38,20 +39,39 @@ class ChatTabsMenuTest {
     @get:Rule val compose = createComposeRule()
 
     @Test
-    fun noProjectsStillHasADirectCreateAction() {
+    fun noProjectsAllowsChatAndKeepsWorkspaceCreationSeparate() {
         val app = RuntimeEnvironment.getApplication()
         var opened = 0
+        var started = 0
+        val chat = ChatTab("a", assistantId = "role", title = "Weekend plans")
+        val selected = mutableListOf<ChatTab>()
+        val closed = mutableListOf<ChatTab>()
+        val settings = Settings()
         compose.setContent {
             MochiTheme(colors = lightColorScheme(), systemBarAppearance = false) {
+                val title = chatOnlyActionTitle(settings)
                 LazyColumn {
                     drawerProjects(
-                        projects = emptyList(), tabs = emptyMap(), current = ChatTab("a"),
+                        projects = emptyList(), tabs = mapOf(null to listOf(chat)), current = chat,
                         titles = emptyMap(), collapsed = emptyList(), runningConversationIds = emptySet(),
-                        onExpand = { _, _ -> }, onSelect = {}, onClose = {}, onNew = {}, onCli = {},
+                        onExpand = { _, _ -> }, onSelect = { selected += it }, onClose = { closed += it },
+                        chatOnlyTitle = title, onChatOnly = { started++ },
+                        onNew = { error("Unexpected project") }, onCli = { error("Unexpected CLI") },
                         onManage = { opened++ },
                     )
                 }
             }
+        }
+        compose.onNodeWithText(app.getString(R.string.chat_drawer_chat_only)).assertExists()
+        compose.onNodeWithText(app.getString(R.string.chat_role_panel_new_chat)).performClick()
+        compose.onNodeWithText(chat.title).assertIsSelected().performClick()
+        compose.onNodeWithText(chat.title).performTouchInput { longClick() }
+        compose.onNodeWithText(app.getString(R.string.chat_drawer_close_tab_action)).performClick()
+        compose.runOnIdle {
+            assertEquals(1, started)
+            assertEquals(0, opened)
+            assertEquals(listOf(chat), selected)
+            assertEquals(listOf(chat), closed)
         }
         compose.onNodeWithText(app.getString(R.string.workspace_page_create)).performClick()
         compose.runOnIdle { assertEquals(1, opened) }
@@ -78,6 +98,7 @@ class ChatTabsMenuTest {
                         current = ChatTab("a"), titles = emptyMap(), collapsed = collapsed.toList(),
                         runningConversationIds = emptySet(),
                         onExpand = { id, expand -> if (expand) collapsed.remove(id) else collapsed.add(id) },
+                        chatOnlyTitle = "New chat", onChatOnly = {},
                         onSelect = {}, onClose = {}, onCli = {}, onNew = { created += it }, onManage = { managed++ },
                     )
                 }
@@ -119,6 +140,7 @@ class ChatTabsMenuTest {
                         titles = mapOf(chat.id to conversation.title), collapsed = emptyList(), runningConversationIds = emptySet(),
                         onExpand = { _, _ -> },
                         onSelect = { selected += it }, onClose = { closed += it },
+                        chatOnlyTitle = "New chat", onChatOnly = {},
                         onNew = {}, onCli = { actions += it }, onManage = {},
                     )
                 }

@@ -31,6 +31,7 @@ internal fun ProjectTabSheet(
     projectId: String?,
     settings: Settings,
     drawerVm: ChatDrawerViewModel,
+    onChatOnly: () -> Unit,
     onDismiss: () -> Unit,
     onOpen: () -> Unit,
     onRole: (Assistant) -> Unit,
@@ -61,6 +62,11 @@ internal fun ProjectTabSheet(
             if (roles.isEmpty()) {
                 item("bind-role") {
                     MochiListSection(header = header) {
+                        MochiListRow(
+                            title = chatOnlyActionTitle(settings),
+                            subtitle = stringResource(R.string.chat_drawer_without_workspace),
+                            onClick = onChatOnly,
+                        )
                         MochiListRow(
                             title = stringResource(R.string.role_drawer_manage_roles),
                             subtitle = stringResource(R.string.chat_drawer_bind_role),

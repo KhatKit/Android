@@ -201,6 +201,16 @@ fun ChatPage(
     }
 
     var newTabProject by rememberSaveable { mutableStateOf<String?>(null) }
+    val scope = rememberCoroutineScope()
+    val chatOnlyName = stringResource(R.string.chat_drawer_chat_only)
+    val startChatOnly: () -> Unit = {
+        if (!setting.init) scope.launch {
+            drawerVm.prepareChatOnly(chatOnlyName)
+            newTabProject = null
+            if (!isBigScreen) sidebarState.close()
+            navigateToChatPage(navController)
+        }
+    }
     val drawer: @Composable () -> Unit = {
         ChatDrawerContent(
             navController = navController,
@@ -210,6 +220,7 @@ fun ChatPage(
             sidebarState = sidebarState.takeUnless { isBigScreen },
             drawerVm = drawerVm,
             currentTab = tab,
+            onChatOnly = startChatOnly,
             onNewProjectTab = { newTabProject = it },
         )
     }
@@ -322,6 +333,7 @@ fun ChatPage(
         projectId = newTabProject,
         settings = setting,
         drawerVm = drawerVm,
+        onChatOnly = startChatOnly,
         onDismiss = { newTabProject = null },
         onOpen = {
             newTabProject = null
