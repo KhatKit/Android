@@ -11,9 +11,9 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -23,7 +23,7 @@ import androidx.compose.ui.unit.dp
 import heizige.kk.khatkit.ai.core.ReasoningLevel
 import heizige.kk.khatkit.app.R
 import heizige.kk.khatkit.uikit.mochi.rememberKkReduceMotion
-import ui.feice.mochi.basic.MochiBarButton
+import ui.feice.mochi.basic.MochiBarIconButton
 import ui.feice.mochi.basic.MochiButtonStyle
 import ui.feice.mochi.basic.MochiChip
 import ui.feice.mochi.basic.MochiIconButton
@@ -32,8 +32,8 @@ import ui.feice.mochi.basic.MochiStepSlider
 import ui.feice.mochi.basic.Text
 import ui.feice.mochi.basic.rememberMochiSheetState
 import ui.feice.mochi.effect.content.MochiBlurText
-import ui.feice.mochi.effect.content.MochiRollText
 import ui.feice.mochi.icons.MochiIonicon
+import ui.feice.mochi.icons.MochiLucideIcon
 import ui.feice.mochi.list.MochiListDefaults
 import ui.feice.mochi.list.MochiListRow
 import ui.feice.mochi.list.MochiListSection
@@ -139,7 +139,13 @@ fun ReasoningPicker(
                 KkSheetHeader(
                     title = stringResource(R.string.reasoning_picker_title),
                     actions = {
-                        MochiBarButton(text = stringResource(R.string.confirm), onClick = { state.hide() }, navId = "sheet.trailing")
+                        MochiBarIconButton(
+                            onClick = { state.hide() },
+                            navId = "sheet.trailing",
+                            contentKey = "check",
+                        ) {
+                            MochiLucideIcon("check", contentDescription = stringResource(R.string.confirm))
+                        }
                     },
                 )
             },
@@ -147,16 +153,16 @@ fun ReasoningPicker(
         ) {
             val selectedLevel = levels[selectedIndex]
             val selectedLabel = selectedLevel.label()
-            var forward by remember { mutableStateOf(true) }
             MochiListSection(
                 footer = stringResource(R.string.reasoning_picker_hint),
                 // The changing description already owns its animated height.
                 animateHeight = false,
             ) {
                 Column(modifier = Modifier.padding(MochiListDefaults.RowPadding), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                    MochiRollText(
+                    MochiBlurText(
                         text = selectedLabel,
-                        forward = forward,
+                        modifier = Modifier.fillMaxWidth(),
+                        contentAlignment = Alignment.Center,
                         style = MochiTheme.textStyles.titleLarge.emphasized(),
                         color = MochiTheme.colorScheme.primary,
                     )
@@ -165,25 +171,12 @@ fun ReasoningPicker(
                         label = selectedLabel,
                         onValueChange = { index ->
                             if (selectedIndex != index) {
-                                forward = index > selectedIndex
                                 selectedIndex = index
                                 onUpdateReasoningLevel(levels[index])
                             }
                         },
                         count = levels.size,
                     )
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text(
-                            stringResource(R.string.reasoning_off),
-                            style = MochiTheme.textStyles.footnote,
-                            color = MochiTheme.colorScheme.onSurfaceVariant,
-                        )
-                        Text(
-                            stringResource(R.string.reasoning_max),
-                            style = MochiTheme.textStyles.footnote,
-                            color = MochiTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
                     MochiBlurText(
                         text = selectedLevel.description(),
                         style = MochiTheme.textStyles.footnote,

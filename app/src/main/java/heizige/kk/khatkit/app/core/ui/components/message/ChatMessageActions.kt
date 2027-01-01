@@ -39,7 +39,6 @@ import heizige.kk.khatkit.app.core.util.toLocalString
 import heizige.kk.khatkit.app.core.util.toMessageTimeString
 import java.util.Locale
 import heizige.kk.khatkit.app.core.ui.icons.automation.conversionPath
-import heizige.kk.khatkit.app.core.ui.icons.utility.delete
 import heizige.kk.khatkit.app.core.ui.icons.utility.edit
 import heizige.kk.khatkit.app.core.ui.icons.utility.highlightAlt
 import heizige.kk.khatkit.app.core.ui.icons.social.share
@@ -432,13 +431,9 @@ fun ChatMessageActionsSheet(
                             onFork()
                         },
                     )
-                }
-            }
-            if (!groupChat) {
-                MochiListSection {
                     MochiListRow(
                         title = stringResource(R.string.delete),
-                        leading = { Icon(delete, contentDescription = null) },
+                        leading = { MochiLucideIcon("trash-2", tint = MochiTheme.colorScheme.error) },
                         destructive = true,
                         onClick = {
                             onDismissRequest()
