@@ -1,18 +1,16 @@
 package heizige.kk.khatkit.app.core.util
 
-import android.app.DownloadManager
 import android.content.Context
 import android.os.Build
-import android.os.Environment
-import androidx.core.net.toUri
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.async
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.catch
-import kotlinx.coroutines.flow.flow
-import kotlinx.coroutines.flow.flowOn
-import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import heizige.kk.khatkit.app.AppScope
@@ -33,30 +31,9 @@ class UpdateChecker(
 ) {
     private val json = Json { ignoreUnknownKeys = true }
 
-    val updateState: StateFlow<UiState<UpdateCheckResponse>> = checkUpdate().stateIn(
-        scope = appScope,
-        started = SharingStarted.Lazily,
-        initialValue = UiState.Loading,
-    )
-
-    /** 页面里点「检测更新」用的一次性检查：不复用 [updateState]（那个只查一次、之后是缓存）。 */
-    suspend fun checkNow(): UiState<UpdateCheckResponse> =
-        runCatching { fetchUpdateInfo() }
-            .fold(
-                onSuccess = { UiState.Success(it) },
-                onFailure = { UiState.Error(it) },
-            )
-
-    private fun checkUpdate(): Flow<UiState<UpdateCheckResponse>> = flow {
-        emit(UiState.Loading)
-        emit(
-            UiState.Success(
-                data = fetchUpdateInfo()
-            )
-        )
-    }.catch {
-        emit(UiState.Error(it))
-    }.flowOn(Dispatchers.IO)
+    private val checks = UpdateCheckManager(appScope) { withContext(Dispatchers.IO) { fetchUpdateInfo() } }
+    val updateState: StateFlow<UiState<UpdateCheckResponse>> get() = checks.state
+    suspend fun checkNow(): UiState<UpdateCheckResponse> = checks.checkNow()
 
     private suspend fun fetchUpdateInfo(): UpdateCheckResponse {
         val currentVersionCode = BuildConfig.VERSION_CODE.toString()
@@ -99,6 +76,39 @@ class UpdateChecker(
     private fun resolveUrl(raw: String): String = when {
         raw.startsWith("http://") || raw.startsWith("https://") -> raw
         else -> controller.hubBaseUrl.trim().trimEnd('/') + "/" + raw.trimStart('/')
+    }
+}
+
+/** 侧栏只自动检查一次。手动重试共享正在进行的请求，离开页面不丢失结果。 */
+internal class UpdateCheckManager(
+    private val scope: CoroutineScope,
+    private val fetch: suspend () -> UpdateCheckResponse,
+) {
+    private val latest = MutableStateFlow<UiState<UpdateCheckResponse>>(UiState.Loading)
+    private var request: Deferred<UiState<UpdateCheckResponse>>? = null
+    val state: StateFlow<UiState<UpdateCheckResponse>> by lazy {
+        start(automatic = true)
+        latest.asStateFlow()
+    }
+
+    suspend fun checkNow(): UiState<UpdateCheckResponse> = start(automatic = false).await()
+
+    @Synchronized
+    private fun start(automatic: Boolean): Deferred<UiState<UpdateCheckResponse>> {
+        request?.let { if (it.isActive || (automatic && !it.isCancelled)) return it }
+        return scope.async {
+            val result = try {
+                UiState.Success(fetch())
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                UiState.Error(error)
+            }
+            // 手动检查失败不应撤掉侧栏已知的强制更新。
+            val cached = (latest.value as? UiState.Success)?.data
+            if (result is UiState.Success || cached?.forceUpdate != true) latest.value = result
+            result
+        }.also { request = it }
     }
 }
 

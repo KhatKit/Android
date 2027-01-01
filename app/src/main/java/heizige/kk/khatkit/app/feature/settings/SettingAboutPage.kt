@@ -51,6 +51,8 @@ import heizige.kk.khatkit.app.core.ui.icons.social.public
 import heizige.kk.khatkit.app.core.ui.icons.ai.rocketLaunch
 import heizige.kk.khatkit.app.core.ui.theme.PageMetrics
 import heizige.kk.khatkit.app.core.util.UiState
+import heizige.kk.khatkit.app.core.util.UpdateCheckResponse
+import heizige.kk.khatkit.app.core.ui.components.ui.UpdateCheckCard
 import heizige.kk.khatkit.app.core.util.openUrl
 import heizige.kk.khatkit.app.core.util.plus
 import heizige.kk.khatkit.uikit.mochi.MochiStatusLevel
@@ -65,7 +67,6 @@ import ui.feice.mochi.basic.MochiDialogActionRole
 import ui.feice.mochi.list.MochiListDefaults
 import ui.feice.mochi.theme.MochiDefaults
 import ui.feice.mochi.theme.MochiTheme
-import heizige.kk.khatkit.app.feature.settings.data.AboutUpdateState
 import heizige.kk.khatkit.app.feature.settings.data.DonationChannels
 
 /**
@@ -78,7 +79,7 @@ import heizige.kk.khatkit.app.feature.settings.data.DonationChannels
  *
  * 版面（自上而下）：
  * 1. 头图：应用图标（彩蛋入口，见 [AboutHero]）+ 名称 + 一句话 + 版本胶囊。
- * 2. 更新：独立的 [AboutUpdateCard]（检查更新从「资源」分组里拿出来了）。
+ * 2. 更新：独立的 [UpdateCheckCard]（检查更新从「资源」分组里拿出来了）。
  * 3. 资源 / 更多：两组 Mochi 分组卡片。
  * 4. 页脚：版本、Mochi 署名、彩蛋解锁后追加的徽章和「打开隐藏终端」入口。
  *
@@ -95,7 +96,7 @@ fun SettingAboutPage() {
     val egg = rememberAboutEggState()
     val burst = rememberEmojiBurstState()
 
-    var updateState by remember { mutableStateOf<AboutUpdateState>(AboutUpdateState.Idle) }
+    var updateState by remember { mutableStateOf<UiState<UpdateCheckResponse>>(UiState.Idle) }
     var showUpdateDetail by remember { mutableStateOf(false) }
 
     val emojiOptions = remember {
@@ -116,24 +117,13 @@ fun SettingAboutPage() {
     val mochiUrl = "https://github.com/feice11/mochi-compose"
 
     fun checkUpdate() {
-        if (updateState is AboutUpdateState.Checking) return
+        if (updateState == UiState.Loading) return
+        updateState = UiState.Loading
         scope.launch {
-            updateState = AboutUpdateState.Checking
-            updateState = when (val result = updateChecker.checkNow()) {
-                is UiState.Success -> {
-                    if (result.data.hasUpdate) {
-                        AboutUpdateState.Available(result.data)
-                    } else {
-                        Toast.show(resources.getString(R.string.setting_about_up_to_date), isError = false)
-                        AboutUpdateState.UpToDate
-                    }
-                }
-                is UiState.Error -> {
-                    val message = result.error.message ?: resources.getString(R.string.backup_page_unknown_error)
-                    Toast.show(resources.getString(R.string.setting_about_update_failed_detail, message), isError = true)
-                    AboutUpdateState.Failed(message)
-                }
-                else -> AboutUpdateState.Idle
+            val result = updateChecker.checkNow()
+            updateState = result
+            if (result is UiState.Success && !result.data.hasUpdate) {
+                Toast.show(resources.getString(R.string.setting_about_up_to_date), isError = false)
             }
         }
     }
@@ -173,7 +163,7 @@ fun SettingAboutPage() {
                 item("update") {
                     Column(modifier = Modifier.padding(horizontal = 8.dp)) {
                         AboutSectionHeader(stringResource(R.string.setting_about_update_action))
-                        AboutUpdateCard(
+                        UpdateCheckCard(
                             state = updateState,
                             onCheck = { checkUpdate() },
                             onOpenDetail = { showUpdateDetail = true },
@@ -250,7 +240,7 @@ fun SettingAboutPage() {
     }
 
     // 有新版本：Mochi 对话框看说明、下载（「已是最新」走 Toast，不再弹框打断）
-    val available = (updateState as? AboutUpdateState.Available)?.info
+    val available = (updateState as? UiState.Success)?.data?.takeIf { it.hasUpdate }
     MochiDialog(
         visible = showUpdateDetail && available != null,
         onDismissRequest = { showUpdateDetail = false },

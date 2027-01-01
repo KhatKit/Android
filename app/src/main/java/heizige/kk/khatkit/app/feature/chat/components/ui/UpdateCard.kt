@@ -11,12 +11,14 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
-import heizige.kk.khatkit.app.core.ui.components.ui.PrimaryBottomSheet // 项目内转发，按风格分流：Miuix 走 MochiPrimaryBottomSheet
+import heizige.kk.khatkit.app.core.ui.components.ui.PrimaryBottomSheet
+import heizige.kk.khatkit.app.core.ui.components.ui.UpdateCheckCard
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -30,7 +32,8 @@ import heizige.kk.khatkit.app.core.ui.components.richtext.MarkdownBlock
 import heizige.kk.khatkit.app.feature.chat.hooks.useThrottle
 import heizige.kk.khatkit.app.feature.chat.ChatViewModel
 import heizige.kk.khatkit.app.core.util.UpdateCheckResponse
-import heizige.kk.khatkit.app.core.util.onError
+import heizige.kk.khatkit.app.core.util.UiState
+import kotlinx.coroutines.launch
 import heizige.kk.khatkit.app.core.util.onSuccess
 import heizige.kk.khatkit.app.core.ui.icons.navigation.close
 import heizige.kk.khatkit.app.core.ui.icons.files.download
@@ -44,21 +47,27 @@ fun UpdateCard(vm: ChatViewModel) {
 
     val updateCardDownloading = stringResource(R.string.update_card_downloading)
 
-    state.onError {
-        KkCard {
-            Column(modifier = Modifier.padding(8.dp).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(
-                    text = stringResource(R.string.update_card_check_failed),
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.error,
-                )
-                Text(
-                    text = it.message ?: stringResource(R.string.update_card_unknown_error),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.error,
-                )
-            }
-        }
+    // Keep the initial background check silent. Only show a spinner for an explicit retry.
+    val scope = rememberCoroutineScope()
+    var retrying by remember(vm) { mutableStateOf(false) }
+    if (state is UiState.Error || retrying) {
+        UpdateCheckCard(
+            state = if (retrying) UiState.Loading else state,
+            modifier = Modifier.padding(bottom = 8.dp),
+            onCheck = {
+                if (!retrying) {
+                    retrying = true
+                    scope.launch {
+                        try {
+                            vm.updateChecker.checkNow()
+                        } finally {
+                            retrying = false
+                        }
+                    }
+                }
+            },
+        )
+        return
     }
     state.onSuccess { info ->
         var showDetail by remember { mutableStateOf(false) }

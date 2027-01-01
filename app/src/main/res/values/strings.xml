@@ -1539,6 +1539,9 @@
   <string name="update_card_downloading">Downloading, please check status bar for progress</string>
   <string name="update_card_new_version_found">New version found %s</string>
   <string name="update_card_unknown_error">Unknown error</string>
+  <string name="update_check_offline">Can’t reach the update service. Check your connection.</string>
+  <string name="update_check_timeout">The connection timed out. Try again later.</string>
+  <string name="update_check_unavailable">Version information is unavailable. Try again later.</string>
   <string name="upload_file">Upload File</string>
   <string name="use_web_search">Web Search</string>
   <string name="user_default_name">User</string>
