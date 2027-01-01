@@ -257,7 +257,7 @@ internal fun ChatDrawerContent(
  * 组头显示活跃会话数（正在生成的 Agent 数），行图标对运行中的会话染色。
  */
 @Composable
-private fun WorkspaceDrawerList(
+internal fun WorkspaceDrawerList(
     listState: androidx.compose.foundation.lazy.LazyListState,
     vm: ChatViewModel?,
     showUpdateCard: Boolean,
@@ -280,7 +280,6 @@ private fun WorkspaceDrawerList(
     onBackupReminder: () -> Unit,
 ) {
     val reduceMotion = rememberKkReduceMotion()
-    val chatOnlyTitle = chatOnlyActionTitle(settings)
     LazyColumn(
         modifier = Modifier
             .fillMaxSize()
@@ -291,24 +290,8 @@ private fun WorkspaceDrawerList(
         contentPadding = DrawerListPadding,
         flingBehavior = MochiScrollDefaults.flingBehavior(),
     ) {
-        item("header") {
-            Column {
-                if (showUpdateCard && vm != null) UpdateCard(vm)
-                BackupReminderCard(settings = settings, onClick = onBackupReminder)
-                MochiSidebarItem(
-                    title = stringResource(R.string.card_runs_title),
-                    onClick = onOpenCardRuns,
-                    leading = { MochiLucideIcon("blocks", size = 20.dp, tint = MochiTheme.colorScheme.onSurfaceVariant) },
-                    modifier = Modifier.testTag("drawer_card_runs"),
-                )
-                MochiSidebarItem(
-                    title = stringResource(R.string.history_page_title),
-                    onClick = onOpenHistory,
-                    leading = { MochiLucideIcon("rotate-ccw-clock", size = 20.dp, tint = MochiTheme.colorScheme.onSurfaceVariant) },
-                    modifier = Modifier.testTag("drawer_history"),
-                )
-            }
-        }
+        if (showUpdateCard && vm != null) item("update") { UpdateCard(vm) }
+        item("backup") { BackupReminderCard(settings = settings, onClick = onBackupReminder) }
         drawerProjects(
             projects = projects,
             tabs = projectTabs,
@@ -319,12 +302,31 @@ private fun WorkspaceDrawerList(
             onExpand = onExpand,
             onSelect = onSelectTab,
             onClose = onCloseTab,
-            chatOnlyTitle = chatOnlyTitle,
+            settings = settings,
             onChatOnly = onChatOnly,
             onNew = onNewProjectTab,
             onCli = onOpenCli,
             onManage = onManageWorkspaces,
         )
+        item("records-header") {
+            MochiSidebarSectionHeader(stringResource(R.string.chat_drawer_records))
+        }
+        item("history") {
+            MochiSidebarItem(
+                title = stringResource(R.string.history_page_title),
+                onClick = onOpenHistory,
+                leading = { MochiLucideIcon("rotate-ccw-clock", size = 20.dp, tint = MochiTheme.colorScheme.onSurfaceVariant) },
+                modifier = Modifier.testTag("drawer_history"),
+            )
+        }
+        item("card-runs") {
+            MochiSidebarItem(
+                title = stringResource(R.string.card_runs_title),
+                onClick = onOpenCardRuns,
+                leading = { MochiLucideIcon("blocks", size = 20.dp, tint = MochiTheme.colorScheme.onSurfaceVariant) },
+                modifier = Modifier.testTag("drawer_card_runs"),
+            )
+        }
     }
 }
 

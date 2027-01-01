@@ -1,12 +1,14 @@
 package heizige.kk.khatkit.app.feature.chat
 
 import android.app.Application
-
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.click
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -17,10 +19,11 @@ import heizige.kk.khatkit.app.CliChatTarget
 import heizige.kk.khatkit.app.R
 import heizige.kk.khatkit.app.core.data.datastore.Settings
 import heizige.kk.khatkit.app.core.data.db.entity.WorkspaceEntity
-
+import heizige.kk.khatkit.app.core.data.model.Assistant
 import heizige.kk.khatkit.app.core.data.model.Conversation
 import heizige.kk.khatkit.app.feature.chat.data.ChatTab
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -39,6 +42,34 @@ class ChatTabsMenuTest {
     @get:Rule val compose = createComposeRule()
 
     @Test
+    @Config(qualifiers = "zh-w320dp-h640dp-xhdpi")
+    fun blankChatUsesItsRoleAndStaysDistinctFromNewChat() {
+        val role = Assistant(name = "Kitty")
+        val chat = ChatTab("draft", assistantId = role.id.toString())
+        val settings = Settings(assistantId = role.id, assistants = listOf(role))
+        compose.setContent {
+            MochiTheme(colors = lightColorScheme(), systemBarAppearance = false) {
+                WorkspaceDrawerList(
+                    listState = rememberLazyListState(), vm = null, showUpdateCard = false, settings = settings,
+                    currentTab = chat, projectTabs = mapOf(null to listOf(chat)), titles = emptyMap(),
+                    projects = emptyList(), collapsed = emptyList(), runningConversationIds = emptySet(),
+                    onSelectTab = {}, onCloseTab = {}, onExpand = { _, _ -> }, onChatOnly = {},
+                    onNewProjectTab = {}, onOpenCardRuns = {}, onOpenHistory = {}, onOpenCli = {},
+                    onManageWorkspaces = {}, onBackupReminder = {},
+                )
+            }
+        }
+        compose.onNodeWithText("新建聊天").assertHasClickAction().assertIsDisplayed()
+        compose.onNodeWithText("Kitty").assertIsSelected().assertIsDisplayed()
+        compose.onNodeWithText("聊天历史").assertHasClickAction().assertIsDisplayed()
+        listOf("仅聊天", "新建聊天", "Kitty", "工作区", "创建工作区", "记录", "聊天历史", "任务").zipWithNext { a, b ->
+            val first = compose.onNodeWithText(a).getUnclippedBoundsInRoot()
+            val second = compose.onNodeWithText(b).getUnclippedBoundsInRoot()
+            assertTrue("$a above $b", first.bottom <= second.top)
+        }
+    }
+
+    @Test
     fun noProjectsAllowsChatAndKeepsWorkspaceCreationSeparate() {
         val app = RuntimeEnvironment.getApplication()
         var opened = 0
@@ -49,13 +80,12 @@ class ChatTabsMenuTest {
         val settings = Settings()
         compose.setContent {
             MochiTheme(colors = lightColorScheme(), systemBarAppearance = false) {
-                val title = chatOnlyActionTitle(settings)
                 LazyColumn {
                     drawerProjects(
                         projects = emptyList(), tabs = mapOf(null to listOf(chat)), current = chat,
                         titles = emptyMap(), collapsed = emptyList(), runningConversationIds = emptySet(),
                         onExpand = { _, _ -> }, onSelect = { selected += it }, onClose = { closed += it },
-                        chatOnlyTitle = title, onChatOnly = { started++ },
+                        settings = settings, onChatOnly = { started++ },
                         onNew = { error("Unexpected project") }, onCli = { error("Unexpected CLI") },
                         onManage = { opened++ },
                     )
@@ -98,7 +128,7 @@ class ChatTabsMenuTest {
                         current = ChatTab("a"), titles = emptyMap(), collapsed = collapsed.toList(),
                         runningConversationIds = emptySet(),
                         onExpand = { id, expand -> if (expand) collapsed.remove(id) else collapsed.add(id) },
-                        chatOnlyTitle = "New chat", onChatOnly = {},
+                        settings = Settings(), onChatOnly = {},
                         onSelect = {}, onClose = {}, onCli = {}, onNew = { created += it }, onManage = { managed++ },
                     )
                 }
@@ -140,7 +170,7 @@ class ChatTabsMenuTest {
                         titles = mapOf(chat.id to conversation.title), collapsed = emptyList(), runningConversationIds = emptySet(),
                         onExpand = { _, _ -> },
                         onSelect = { selected += it }, onClose = { closed += it },
-                        chatOnlyTitle = "New chat", onChatOnly = {},
+                        settings = Settings(), onChatOnly = {},
                         onNew = {}, onCli = { actions += it }, onManage = {},
                     )
                 }

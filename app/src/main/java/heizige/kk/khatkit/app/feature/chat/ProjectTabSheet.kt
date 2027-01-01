@@ -16,16 +16,19 @@ import heizige.kk.khatkit.app.core.ui.components.ai.AssistantChoiceRow
 import heizige.kk.khatkit.app.core.ui.components.ui.PrimaryBottomSheet
 import heizige.kk.khatkit.app.core.ui.context.LocalNavController
 import heizige.kk.khatkit.app.core.ui.icons.chat.groups
+import heizige.kk.khatkit.app.feature.chat.data.chatOnlyRole
 import heizige.kk.khatkit.app.feature.orca.CliWorkspaceViewModel
 import heizige.kk.khatkit.app.feature.orca.cliSectionsForWorkspace
 import ui.feice.mochi.effect.overscroll.MochiScrollDefaults
+import ui.feice.mochi.icons.MochiLucideIcon
 import ui.feice.mochi.list.MochiListRow
 import ui.feice.mochi.list.MochiListSection
 import ui.feice.mochi.list.mochiListSection
 import ui.feice.mochi.list.rows
 import ui.feice.mochi.theme.MochiDefaults
+import ui.feice.mochi.theme.MochiTheme
 
-/** Only offer roles already bound to this workspace. Opening a tab must not rebind other chats. */
+/** Workspace tabs require a bound role. Chat-only opens outside the workspace. */
 @Composable
 internal fun ProjectTabSheet(
     projectId: String?,
@@ -61,15 +64,22 @@ internal fun ProjectTabSheet(
         ) {
             if (roles.isEmpty()) {
                 item("bind-role") {
-                    MochiListSection(header = header) {
+                    val role = settings.chatOnlyRole()
+                    MochiListSection(header = stringResource(R.string.chat_page_folder_default)) {
                         MochiListRow(
-                            title = chatOnlyActionTitle(settings),
-                            subtitle = stringResource(R.string.chat_drawer_without_workspace),
+                            title = chatOnlyActionTitle(role),
+                            subtitle = if (role == null) stringResource(R.string.chat_drawer_without_workspace)
+                            else stringResource(
+                                R.string.chat_drawer_chat_with_role,
+                                role.name.ifBlank { stringResource(R.string.assistant_page_default_assistant) },
+                            ),
+                            leading = { MochiLucideIcon("square-pen", tint = MochiTheme.colorScheme.primary) },
                             onClick = onChatOnly,
                         )
                         MochiListRow(
                             title = stringResource(R.string.role_drawer_manage_roles),
                             subtitle = stringResource(R.string.chat_drawer_bind_role),
+                            leading = { MochiLucideIcon("users") },
                             chevron = true,
                             onClick = {
                                 onOpen()
