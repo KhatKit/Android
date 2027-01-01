@@ -42,6 +42,9 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import ui.feice.mochi.navigation.MochiSidebarLayout
+import heizige.kk.khatkit.app.core.ui.theme.activeLook
+import heizige.kk.khatkit.app.core.ui.shell.LocalAppLayout
+import heizige.kk.khatkit.app.core.ui.shell.useTwoColumns
 import ui.feice.mochi.navigation.MochiSidebarState
 import ui.feice.mochi.navigation.MochiSidebarStyle
 import ui.feice.mochi.navigation.rememberMochiSidebarState
@@ -169,8 +172,8 @@ fun ChatPage(
         ChatSidebarStyle.PUSH -> MochiSidebarStyle.Push
         ChatSidebarStyle.FLOATING -> MochiSidebarStyle.Floating
     }
-    // 推开样式沿用 >=840dp 的永久双栏；主动选择浮动后让库在所有宽度下管理面板和手势。
-    val isBigScreen = windowAdaptiveInfo.width >= 840.dp &&
+    // 浮动样式始终走面板；常驻侧栏还需给正文留够宽度。
+    val isBigScreen = LocalAppLayout.current.useTwoColumns(windowAdaptiveInfo.width) &&
         sidebarStyle == MochiSidebarStyle.Push
 
     // Track visits even if the drawer was never opened. Covered pages stay composed during
@@ -360,7 +363,7 @@ internal fun ChatPageLayout(
     // The top bar's blur source is cropped to a strip. Record the entire body separately
     // for the bottom controls, never including the composer or errors in their own backdrop.
     val backdrop = rememberMochiBackdrop(background = CustomColors.pageContainerColor)
-        .takeIf { settings.displaySetting.effectsEnabled }
+        .takeIf { settings.activeLook.glass }
     MochiPageScaffold(
         modifier = Modifier.clipToBounds(),
         scrollUnderTopBar = true,

@@ -47,6 +47,9 @@ import heizige.kk.khatkit.uikit.mochi.KkEditField
 import heizige.kk.khatkit.app.core.ui.components.ui.CardGroup
 import heizige.kk.khatkit.app.core.ui.components.ui.PrimaryBottomSheet
 import heizige.kk.khatkit.app.core.data.datastore.MochiAppearance
+import heizige.kk.khatkit.app.core.data.datastore.MochiPreset
+import heizige.kk.khatkit.app.core.ui.theme.activeLook
+import heizige.kk.khatkit.app.core.ui.theme.editLook
 import heizige.kk.khatkit.app.core.ui.context.LocalNavController
 import heizige.kk.khatkit.app.core.ui.icons.utility.add
 import heizige.kk.khatkit.app.core.ui.icons.utility.check
@@ -106,7 +109,7 @@ private val themeJson = Json {
 @Composable
 fun SettingPreferencesThemePage(vm: SettingViewModel = hiltViewModel()) {
     val settings by vm.settings.collectAsStateWithLifecycle()
-    val display = settings.displaySetting
+    val profile = settings.activeLook
     val themeReveal = LocalKkThemeReveal.current
     val scroll = rememberLazyListState()
     val navController = LocalNavController.current
@@ -122,10 +125,9 @@ fun SettingPreferencesThemePage(vm: SettingViewModel = hiltViewModel()) {
     fun selectTheme(themeId: String) {
         // 选自定义主题 = 不再跟随壁纸取色，否则选了也不生效（原来这块被 dynamicColor 挡着，看着像没用）
         vm.updateSettings {
-            it.copy(
+            it.editLook { copy(palette = MochiAppearance.MOCHI) }.copy(
                 themeId = themeId,
                 dynamicColor = false,
-                displaySetting = it.displaySetting.withMochiAppearance(MochiAppearance.MOCHI),
             )
         }
     }
@@ -151,20 +153,22 @@ fun SettingPreferencesThemePage(vm: SettingViewModel = hiltViewModel()) {
         item(key = "appearance") {
             val themeTitle = stringResource(R.string.setting_theme_theme)
             val appearanceOptions = listOf(
-                MochiAppearance.MOCHI to stringResource(R.string.setting_theme_mochi),
-                MochiAppearance.IOS to stringResource(R.string.setting_theme_ios),
-                MochiAppearance.NOTHING to stringResource(R.string.setting_theme_nothing),
+                MochiPreset.MOCHI to stringResource(R.string.setting_theme_mochi),
+                MochiPreset.MATERIAL to stringResource(R.string.setting_mochi_material),
+                MochiPreset.IOS to stringResource(R.string.setting_theme_ios),
+                MochiPreset.NOTHING to stringResource(R.string.setting_theme_nothing),
             )
             CardGroup(
                 title = { Text(stringResource(R.string.setting_theme_appearance)) },
             ) {
                 mochiThemePicker(
                     title = themeTitle,
+                    anchor = heizige.kk.khatkit.app.core.ui.components.ui.settingAnchor(R.string.setting_theme_theme),
                     options = appearanceOptions,
-                    selected = display.resolvedMochiAppearance,
+                    selected = profile.preset,
                 ) { appearance ->
                     themeReveal.crossfadeOrChange {
-                        vm.updateSettings { it.copy(displaySetting = it.displaySetting.withMochiAppearance(appearance)) }
+                        vm.updateSettings { it.editLook(select = appearance) }
                     }
                 }
                 item(
@@ -188,6 +192,8 @@ fun SettingPreferencesThemePage(vm: SettingViewModel = hiltViewModel()) {
             }
         }
 
+        item(key = "mix") { MochiMixSettings(settings, vm::updateSettings) }
+        item(key = "display") { MochiDisplaySettings(settings, vm::updateSettings) }
         item(key = "mochiFeedback") { MochiFeedbackSettings(settings, vm::updateSettings) }
         item(key = "mochiOnboarding") {
             MochiOnboardingSettings(settings, vm::updateSettings) { navController.navigate(Screen.Greeting) }
@@ -225,7 +231,8 @@ fun SettingPreferencesThemePage(vm: SettingViewModel = hiltViewModel()) {
                     item(
                         onClick = { selectTheme(theme.id) },
                         leadingContent = {
-                            CustomThemeColorDot(theme = theme, isSelected = settings.themeId == theme.id)
+                            CustomThemeColorDot(theme = theme, isSelected = settings.themeId == theme.id &&
+                                !settings.dynamicColor && profile.palette == MochiAppearance.MOCHI)
                         },
                         headlineContent = { Text(theme.name.ifEmpty { stringResource(R.string.setting_theme_unnamed) }) },
                         trailingContent = {
@@ -279,11 +286,10 @@ fun SettingPreferencesThemePage(vm: SettingViewModel = hiltViewModel()) {
                     settings.customThemes + theme
                 }
                 vm.updateSettings(
-                    settings.copy(
+                    settings.editLook { copy(palette = MochiAppearance.MOCHI) }.copy(
                         customThemes = newThemes,
                         themeId = theme.id,
                         dynamicColor = false,
-                        displaySetting = settings.displaySetting.withMochiAppearance(MochiAppearance.MOCHI),
                     )
                 )
                 showEditSheet = false
@@ -297,11 +303,10 @@ fun SettingPreferencesThemePage(vm: SettingViewModel = hiltViewModel()) {
             onImport = { theme ->
                 val importedTheme = theme.copy(id = Uuid.random().toString())
                 vm.updateSettings(
-                    settings.copy(
+                    settings.editLook { copy(palette = MochiAppearance.MOCHI) }.copy(
                         customThemes = settings.customThemes + importedTheme,
                         themeId = importedTheme.id,
                         dynamicColor = false,
-                        displaySetting = settings.displaySetting.withMochiAppearance(MochiAppearance.MOCHI),
                     )
                 )
                 showImportDialog = false

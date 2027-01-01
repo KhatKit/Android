@@ -11,6 +11,10 @@ import heizige.kk.khatkit.app.R
 import heizige.kk.khatkit.app.core.data.datastore.BrowserExternalPolicy
 import heizige.kk.khatkit.app.core.data.datastore.DisplaySetting
 import heizige.kk.khatkit.app.core.data.datastore.Settings
+import heizige.kk.khatkit.app.core.data.datastore.MochiAppearance
+import heizige.kk.khatkit.app.core.data.datastore.MochiOverrides
+import heizige.kk.khatkit.app.core.ui.theme.activeLook
+import heizige.kk.khatkit.app.core.ui.theme.editLook
 import heizige.kk.khatkit.app.core.ui.theme.LocalKkThemeReveal
 import heizige.kk.khatkit.app.core.ui.components.ui.LocalSettingFocusKey
 import heizige.kk.khatkit.app.core.ui.components.ui.kkSettingFocusHighlight
@@ -32,14 +36,14 @@ import ui.feice.mochi.utils.MochiHapticProfile
 private typealias UpdateSettings = ((Settings) -> Settings) -> Unit
 
 @Composable
-private fun rowAnchor(anchor: String): Modifier {
+internal fun rowAnchor(anchor: String): Modifier {
     val focused = anchor == LocalSettingFocusKey.current
     val color by animateColorAsState(if (focused) MochiTheme.colorScheme.primary else Color.Transparent)
     return Modifier.kkSettingFocusHighlight(focused, color, MochiRoundedRectangle(MochiListDefaults.SectionCorner))
 }
 
 @Composable
-private fun SettingToggle(
+internal fun SettingToggle(
     title: String,
     checked: Boolean,
     subtitle: String? = null,
@@ -103,34 +107,91 @@ internal fun MochiOnboardingSettings(settings: Settings, update: UpdateSettings,
 }
 
 @Composable
-internal fun MochiToolbarSettings(settings: Settings, update: UpdateSettings) {
-    val display = settings.displaySetting
+internal fun MochiMixSettings(settings: Settings, update: UpdateSettings) {
+    val profile = settings.activeLook
     val reveal = LocalKkThemeReveal.current
-    fun change(transform: (DisplaySetting) -> DisplaySetting) {
-        reveal.crossfadeOrChange { update { it.copy(displaySetting = transform(it.displaySetting)) } }
+    fun change(transform: MochiOverrides.() -> MochiOverrides) {
+        reveal.crossfadeOrChange { update { it.editLook(change = transform) } }
     }
+    MochiListSection(header = stringResource(R.string.setting_mochi_mix)) {
+        val palettes = listOf(
+            MochiAppearance.MOCHI to stringResource(R.string.setting_theme_seed),
+            MochiAppearance.IOS to stringResource(R.string.setting_theme_ios),
+            MochiAppearance.NOTHING to stringResource(R.string.setting_theme_nothing),
+        )
+        MochiListPickerRow(
+            title = stringResource(R.string.setting_theme_colors),
+            options = palettes.map { it.second }.toImmutableList(),
+            selectedIndex = palettes.indexOfFirst { it.first == profile.palette },
+            onSelect = { index -> change { copy(palette = palettes[index].first) } },
+        )
+        MochiListStylePicker(profile.separate) { value -> change { copy(separate = value) } }
+        MochiListPickerRow(
+            title = stringResource(R.string.setting_mochi_controls),
+            modifier = rowAnchor(settingAnchor(R.string.setting_mochi_controls)),
+            options = listOf(stringResource(R.string.setting_theme_mochi), stringResource(R.string.setting_mochi_material)).toImmutableList(),
+            selectedIndex = if (profile.materialControls) 1 else 0,
+            onSelect = { index -> change { copy(materialControls = index == 1) } },
+        )
+        SettingToggle(stringResource(R.string.setting_display_page_effects_title), profile.glass) { value ->
+            change { copy(glass = value) }
+        }
+        TopBarPicker(settings, update)
+        SettingToggle(stringResource(R.string.setting_preferences_font_serif_title), settings.displaySetting.mochiSerifTitles) { value ->
+            reveal.crossfadeOrChange { update { it.copy(displaySetting = it.displaySetting.copy(mochiSerifTitles = value)) } }
+        }
+        if (profile.edits != MochiOverrides()) {
+            MochiListRow(
+                title = stringResource(R.string.setting_mochi_reset),
+                onClick = { change { MochiOverrides() } },
+            )
+        }
+    }
+}
+
+@Composable
+internal fun MochiListStylePicker(separate: Boolean, onChange: (Boolean) -> Unit) {
+    MochiListPickerRow(
+        title = stringResource(R.string.setting_mochi_lists),
+        modifier = rowAnchor(settingAnchor(R.string.setting_mochi_lists)),
+        options = listOf(stringResource(R.string.setting_mochi_grouped), stringResource(R.string.setting_mochi_separate)).toImmutableList(),
+        selectedIndex = if (separate) 1 else 0,
+        onSelect = { onChange(it == 1) },
+    )
+}
+
+@Composable
+internal fun MochiToolbarSettings(settings: Settings, update: UpdateSettings) {
+    val reveal = LocalKkThemeReveal.current
+    MochiListSection(header = stringResource(R.string.setting_mochi_toolbar)) {
+        TopBarPicker(settings, update)
+        SettingToggle(
+            stringResource(R.string.setting_mochi_blur),
+            settings.activeLook.blur,
+            stringResource(R.string.setting_mochi_blur_desc),
+            modifier = rowAnchor(settingAnchor(R.string.setting_mochi_blur)),
+        ) { value -> reveal.crossfadeOrChange { update { it.editLook { copy(blur = value) } } } }
+    }
+}
+
+@Composable
+private fun TopBarPicker(settings: Settings, update: UpdateSettings) {
+    val profile = settings.activeLook
+    val reveal = LocalKkThemeReveal.current
     val options = listOf(
         MochiTopBarStyle.Frosted to stringResource(R.string.setting_mochi_edge_frosted),
         MochiTopBarStyle.GradientBlur to stringResource(R.string.setting_mochi_edge_gradient),
         MochiTopBarStyle.SolidFade to stringResource(R.string.setting_mochi_edge_solid),
         MochiTopBarStyle.TranslucentFade to stringResource(R.string.setting_mochi_edge_translucent),
     )
-    MochiListSection(header = stringResource(R.string.setting_mochi_toolbar)) {
-        MochiListPickerRow(
-            title = stringResource(R.string.setting_mochi_topbar_style),
-            modifier = rowAnchor(settingAnchor(R.string.setting_mochi_topbar_style)),
-            options = options.map { it.second }.toImmutableList(),
-            selectedIndex = options.indexOfFirst { it.first == display.mochiTopBarStyle },
-            onSelect = { index -> change { it.copy(mochiTopBarStyle = options[index].first) } },
-            enabled = display.mochiBlurEffects,
-        )
-        SettingToggle(
-            stringResource(R.string.setting_mochi_blur),
-            display.mochiBlurEffects,
-            stringResource(R.string.setting_mochi_blur_desc),
-            modifier = rowAnchor(settingAnchor(R.string.setting_mochi_blur)),
-        ) { change { d -> d.copy(mochiBlurEffects = it) } }
-    }
+    MochiListPickerRow(
+        title = stringResource(R.string.setting_mochi_topbar_style),
+        modifier = rowAnchor(settingAnchor(R.string.setting_mochi_topbar_style)),
+        options = options.map { it.second }.toImmutableList(),
+        selectedIndex = options.indexOfFirst { it.first == profile.topBar },
+        onSelect = { index -> reveal.crossfadeOrChange { update { it.editLook { copy(topBar = options[index].first) } } } },
+        enabled = profile.blur,
+    )
 }
 
 @Composable

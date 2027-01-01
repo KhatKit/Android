@@ -34,8 +34,11 @@ import heizige.kk.khatkit.app.core.ui.theme.ColorMode
 import heizige.kk.khatkit.app.core.ui.theme.CustomTheme
 import heizige.kk.khatkit.app.core.ui.theme.LocalKkThemeReveal
 import heizige.kk.khatkit.app.core.ui.theme.PresetThemes
-import heizige.kk.khatkit.app.core.ui.theme.resolvedMochiGlassStyle
-import heizige.kk.khatkit.app.core.ui.theme.usesMochiSeedPalette
+import heizige.kk.khatkit.app.core.data.datastore.MochiAppearance
+import heizige.kk.khatkit.app.core.ui.theme.activeLook
+import heizige.kk.khatkit.app.core.ui.theme.editLook
+import heizige.kk.khatkit.app.core.ui.theme.resolveListStyle
+import ui.feice.mochi.list.MochiListSection
 import ui.feice.mochi.list.MochiListDefaults
 import heizige.kk.khatkit.app.core.util.plus
 import heizige.kk.khatkit.app.core.ui.theme.PageMetrics
@@ -177,7 +180,9 @@ internal fun ThemeColorList(
     val colorMode = heizige.kk.khatkit.app.core.ui.hooks.rememberColorMode()
     val changeColorMode = rememberColorModeChanger(colorMode)
     val dynamicColorSupported = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
-    val useSeedPalette = settings.displaySetting.usesMochiSeedPalette
+    val profile = settings.activeLook
+    val useSeedPalette = profile.palette == MochiAppearance.MOCHI
+    val reveal = LocalKkThemeReveal.current
     // 莫奈色板回显：预设主题取它的主色，自定义主题取保存的种子色；跟随壁纸取色时没有选中项
     val selectedSeedColor: Color? = if (settings.dynamicColor) {
         null
@@ -244,6 +249,24 @@ internal fun ThemeColorList(
             }
         }
 
+        item(key = "surfaces") {
+            MochiListSection(header = stringResource(R.string.setting_mochi_surfaces)) {
+                if (useSeedPalette) {
+                    SettingToggle(
+                        stringResource(R.string.setting_mochi_tonal),
+                        profile.tonal,
+                        stringResource(R.string.setting_mochi_tonal_desc),
+                        rowAnchor(settingAnchor(R.string.setting_mochi_tonal)),
+                    ) { value -> reveal.crossfadeOrChange { vm.updateSettings { it.editLook { copy(tonal = value) } } } }
+                }
+                SettingToggle(
+                    stringResource(R.string.setting_display_page_amoled_dark_mode_title),
+                    profile.pureBlack,
+                    stringResource(R.string.setting_display_page_amoled_dark_mode_desc),
+                    rowAnchor(settingAnchor(R.string.setting_display_page_amoled_dark_mode_title)),
+                ) { value -> vm.updateSettings { it.editLook { copy(pureBlack = value) } } }
+            }
+        }
         if (useSeedPalette) item(key = "seed") {
             val algorithmTitle = stringResource(R.string.setting_theme_algorithm)
             val localizedPaletteOptions = paletteOptions.map { (value, label) -> value to stringResource(label) }
@@ -295,13 +318,13 @@ internal fun ThemeColorList(
 @Composable
 fun SettingThemeMaterialsPage(vm: SettingViewModel = hiltViewModel()) {
     val settings by vm.settings.collectAsStateWithLifecycle()
-    val display = settings.displaySetting
+    val profile = settings.activeLook
     val scroll = rememberLazyListState()
     // 换外观（玻璃开关）照 Mochi demo 原位模糊交叉淡化
     val themeReveal = LocalKkThemeReveal.current
     fun setGlassEnabled(enabled: Boolean) {
         themeReveal.crossfadeOrChange {
-            vm.updateSettings { it.copy(displaySetting = it.displaySetting.copy(effectsEnabled = enabled)) }
+            vm.updateSettings { it.editLook { copy(glass = enabled) } }
         }
     }
     val buttonStyleLabels = listOf(
@@ -327,6 +350,19 @@ fun SettingThemeMaterialsPage(vm: SettingViewModel = hiltViewModel()) {
             flingBehavior = MochiScrollDefaults.flingBehavior(),
         ) {
         item(key = "mochiToolbar") { MochiToolbarSettings(settings, vm::updateSettings) }
+        if (Build.VERSION.SDK_INT >= 29) item(key = "graphics") {
+            MochiListSection {
+                if (Build.VERSION.SDK_INT >= 33) {
+                    SettingToggle(stringResource(R.string.setting_mochi_force_glsl), settings.displaySetting.mochiForceGlsl) { value ->
+                        vm.updateSettings { it.copy(displaySetting = it.displaySetting.copy(mochiForceGlsl = value)) }
+                    }
+                } else {
+                    SettingToggle(stringResource(R.string.setting_mochi_legacy_glass), settings.displaySetting.mochiLegacyGlass) { value ->
+                        vm.updateSettings { it.copy(displaySetting = it.displaySetting.copy(mochiLegacyGlass = value)) }
+                    }
+                }
+            }
+        }
         item(key = "materials") {
             val glassStyleTitle = stringResource(R.string.setting_theme_glass_style)
             val localizedGlassOptions = glassOptions.map { (value, label) -> value to stringResource(label) }
@@ -338,11 +374,11 @@ fun SettingThemeMaterialsPage(vm: SettingViewModel = hiltViewModel()) {
                     headlineContent = { Text(stringResource(R.string.setting_display_page_effects_title)) },
                     supportingContent = { Text(stringResource(R.string.setting_display_page_effects_desc)) },
                     onClick = {
-                        setGlassEnabled(!display.effectsEnabled)
+                        setGlassEnabled(!profile.glass)
                     },
                     trailingContent = {
                         KkSwitch(
-                            checked = settings.displaySetting.effectsEnabled,
+                            checked = profile.glass,
                             onCheckedChange = { on ->
                                 setGlassEnabled(on)
                             },
@@ -353,24 +389,24 @@ fun SettingThemeMaterialsPage(vm: SettingViewModel = hiltViewModel()) {
                 mochiThemePicker(
                     title = glassStyleTitle,
                     options = localizedGlassOptions,
-                    selected = display.resolvedMochiGlassStyle,
-                    visible = display.effectsEnabled,
+                    selected = profile.glassStyle,
+                    visible = profile.glass,
                 ) { style ->
                     themeReveal.crossfadeOrChange {
-                        vm.updateSettings { it.copy(displaySetting = it.displaySetting.copy(mochiGlassStyle = style)) }
+                        vm.updateSettings { it.editLook { copy(glassStyle = style) } }
                     }
                 }
                 // 按钮样式只在总开关开着时有意义：visible 走行级展开/收起动画，卡片高度跟着一起收放
                 item(
-                    visible = settings.displaySetting.effectsEnabled,
+                    visible = profile.glass,
                     headlineContent = { Text(stringResource(R.string.setting_display_page_button_style_title)) },
                     supportingContent = { Text(stringResource(R.string.setting_display_page_button_style_desc)) },
                     trailingContent = {
                         MochiSegmentedControl(
-                            selectedIndex = if (settings.displaySetting.glassButtons) 0 else 1,
+                            selectedIndex = if (profile.glassButtons) 0 else 1,
                             onSelect = { index ->
                                 themeReveal.crossfadeOrChange {
-                                    vm.updateSettings { it.copy(displaySetting = it.displaySetting.copy(glassButtons = index == 0)) }
+                                    vm.updateSettings { it.editLook { copy(glassButtons = index == 0) } }
                                 }
                             },
                             items = buttonStyleLabels,
@@ -380,10 +416,10 @@ fun SettingThemeMaterialsPage(vm: SettingViewModel = hiltViewModel()) {
                 )
             }
         }
-        if (display.effectsEnabled) item(key = "glassPreview") {
-            MochiGlassStylePreview(display.resolvedMochiGlassStyle) { style ->
+        if (profile.glass) item(key = "glassPreview") {
+            MochiGlassStylePreview(profile.glassStyle) { style ->
                 themeReveal.crossfadeOrChange {
-                    vm.updateSettings { it.copy(displaySetting = it.displaySetting.copy(mochiGlassStyle = style)) }
+                    vm.updateSettings { it.editLook { copy(glassStyle = style) } }
                 }
             }
         }
@@ -395,6 +431,9 @@ fun SettingThemeMaterialsPage(vm: SettingViewModel = hiltViewModel()) {
 @Composable
 fun SettingThemeListCardsPage(vm: SettingViewModel = hiltViewModel()) {
     val settings by vm.settings.collectAsStateWithLifecycle()
+    val separate = settings.activeLook.separate
+    val cards = settings.resolveListStyle(separate)
+    val reveal = LocalKkThemeReveal.current
 
     val barListState = rememberLazyListState()
     MochiSettingsPageScaffold(
@@ -413,6 +452,13 @@ fun SettingThemeListCardsPage(vm: SettingViewModel = hiltViewModel()) {
             verticalArrangement = Arrangement.spacedBy(MochiListDefaults.SectionSpacing),
             flingBehavior = MochiScrollDefaults.flingBehavior(),
         ) {
+        item(key = "listStyle") {
+            MochiListSection {
+                MochiListStylePicker(separate) { value ->
+                    reveal.crossfadeOrChange { vm.updateSettings { it.editLook { copy(separate = value) } } }
+                }
+            }
+        }
         item(key = "listCards") {
             val dpSuffix = stringResource(R.string.setting_unit_dp)
             CardGroup(
@@ -421,15 +467,16 @@ fun SettingThemeListCardsPage(vm: SettingViewModel = hiltViewModel()) {
             ) {
                 sliderItem(
                     title = { stringResource(R.string.setting_display_page_card_corner_large) },
-                    value = settings.listCardLargeCorner,
+                    value = cards.largeCorner.value,
                     onValueChange = {
                         val large = it.roundToInt().toFloat()
-                        vm.updateSettings(
-                            settings.copy(
+                        vm.updateSettings { current ->
+                            current.copy(
                                 listCardLargeCorner = large,
-                                listCardSmallCorner = settings.listCardSmallCorner.coerceAtMost(large),
+                                listCardSmallCorner = cards.smallCorner.value.coerceAtMost(large),
+                                listCardGap = if (separate) cards.gap.value else current.listCardGap,
                             )
-                        )
+                        }
                     },
                     valueRange = 8f..40f,
                     defaultValue = 26f,
@@ -439,23 +486,35 @@ fun SettingThemeListCardsPage(vm: SettingViewModel = hiltViewModel()) {
                 )
                 sliderItem(
                     title = { stringResource(R.string.setting_display_page_card_corner_small) },
-                    value = settings.listCardSmallCorner,
+                    value = cards.smallCorner.value,
                     onValueChange = {
-                        vm.updateSettings(
-                            settings.copy(listCardSmallCorner = it.roundToInt().toFloat())
-                        )
+                        val small = it.roundToInt().toFloat()
+                        vm.updateSettings { current ->
+                            current.copy(
+                                listCardLargeCorner = cards.largeCorner.value,
+                                listCardSmallCorner = small,
+                                listCardGap = if (separate) cards.gap.value else current.listCardGap,
+                            )
+                        }
                     },
-                    valueRange = 0f..settings.listCardLargeCorner.coerceAtLeast(1f),
+                    valueRange = 0f..cards.largeCorner.value.coerceAtLeast(1f),
                     defaultValue = 0f,
-                    steps = (settings.listCardLargeCorner.roundToInt().coerceAtLeast(1) - 1).coerceAtLeast(0),
+                    steps = (cards.largeCorner.value.roundToInt().coerceAtLeast(1) - 1).coerceAtLeast(0),
                     suffix = dpSuffix,
                     anchor = settingAnchor(R.string.setting_display_page_card_corner_small),
                 )
                 sliderItem(
                     title = { stringResource(R.string.setting_display_page_card_gap) },
-                    value = settings.listCardGap,
+                    value = cards.gap.value,
                     onValueChange = {
-                        vm.updateSettings(settings.copy(listCardGap = it.roundToInt().toFloat()))
+                        val gap = it.roundToInt().toFloat()
+                        vm.updateSettings { current ->
+                            current.editLook { copy(separate = gap > 0f) }.copy(
+                                listCardLargeCorner = cards.largeCorner.value,
+                                listCardSmallCorner = cards.smallCorner.value,
+                                listCardGap = gap,
+                            )
+                        }
                     },
                     valueRange = 0f..16f,
                     defaultValue = 0f,

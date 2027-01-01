@@ -116,6 +116,13 @@ internal object SettingLeafEntries {
         Leaf(R.string.setting_page_web_server_jwt_enable, null, R.string.setting_page_web_server_jwt_enable_keywords, Screen.SettingWeb),
         Leaf(R.string.setting_page_web_server_password, null, R.string.setting_page_web_server_password_keywords, Screen.SettingWeb),
         // ── 主题 ────────────────────────────────────────────────────
+        Leaf(R.string.setting_theme_theme, null, R.string.setting_mochi_material, Screen.SettingPreferencesTheme),
+        Leaf(R.string.setting_mochi_lists, null, R.string.setting_mochi_separate, Screen.SettingPreferencesTheme),
+        Leaf(R.string.setting_mochi_controls, null, R.string.setting_mochi_material, Screen.SettingPreferencesTheme),
+        Leaf(R.string.setting_mochi_layout, null, R.string.setting_mochi_tablet, Screen.SettingPreferencesTheme),
+        Leaf(R.string.setting_mochi_width, null, R.string.setting_mochi_display, Screen.SettingPreferencesTheme),
+        Leaf(R.string.setting_mochi_tonal, R.string.setting_mochi_tonal_desc, R.string.setting_theme_colors, Screen.SettingThemeColors),
+        Leaf(R.string.setting_display_page_amoled_dark_mode_title, R.string.setting_display_page_amoled_dark_mode_desc, R.string.setting_theme_colors, Screen.SettingThemeColors),
         Leaf(R.string.greeting_settings_dynamic_color, null, R.string.greeting_settings_dynamic_color_keywords, Screen.SettingThemeColors),
         Leaf(R.string.setting_display_page_effects_title, null, R.string.setting_display_page_effects_title_keywords, Screen.SettingThemeMaterials),
         Leaf(R.string.setting_display_page_button_style_title, null, R.string.setting_display_page_button_style_title_keywords, Screen.SettingThemeMaterials),

@@ -1,5 +1,8 @@
 package heizige.kk.khatkit.app.feature.settings
 
+import heizige.kk.khatkit.app.core.ui.shell.LocalAppLayout
+import heizige.kk.khatkit.app.core.ui.shell.useTwoColumns
+
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.PaddingValues
@@ -138,7 +141,7 @@ fun SettingPage(vm: SettingViewModel = hiltViewModel()) {
 private fun SettingsGroupGrid(insets: PaddingValues, state: LazyGridState, content: androidx.compose.foundation.lazy.grid.LazyGridScope.() -> Unit) {
     BoxWithConstraints(Modifier.fillMaxSize()) {
         LazyVerticalGrid(
-            columns = GridCells.Fixed(if (maxWidth >= 840.dp) 2 else 1),
+            columns = GridCells.Fixed(if (LocalAppLayout.current.useTwoColumns(maxWidth)) 2 else 1),
             state = state,
             modifier = Modifier.fillMaxSize(),
             contentPadding = insets + PaddingValues(

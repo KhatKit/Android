@@ -3,6 +3,8 @@ package heizige.kk.khatkit.app.core.ui.shell
 import ui.feice.mochi.effect.overscroll.MochiScrollDefaults
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalDensity
+import heizige.kk.khatkit.app.core.data.datastore.MochiLayout
+import heizige.kk.khatkit.app.core.data.datastore.MochiNavigation
 import ui.feice.mochi.basic.MochiTabBarScrollBehavior
 import ui.feice.mochi.basic.rememberMochiTabBarScrollBehavior
 import ui.feice.mochi.navigation.LocalMochiBottomBarInset
@@ -88,10 +90,26 @@ class MochiNavTab(
 
 internal enum class TabPlacement(val sideWidth: Dp) { Bottom(0.dp), Rail(96.dp), Sidebar(216.dp) }
 
-internal fun tabPlacement(available: Dp) = when {
+internal val LocalAppLayout = staticCompositionLocalOf { MochiLayout.AUTO }
+internal val LocalAppNavigation = staticCompositionLocalOf { MochiNavigation.AUTO }
+
+internal fun MochiLayout.useTwoColumns(available: Dp): Boolean = when (this) {
+    MochiLayout.AUTO -> available >= 840.dp
+    MochiLayout.PHONE -> false
+    MochiLayout.TABLET -> available >= 640.dp
+}
+
+internal fun tabPlacement(
+    available: Dp,
+    layout: MochiLayout = MochiLayout.AUTO,
+    navigation: MochiNavigation = MochiNavigation.AUTO,
+) = when {
+    layout == MochiLayout.PHONE -> TabPlacement.Bottom
+    layout == MochiLayout.AUTO && available < 600.dp -> TabPlacement.Bottom
+    navigation == MochiNavigation.RAIL -> TabPlacement.Rail
+    navigation == MochiNavigation.SIDEBAR && available >= TabPlacement.Sidebar.sideWidth + 320.dp -> TabPlacement.Sidebar
     available >= 840.dp -> TabPlacement.Sidebar
-    available >= 600.dp -> TabPlacement.Rail
-    else -> TabPlacement.Bottom
+    else -> TabPlacement.Rail
 }
 
 private val LocalTabPlacement = staticCompositionLocalOf { TabPlacement.Bottom }
@@ -425,7 +443,7 @@ fun MochiPageScaffold(
     var bottomBarHeight by remember { mutableIntStateOf(0) }
     CompositionLocalProvider(LocalKkBarBackdrop provides barBackdrop) {
         BoxWithConstraints(modifier = modifier.fillMaxSize().background(containerColor)) {
-            val placement = tabPlacement(maxWidth)
+            val placement = tabPlacement(maxWidth, LocalAppLayout.current, LocalAppNavigation.current)
             if (rail != null && placement != TabPlacement.Bottom) {
                 androidx.compose.foundation.layout.Row(modifier = Modifier.fillMaxSize()) {
                     val sideWidth = if (LocalKkNavBarStyle.current.labelStyle == NavBarLabelStyle.ICONS) TabPlacement.Rail.sideWidth else placement.sideWidth

@@ -15,5 +15,5 @@ python3 .github/scripts/test-patch-mochi.py "$checkout"
 python3 .github/scripts/patch-mochi.py "$checkout"
 "$checkout/gradlew" -p "$checkout" \
     :mochi-compose:publishToMavenLocal :mochi-ios:publishToMavenLocal :mochi-icons:publishToMavenLocal \
-    :mochi-nothing:publishToMavenLocal \
+    :mochi-nothing:publishToMavenLocal :mochi-m3:publishToMavenLocal \
     -PVERSION_NAME="$version" --stacktrace

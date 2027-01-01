@@ -79,7 +79,7 @@ diffutils = "4.17"
 snakeyaml = "2.7"
 shizuku = "13.1.5"
 # 本地源码库产物（mavenLocal，由 .github/scripts/build-mochi.sh 生成）
-mochi = "0.8.8-khatkit.1"
+mochi = "0.8.8-khatkit.2"
 richeditorCompose = "1.0.0"
 exifinterface = "1.4.2"
 guava = "33.6.0-jre"
@@ -227,6 +227,7 @@ shizuku-provider = { module = "dev.rikka.shizuku:provider", version.ref = "shizu
 # mochi-compose：UI 外壳/组件目标库（Maven Central，io.github.feice11）
 mochi-compose = { module = "io.github.feice11:mochi-compose", version.ref = "mochi" }
 mochi-ios = { module = "io.github.feice11:mochi-ios", version.ref = "mochi" }
+mochi-m3 = { module = "io.github.feice11:mochi-m3", version.ref = "mochi" }
 mochi-nothing = { module = "io.github.feice11:mochi-nothing", version.ref = "mochi" }
 mochi-icons = { module = "io.github.feice11:mochi-icons", version.ref = "mochi" }
 

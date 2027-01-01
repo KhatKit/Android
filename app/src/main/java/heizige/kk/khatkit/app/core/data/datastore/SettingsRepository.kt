@@ -132,6 +132,9 @@ class SettingsRepository @Inject constructor(
         val THEME_ID = stringPreferencesKey("theme_id")
         val CUSTOM_THEMES = stringPreferencesKey("custom_themes")
         val DISPLAY_SETTING = stringPreferencesKey("display_setting")
+        val LIST_CARD_LARGE = floatPreferencesKey("list_card_large_corner")
+        val LIST_CARD_SMALL = floatPreferencesKey("list_card_small_corner")
+        val LIST_CARD_GAP = floatPreferencesKey("list_card_gap")
         val NETWORK_SETTING = stringPreferencesKey("network_setting")
         val BROWSER_SETTING = stringPreferencesKey("browser_setting")
         val DEVELOPER_MODE = booleanPreferencesKey("developer_mode")
@@ -219,6 +222,9 @@ class SettingsRepository @Inject constructor(
                 preferences[CUSTOM_THEMES] = JsonInstant.encodeToString(settings.customThemes)
                 preferences[DEVELOPER_MODE] = settings.developerMode
                 preferences[DISPLAY_SETTING] = JsonInstant.encodeToString(settings.displaySetting)
+                preferences[LIST_CARD_LARGE] = settings.listCardLargeCorner
+                preferences[LIST_CARD_SMALL] = settings.listCardSmallCorner
+                preferences[LIST_CARD_GAP] = settings.listCardGap
                 preferences[NETWORK_SETTING] = JsonInstant.encodeToString(settings.networkSetting)
                 preferences[BROWSER_SETTING] = JsonInstant.encodeToString(settings.browserSetting)
 
@@ -285,6 +291,9 @@ class SettingsRepository @Inject constructor(
     }
 
     private val dataStore = context.settingsStore
+    private val legacyAmoled by lazy {
+        context.getSharedPreferences("rikkahub.preferences", Context.MODE_PRIVATE).getBoolean("amoledDark", false)
+    }
 
     val settingsFlowRaw = dataStore.data
         .retryWhen { cause, attempt ->
@@ -337,7 +346,13 @@ class SettingsRepository @Inject constructor(
                     JsonInstant.decodeFromString(it)
                 } ?: emptyList(),
                 developerMode = preferences[DEVELOPER_MODE] == true,
-                displaySetting = JsonInstant.decodeFromString(preferences[DISPLAY_SETTING] ?: "{}"),
+                displaySetting = preferences[DISPLAY_SETTING]?.let {
+                    val saved = JsonInstant.decodeFromString<DisplaySetting>(it)
+                    if (saved.mochiPreset == null && legacyAmoled) saved.copy(legacyAmoled = true) else saved
+                } ?: DisplaySetting(mochiPreset = MochiPreset.MOCHI),
+                listCardLargeCorner = preferences[LIST_CARD_LARGE] ?: 26f,
+                listCardSmallCorner = preferences[LIST_CARD_SMALL] ?: 0f,
+                listCardGap = preferences[LIST_CARD_GAP] ?: 0f,
                 networkSetting = JsonInstant.decodeFromString(preferences[NETWORK_SETTING] ?: "{}"),
                 browserSetting = JsonInstant.decodeFromString(preferences[BROWSER_SETTING] ?: "{}"),
                 searchServices = preferences[SEARCH_SERVICES]?.let {
@@ -826,6 +841,14 @@ data class DisplaySetting(
     /** 旧版毛玻璃开关，供尚未选过新版玻璃样式的配置读取。 */
     val glassBlurOnly: Boolean = false,
     val mochiAppearance: MochiAppearance = MochiAppearance.MOCHI,
+    val mochiPreset: MochiPreset? = null,
+    @Transient val legacyAmoled: Boolean = false,
+    val mochiOverrides: Map<MochiPreset, MochiOverrides> = emptyMap(),
+    val mochiLegacyGlass: Boolean = false,
+    val mochiForceGlsl: Boolean = false,
+    val mochiLayout: MochiLayout = MochiLayout.AUTO,
+    val mochiNavigation: MochiNavigation = MochiNavigation.AUTO,
+    val mochiWidthDp: Int? = null,
     /** Legacy Nothing switch. Read when loading settings saved before Nothing became a theme. */
     val mochiNothingPalette: Boolean = false,
     val mochiSerifTitles: Boolean = false,
@@ -851,9 +874,6 @@ data class DisplaySetting(
         } else {
             mochiAppearance
         }
-
-    fun withMochiAppearance(appearance: MochiAppearance): DisplaySetting =
-        copy(mochiAppearance = appearance, mochiNothingPalette = false)
 }
 
 @Serializable

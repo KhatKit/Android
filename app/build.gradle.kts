@@ -447,6 +447,7 @@ dependencies {
     // Mochi KMP：UI、外观与系统图标使用同一版本。
     implementation(libs.mochi.compose)
     implementation(libs.mochi.ios)
+    implementation(libs.mochi.m3)
     implementation(libs.mochi.nothing)
     implementation(libs.mochi.icons)
     mochiIconAssets(libs.mochi.icons)

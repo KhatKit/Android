@@ -10,7 +10,6 @@ import ui.feice.mochi.list.MochiListDefaults
 import ui.feice.mochi.list.MochiListSectionFooter
 import ui.feice.mochi.theme.MochiTheme
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -270,8 +269,8 @@ fun InlineCardGroup(
                     .fillMaxWidth()
                     // 分卡排法也要和整卡一样平滑变高（Mochi 同款尺寸弹簧），见 KkGroupedColumn 的同名参数。
                     .kkAnimateContentSize()
-                    .clip(cards.indexedShape(0, 1))
-                    .background(inlineGroupContainerColor()),
+                    // 每行已有自己的底色，整组再铺底会填平分开模式下的缝隙。
+                    .clip(cards.indexedShape(0, 1)),
                 verticalArrangement = Arrangement.spacedBy(cards.gap),
             ) {
                 CompositionLocalProvider(LocalKkContentSizeOwner provides true) {

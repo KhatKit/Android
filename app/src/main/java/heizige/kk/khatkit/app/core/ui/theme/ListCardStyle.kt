@@ -6,6 +6,7 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import heizige.kk.khatkit.app.core.data.datastore.Settings
 import ui.feice.mochi.shape.MochiRoundedRectangle
 
 /**
@@ -71,6 +72,16 @@ val MiuixListCardStyle = ListCardStyle(
 )
 
 val LocalListCardStyle = staticCompositionLocalOf { ListCardStyle() }
+
+// Kk 兼容行使用 Mochi ListSegments 的默认缝与内角；已有自定义间距时保留原尺寸。
+internal fun Settings.resolveListStyle(separate: Boolean): ListCardStyle {
+    val defaultSegments = separate && listCardGap == 0f
+    return ListCardStyle(
+        largeCorner = if (defaultSegments && listCardLargeCorner == 26f) 20.dp else listCardLargeCorner.dp,
+        smallCorner = if (defaultSegments && listCardSmallCorner == 0f) 4.dp else listCardSmallCorner.dp,
+        gap = if (separate) listCardGap.takeIf { it > 0f }?.dp ?: 2.dp else 0.dp,
+    )
+}
 
 @Composable
 @ReadOnlyComposable

@@ -3601,4 +3601,26 @@
   <string name="webview_renderer_retry">Page closed. Reload</string>
   <string name="chat_page_compress_incomplete">The summary was incomplete. Your chat was kept. Try compressing again.</string>
     <string name="chat_agent_task">Current task</string>
+    <string name="setting_mochi_material">Material 3</string>
+    <string name="setting_mochi_mix">Mix and match</string>
+    <string name="setting_mochi_lists">List style</string>
+    <string name="setting_mochi_grouped">Grouped</string>
+    <string name="setting_mochi_separate">Separate</string>
+    <string name="setting_mochi_controls">Control style</string>
+    <string name="setting_mochi_reset">Reset current preset</string>
+    <string name="setting_mochi_tonal">Tinted surfaces</string>
+    <string name="setting_mochi_tonal_desc">Tint pages and cards in light mode and use the theme color for section titles.</string>
+    <string name="setting_mochi_force_glsl">Force GLSL</string>
+    <string name="setting_mochi_legacy_glass">Full liquid glass on older Android</string>
+    <string name="setting_mochi_display">Display mode</string>
+    <string name="setting_mochi_layout">Layout</string>
+    <string name="setting_mochi_phone">Phone</string>
+    <string name="setting_mochi_tablet">Tablet</string>
+    <string name="setting_mochi_nav">Navigation</string>
+    <string name="setting_mochi_rail">Rail</string>
+    <string name="setting_mochi_sidebar">Sidebar</string>
+    <string name="setting_mochi_width">Smallest width</string>
+    <string name="setting_mochi_width_hint">Only affects KhatKit. Higher values make the interface smaller. Range: %1$d to %2$d dp.</string>
+    <string name="setting_mochi_width_value">%1$d dp</string>
+    <string name="setting_mochi_apply">Apply</string>
 </resources>

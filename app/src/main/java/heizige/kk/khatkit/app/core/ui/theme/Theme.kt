@@ -12,7 +12,15 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import ui.feice.mochi.effect.glow.mochiPressIndication
 import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.unit.dp
+import android.content.res.Configuration
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.unit.Density
+import heizige.kk.khatkit.app.core.data.datastore.MochiWidthRange
+import heizige.kk.khatkit.app.core.ui.shell.LocalAppLayout
+import heizige.kk.khatkit.app.core.ui.shell.LocalAppNavigation
+import kotlin.math.roundToInt
 import kotlinx.serialization.Serializable
 import ui.feice.mochi.theme.MochiGlass
 import ui.feice.mochi.theme.MochiGlassStyle
@@ -26,6 +34,11 @@ import ui.feice.mochi.basic.LocalMochiSheetPresentation
 import ui.feice.mochi.basic.MochiSheetPresentation
 import ui.feice.mochi.utils.LocalMochiHapticProfile
 import ui.feice.mochi.theme.LocalMochiControlPalette
+import ui.feice.mochi.basic.LocalMochiControlStyle
+import ui.feice.mochi.list.LocalMochiSegmentedLists
+import ui.feice.mochi.m3.M3ControlStyle
+import ui.feice.mochi.theme.LocalMochiTonalSurfaces
+import ui.feice.mochi.theme.MochiGraphics
 import ui.feice.mochi.theme.LocalMochiIconProvider
 import ui.feice.mochi.icons.MochiLucide
 import ui.feice.mochi.theme.defaultTextStyles
@@ -45,7 +58,6 @@ import ui.feice.mochi.effect.content.revealIfShadeChanges
 import androidx.compose.runtime.staticCompositionLocalOf
 import heizige.kk.khatkit.app.core.data.datastore.DisplaySetting
 import heizige.kk.khatkit.app.core.data.datastore.MochiAppearance
-import heizige.kk.khatkit.app.core.ui.hooks.rememberAmoledDarkMode
 import heizige.kk.khatkit.app.core.ui.hooks.rememberCurrentColorMode
 import heizige.kk.khatkit.app.core.ui.hooks.rememberUserSettingsState
 import heizige.kk.khatkit.uikit.mochi.KkNavBarStyle
@@ -62,9 +74,6 @@ private val ExtendLightColors = lightExtendColors()
 private val ExtendDarkColors = darkExtendColors()
 
 val LocalDarkMode = compositionLocalOf { false }
-
-internal val DisplaySetting.usesMochiSeedPalette: Boolean
-    get() = resolvedMochiAppearance == MochiAppearance.MOCHI
 
 internal val DisplaySetting.resolvedMochiGlassStyle: MochiGlassStyle
     get() = mochiGlassStyle ?: if (glassBlurOnly) MochiGlassStyle.Frosted else MochiGlassStyle.Regular
@@ -136,7 +145,12 @@ fun KhatKitTheme(
 
     // 三态判定只此一处：配色、图标、扩展色都从这里拿同一个 boolean
     val darkTheme = colorMode.resolveDark(isSystemInDarkTheme())
-    val amoledDarkMode by rememberAmoledDarkMode()
+    val profile = settings.activeLook
+    val amoledDarkMode = profile.pureBlack
+    androidx.compose.runtime.SideEffect {
+        MochiGraphics.legacyFullLiquidGlass = display.mochiLegacyGlass && android.os.Build.VERSION.SDK_INT in 29..32
+        MochiGraphics.forceGlsl = display.mochiForceGlsl && android.os.Build.VERSION.SDK_INT >= 33
+    }
 
     val extendColors = if (darkTheme) ExtendDarkColors else ExtendLightColors
 
@@ -155,7 +169,9 @@ fun KhatKitTheme(
                 ?.let { Color(it.primaryColorArgb.toInt()) }
     }
     val paletteStyle = display.mochiPaletteStyle
-    val mochiController = remember(colorMode, settings.dynamicColor, themeSeed, paletteStyle) {
+    val appearance = profile.palette
+    val tonal = appearance == MochiAppearance.MOCHI && profile.tonal
+    val mochiController = remember(colorMode, settings.dynamicColor, themeSeed, paletteStyle, tonal, amoledDarkMode) {
         ThemeController(
             colorSchemeMode = if (settings.dynamicColor) {
                 when (colorMode) {
@@ -168,9 +184,9 @@ fun KhatKitTheme(
             },
             keyColor = themeSeed ?: DefaultKeyColor,
             paletteStyle = paletteStyle,
-        )
+            pureBlackDark = amoledDarkMode,
+        ).apply { tonalSurfaces = tonal }
     }
-    val appearance = display.resolvedMochiAppearance
     if (syncStartupTheme && !settings.init) {
         val splashPalette = if (appearance == MochiAppearance.MOCHI) {
             SystemSplashPalette(mochiController.colorScheme(false), mochiController.colorScheme(true))
@@ -180,8 +196,8 @@ fun KhatKitTheme(
         SyncSystemSplashTheme(appearance, colorMode, paletteStyle, splashPalette)
     }
     val colors = when (appearance) {
-        MochiAppearance.IOS -> iosColorScheme(darkTheme)
-        MochiAppearance.NOTHING -> nothingColorScheme(darkTheme)
+        MochiAppearance.IOS -> iosColorScheme(darkTheme, pureBlackDark = amoledDarkMode)
+        MochiAppearance.NOTHING -> nothingColorScheme(darkTheme, pureBlackDark = amoledDarkMode)
         MochiAppearance.MOCHI -> mochiController.currentColorScheme()
     }
     val controlPalette = remember(appearance, darkTheme) {
@@ -196,22 +212,13 @@ fun KhatKitTheme(
         if (display.mochiSerifTitles) defaults.withSerifDisplay() else defaults
     }
 
-    val isMiuix = false
     val listCardStyle = remember(
         settings.listCardLargeCorner,
         settings.listCardSmallCorner,
         settings.listCardGap,
-        isMiuix,
+        profile.separate,
     ) {
-        if (isMiuix) {
-            MiuixListCardStyle
-        } else {
-            ListCardStyle(
-                largeCorner = settings.listCardLargeCorner.dp,
-                smallCorner = settings.listCardSmallCorner.dp,
-                gap = settings.listCardGap.dp,
-            )
-        }
+        settings.resolveListStyle(profile.separate)
     }
 
     // 回弹（overscroll）：MD3 要**平台默认**（Android 12+ 拉伸回弹、以下 glow），
@@ -237,17 +244,17 @@ fun KhatKitTheme(
     //  ⇒ 所以「把当前值原样转发下去」就等于本层不 provide，取的正是平台默认工厂。
     val overscrollFactory = LocalOverscrollFactory.current
 
-    val effectsEnabled = display.effectsEnabled
+    val effectsEnabled = profile.glass
     val reduceMotion = rememberKkReduceMotion()
-    val glassButtons = effectsEnabled && display.glassButtons
-    val glassStyle = display.resolvedMochiGlassStyle
-    val mochiMaterials = remember(effectsEnabled, glassStyle, display.mochiTopBarStyle, display.mochiBlurEffects) {
+    val glassButtons = effectsEnabled && profile.glassButtons
+    val glassStyle = profile.glassStyle
+    val mochiMaterials = remember(effectsEnabled, glassStyle, profile.topBar, profile.blur) {
         mochiAppearanceMaterials(
             glassEnabled = effectsEnabled,
             glassStyle = glassStyle,
             // 顶栏样式（实心 / 渐变模糊 / 毛玻璃 / 半透明）→ 材质里的滚动边缘参数；
             // 不传 null 才能让栏下渐进模糊生效
-            scrollEdge = if (display.mochiBlurEffects) MochiScrollEdge.of(display.mochiTopBarStyle) else null,
+            scrollEdge = if (profile.blur) MochiScrollEdge.of(profile.topBar) else null,
         )
     }
     // Mochi falls back from control to bar when control is null. Bottom navigation
@@ -274,6 +281,9 @@ fun KhatKitTheme(
     CompositionLocalProvider(
         LocalMochiIconProvider provides MochiLucide.Provider,
         LocalMochiControlPalette provides controlPalette,
+        LocalMochiControlStyle provides if (profile.materialControls) M3ControlStyle else null,
+        LocalMochiSegmentedLists provides profile.separate,
+        LocalMochiTonalSurfaces provides tonal,
         LocalMochiHapticProfile provides display.mochiHapticProfile,
         LocalMochiSheetPresentation provides MochiSheetPresentation.Adaptive,
     ) {
@@ -288,7 +298,7 @@ fun KhatKitTheme(
             // FX1 总开关：Kk 层按压形变 / 触觉 / 高光都读它（见 uikit/mochi/LocalKkEffects.kt）
             LocalKkEffectsEnabled provides effectsEnabled,
             LocalKkReduceMotion provides reduceMotion,
-            LocalMochiReduceMotion provides (reduceMotion || !effectsEnabled),
+            LocalMochiReduceMotion provides reduceMotion,
             // 设置里「按钮样式」：栏按钮（返回键 / 顶栏图标按钮）玻璃 or 实心，读它
             LocalKkGlassButtons provides glassButtons,
             LocalKkNavigationBarMaterial provides mochiMaterials.bar,
@@ -319,7 +329,28 @@ fun KhatKitTheme(
     }
     }
     }
-    CompositionLocalProvider(LocalKkThemeReveal provides reveal) {
+    val size = LocalWindowInfo.current.containerSize
+    val config = LocalConfiguration.current
+    val density = LocalDensity.current
+    val width = display.mochiWidthDp?.takeIf { it in MochiWidthRange && size.width > 0 && size.height > 0 }
+    val scale = if (width == null) density.density else minOf(size.width, size.height).toFloat() / width
+    val viewport = remember(config, size, width, scale) {
+        if (width == null) config else Configuration(config).apply {
+            screenWidthDp = (size.width / scale).roundToInt()
+            screenHeightDp = (size.height / scale).roundToInt()
+            smallestScreenWidthDp = width
+            densityDpi = (scale * 160f).roundToInt()
+        }
+    }
+    CompositionLocalProvider(
+        LocalKkThemeReveal provides reveal,
+        LocalAppLayout provides display.mochiLayout,
+        LocalAppNavigation provides display.mochiNavigation,
+        LocalDensity provides remember(density, scale) {
+            if (scale == density.density) density else Density(scale, density.fontScale)
+        },
+        LocalConfiguration provides viewport,
+    ) {
         if (outerReveal == null && !compactWindow) {
             MochiThemeRevealHost(reveal, androidx.compose.ui.Modifier.fillMaxSize(), themed)
         } else {
