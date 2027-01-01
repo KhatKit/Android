@@ -995,11 +995,18 @@ private fun WorkspaceFileCard(
                     overflow = TextOverflow.Ellipsis,
                 )
                 Text(
-                    text = if (entry.isDirectory) entry.path else "${entry.path} · ${entry.sizeBytes.fileSizeToString()}",
-                    style = MochiTheme.textStyles.body,
+                    text = entry.path,
+                    style = MochiTheme.textStyles.footnote,
                     color = MochiTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
+                )
+            }
+            if (!entry.isDirectory) {
+                Text(
+                    text = entry.sizeBytes.fileSizeToString(),
+                    style = MochiTheme.textStyles.footnote,
+                    color = MochiTheme.colorScheme.onSurfaceVariant,
                 )
             }
             if (!selecting) Box {

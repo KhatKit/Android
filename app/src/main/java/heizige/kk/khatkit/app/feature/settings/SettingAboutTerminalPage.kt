@@ -15,6 +15,9 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.runtime.rememberUpdatedState
+import heizige.kk.khatkit.uikit.mochi.rememberKkReduceMotion
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -185,20 +188,29 @@ private fun TerminalPanel(
     }
 
     // 启动日志：一行一行打出来。replay 变了就清屏重放。
+    val reduced by rememberUpdatedState(rememberKkReduceMotion())
     LaunchedEffect(replay, configuration) {
         lines.clear()
         booting = true
         input = ""
         val script = buildBootLine(context)
         for (line in script) {
+            if (reduced) {
+                lines.add(line)
+                continue
+            }
             lines.add(TermLine("", line.level))
             val typed = StringBuilder()
             for (char in line.text) {
+                if (reduced) {
+                    lines[lines.lastIndex] = line
+                    break
+                }
                 typed.append(char)
                 lines[lines.lastIndex] = TermLine(typed.toString(), line.level)
                 delay(if (char == ' ') 2L else 7L)
             }
-            delay(80)
+            if (!reduced) delay(80)
         }
         booting = false
     }
@@ -267,7 +279,7 @@ private fun TerminalPanel(
                     mono = mono,
                 )
             } else {
-                BlinkingCursor(color = cs.primary)
+                if (!reduced) BlinkingCursor(color = cs.primary)
             }
         }
     }
@@ -330,7 +342,7 @@ private fun BlinkingCursor(color: Color) {
         initialValue = 1f,
         targetValue = 0f,
         animationSpec = infiniteRepeatable(
-            animation = tween(520),
+            animation = tween(520, easing = LinearEasing),
             repeatMode = RepeatMode.Reverse,
         ),
         label = "termCursorAlpha",

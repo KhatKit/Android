@@ -3,7 +3,8 @@ package heizige.kk.khatkit.app.core.ui.hooks
 import heizige.kk.khatkit.app.LocalPageRoute
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FiniteAnimationSpec
-import androidx.compose.animation.core.tween
+import heizige.kk.khatkit.uikit.mochi.rememberKkReduceMotion
+import ui.feice.mochi.anim.MochiMotionTokens
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
@@ -31,7 +32,7 @@ import heizige.kk.khatkit.app.PageBackInterceptor
 fun rememberSearchExpandState(
     expanded: Boolean,
     onCollapse: () -> Unit,
-    animationSpec: FiniteAnimationSpec<Float> = tween(durationMillis = 220),
+    animationSpec: FiniteAnimationSpec<Float> = MochiMotionTokens.Settle,
 ): SearchExpandState {
     val progress = remember { Animatable(if (expanded) 1f else 0f) }
     // 手势是否正在进行。调用方据此判断该跟手 [progress] 还是用自己补间，
@@ -40,9 +41,11 @@ fun rememberSearchExpandState(
     val settleGeneration = remember { mutableIntStateOf(0) }
     val currentOnCollapse by rememberUpdatedState(onCollapse)
 
-    LaunchedEffect(expanded, dragging.value, settleGeneration.intValue) {
+    val reduced = rememberKkReduceMotion()
+    LaunchedEffect(expanded, dragging.value, settleGeneration.intValue, reduced, animationSpec) {
         if (!dragging.value) {
-            progress.animateTo(if (expanded) 1f else 0f, animationSpec)
+            val target = if (expanded) 1f else 0f
+            if (reduced) progress.snapTo(target) else progress.animateTo(target, animationSpec)
         }
     }
 

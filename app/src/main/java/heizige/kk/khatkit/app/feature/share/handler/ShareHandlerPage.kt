@@ -96,8 +96,8 @@ fun ShareHandlerPage(text: String, image: String?) {
                             )
                         }
                     },
-                    tonalElevation = 4.dp,
-                    shape = MaterialTheme.shapes.medium
+                    color = ui.feice.mochi.theme.MochiDefaults.groupedContainer(),
+                    shape = ui.feice.mochi.theme.MochiTheme.shapes.medium,
                 ) {
                     MochiListItem(
                         headlineContent = {

@@ -1,20 +1,17 @@
 package heizige.kk.khatkit.app.feature.assistant.detail
 
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
 import heizige.kk.khatkit.app.core.ui.components.ui.SkeletonAsyncImage
 import heizige.kk.khatkit.app.R
 import heizige.kk.khatkit.app.core.data.files.FilesManager
@@ -34,7 +31,7 @@ import ui.feice.mochi.theme.MochiTheme
 
 /**
  * 聊天背景分组：一张 Mochi 分组卡片（小标题 + 说明），里面依次是预览图、[adjustments]（调用方放透明度滑块等）、
- * 「选择/更换背景图片」与「移除」两个列表按钮。
+ * 图片来源与移除操作。
  *
  * @param adjustments 放在预览图下面、按钮上面的行，与本组同一张卡片
  */
@@ -47,12 +44,11 @@ fun BackgroundPicker(
     adjustments: @Composable () -> Unit = {},
 ) {
     val filesManager: FilesManager = rememberAppEntryPoint().filesManager()
-    var showPickOption by remember { mutableStateOf(false) }
-    var showUrlInput by remember { mutableStateOf(false) }
-    var urlInput by remember { mutableStateOf("") }
+    var showUrlInput by rememberSaveable { mutableStateOf(false) }
+    var urlInput by rememberSaveable { mutableStateOf("") }
 
     // 背景图走自研媒体网格选择器（对齐 ImageToolbox），单选
-    var showImagePicker by remember { mutableStateOf(false) }
+    var showImagePicker by rememberSaveable { mutableStateOf(false) }
 
     val previewOpacity = backgroundOpacity.coerceIn(0f, 1f)
 
@@ -82,13 +78,14 @@ fun BackgroundPicker(
         adjustments()
 
         MochiListButton(
-            text = if (background != null) {
-                stringResource(R.string.assistant_page_change_background)
-            } else {
-                stringResource(R.string.assistant_page_select_background)
-            },
+            text = stringResource(R.string.assistant_page_select_from_gallery),
+            onClick = { showImagePicker = true },
+        )
+        MochiListButton(
+            text = stringResource(R.string.assistant_page_enter_image_url),
             onClick = {
-                showPickOption = true
+                urlInput = ""
+                showUrlInput = true
             },
         )
 
@@ -101,64 +98,6 @@ fun BackgroundPicker(
                 destructive = true,
             )
         }
-    }
-
-    if (showPickOption) {
-        AppDialog(
-            onDismissRequest = {
-                showPickOption = false
-            },
-            title = {
-                // AppDialog 给标题槽提供的是 Material 字阶，标题用 Material Text 才能吃到它
-                androidx.compose.material3.Text(stringResource(R.string.assistant_page_select_background))
-            },
-            text = {
-                Column(
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    MochiButton(
-                        onClick = {
-                            showPickOption = false
-                            showImagePicker = true
-                        },
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Text(stringResource(R.string.assistant_page_select_from_gallery))
-                    }
-                    MochiButton(
-                        onClick = {
-                            showPickOption = false
-                            urlInput = ""
-                            showUrlInput = true
-                        },
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Text(stringResource(R.string.assistant_page_enter_image_url))
-                    }
-                    if (background != null) {
-                        MochiButton(
-                            onClick = {
-                                showPickOption = false
-                                onUpdate(null)
-                            },
-                            modifier = Modifier.fillMaxWidth(),
-                        ) {
-                            Text(stringResource(R.string.assistant_page_remove_background))
-                        }
-                    }
-                }
-            },
-            confirmButton = {
-                MochiButton(
-                    onClick = {
-                        showPickOption = false
-                    },
-                    style = MochiButtonStyle.Text,
-                ) {
-                    Text(stringResource(R.string.assistant_page_cancel))
-                }
-            }
-        )
     }
 
     if (showUrlInput) {

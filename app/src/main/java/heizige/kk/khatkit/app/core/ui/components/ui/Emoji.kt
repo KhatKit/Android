@@ -2,11 +2,13 @@ package heizige.kk.khatkit.app.core.ui.components.ui
 
 import ui.feice.mochi.theme.MochiTheme
 import ui.feice.mochi.effect.overscroll.MochiScrollDefaults
-import heizige.kk.khatkit.uikit.mochi.KkCard
+import ui.feice.mochi.basic.MochiTabRow
+import kotlinx.collections.immutable.toImmutableList
 import heizige.kk.khatkit.uikit.mochi.KkSurface
 import ui.feice.mochi.effect.mask.mochiScrollFadeMask
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import ui.feice.mochi.effect.glow.mochiPressIndication
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -26,7 +28,6 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -173,61 +174,31 @@ private fun EmojiCategoryRow(
     onSelect: (Int) -> Unit,
 ) {
     val coroutineScope = rememberCoroutineScope()
-    val categoryState = rememberLazyListState()
-    LazyRow(
-        state = categoryState,
-        modifier = Modifier
-            .fillMaxWidth()
-            // U8：分类横向滚动两侧淡出，和 Mochi 示例的滚动边缘一致。
-            .mochiScrollFadeMask(categoryState, extent = 12.dp, vertical = false)
-            .padding(bottom = 8.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        flingBehavior = MochiScrollDefaults.flingBehavior(),
-    ) {
-        items(categories.size) { index ->
-            val category = categories[index]
-            val isSelected = selectedCategoryIndex == index
-
-            KkCard(
-                modifier = Modifier
-                    .clickable {
-                        onSelect(index)
-                        coroutineScope.launch { gridState.animateScrollToItem(0) }
-                    }
-                    .clip(MochiTheme.shapes.largeIncreased),
-                colors = CardDefaults.cardColors(
-                    containerColor = if (isSelected) {
-                        MaterialTheme.colorScheme.primary
-                    } else {
-                        MaterialTheme.colorScheme.surfaceVariant
-                    }
-                )
-            ) {
-                Text(
-                    text = when (category.name) {
-                        "Smileys & Emotion" -> "\uD83D\uDE03"
-                        "People & Body" -> "\uD83D\uDC64"
-                        "Component" -> "\uD83E\uDDF4"
-                        "Animals & Nature" -> "\uD83C\uDC3B"
-                        "Food & Drink" -> "\uD83C\uDF5B"
-                        "Travel & Places" -> "\uD83C\uDF04"
-                        "Activities" -> "\uD83C\uDFA3"
-                        "Objects" -> "\uD83D\uDCBB"
-                        "Symbols" -> "\uD83C\uDF00"
-                        "Flags" -> "\uD83D\uDEA9"
-                        else -> category.name
-                    },
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                    color = if (isSelected) {
-                        MaterialTheme.colorScheme.onPrimary
-                    } else {
-                        MaterialTheme.colorScheme.onSurfaceVariant
-                    },
-                    style = MaterialTheme.typography.bodyMedium,
-                )
-            }
+    val labels = categories.map { category ->
+        when (category.name) {
+            "Smileys & Emotion" -> stringResource(R.string.emoji_category_smileys)
+            "People & Body" -> stringResource(R.string.emoji_category_people)
+            "Component" -> stringResource(R.string.emoji_category_component)
+            "Animals & Nature" -> stringResource(R.string.emoji_category_nature)
+            "Food & Drink" -> stringResource(R.string.emoji_category_food)
+            "Travel & Places" -> stringResource(R.string.emoji_category_travel)
+            "Activities" -> stringResource(R.string.emoji_category_activities)
+            "Objects" -> stringResource(R.string.emoji_category_objects)
+            "Symbols" -> stringResource(R.string.emoji_category_symbols)
+            "Flags" -> stringResource(R.string.emoji_category_flags)
+            else -> category.name
         }
-    }
+    }.toImmutableList()
+    MochiTabRow(
+        tabs = labels,
+        selectedIndex = selectedCategoryIndex,
+        onSelect = { index ->
+            onSelect(index)
+            coroutineScope.launch { gridState.scrollToItem(0) }
+        },
+        scrollable = true,
+        modifier = Modifier.padding(bottom = 8.dp),
+    )
 }
 
 /**
@@ -243,7 +214,7 @@ private fun EmojiGrid(
     contentPadding: PaddingValues = PaddingValues(4.dp),
 ) {
     LazyVerticalGrid(
-        columns = GridCells.Adaptive(minSize = 40.dp),
+        columns = GridCells.Adaptive(minSize = 44.dp),
         state = gridState,
         modifier = modifier,
         contentPadding = contentPadding,
@@ -273,16 +244,18 @@ private fun EmojiItem(
 ) {
     Box(
         modifier = Modifier
-            .size(40.dp)
-            .combinedClickable(
-                onClick = onClick,
-                onLongClick = onLongClick
-            )
+            .size(44.dp)
             .clip(MochiTheme.shapes.small)
             .background(
                 MaterialTheme.colorScheme.surfaceVariant.copy(
                     alpha = if (hasVariants) 0.5f else 0.3f
                 )
+            )
+            .combinedClickable(
+                interactionSource = null,
+                indication = mochiPressIndication(MochiTheme.shapes.small),
+                onClick = onClick,
+                onLongClick = onLongClick,
             ),
         contentAlignment = Alignment.Center
     ) {
@@ -313,9 +286,7 @@ private fun EmojiModifierPicker(
                 .wrapContentSize()
                 .padding(16.dp),
             shape = MochiTheme.shapes.medium,
-            color = MaterialTheme.colorScheme.surface,
-            shadowElevation = 8.dp,
-            tonalElevation = 8.dp
+            color = MochiTheme.colorScheme.surfaceContainerHigh,
         ) {
             Column(
                 modifier = Modifier.padding(16.dp)
@@ -337,7 +308,7 @@ private fun EmojiModifierPicker(
                         Box(
                             modifier = Modifier
                                 .size(48.dp)
-                                .clickable { onEmojiSelected(variant) }
+                                .clickable(interactionSource = null, indication = mochiPressIndication()) { onEmojiSelected(variant) }
                                 .clip(MochiTheme.shapes.small)
                                 .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f)),
                             contentAlignment = Alignment.Center

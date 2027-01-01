@@ -2,6 +2,7 @@ package heizige.kk.khatkit.app.core.ui.components.ui
 
 import android.app.Application
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.runtime.Composable
@@ -11,7 +12,15 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.assertIsEnabled
+import heizige.kk.khatkit.ui.UiSheetNavItem
+import heizige.kk.khatkit.ui.UiSheetOptions
+import heizige.kk.khatkit.uikit.KhatKitPageActions
+import heizige.kk.khatkit.uikit.mochi.KkCard
+import heizige.kk.khatkit.uikit.mochi.KkSurface
 import heizige.kk.khatkit.uikit.mochi.KkBarIconScope
 import heizige.kk.khatkit.uikit.mochi.KkExtendedFloatingActionButton
 import heizige.kk.khatkit.uikit.mochi.MochiButton
@@ -41,6 +50,68 @@ class MochiButtonContentTest {
         assertNotEquals(Color.Magenta, LocalContentColor.current)
         assertEquals(ui.feice.mochi.theme.LocalContentColor.current, LocalContentColor.current)
         assertEquals(ui.feice.mochi.theme.LocalTextStyle.current, LocalTextStyle.current)
+    }
+
+    @Test
+    fun `card actions keep labels and route one event after regrouping`() {
+        val first = UiSheetNavItem("find", "Search", "search")
+        val options = mutableStateOf(UiSheetOptions(topActions = listOf(first)))
+        val enabled = mutableStateOf(false)
+        val events = mutableListOf<String>()
+        compose.setContent {
+            MochiTheme(colors = lightColorScheme(), systemBarAppearance = false) {
+                Row {
+                    KhatKitPageActions(options.value, { events.add(it) }, enabled.value)
+                }
+            }
+        }
+        compose.onNodeWithContentDescription("Search").assertIsNotEnabled()
+        compose.runOnIdle { enabled.value = true }
+        compose.onNodeWithContentDescription("Search").assertIsEnabled().performClick()
+        compose.runOnIdle {
+            options.value = UiSheetOptions.from(
+                mapOf(
+                    "top_actions" to listOf(
+                        mapOf("id" to "find", "label" to "Search", "enabled" to false),
+                        mapOf("id" to "create", "label" to "New"),
+                    ),
+                ),
+            )
+        }
+        compose.onNodeWithContentDescription("Search").assertIsNotEnabled()
+        compose.onNodeWithContentDescription("New").assertIsEnabled().performClick()
+        compose.runOnIdle { assertEquals(listOf("find", "create"), events) }
+    }
+
+    @Test
+    fun `nested surfaces bridge foreground colors and respect disabled actions`() {
+        var taps = 0
+        val enabled = mutableStateOf(false)
+        val scheme = lightColorScheme()
+        compose.setContent {
+            MochiTheme(colors = scheme, systemBarAppearance = false) {
+                KkCard(contentColor = scheme.primary) {
+                    assertEquals(scheme.primary, LocalContentColor.current)
+                    assertEquals(scheme.primary, ui.feice.mochi.theme.LocalContentColor.current)
+                    KkSurface(
+                        modifier = androidx.compose.ui.Modifier.testTag("action"),
+                        enabled = enabled.value,
+                        onClick = { taps++ },
+                        contentColor = scheme.onErrorContainer,
+                        color = scheme.errorContainer,
+                    ) {
+                        assertEquals(scheme.onErrorContainer, LocalContentColor.current)
+                        assertEquals(scheme.onErrorContainer, ui.feice.mochi.theme.LocalContentColor.current)
+                        androidx.compose.material3.Text("Action")
+                    }
+                    assertEquals(scheme.primary, LocalContentColor.current)
+                }
+            }
+        }
+        compose.onNodeWithTag("action").assertIsNotEnabled()
+        compose.runOnIdle { enabled.value = true }
+        compose.onNodeWithTag("action").assertIsEnabled().performClick()
+        compose.runOnIdle { assertEquals(1, taps) }
     }
 
     @Test

@@ -2,8 +2,9 @@ package heizige.kk.khatkit.app.feature.webview
 
 import heizige.kk.khatkit.app.LocalPageRoute
 import heizige.kk.khatkit.app.R
-import ui.feice.mochi.basic.MochiBarIconDropdown
-import ui.feice.mochi.basic.MochiBarIconButton
+import ui.feice.mochi.basic.MochiBarGroup
+import ui.feice.mochi.basic.MochiBarGroupDropdownItem
+import ui.feice.mochi.basic.MochiBarGroupItem
 import heizige.kk.khatkit.app.core.ui.shell.LocalKkBarBackdrop
 import heizige.kk.khatkit.uikit.mochi.LocalMochiScrollEdgeProgress
 import ui.feice.mochi.basic.MochiItem
@@ -134,49 +135,51 @@ fun WebViewPage(url: String, contentId: String) {
                 backgroundProgress = LocalMochiScrollEdgeProgress.current,
                 backdrop = LocalKkBarBackdrop.current,
                 actions = {
-                    MochiBarIconButton(
-                        onClick = { state.reload() },
-                        navId = "refresh",
-                        contentKey = "refresh",
-                    ) {
-                        Icon(refresh, contentDescription = stringResource(R.string.webview_refresh))
-                    }
+                    MochiBarGroup(navId = "actions") {
+                        MochiBarGroupItem(
+                            onClick = { state.reload() },
+                            navId = "refresh",
+                            contentKey = "refresh",
+                        ) {
+                            Icon(refresh, contentDescription = stringResource(R.string.webview_refresh))
+                        }
 
-                    MochiBarIconButton(
-                        onClick = { state.goForward() },
-                        enabled = state.canGoForward,
-                        navId = "forward",
-                        contentKey = "arrow-forward",
-                    ) {
-                        Icon(arrowForward, contentDescription = stringResource(R.string.webview_forward))
-                    }
+                        MochiBarGroupItem(
+                            onClick = { state.goForward() },
+                            enabled = state.canGoForward,
+                            navId = "forward",
+                            contentKey = "arrow-forward",
+                        ) {
+                            Icon(arrowForward, contentDescription = stringResource(R.string.webview_forward))
+                        }
 
-                    val urlHandler = LocalUriHandler.current
-                    MochiBarIconDropdown(
-                        expanded = showDropdown,
-                        onExpandedChange = { showDropdown = it },
-                        items =
-                            kotlinx.collections.immutable.persistentListOf(
-                                MochiItem(
-                                    label = stringResource(R.string.webview_open_in_browser),
-                                    icon = { color -> Icon(public, contentDescription = null, tint = color) },
+                        val urlHandler = LocalUriHandler.current
+                        MochiBarGroupDropdownItem(
+                            expanded = showDropdown,
+                            onExpandedChange = { showDropdown = it },
+                            items =
+                                kotlinx.collections.immutable.persistentListOf(
+                                    MochiItem(
+                                        label = stringResource(R.string.webview_open_in_browser),
+                                        icon = { color -> Icon(public, contentDescription = null, tint = color) },
+                                    ),
+                                    MochiItem(
+                                        label = stringResource(R.string.webview_console_logs),
+                                        icon = { color -> Icon(bugReport, contentDescription = null, tint = color) },
+                                    ),
                                 ),
-                                MochiItem(
-                                    label = stringResource(R.string.webview_console_logs),
-                                    icon = { color -> Icon(bugReport, contentDescription = null, tint = color) },
-                                ),
-                            ),
-                        onItemClick = { index ->
-                            showDropdown = false
-                            when (index) {
-                                0 -> state.currentUrl?.let { url -> if (url.isNotBlank()) urlHandler.openUri(url) }
-                                1 -> showConsoleSheet = true
-                            }
-                        },
-                        navId = "more",
-                        contentKey = "ellipsis-vertical",
-                        icon = { Icon(moreVert, contentDescription = stringResource(R.string.webview_more_options)) },
-                    )
+                            onItemClick = { index ->
+                                showDropdown = false
+                                when (index) {
+                                    0 -> state.currentUrl?.let { url -> if (url.isNotBlank()) urlHandler.openUri(url) }
+                                    1 -> showConsoleSheet = true
+                                }
+                            },
+                            navId = "more",
+                            contentKey = "ellipsis-vertical",
+                            icon = { Icon(moreVert, contentDescription = stringResource(R.string.webview_more_options)) },
+                        )
+                    }
                 },
             )
         },

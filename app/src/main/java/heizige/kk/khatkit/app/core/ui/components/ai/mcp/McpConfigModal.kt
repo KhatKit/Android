@@ -41,7 +41,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -56,7 +55,7 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import kotlinx.coroutines.launch
+import kotlinx.collections.immutable.persistentListOf
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonObject
@@ -98,7 +97,7 @@ import heizige.kk.khatkit.app.core.ui.icons.settings.settings
 import heizige.kk.khatkit.app.core.ui.icons.files.uploadFile
 import heizige.kk.khatkit.app.core.ui.icons.utility.visibility
 import heizige.kk.khatkit.app.core.ui.icons.utility.visibilityOff
-import heizige.kk.khatkit.app.core.ui.components.ui.mochi.MochiTabRow
+import ui.feice.mochi.basic.MochiTabRow
 import heizige.kk.khatkit.app.core.ui.components.ui.PrimaryBottomSheet
 
 
@@ -133,26 +132,19 @@ internal fun McpServerConfigModal(
     ) {
         state.EditStateContent { config, updateValue ->
             val pagerState = rememberPagerState { 2 }
-            val scope = rememberCoroutineScope()
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .fillMaxHeight(),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                // 之前是 MD3 SecondaryTabRow，Miuix 下会漏出 MD3 页签。
-                // MochiTabRow 在 Miuix 分支走原生 TabRow / WithContour，
-                // MD3Exp 分支保持 SecondaryTabRow，行为不变。
                 header?.invoke()
                 MochiTabRow(
-                    titles = listOf(
+                    tabs = persistentListOf(
                         stringResource(R.string.setting_mcp_page_basic_settings),
                         stringResource(R.string.setting_mcp_page_tools),
                     ),
-                    selectedTabIndex = pagerState.currentPage,
-                    onTabSelected = { page ->
-                        scope.launch { pagerState.animateScrollToPage(page) }
-                    },
+                    state = pagerState,
                 )
                 HorizontalPager(
                     state = pagerState,

@@ -4,6 +4,7 @@ import ui.feice.mochi.theme.MochiTheme
 import heizige.kk.khatkit.uikit.mochi.KkCard
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import ui.feice.mochi.effect.glow.mochiPressIndication
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -640,11 +641,11 @@ private class ChainOfThoughtScopeImpl(
                         if (onClick != null) {
                             Modifier
                                 .clip(MaterialTheme.shapes.small)
-                                .clickable { onClick() }
+                                .clickable(interactionSource = null, indication = mochiPressIndication()) { onClick() }
                         } else if (hasContent) {
                             Modifier
                                 .clip(MaterialTheme.shapes.small)
-                                .clickable { onExpandedChange(!expanded) }
+                                .clickable(interactionSource = null, indication = mochiPressIndication()) { onExpandedChange(!expanded) }
                         } else {
                             Modifier
                         }

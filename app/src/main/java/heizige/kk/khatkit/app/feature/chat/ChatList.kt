@@ -35,7 +35,6 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Icon
-import ui.feice.mochi.basic.MochiButtonStyle
 import androidx.compose.material3.Text
 import heizige.kk.khatkit.app.core.util.plus
 import androidx.compose.runtime.Composable
@@ -655,7 +654,6 @@ private fun ChatListNormal(
                 ) {
                     MochiTooltipIconButton(
                         text = stringResource(R.string.a11y_clear_selection),
-                        style = MochiButtonStyle.Filled,
                         onClick = {
                             selecting = false
                             selectedItems.clear()
@@ -663,7 +661,6 @@ private fun ChatListNormal(
                     ) { Icon(close, null) }
                     MochiTooltipIconButton(
                         text = if (selectedItems.isEmpty()) stringResource(R.string.a11y_select_all) else stringResource(R.string.a11y_deselect_all),
-                        style = MochiButtonStyle.Filled,
                         onClick = {
                             if (selectedItems.isNotEmpty()) selectedItems.clear()
                             else selectedItems.addAll(conversation.messageNodes.map { it.id })
@@ -671,7 +668,7 @@ private fun ChatListNormal(
                     ) { Icon(adsClick, null) }
                     MochiTooltipIconButton(
                         text = stringResource(R.string.confirm),
-                        style = MochiButtonStyle.Filled,
+                        enabled = conversation.messageNodes.any { it.id in selectedItems },
                         onClick = {
                             selecting = false
                             if (conversation.messageNodes.any { it.id in selectedItems }) showExportSheet = true

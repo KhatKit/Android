@@ -365,10 +365,11 @@ internal fun DependencyRow(
     MochiListRow(
         title = stringResource(R.string.explore_market_name_version, name, version),
         subtitle = if (cached != null) {
-            formatBytes(cached.sizeBytes) + " · SHA-256 " + cached.sha256.take(12) + "…"
+            stringResource(R.string.explore_market_dependency_hash, cached.sha256.take(12))
         } else {
             stringResource(R.string.explore_market_dependency_pending)
         },
+        value = cached?.let { formatBytes(it.sizeBytes) },
         leading = { RowIcon(deployedCode) },
         trailing = if (cached != null) {
             {

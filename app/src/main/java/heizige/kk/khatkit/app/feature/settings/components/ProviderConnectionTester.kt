@@ -3,6 +3,7 @@ package heizige.kk.khatkit.app.feature.settings.components
 import heizige.kk.khatkit.uikit.mochi.MochiTextButton
 import heizige.kk.khatkit.uikit.mochi.MochiIconButton
 import androidx.compose.foundation.clickable
+import ui.feice.mochi.effect.glow.mochiPressIndication
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -250,7 +251,7 @@ private fun TestResultItem(label: String, state: UiState<String>, resultText: St
                     color = MaterialTheme.extendColors.red6,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f).clickable { showErrorSheet = true },
+                    modifier = Modifier.weight(1f).clickable(interactionSource = null, indication = mochiPressIndication()) { showErrorSheet = true },
                 )
         }
     }

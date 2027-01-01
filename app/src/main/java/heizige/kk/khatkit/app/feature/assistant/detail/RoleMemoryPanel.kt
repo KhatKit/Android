@@ -39,7 +39,8 @@ import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.launch
 import androidx.compose.runtime.DisposableEffect
 import heizige.kk.khatkit.app.PageBackInterceptor
-import ui.feice.mochi.basic.MochiBarIconButton
+import ui.feice.mochi.basic.MochiBarGroup
+import ui.feice.mochi.basic.MochiBarGroupItem
 import ui.feice.mochi.basic.MochiDialog
 import ui.feice.mochi.basic.MochiDialogAction
 import ui.feice.mochi.basic.MochiDialogActionRole
@@ -167,41 +168,43 @@ internal fun RoleMemoryPanel(
             })
         },
         actions = {
-            MochiBarIconButton(
-                onClick = { newTopic = "" },
-                enabled = !busy,
-                navId = "memory.new-topic",
-                contentKey = "add",
-            ) {
-                MochiIonicon("add", contentDescription = stringResource(R.string.role_memory_new_topic))
-            }
-            MochiBarIconButton(
-                onClick = {
-                    val uri = DocumentsContract.buildDocumentUri(
-                        context.packageName + ".memory.documents",
-                        assistant.id.toString(),
-                    )
-                    val intent = Intent(Intent.ACTION_VIEW)
-                        .setDataAndType(uri, DocumentsContract.Document.MIME_TYPE_DIR)
-                        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                    try {
-                        context.startActivity(intent)
-                    } catch (_: android.content.ActivityNotFoundException) {
+            MochiBarGroup(navId = "actions") {
+                MochiBarGroupItem(
+                    onClick = { newTopic = "" },
+                    enabled = !busy,
+                    navId = "memory.new-topic",
+                    contentKey = "add",
+                ) {
+                    MochiIonicon("add", contentDescription = stringResource(R.string.role_memory_new_topic))
+                }
+                MochiBarGroupItem(
+                    onClick = {
+                        val uri = DocumentsContract.buildDocumentUri(
+                            context.packageName + ".memory.documents",
+                            assistant.id.toString(),
+                        )
+                        val intent = Intent(Intent.ACTION_VIEW)
+                            .setDataAndType(uri, DocumentsContract.Document.MIME_TYPE_DIR)
+                            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                         try {
-                            context.startActivity(
-                                Intent(Intent.ACTION_OPEN_DOCUMENT_TREE)
-                                    .putExtra(DocumentsContract.EXTRA_INITIAL_URI, uri),
-                            )
+                            context.startActivity(intent)
                         } catch (_: android.content.ActivityNotFoundException) {
-                            Toast.show(resources.getString(R.string.role_memory_open_folder_failed))
+                            try {
+                                context.startActivity(
+                                    Intent(Intent.ACTION_OPEN_DOCUMENT_TREE)
+                                        .putExtra(DocumentsContract.EXTRA_INITIAL_URI, uri),
+                                )
+                            } catch (_: android.content.ActivityNotFoundException) {
+                                Toast.show(resources.getString(R.string.role_memory_open_folder_failed))
+                            }
                         }
-                    }
-                },
-                enabled = !busy,
-                navId = "memory.open-folder",
-                contentKey = "folder",
-            ) {
-                MochiIonicon("folder-open", contentDescription = stringResource(R.string.role_memory_open_folder))
+                    },
+                    enabled = !busy,
+                    navId = "memory.open-folder",
+                    contentKey = "folder",
+                ) {
+                    MochiIonicon("folder-open", contentDescription = stringResource(R.string.role_memory_open_folder))
+                }
             }
         },
         modifier = Modifier.imePadding(),

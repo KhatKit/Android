@@ -49,12 +49,15 @@ class MochiDesignSourceGuardTest {
     fun ordinaryControlsDoNotUseTheMaterialImplementation() {
         val controls = "Button|TextButton|OutlinedButton|RadioButton|SegmentedButton|" +
             "ExtendedFloatingActionButton|FloatingActionButton|Checkbox|Switch|Slider|" +
-            "IconButton|FilledIconButton|FilledTonalIconButton|FilterChip|AssistChip"
+            "IconButton|FilledIconButton|FilledTonalIconButton|FilterChip|AssistChip|" +
+            "Card|OutlinedCard|Surface|Tab|SecondaryTabRow|SecondaryScrollableTabRow|ripple"
         val imports = Regex(
             """(?m)^import androidx\.compose\.material3\.($controls)(?: as (\w+))?\s*$"""
         )
+        val directCalls = Regex("""\bandroidx\.compose\.material3\.(?:$controls)\s*\(""")
         val failures = sources.flatMap { (file, code) ->
-            imports.findAll(code).flatMap { imported ->
+            val qualified = directCalls.findAll(code).map { "${file.name}:${lineAt(code, it.range.first)} ${it.value}" }
+            qualified.toList() + imports.findAll(code).flatMap { imported ->
                 val name = imported.groupValues[2].ifEmpty { imported.groupValues[1] }
                 Regex("""\b${Regex.escape(name)}\s*\(""").findAll(code).map {
                     "${file.name}:${lineAt(code, it.range.first)} ${imported.groupValues[1]}"

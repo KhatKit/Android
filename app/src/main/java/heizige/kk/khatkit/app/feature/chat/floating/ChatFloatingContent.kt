@@ -4,7 +4,13 @@ import ui.feice.mochi.theme.MochiTheme
 import ui.feice.mochi.basic.MochiButtonStyle
 import ui.feice.mochi.basic.MochiButton
 import ui.feice.mochi.effect.overscroll.MochiScrollDefaults
-import ui.feice.mochi.shape.MochiCapsule
+import ui.feice.mochi.effect.content.MochiCounterText
+import ui.feice.mochi.effect.content.MochiMorphIcon
+import ui.feice.mochi.icons.rememberMochiLucideIcon
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.foundation.layout.PaddingValues
 import heizige.kk.khatkit.app.R
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
@@ -19,7 +25,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
+import heizige.kk.khatkit.uikit.mochi.KkSurface
 import androidx.compose.material3.Text
 import ui.feice.mochi.basic.Text as ButtonText
 import androidx.compose.runtime.Composable
@@ -56,20 +62,24 @@ data class FloatingChatUiState(
 /** 收起态：贴着屏幕边缘的小圆点，点一下展开。 */
 @Composable
 fun ChatFloatingBubble(state: FloatingChatUiState, onClick: () -> Unit) {
-    Surface(
+    val label = stringResource(R.string.floating_conversation)
+    val status = state.statusText(LocalContext.current)
+    val generatingIcon = checkNotNull(rememberMochiLucideIcon("ellipsis"))
+    val chatIcon = checkNotNull(rememberMochiLucideIcon("message-circle"))
+    MochiButton(
         onClick = onClick,
-        shape = MochiCapsule,
-        color = MaterialTheme.colorScheme.primaryContainer,
-        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-        shadowElevation = 6.dp,
+        modifier = Modifier.widthIn(min = 48.dp).semantics {
+            contentDescription = label
+            stateDescription = status
+        },
+        style = MochiButtonStyle.Tonal,
+        minHeight = 48.dp,
+        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
     ) {
-        Column(
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            Text(text = if (state.generating) "•••" else "AI", style = MaterialTheme.typography.labelLarge)
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            MochiMorphIcon(icon = if (state.generating) generatingIcon else chatIcon, size = 22.dp)
             if (state.queuedCount > 0) {
-                Text(text = "+" + state.queuedCount, style = MaterialTheme.typography.labelSmall)
+                MochiCounterText(state.queuedCount.toLong(), style = MochiTheme.textStyles.labelSmall)
             }
         }
     }
@@ -87,11 +97,10 @@ fun ChatFloatingPanel(
     onStop: () -> Unit,
 ) {
     val context = LocalContext.current
-    Surface(
+    KkSurface(
         shape = MochiTheme.shapes.largeIncreased,
-        color = MaterialTheme.colorScheme.surface,
-        contentColor = MaterialTheme.colorScheme.onSurface,
-        shadowElevation = 10.dp,
+        color = MochiTheme.colorScheme.surfaceContainerHigh,
+        contentColor = MochiTheme.colorScheme.onSurface,
         modifier = Modifier.widthIn(max = 520.dp),
     ) {
         Column(

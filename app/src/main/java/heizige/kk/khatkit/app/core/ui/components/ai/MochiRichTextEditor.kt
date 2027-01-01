@@ -4,7 +4,7 @@ import ui.feice.mochi.anim.MochiSprings
 import ui.feice.mochi.shape.drawG2RoundRect
 import android.content.ClipData
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.VectorConverter
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
@@ -115,12 +115,12 @@ internal fun MochiRichTextEditor(
     val blink = remember { Animatable(1f) }
     val textLength = state.annotatedString.text.length
     LaunchedEffect(target, textLength, isFocused, motion) {
-        blink.animateTo(1f, tween(90))
+        blink.snapTo(1f)
         if (!isFocused || !motion) return@LaunchedEffect
         delay(520)
         while (true) {
-            blink.animateTo(0.22f, tween(560, easing = FastOutSlowInEasing))
-            blink.animateTo(1f, tween(560, easing = FastOutSlowInEasing))
+            blink.animateTo(0.22f, tween(560, easing = LinearEasing))
+            blink.animateTo(1f, tween(560, easing = LinearEasing))
         }
     }
 

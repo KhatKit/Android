@@ -25,6 +25,10 @@ import androidx.activity.OnBackPressedDispatcher
 import androidx.activity.OnBackPressedDispatcherOwner
 import androidx.activity.setViewTreeOnBackPressedDispatcherOwner
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.ContentTransform
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import ui.feice.mochi.anim.MochiMotionTokens
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.core.MutableTransitionState
@@ -33,7 +37,6 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -94,8 +97,13 @@ import heizige.kk.khatkit.app.core.data.automation.ApprovalRequest
 
 private const val TAG = "AutomationOverlay"
 
-/** 看板内部内容切换（AnimatedContent/SizeTransform）的动画时长。 */
-private const val ANIMATION_MS = 150
+private fun boardTransition(reduced: Boolean): ContentTransform {
+    return ContentTransform(
+        targetContentEnter = if (reduced) EnterTransition.None else fadeIn(MochiMotionTokens.Fade),
+        initialContentExit = if (reduced) ExitTransition.None else fadeOut(MochiMotionTokens.FadeOut),
+        sizeTransform = if (reduced) null else SizeTransform(clip = false) { _, _ -> tween(150) },
+    )
+}
 
 /** 自动化空闲/结束提示后看板保持可见的时长，到时才播放退场动画并移除视图。 */
 private const val IDLE_EXIT_DELAY_MS = 3_000L
@@ -532,8 +540,10 @@ internal fun AutomationStatusBoard(
     // 原位缩放不需要为移动动画扩大可触摸的窗口。
     AnimatedVisibility(
         visibleState = visibleState,
-        enter = if (reduceMotion) androidx.compose.animation.EnterTransition.None else fadeIn(tween(180)) + scaleIn(tween(180), initialScale = 0.96f),
-        exit = if (reduceMotion) androidx.compose.animation.ExitTransition.None else fadeOut(tween(150)) + scaleOut(tween(150), targetScale = 0.96f),
+        enter = if (reduceMotion) EnterTransition.None else
+            fadeIn(MochiMotionTokens.Fade) + scaleIn(MochiMotionTokens.Settle, initialScale = 0.96f),
+        exit = if (reduceMotion) ExitTransition.None else
+            fadeOut(MochiMotionTokens.FadeOut) + scaleOut(MochiMotionTokens.Settle, targetScale = 0.96f),
     ) {
         if (status != null || approval != null) {
             AutomationToast(
@@ -616,6 +626,7 @@ internal fun AutomationToast(
     boardVisible: Boolean = true,
 ) {
     val finished = status?.finished == true && approval == null
+    val reduced = rememberKkReduceMotion()
     val content: BoardContent = when {
         finished -> BoardContent.Finished
         approval != null -> BoardContent.Approval(approval)
@@ -634,14 +645,17 @@ internal fun AutomationToast(
         modifier = modifier
             .widthIn(max = heizige.kk.khatkit.uikit.mochi.screenSizeMin * 0.85f)
             .heightIn(min = 48.dp)
-            .then(if (approval == null) Modifier.clickable(onClick = onDismiss) else Modifier),
+            .then(
+                if (approval == null) Modifier.clickable(
+                    interactionSource = null,
+                    indication = null,
+                    onClick = onDismiss,
+                ) else Modifier,
+            ),
     ) {
         AnimatedContent(
             targetState = content,
-            transitionSpec = {
-                (fadeIn(tween(ANIMATION_MS)) togetherWith fadeOut(tween(ANIMATION_MS)))
-                    .using(SizeTransform(clip = false) { _, _ -> tween(ANIMATION_MS) })
-            },
+            transitionSpec = { boardTransition(reduced) },
             contentAlignment = Alignment.BottomCenter,
             label = "automationToastContent",
         ) { target ->
@@ -690,15 +704,7 @@ internal fun AutomationToast(
                         ) {
                             AnimatedContent(
                                 targetState = target.request.title,
-                                transitionSpec = {
-                                    (
-                                        fadeIn(tween(ANIMATION_MS)) +
-                                            scaleIn(tween(ANIMATION_MS), initialScale = 0.96f)
-                                        ) togetherWith (
-                                        fadeOut(tween(ANIMATION_MS)) +
-                                            scaleOut(tween(ANIMATION_MS), targetScale = 0.96f)
-                                        ) using SizeTransform(clip = false) { _, _ -> tween(ANIMATION_MS) }
-                                },
+                                transitionSpec = { boardTransition(reduced) },
                                 contentAlignment = Alignment.CenterStart,
                                 label = "approvalTitle",
                             ) { title ->
@@ -731,20 +737,10 @@ internal fun AutomationToast(
                     }
 
                     BoardContent.Status -> {
-                        // 步骤文本每次变化都做一次淡入淡出 + 轻微垂直滑动，
-                        // 尺寸变化交给 SizeTransform（clip = false），避免窗口 relayout 抖动
                         AnimatedContent(
                             targetState = listOfNotNull(status?.label, status?.detail?.takeIf { it.isNotBlank() })
                                 .joinToString("\n"),
-                            transitionSpec = {
-                                (
-                                    fadeIn(tween(ANIMATION_MS)) +
-                                        scaleIn(tween(ANIMATION_MS), initialScale = 0.92f)
-                                    ) togetherWith (
-                                    fadeOut(tween(ANIMATION_MS)) +
-                                        scaleOut(tween(ANIMATION_MS), targetScale = 0.92f)
-                                    ) using SizeTransform(clip = false) { _, _ -> tween(ANIMATION_MS) }
-                            },
+                            transitionSpec = { boardTransition(reduced) },
                             contentAlignment = Alignment.Center,
                             label = "boardText",
                         ) { label ->

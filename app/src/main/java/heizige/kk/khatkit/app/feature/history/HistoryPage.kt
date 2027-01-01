@@ -1,6 +1,7 @@
 package heizige.kk.khatkit.app.feature.history;
 
-import ui.feice.mochi.basic.MochiBarIconButton
+import ui.feice.mochi.basic.MochiBarGroup
+import ui.feice.mochi.basic.MochiBarGroupItem
 import ui.feice.mochi.icons.MochiLucideIcon
 
 import ui.feice.mochi.effect.overscroll.MochiScrollDefaults
@@ -82,24 +83,26 @@ fun HistoryPage(vm: HistoryViewModel = hiltViewModel()) {
             // 栏底色仍然跟滚动走：滚动时淡入，停下时透明。
             titleProgress = { 1f },
             actions = {
-                MochiBarIconButton(
-                    navId = "history.cli", contentKey = "terminal",
-                    onClick = { navController.navigate(Screen.OrcaHistory()) },
-                ) { MochiLucideIcon("terminal", contentDescription = stringResource(R.string.orca_history_title)) }
-                MochiBarIconButton(
-                    navId = "search",
-                    contentKey = travelExplore.name,
-                    onClick = {
-                        navController.navigate(Screen.MessageSearch)
+                MochiBarGroup(navId = "actions") {
+                    MochiBarGroupItem(
+                        navId = "history.cli", contentKey = "terminal",
+                        onClick = { navController.navigate(Screen.OrcaHistory()) },
+                    ) { MochiLucideIcon("terminal", contentDescription = stringResource(R.string.orca_history_title)) }
+                    MochiBarGroupItem(
+                        navId = "search",
+                        contentKey = travelExplore.name,
+                        onClick = {
+                            navController.navigate(Screen.MessageSearch)
+                        }
+                    ) {
+                        Icon(
+                            travelExplore,
+                            contentDescription = stringResource(R.string.history_page_search_messages)
+                        )
                     }
-                ) {
-                    Icon(
-                        travelExplore,
-                        contentDescription = stringResource(R.string.history_page_search_messages)
-                    )
-                }
-                MochiBarIconButton(navId = "history.clear", contentKey = delete.name, onClick = { showDeleteAllDialog = true }) {
-                    Icon(delete, contentDescription = stringResource(R.string.history_page_delete_all))
+                    MochiBarGroupItem(navId = "history.clear", contentKey = delete.name, onClick = { showDeleteAllDialog = true }) {
+                        Icon(delete, contentDescription = stringResource(R.string.history_page_delete_all))
+                    }
                 }
             },
         ) { innerPadding ->

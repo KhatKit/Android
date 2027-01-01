@@ -30,6 +30,7 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.clickable
+import ui.feice.mochi.effect.glow.mochiPressIndication
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.material3.MaterialTheme
@@ -351,7 +352,11 @@ private fun CameraTile(onClick: () -> Unit) {
             .aspectRatio(1f)
             .clip(MochiTheme.shapes.medium)
             .background(MaterialTheme.colorScheme.surfaceContainer)
-            .clickable(onClick = onClick),
+            .clickable(
+                interactionSource = null,
+                indication = mochiPressIndication(MochiTheme.shapes.medium),
+                onClick = onClick,
+            ),
         contentAlignment = Alignment.Center,
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {

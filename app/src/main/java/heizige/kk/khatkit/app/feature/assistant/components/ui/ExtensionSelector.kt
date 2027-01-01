@@ -9,11 +9,10 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import kotlinx.coroutines.launch
+import kotlinx.collections.immutable.persistentListOf
 import heizige.kk.khatkit.app.R
 import heizige.kk.khatkit.app.core.data.datastore.Settings
 import heizige.kk.khatkit.app.core.data.files.SkillManager
@@ -26,7 +25,7 @@ import heizige.kk.khatkit.app.feature.assistant.components.ai.ModeInjectionsCont
 import heizige.kk.khatkit.app.feature.assistant.components.ai.QuickMessagesContent
 import heizige.kk.khatkit.app.feature.assistant.components.ai.SkillsContent
 import heizige.kk.khatkit.app.core.di.rememberAppEntryPoint
-import heizige.kk.khatkit.app.core.ui.components.ui.mochi.MochiTabRow
+import ui.feice.mochi.basic.MochiTabRow
 
 @Composable
 fun ExtensionSelector(
@@ -63,9 +62,8 @@ fun ExtensionSelector(
     }
 
     val pagerState = rememberPagerState { 4 }
-    val scope = rememberCoroutineScope()
 
-    val tabTitles = listOf(
+    val tabTitles = persistentListOf(
         stringResource(R.string.extension_selector_tab_quick_messages),
         stringResource(R.string.extension_selector_tab_mode_injections),
         stringResource(R.string.extension_selector_tab_lorebooks),
@@ -76,11 +74,8 @@ fun ExtensionSelector(
         modifier = modifier
     ) {
         MochiTabRow(
-            titles = tabTitles,
-            selectedTabIndex = pagerState.currentPage,
-            onTabSelected = { index ->
-                scope.launch { pagerState.animateScrollToPage(index) }
-            },
+            tabs = tabTitles,
+            state = pagerState,
             scrollable = true,
             modifier = Modifier.fillMaxWidth(),
         )

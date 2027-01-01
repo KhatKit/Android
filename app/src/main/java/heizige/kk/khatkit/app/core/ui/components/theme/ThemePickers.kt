@@ -7,6 +7,7 @@ import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import ui.feice.mochi.effect.glow.mochiPressIndication
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -91,7 +92,7 @@ fun MorphThemeModeSelector(
                         if (isSelected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.87f)
                         else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.87f)
                     )
-                    .clickable { onSelect(mode) },
+                    .clickable(interactionSource = null, indication = mochiPressIndication()) { onSelect(mode) },
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(

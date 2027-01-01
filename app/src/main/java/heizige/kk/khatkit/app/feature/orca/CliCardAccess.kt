@@ -31,7 +31,7 @@ internal fun CliCardAccess(
     }
     PrimaryBottomSheet(
         imageVector = rememberMochiLucideIcon("shield"),
-        visible = true, title = "$workspace · ${cliDisplayName(agent)}",
+        visible = true, title = stringResource(R.string.orca_workspace_agent, workspace, cliDisplayName(agent)),
         confirmText = stringResource(R.string.orca_page_start), onDismiss = dismiss,
         onConfirm = {
             start(if (enabled && (cloud || selected.isNotEmpty())) CliCardGrant(selected.toMap(), cloud) else null)
@@ -49,7 +49,7 @@ internal fun CliCardAccess(
             for (choice in choices.orEmpty()) {
                 val name = choice.spec.name
                 val checked = selected[name] == choice.pin
-                MochiListRow(title = "$name · ${choice.spec.card?.manifest?.version}",
+                MochiListRow(title = name, value = choice.spec.card?.manifest?.version?.toString(),
                     subtitle = choice.descriptor.description, checked = checked, selected = checked,
                     onClick = { if (checked) selected.remove(name) else selected[name] = choice.pin })
             }
@@ -80,7 +80,7 @@ internal fun CliCardControls(session: CliChatSession, selected: () -> Boolean) {
             onConfirm = { if (selected()) host.decide(request, true) },
             onDismiss = { shown = false }) {
             MochiListSection {
-                MochiListRow(title = "${session.agent} · ${request.native}", subtitle = request.owner.workspace)
+                MochiListRow(title = session.agent, value = request.native, subtitle = request.owner.workspace)
                 MochiListRow(title = stringResource(R.string.approval_deny), onClick = {
                     if (selected()) host.decide(request, false)
                 })

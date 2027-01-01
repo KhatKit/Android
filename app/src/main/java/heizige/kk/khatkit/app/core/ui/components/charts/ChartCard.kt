@@ -3,9 +3,7 @@ package heizige.kk.khatkit.app.core.ui.components.charts
 import ui.feice.mochi.theme.MochiTheme
 import ui.feice.mochi.shape.MochiRoundedRectangle
 import heizige.kk.khatkit.uikit.mochi.KkSurface
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,7 +14,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -27,21 +24,16 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import heizige.kk.khatkit.app.R
-import heizige.kk.khatkit.app.core.ui.icons.settings.show_chart
-import heizige.kk.khatkit.app.core.ui.icons.settings.barChart
-import heizige.kk.khatkit.app.core.ui.icons.utility.scatter_plot
-import heizige.kk.khatkit.app.core.ui.icons.settings.table
+import kotlinx.collections.immutable.persistentListOf
+import ui.feice.mochi.basic.MochiSegmentedControl
+import ui.feice.mochi.theme.MochiDefaults
 
 enum class ChartDisplayMode { Chart, Table }
 
@@ -64,16 +56,14 @@ fun ChartCard(
     KkSurface(
         modifier = modifier.fillMaxWidth(),
         shape = MochiTheme.shapes.large,
-        color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        color = MochiDefaults.groupedContainer(),
     ) {
         Column(
-            modifier = Modifier.padding(16.dp),
+            modifier = Modifier.padding(MochiDefaults.PageHorizontalPadding),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Row(verticalAlignment = Alignment.Top) {
+            if (spec.title != null || (mode == ChartDisplayMode.Chart && spec.yAxis.title != null)) {
                 Column(
-                    modifier = Modifier.weight(1f),
                     verticalArrangement = Arrangement.spacedBy(2.dp),
                 ) {
                     spec.title?.let {
@@ -93,12 +83,16 @@ fun ChartCard(
                         }
                     }
                 }
-                ChartModeToggle(
-                    style = spec.style,
-                    mode = mode,
-                    onModeChange = { mode = it },
-                )
             }
+            MochiSegmentedControl(
+                selectedIndex = mode.ordinal,
+                onSelect = { mode = ChartDisplayMode.entries[it] },
+                items = persistentListOf(
+                    stringResource(R.string.chart_mode_chart),
+                    stringResource(R.string.chart_mode_table),
+                ),
+                modifier = Modifier.fillMaxWidth(),
+            )
 
             when (mode) {
                 ChartDisplayMode.Chart -> {
@@ -152,70 +146,6 @@ private fun LegendItem(color: Color, label: String) {
         Text(
             text = label,
             style = MaterialTheme.typography.bodyMedium,
-        )
-    }
-}
-
-@Composable
-private fun ChartModeToggle(
-    style: ChartStyle,
-    mode: ChartDisplayMode,
-    onModeChange: (ChartDisplayMode) -> Unit,
-) {
-    KkSurface(
-        shape = MochiTheme.shapes.small,
-        color = MaterialTheme.colorScheme.surfaceContainerHigh,
-    ) {
-        Row(
-            modifier = Modifier.padding(2.dp),
-            horizontalArrangement = Arrangement.spacedBy(2.dp),
-        ) {
-            ChartModeButton(
-                icon = when (style) {
-                    ChartStyle.Line -> show_chart
-                    ChartStyle.Bar -> barChart
-                    ChartStyle.Scatter -> scatter_plot
-                },
-                contentDescription = stringResource(R.string.chart_mode_chart),
-                selected = mode == ChartDisplayMode.Chart,
-                onClick = { onModeChange(ChartDisplayMode.Chart) },
-            )
-            ChartModeButton(
-                icon = table,
-                contentDescription = stringResource(R.string.chart_mode_table),
-                selected = mode == ChartDisplayMode.Table,
-                onClick = { onModeChange(ChartDisplayMode.Table) },
-            )
-        }
-    }
-}
-
-@Composable
-private fun ChartModeButton(
-    icon: ImageVector,
-    contentDescription: String,
-    selected: Boolean,
-    onClick: () -> Unit,
-) {
-    // 不用 KkSurface(onClick): 它会强制 48dp 最小触控尺寸, 把紧凑的切换条撑大
-    val shape = MochiRoundedRectangle(6.dp)
-    Box(
-        modifier = Modifier
-            .then(if (selected) Modifier.shadow(1.dp, shape) else Modifier)
-            .clip(shape)
-            .background(if (selected) MaterialTheme.colorScheme.surface else Color.Transparent)
-            .clickable(role = Role.Tab, onClick = onClick)
-            .padding(4.dp),
-    ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = contentDescription,
-            tint = if (selected) {
-                MaterialTheme.colorScheme.onSurface
-            } else {
-                MaterialTheme.colorScheme.onSurfaceVariant
-            },
-            modifier = Modifier.size(14.dp),
         )
     }
 }

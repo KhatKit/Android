@@ -1,42 +1,27 @@
 package heizige.kk.khatkit.uikit.mochi
 
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.material3.LocalContentColor
 import ui.feice.mochi.theme.MochiTheme
+import ui.feice.mochi.theme.MochiDefaults
+import ui.feice.mochi.basic.MochiSurface
+import ui.feice.mochi.basic.MochiDividerDefaults
+import ui.feice.mochi.list.MochiListDefaults
 import ui.feice.mochi.effect.content.mochiAnimateHeight
 
-/**
- * P4a：Kedge 容器族的 Mochi 版。
- *
- * 目标是把 KkSurface / KkCard / MochiWarningCard / 分隔线全部换成 Mochi 的
- * 表面色与圆角（MochiTheme.colorScheme / MochiShapes），**不再按 旧风格枚举 分叉**。
- * 参数名与旧 Kedge 组件保持一致，让调用点只改名字；已知缺口：
- * - `colors`（旧 Miuix/MD3 CardColors）只收不用：Mochi 卡片配色由主题决定，P6 用
- *   Mochi 的角色重做自定义配色；
- * - 旧的 Miuix 毛玻璃/backdrop 语义不再生效（P6 的 MochiGlassSurface 接手）。
- */
-
+/** Mochi 负责形状、前景和交互；旧插槽里的 Material Text / Icon 同步前景色。 */
 @Composable
 fun KkSurface(
     modifier: Modifier = Modifier,
@@ -45,71 +30,51 @@ fun KkSurface(
     color: Color = Color.Unspecified,
     contentColor: Color = Color.Unspecified,
     shape: Shape? = null,
-    shadowElevation: Dp = 0.dp,
-    tonalElevation: Dp = 0.dp,
     border: BorderStroke? = null,
     content: @Composable () -> Unit,
 ) {
-    val cs = MaterialTheme.colorScheme
-    val c = if (color == Color.Unspecified) cs.surface else color
-    val cc = if (contentColor == Color.Unspecified) cs.onSurface else contentColor
-    val sh = shape ?: MaterialTheme.shapes.medium
-    if (onClick != null) {
-        androidx.compose.material3.Surface(
-            onClick = onClick, modifier = modifier, enabled = enabled, shape = sh, color = c,
-            contentColor = cc, tonalElevation = tonalElevation, shadowElevation = shadowElevation,
-            border = border, content = content,
-        )
-    } else {
-        androidx.compose.material3.Surface(
-            modifier = modifier, shape = sh, color = c, contentColor = cc,
-            tonalElevation = tonalElevation, shadowElevation = shadowElevation,
-            border = border, content = content,
-        )
+    val outline = shape ?: MochiTheme.shapes.medium
+    val foreground = if (contentColor == Color.Unspecified) MochiTheme.colorScheme.onSurface else contentColor
+    MochiSurface(
+        modifier = if (border == null) modifier else modifier.border(border, outline),
+        shape = outline,
+        color = if (color == Color.Unspecified) MochiTheme.colorScheme.surface else color,
+        contentColor = foreground,
+        enabled = enabled,
+        onClick = onClick,
+    ) {
+        CompositionLocalProvider(LocalContentColor provides foreground, content = content)
     }
 }
 
 @Composable
 fun KkCard(
     modifier: Modifier = Modifier,
-    contentPadding: PaddingValues = PaddingValues(16.dp),
+    contentPadding: PaddingValues = PaddingValues(MochiListDefaults.RowPadding),
     color: Color = Color.Unspecified,
     contentColor: Color = Color.Unspecified,
     shape: Shape? = null,
     onClick: (() -> Unit)? = null,
-    colors: Any? = null,
+    colors: androidx.compose.material3.CardColors? = null,
     border: BorderStroke? = null,
     animateHeight: Boolean = true,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    // U3：回 MD3 Card；配色/圆角来自 U2 Bridge（Mochi token）。
-    val cs = MaterialTheme.colorScheme
-    val cardColors = androidx.compose.material3.CardDefaults.cardColors(
-        containerColor = if (color == Color.Unspecified) ui.feice.mochi.theme.MochiDefaults.groupedContainer() else color,
-        contentColor = if (contentColor == Color.Unspecified) cs.onSurface else contentColor,
-    )
+    val outline = shape ?: MochiTheme.shapes.extraLarge
     val ownsHeight = animateHeight && !LocalKkContentSizeOwner.current
-    val animated = modifier.mochiAnimateHeight(
-        shape = shape ?: MochiTheme.shapes.large,
-        enabled = ownsHeight && !rememberKkReduceMotion(),
-    )
-    val cardContent: @Composable ColumnScope.() -> Unit = {
+    KkSurface(
+        modifier = modifier.mochiAnimateHeight(shape = outline, enabled = ownsHeight && !rememberKkReduceMotion()),
+        onClick = onClick,
+        shape = outline,
+        color = if (color != Color.Unspecified) color else colors?.containerColor ?: MochiDefaults.groupedContainer(),
+        contentColor = if (contentColor != Color.Unspecified) contentColor else colors?.contentColor ?: MochiTheme.colorScheme.onSurface,
+        border = border,
+    ) {
         CompositionLocalProvider(
             LocalKkContentSizeOwner provides (ownsHeight || LocalKkContentSizeOwner.current),
         ) {
             Column(Modifier.padding(contentPadding), content = content)
         }
-    }
-    if (onClick != null) {
-        androidx.compose.material3.Card(
-            onClick = onClick, modifier = animated, shape = shape ?: MaterialTheme.shapes.large,
-            colors = cardColors, border = border,
-        ) { cardContent() }
-    } else {
-        androidx.compose.material3.Card(
-            modifier = animated, shape = shape ?: MaterialTheme.shapes.large,
-            colors = cardColors, border = border,
-        ) { cardContent() }
     }
 }
 
@@ -144,11 +109,10 @@ fun MochiHorizontalDivider(
     thickness: Dp? = null,
     color: Color? = null,
 ) {
-    Box(
-        modifier = modifier
-            .fillMaxWidth()
-            .height(thickness ?: 0.5.dp)
-            .background(color ?: MochiTheme.colorScheme.outlineVariant),
+    ui.feice.mochi.basic.MochiHorizontalDivider(
+        modifier = modifier,
+        thickness = thickness ?: MochiDividerDefaults.Thickness,
+        color = color ?: MochiDividerDefaults.color(),
     )
 }
 
@@ -158,9 +122,9 @@ fun MochiVerticalDivider(
     thickness: Dp? = null,
     color: Color? = null,
 ) {
-    Box(
-        modifier = modifier
-            .width(thickness ?: 0.5.dp)
-            .background(color ?: MochiTheme.colorScheme.outlineVariant),
+    ui.feice.mochi.basic.MochiVerticalDivider(
+        modifier = modifier,
+        thickness = thickness ?: MochiDividerDefaults.Thickness,
+        color = color ?: MochiDividerDefaults.color(),
     )
 }

@@ -14,6 +14,7 @@ import heizige.kk.khatkit.uikit.mochi.MochiTextButton
 import heizige.kk.khatkit.uikit.mochi.MochiIconButton
 import heizige.kk.khatkit.uikit.mochi.KkCard
 import androidx.compose.foundation.clickable
+import ui.feice.mochi.effect.glow.mochiPressIndication
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -375,7 +376,7 @@ internal fun McpServerItem(
                             color = MaterialTheme.colorScheme.error,
                             maxLines = 3,
                             overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.clickable { errorDetail = error },
+                            modifier = Modifier.clickable(interactionSource = null, indication = mochiPressIndication()) { errorDetail = error },
                         )
                     }
                     if (status == McpStatus.NeedsAuthorization) {

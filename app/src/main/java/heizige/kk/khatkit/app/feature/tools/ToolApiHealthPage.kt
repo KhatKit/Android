@@ -112,10 +112,10 @@ internal fun ToolApiHealthPage() {
                             null -> stringResource(R.string.tools_connection_failed)
                             in 200..299 -> stringResource(R.string.tools_response_ok, entry.status)
                             in 300..399 -> stringResource(R.string.tools_response_redirect, entry.status)
-                            else -> "HTTP ${entry.status}"
+                            else -> stringResource(R.string.tools_http_status, entry.status)
                         }
                         val observedAt = remember(entry.timeMillis) { DateFormat.getDateTimeInstance().format(Date(entry.timeMillis)) }
-                        MochiListRow(title = "${entry.method} ${entry.host}", subtitle = "$label · $observedAt",
+                        MochiListRow(title = "${entry.method} ${entry.host}", subtitle = observedAt, value = label,
                             leading = { MochiIonicon(if (entry.issue) "warning" else "checkmark-circle") })
                     }
                     if (!onlyIssues) {

@@ -5,13 +5,7 @@ import ui.feice.mochi.navigation.MochiScrollEdgeDefaults
 
 import ui.feice.mochi.effect.mask.mochiScrollFadeMask
 import ui.feice.mochi.effect.overscroll.MochiScrollDefaults
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
+import heizige.kk.khatkit.uikit.mochi.KkSkeletonBlock
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
@@ -33,20 +27,17 @@ import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
@@ -622,11 +613,6 @@ private fun TrendAreaChart(points: List<UsageTrendPoint>) {
     val cs = MochiTheme.colorScheme
     val values = remember(points) { points.map { it.promptTokens + it.completionTokens } }
     val maxValue = values.maxOrNull()?.coerceAtLeast(1L) ?: 1L
-    val reveal = remember { Animatable(0f) }
-    LaunchedEffect(values) {
-        reveal.snapTo(0f)
-        reveal.animateTo(1f, tween(durationMillis = 720, easing = FastOutSlowInEasing))
-    }
     val gridColor = cs.onSurface.copy(alpha = 0.07f)
     val labelStyle = MochiTheme.textStyles.footnote
 
@@ -670,32 +656,17 @@ private fun TrendAreaChart(points: List<UsageTrendPoint>) {
                 lineTo(dots.first().x, bottom)
                 close()
             }
-            clipRect(right = size.width * reveal.value) {
-                drawPath(
-                    path = area,
-                    brush = Brush.verticalGradient(
-                        colors = listOf(cs.primary.copy(alpha = 0.32f), cs.primary.copy(alpha = 0f)),
-                        startY = top,
-                        endY = bottom,
-                    ),
-                )
-                drawPath(
-                    path = line,
-                    color = cs.primary,
-                    style = Stroke(
-                        width = 2.5.dp.toPx(),
-                        cap = StrokeCap.Round,
-                        join = StrokeJoin.Round,
-                    ),
-                )
-                if (n <= 12) {
-                    dots.forEach { dot ->
-                        drawCircle(cs.primary, radius = 2.5.dp.toPx(), center = dot)
-                    }
-                } else {
-                    drawCircle(cs.primary, radius = 3.5.dp.toPx(), center = dots.last())
-                    drawCircle(cs.surface, radius = 1.6.dp.toPx(), center = dots.last())
-                }
+            drawPath(area, color = cs.primary.copy(alpha = 0.12f))
+            drawPath(
+                path = line,
+                color = cs.primary,
+                style = Stroke(width = 2.5.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round),
+            )
+            if (n <= 12) {
+                dots.forEach { dot -> drawCircle(cs.primary, radius = 2.5.dp.toPx(), center = dot) }
+            } else {
+                drawCircle(cs.primary, radius = 3.5.dp.toPx(), center = dots.last())
+                drawCircle(cs.surface, radius = 1.6.dp.toPx(), center = dots.last())
             }
         }
         Row(
@@ -800,27 +771,14 @@ private fun RouteCard(rows: List<RouteSummary>) {
 
 @Composable
 private fun StatsSkeleton(modifier: Modifier = Modifier) {
-    val pulse by rememberInfiniteTransition(label = "stats_skeleton").animateFloat(
-        initialValue = 0.35f,
-        targetValue = 0.7f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 900, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse,
-        ),
-        label = "stats_skeleton_alpha",
-    )
-    val color = MochiTheme.colorScheme.onSurface
     Column(
         modifier = modifier,
         verticalArrangement = Arrangement.spacedBy(MochiListDefaults.SectionSpacing),
     ) {
         repeat(2) { index ->
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(if (index == 0) 188.dp else 132.dp)
-                    .clip(MochiTheme.shapes.extraLarge)
-                    .background(color.copy(alpha = 0.05f + 0.04f * pulse)),
+            KkSkeletonBlock(
+                modifier = Modifier.fillMaxWidth().height(if (index == 0) 188.dp else 132.dp),
+                shape = MochiTheme.shapes.extraLarge,
             )
         }
     }
@@ -828,31 +786,9 @@ private fun StatsSkeleton(modifier: Modifier = Modifier) {
 
 @Composable
 private fun UsageSkeleton() {
-    val pulse by rememberInfiniteTransition(label = "usage_skeleton").animateFloat(
-        initialValue = 0.35f,
-        targetValue = 0.7f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 900, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse,
-        ),
-        label = "usage_skeleton_alpha",
-    )
-    val color = MochiTheme.colorScheme.onSurface
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth(0.55f)
-                .height(30.dp)
-                .clip(MochiTheme.shapes.small)
-                .background(color.copy(alpha = 0.05f + 0.04f * pulse)),
-        )
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(120.dp)
-                .clip(MochiRoundedRectangle(14.dp))
-                .background(color.copy(alpha = 0.05f + 0.04f * pulse)),
-        )
+        KkSkeletonBlock(Modifier.fillMaxWidth(0.55f).height(30.dp), shape = MochiTheme.shapes.small)
+        KkSkeletonBlock(Modifier.fillMaxWidth().height(120.dp), shape = MochiTheme.shapes.medium)
     }
 }
 

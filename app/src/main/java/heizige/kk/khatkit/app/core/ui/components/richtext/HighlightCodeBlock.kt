@@ -209,7 +209,6 @@ private fun HighlightCodeBlockContent(
                         Spacer(Modifier.height(4.dp))
                         MochiButton(
                             onClick = { isExpanded = !isExpanded },
-                            modifier = Modifier.fillMaxWidth(),
                             style = MochiButtonStyle.Text,
                         ) {
                             MochiBlurCrossfade(targetState = isExpanded) { expanded ->

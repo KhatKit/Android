@@ -128,7 +128,6 @@ internal fun GreetingProviders(vm: GreetingViewModel = hiltViewModel()) {
             item { ProviderConfigure(current) { draft = it as ProviderSetting.ApiKey } }
             item {
                 MochiButton(
-                    modifier = Modifier.fillMaxWidth(),
                     enabled = current.name.isNotBlank() && current.hasConnection() &&
                         vm.status[current.id] != Status.Loading,
                     onClick = {

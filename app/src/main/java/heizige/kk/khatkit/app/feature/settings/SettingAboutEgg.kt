@@ -69,6 +69,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import ui.feice.mochi.anim.MochiSprings
+import ui.feice.mochi.anim.MochiMotionTokens
 import ui.feice.mochi.effect.content.MochiCounterText
 import ui.feice.mochi.effect.content.mochiBounce
 import ui.feice.mochi.theme.MochiTheme
@@ -178,8 +179,8 @@ internal fun AboutHero(
         if (motion) {
             scope.launch {
                 state.circleMorph.snapTo(0f)
-                state.circleMorph.animateTo(1f, tween(180, easing = LinearOutSlowInEasing))
-                state.circleMorph.animateTo(0f, tween(360, easing = LinearOutSlowInEasing))
+                state.circleMorph.animateTo(1f, MochiMotionTokens.Settle)
+                state.circleMorph.animateTo(0f, MochiMotionTokens.Settle)
             }
             launchWave(state, scope)
             scope.launch {
@@ -364,7 +365,7 @@ internal fun AboutHero(
                                     chargeJob?.cancel()
                                     chargeJob = null
                                     if (released) {
-                                        state.charge.animateTo(0f, tween(140))
+                                        state.charge.animateTo(0f, MochiMotionTokens.Settle)
                                     } else {
                                         state.charge.snapTo(0f)
                                     }
@@ -446,10 +447,13 @@ private fun AboutPill(
 @Composable
 private fun ComboBadge(state: AboutEggState) {
     val cs = MochiTheme.colorScheme
+    val reduced = rememberKkReduceMotion()
     AnimatedVisibility(
         visible = state.combo >= 2,
-        enter = scaleIn(animationSpec = MochiSprings.bouncy(380)) + fadeIn(tween(120)),
-        exit = scaleOut(animationSpec = tween(120)) + fadeOut(tween(120)),
+        enter = if (reduced) androidx.compose.animation.EnterTransition.None else
+            scaleIn(animationSpec = MochiMotionTokens.Control) + fadeIn(MochiMotionTokens.Fade),
+        exit = if (reduced) androidx.compose.animation.ExitTransition.None else
+            scaleOut(animationSpec = MochiMotionTokens.Settle) + fadeOut(MochiMotionTokens.FadeOut),
     ) {
         Row(
             modifier = Modifier

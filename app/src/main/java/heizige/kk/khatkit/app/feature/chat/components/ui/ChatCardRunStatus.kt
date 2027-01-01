@@ -2,6 +2,7 @@ package heizige.kk.khatkit.app.feature.chat.components.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import ui.feice.mochi.effect.glow.mochiPressIndication
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -97,7 +98,7 @@ private fun CardRunNotice(runs: List<CardRunEntity>, openedAt: Long) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clickable { nav.navigate(Screen.CardRuns) }
+                    .clickable(interactionSource = null, indication = mochiPressIndication()) { nav.navigate(Screen.CardRuns) }
                     .padding(start = 12.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp),

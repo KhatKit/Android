@@ -2,6 +2,7 @@ package heizige.kk.khatkit.uikit.mochi
 
 import ui.feice.mochi.shape.MochiRoundedRectangle
 import androidx.compose.foundation.clickable
+import ui.feice.mochi.effect.glow.mochiPressIndication
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
@@ -131,7 +132,12 @@ fun ShapeSelectionGrid(
                                 }
                             ),
                     ) {
-                        androidx.compose.foundation.layout.Box(modifier = Modifier.clickable { onSelected(option.key) }) { previewContent(option) }
+                        androidx.compose.foundation.layout.Box(
+                            modifier = Modifier.clickable(
+                                interactionSource = null,
+                                indication = mochiPressIndication(),
+                            ) { onSelected(option.key) },
+                        ) { previewContent(option) }
                     }
                 }
                 if (row.size == 1) androidx.compose.foundation.layout.Spacer(Modifier.weight(1f))

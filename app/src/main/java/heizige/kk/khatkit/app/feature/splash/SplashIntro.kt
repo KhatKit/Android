@@ -6,8 +6,9 @@ import android.os.SystemClock
 import android.window.SplashScreenView
 import androidx.annotation.RequiresApi
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.CubicBezierEasing
-import androidx.compose.animation.core.FastOutSlowInEasing
+import heizige.kk.khatkit.uikit.mochi.rememberKkReduceMotion
+import ui.feice.mochi.anim.MochiMotionTokens
+import ui.feice.mochi.anim.MochiSprings
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
@@ -56,7 +57,6 @@ import heizige.kk.khatkit.app.core.ui.components.ui.appendBlob
 import heizige.kk.khatkit.app.feature.splash.theme.GoogleSansFlex
 import heizige.kk.khatkit.app.feature.splash.SplashGlyph.drawSplashGlyph
 import ui.feice.mochi.theme.MochiTheme
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
@@ -155,8 +155,6 @@ private const val HANDOFF_TIMEOUT_MILLIS = 5000L
 /** 启动图标 drawable 边长与圆形遮罩直径之比（288dp / 192dp，带底色时 240dp / 160dp）。 */
 private const val ICON_DRAWABLE_TO_MASK = 1.5f
 private const val FALLBACK_ICON_SIZE_DP = 288
-private val EmphasizedDecelerate = CubicBezierEasing(0.05f, 0.7f, 0.1f, 1f)
-private val RevealEasing = CubicBezierEasing(0.6f, 0f, 0.25f, 1f)
 
 /**
  * 包住 App 内容；[SplashIntroState.active] 期间在上面盖一层启动动画：
@@ -211,7 +209,12 @@ private fun SplashIntroOverlay(state: SplashIntroState, reveal: Animatable<Float
     val maskPath = remember { Path().apply { fillType = PathFillType.EvenOdd } }
     val ringPath = remember { Path() }
 
-    LaunchedEffect(state) {
+    val reduced = rememberKkReduceMotion()
+    LaunchedEffect(state, reduced) {
+        if (reduced) {
+            state.finish()
+            return@LaunchedEffect
+        }
         val handoff = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             withTimeoutOrNull(HANDOFF_TIMEOUT_MILLIS) {
                 snapshotFlow { state.handoff }.filterNotNull().first()
@@ -233,12 +236,11 @@ private fun SplashIntroOverlay(state: SplashIntroState, reveal: Animatable<Float
                 tween(remaining.roundToInt(), easing = LinearEasing),
             )
         }
-        brand.animateTo(1f, tween(520, easing = EmphasizedDecelerate))
-        cursor.animateTo(0.1f, tween(120))
-        cursor.animateTo(1f, tween(120))
-        delay(100)
-        morph.animateTo(1f, tween(320, easing = FastOutSlowInEasing))
-        reveal.animateTo(1f, tween(680, easing = RevealEasing))
+        brand.animateTo(1f, MochiMotionTokens.Fade)
+        cursor.animateTo(0.1f, MochiMotionTokens.FadeOut)
+        cursor.animateTo(1f, MochiMotionTokens.Fade)
+        morph.animateTo(1f, MochiMotionTokens.Settle)
+        reveal.animateTo(1f, MochiSprings.smooth(420))
         state.finish()
     }
 

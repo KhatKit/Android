@@ -8,7 +8,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -34,9 +34,9 @@ object UiRegistry {
 
     init {
         register("json.pretty") { item ->
-            val context = LocalContext.current
+            val resources = LocalResources.current
             Text(
-                text = item.entries.joinToString("\n") { (key, value) -> context.getString(R.string.khatkit_field_value, key, value.toString()) },
+                text = item.entries.joinToString("\n") { (key, value) -> resources.getString(R.string.khatkit_field_value, key, value.toString()) },
                 fontFamily = FontFamily.Monospace,
                 fontSize = MochiTheme.textStyles.bodySmall.fontSize,
                 modifier = Modifier.padding(4.dp),

@@ -8,6 +8,7 @@ import android.icu.text.CompactDecimalFormat
 import ui.feice.mochi.effect.content.MochiBlurCrossfade
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import ui.feice.mochi.effect.glow.mochiPressIndication
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -238,7 +239,7 @@ internal fun TagChip(
             .height(TagChipHeight)
             .clip(MochiTheme.shapes.full)
             .background(background)
-            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
+            .then(if (onClick != null) Modifier.clickable(interactionSource = null, indication = mochiPressIndication(), onClick = onClick) else Modifier)
             .padding(horizontal = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(4.dp),

@@ -4,6 +4,7 @@ import heizige.kk.khatkit.uikit.mochi.KkSwitch
 import heizige.kk.khatkit.uikit.mochi.KkSlider
 import androidx.annotation.StringRes
 import androidx.compose.foundation.clickable
+import ui.feice.mochi.effect.glow.mochiPressIndication
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -226,7 +227,7 @@ fun SliderTitleRow(
                 maxLines = 1,
                 modifier = Modifier
                     .clip(MochiTheme.shapes.full)
-                    .clickable {
+                    .clickable(interactionSource = null, indication = mochiPressIndication()) {
                         haptics.tapOpen()
                         editing = true
                     }

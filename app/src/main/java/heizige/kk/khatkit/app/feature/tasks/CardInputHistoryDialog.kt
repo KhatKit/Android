@@ -51,7 +51,11 @@ internal fun CardInputHistoryDialog(
                         items(entries, key = { it.first.id }) { (run, inputs) ->
                             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                 Text(
-                                    "${DateFormat.getDateTimeInstance().format(Date(run.startedAt))} · ${run.cardVersion}",
+                                    stringResource(
+                                        R.string.card_run_time_version,
+                                        DateFormat.getDateTimeInstance().format(Date(run.startedAt)),
+                                        run.cardVersion,
+                                    ),
                                     style = MaterialTheme.typography.labelMedium,
                                 )
                                 CardInputValues(inputs)

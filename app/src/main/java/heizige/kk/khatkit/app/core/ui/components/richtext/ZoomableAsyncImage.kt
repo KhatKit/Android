@@ -1,6 +1,7 @@
 package heizige.kk.khatkit.app.core.ui.components.richtext
 
 import androidx.compose.foundation.clickable
+import ui.feice.mochi.effect.glow.mochiPressIndication
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.runtime.Composable
@@ -54,7 +55,7 @@ fun ZoomableAsyncImage(
         contentDescription = contentDescription,
         modifier = Modifier
             .then(if (loading) Modifier.fillMaxWidth().heightIn(min = 96.dp) else Modifier)
-            .clickable(enabled = !loading) {
+            .clickable(interactionSource = null, indication = mochiPressIndication(), enabled = !loading) {
                 showImageViewer = true
             },
         contentScale = contentScale,

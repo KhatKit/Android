@@ -10,7 +10,6 @@ import heizige.kk.khatkit.app.core.ui.icons.files.insertDriveFile
 import heizige.kk.khatkit.app.core.ui.icons.media.image
 import heizige.kk.khatkit.app.core.ui.icons.media.mic
 import heizige.kk.khatkit.app.core.ui.icons.media.photoCamera
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
@@ -828,9 +827,7 @@ private fun CompletionPopup(
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(max = 280.dp),
-        shape = ui.feice.mochi.shape.MochiRoundedRectangle(18.dp),
-        tonalElevation = 2.dp,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
+        shape = MochiTheme.shapes.large,
         color = MaterialTheme.colorScheme.surfaceContainerHigh,
     ) {
         LazyColumn(

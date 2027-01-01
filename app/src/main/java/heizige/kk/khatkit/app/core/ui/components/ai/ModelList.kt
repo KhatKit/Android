@@ -1,6 +1,9 @@
 package heizige.kk.khatkit.app.core.ui.components.ai
 
-import androidx.compose.foundation.LocalIndication
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import ui.feice.mochi.effect.glow.mochiPressGlow
+import ui.feice.mochi.effect.glow.rememberMochiGlowState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -523,7 +526,7 @@ private fun ColumnScope.ModelList(
                                     ) {
                                         Icon(
                                             HeartIcon,
-                                            contentDescription = null,
+                                            contentDescription = stringResource(R.string.tools_unfavorite),
                                             modifier = Modifier.size(20.dp),
                                             tint = MaterialTheme.colorScheme.primary,
                                         )
@@ -592,7 +595,11 @@ private fun ColumnScope.ModelList(
                             select = currentModel == model.id,
                             onDismiss = { onDismiss() },
                             tail = {
+                                val favoriteAction = stringResource(
+                                    if (favorite) R.string.tools_unfavorite else R.string.model_list_add_favorite,
+                                )
                                 MochiIconButton(
+                                    modifier = Modifier.semantics { contentDescription = favoriteAction },
                                     onClick = {
                                         coroutineScope.launch {
                                             settingsStore.update { settings ->
@@ -606,16 +613,11 @@ private fun ColumnScope.ModelList(
                                     },
                                     shapes = IconButtonDefaults.shapes(),
                                 ) {
-                                    if (favorite) {
-                                        Icon(
-                                            HeartIcon,
-                                            contentDescription = null,
-                                            modifier = Modifier.size(20.dp),
-                                            tint = MaterialTheme.colorScheme.primary,
-                                        )
-                                    } else {
-                                        Icon(imageVector = favoriteIcon, contentDescription = null, modifier = Modifier.size(20.dp))
-                                    }
+                                    MochiMorphIcon(
+                                        icon = if (favorite) HeartIcon else favoriteIcon,
+                                        tint = if (favorite) MochiTheme.colorScheme.primary else MochiTheme.colorScheme.onSurfaceVariant,
+                                        size = 20.dp,
+                                    )
                                 }
                             },
                         )
@@ -740,13 +742,13 @@ private fun ModelItem(
             onClick = if (previewEnabled) ({ onSelect(model) }) else null,
             checked = select,
             modifier = if (previewEnabled) Modifier else
-                Modifier.combinedClickable(
-                    enabled = true,
-                    onLongClick = { openProvider() },
-                    onClick = { onSelect(model) },
-                    interactionSource = remember { MutableInteractionSource() },
-                    indication = LocalIndication.current,
-                ),
+                Modifier.mochiPressGlow(rememberMochiGlowState(), androidx.compose.ui.graphics.RectangleShape)
+                    .combinedClickable(
+                        onLongClick = { openProvider() },
+                        onClick = { onSelect(model) },
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                    ),
             leadingStyle = MochiListLeadingStyle.Tile,
             leadingSize = 40.dp,
             leading = { AutoAIIcon(name = model.modelId, modifier = Modifier.size(40.dp)) },

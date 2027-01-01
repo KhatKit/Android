@@ -57,6 +57,7 @@ import ui.feice.mochi.list.MochiListRow
 import ui.feice.mochi.list.mochiListSection
 import ui.feice.mochi.effect.overscroll.MochiScrollDefaults
 import ui.feice.mochi.theme.MochiTheme
+import ui.feice.mochi.effect.content.MochiCounterText
 
 
 
@@ -78,7 +79,7 @@ internal fun ModelPicker(
             badge = {
                 if (models.isNotEmpty()) {
                     MochiBadge {
-                        Text(models.size.toString())
+                        MochiCounterText(models.size.toLong(), style = MochiTheme.textStyles.labelSmall)
                     }
                 }
             }

@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -188,7 +187,7 @@ fun KkExtendedFloatingActionButton(
     }
 }
 
-/** 浮动工具栏：material3 没有等价物，用 Surface + Row 的行内工具栏。 */
+/** 宿主已经消费页面安全区，工具栏只负责浮层布局与导航遮挡。 */
 @Composable
 fun KkFloatingToolbar(
     expanded: Boolean = true,
@@ -197,19 +196,12 @@ fun KkFloatingToolbar(
     content: @Composable () -> Unit,
 ) {
     if (!expanded) return
-    Surface(
+    ui.feice.mochi.basic.MochiFloatingToolbar(
         modifier = modifier,
-        shape = androidx.compose.material3.MaterialTheme.shapes.large,
-        tonalElevation = 3.dp,
-        shadowElevation = 3.dp,
+        windowInsets = androidx.compose.foundation.layout.WindowInsets(0),
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            leadingContent?.invoke()
-            content()
-        }
+        leadingContent?.invoke()
+        content()
     }
 }
 
@@ -234,13 +226,12 @@ fun KkAssistChip(
     )
 }
 
-/** 旧 KedgeMiuixSurface 的替代：MD3 Surface。 */
 @Composable
 fun KkSurfaceContainer(
     modifier: Modifier = Modifier,
-    shape: androidx.compose.ui.graphics.Shape = androidx.compose.material3.MaterialTheme.shapes.large,
-    color: Color = androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainer,
+    shape: androidx.compose.ui.graphics.Shape = MochiTheme.shapes.large,
+    color: Color = MochiTheme.colorScheme.surfaceContainer,
     content: @Composable () -> Unit,
 ) {
-    Surface(modifier = modifier, shape = shape, color = color, content = content)
+    KkSurface(modifier = modifier, shape = shape, color = color, content = content)
 }

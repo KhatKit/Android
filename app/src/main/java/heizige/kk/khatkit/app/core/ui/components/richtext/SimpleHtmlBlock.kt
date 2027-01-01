@@ -2,6 +2,7 @@ package heizige.kk.khatkit.app.core.ui.components.richtext
 
 import ui.feice.mochi.theme.MochiTheme
 import androidx.compose.foundation.clickable
+import ui.feice.mochi.effect.glow.mochiPressIndication
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -27,6 +28,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.res.stringResource
+import heizige.kk.khatkit.app.R
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -201,7 +204,8 @@ private fun RenderList(
             if (item.tagName().lowercase() == "li") {
                 Row(modifier = Modifier.padding(vertical = 2.dp)) {
                     Text(
-                        text = if (isOrdered) "${index + 1}. " else "• ",
+                        text = if (isOrdered) stringResource(R.string.html_list_number, index + 1)
+                            else stringResource(R.string.html_list_bullet),
                         style = MaterialTheme.typography.bodyMedium.copy(
                             color = LocalContentColor.current
                         )
@@ -242,7 +246,7 @@ private fun RenderDetails(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .clickable { isExpanded = !isExpanded }
+                .clickable(interactionSource = null, indication = mochiPressIndication()) { isExpanded = !isExpanded }
                 .padding(vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {

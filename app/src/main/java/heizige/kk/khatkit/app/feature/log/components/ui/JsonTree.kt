@@ -3,6 +3,7 @@ package heizige.kk.khatkit.app.feature.log.components.ui
 import ui.feice.mochi.effect.mask.mochiScrollFadeMask
 import ui.feice.mochi.effect.overscroll.MochiScrollDefaults
 import androidx.compose.foundation.clickable
+import ui.feice.mochi.effect.glow.mochiPressIndication
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -110,7 +111,7 @@ private fun JsonObjectNode(
     Column(Modifier.kkAnimateContentSize()) {
         Row(
             modifier = Modifier
-                .clickable { expanded = !expanded }
+                .clickable(interactionSource = null, indication = mochiPressIndication()) { expanded = !expanded }
                 .padding(vertical = 2.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -169,7 +170,7 @@ private fun JsonArrayNode(
     Column(Modifier.kkAnimateContentSize()) {
         Row(
             modifier = Modifier
-                .clickable { expanded = !expanded }
+                .clickable(interactionSource = null, indication = mochiPressIndication()) { expanded = !expanded }
                 .padding(vertical = 2.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -303,6 +304,6 @@ private fun ValueText(primitive: JsonPrimitive, onClick: (() -> Unit)? = null) {
         fontFamily = JetbrainsMono,
         color = color,
         textDecoration = if (onClick != null) TextDecoration.Underline else null,
-        modifier = if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier
+        modifier = if (onClick != null) Modifier.clickable(interactionSource = null, indication = mochiPressIndication(), onClick = onClick) else Modifier
     )
 }

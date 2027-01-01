@@ -5,19 +5,11 @@ import androidx.compose.animation.core.snap
 import heizige.kk.khatkit.uikit.mochi.rememberKkReduceMotion
 import ui.feice.mochi.shape.MochiRoundedRectangle
 import heizige.kk.khatkit.uikit.mochi.KkSurface
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.SizeTransform
+import ui.feice.mochi.effect.content.MochiBlurCrossfade
+import heizige.kk.khatkit.uikit.mochi.KkActivityIndicator
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -38,7 +30,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -46,7 +37,6 @@ import heizige.kk.khatkit.asr.ASRState
 import heizige.kk.khatkit.app.R
 import heizige.kk.khatkit.asr.ASRStatus
 import heizige.kk.khatkit.app.core.ui.icons.media.graphicEq
-import heizige.kk.khatkit.uikit.mochi.kkAnimateContentSize
 
 private enum class AsrDisplayState {
     Idle, Connecting, Active
@@ -57,7 +47,7 @@ internal fun AsrButton(
     state: ASRState,
     onClick: () -> Unit,
 ) {
-    val isIdle = state.status == ASRStatus.Idle
+    val reduced = rememberKkReduceMotion()
     val targetContainerColor = when (state.status) {
         ASRStatus.Idle -> Color.Transparent
         ASRStatus.Connecting -> MaterialTheme.colorScheme.secondaryContainer
@@ -74,12 +64,12 @@ internal fun AsrButton(
     }
     val containerColor by animateColorAsState(
         targetValue = targetContainerColor,
-        animationSpec = tween(300),
+        animationSpec = if (reduced) snap() else tween(300),
         label = "asr_container"
     )
     val contentColor by animateColorAsState(
         targetValue = targetContentColor,
-        animationSpec = tween(300),
+        animationSpec = if (reduced) snap() else tween(300),
         label = "asr_content"
     )
 
@@ -92,20 +82,14 @@ internal fun AsrButton(
     KkSurface(
         onClick = onClick,
         modifier = Modifier
-            .height(36.dp)
-            .widthIn(min = 36.dp)
-            .kkAnimateContentSize(),
+            .height(44.dp)
+            .widthIn(min = 44.dp),
         shape = CircleShape,
-        tonalElevation = if (isIdle) 0.dp else 2.dp,
         color = containerColor,
     ) {
-        AnimatedContent(
+        MochiBlurCrossfade(
             targetState = displayState,
-            transitionSpec = {
-                (fadeIn(tween(200)) togetherWith fadeOut(tween(200)))
-                    .using(SizeTransform(clip = false))
-            },
-            label = "asr_content_switch"
+            contentAlignment = Alignment.Center,
         ) { display ->
             when (display) {
                 AsrDisplayState.Idle -> {
@@ -126,23 +110,7 @@ internal fun AsrButton(
                         modifier = Modifier.size(36.dp),
                         contentAlignment = Alignment.Center
                     ) {
-                        val infiniteTransition = rememberInfiniteTransition(label = "asr_pulse")
-                        val scale by infiniteTransition.animateFloat(
-                            initialValue = 0.8f,
-                            targetValue = 1.2f,
-                            animationSpec = infiniteRepeatable(
-                                animation = tween(600, easing = LinearEasing),
-                                repeatMode = RepeatMode.Reverse
-                            ),
-                            label = "asr_pulse_scale"
-                        )
-                        Box(
-                            modifier = Modifier
-                                .size(8.dp)
-                                .scale(scale)
-                                .clip(CircleShape)
-                                .background(contentColor)
-                        )
+                        KkActivityIndicator(size = 20.dp)
                     }
                 }
 

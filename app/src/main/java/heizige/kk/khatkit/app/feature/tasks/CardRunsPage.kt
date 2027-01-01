@@ -216,7 +216,12 @@ private fun CardRunRow(
         titleContent = { Text(run.cardName, maxLines = 1) },
         supportingContent = {
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text("${cardRunStatusLabel(run.status)} · ${run.trigger} · ${DateFormat.getDateTimeInstance().format(Date(run.startedAt))}")
+                Text(cardRunStatusLabel(run.status))
+                Text(stringResource(
+                    R.string.card_run_trigger_time,
+                    run.trigger,
+                    DateFormat.getDateTimeInstance().format(Date(run.startedAt)),
+                ))
                 if (run.conversationId != null) {
                     MochiTextButton(onClick = onSourceConversation) {
                         Text(stringResource(R.string.card_runs_source_conversation))

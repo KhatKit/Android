@@ -3,6 +3,7 @@ package heizige.kk.khatkit.app.core.ui.components.ui
 import heizige.kk.khatkit.app.R
 import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.clickable
+import ui.feice.mochi.effect.glow.mochiPressIndication
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -231,7 +232,7 @@ fun SliderValueInputDialog(
                         color = MochiTheme.colorScheme.primary,
                         modifier = Modifier
                             .clip(MochiTheme.shapes.full)
-                            .clickable { editor.defaultValue?.let(::apply) }
+                            .clickable(interactionSource = null, indication = mochiPressIndication()) { editor.defaultValue?.let(::apply) }
                             .padding(horizontal = 10.dp, vertical = 6.dp),
                     )
                 }

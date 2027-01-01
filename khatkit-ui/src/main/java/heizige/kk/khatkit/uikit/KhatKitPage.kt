@@ -17,6 +17,11 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.disabled
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import heizige.kk.khatkit.ui.UiSheetOptions
 import heizige.kk.khatkit.uikit.mochi.LocalMochiScrollEdgeProgress
@@ -26,6 +31,9 @@ import heizige.kk.khatkit.uikit.mochi.NavigationBarScrim
 import heizige.kk.khatkit.uikit.mochi.rememberKkIcon
 import kotlinx.collections.immutable.toPersistentList
 import kotlinx.coroutines.flow.distinctUntilChanged
+import ui.feice.mochi.basic.MochiBarGroup
+import ui.feice.mochi.basic.MochiBarGroupDropdownItem
+import ui.feice.mochi.basic.MochiBarGroupItem
 import ui.feice.mochi.basic.MochiBarIconButton
 import ui.feice.mochi.basic.MochiBarIconDropdown
 import ui.feice.mochi.basic.MochiButton
@@ -43,6 +51,82 @@ import ui.feice.mochi.navigation.MochiTitleBar
 import ui.feice.mochi.theme.MochiDefaults
 
 data class KhatKitPageAction(val event: String, val label: String, val imageVector: ImageVector)
+
+/** 卡片整页和内嵌宿主使用同一套动作标识。单项独立成圆，多项才组成胶囊。 */
+@Composable
+fun RowScope.KhatKitPageActions(
+    options: UiSheetOptions,
+    onNavigate: (String) -> Unit,
+    enabled: Boolean = true,
+    headerActions: List<KhatKitPageAction> = emptyList(),
+    overflowActions: List<KhatKitPageAction> = emptyList(),
+    onAction: (KhatKitPageAction) -> Unit = {},
+) {
+    val count = options.topActions.size + headerActions.size + (if (overflowActions.isEmpty()) 0 else 1)
+    val grouped = count > 1
+    val buttons: @Composable RowScope.() -> Unit = {
+        options.topActions.forEach { item ->
+            val icon = UiIconVectors.vector(item.icon ?: "more") ?: rememberKkIcon("ellipsis")
+            CardBarAction(grouped, "card.action.${item.event}", icon, item.label, enabled && item.enabled) {
+                onNavigate(item.event)
+            }
+        }
+        headerActions.forEach { item ->
+            CardBarAction(grouped, "card.header.${item.event}", item.imageVector, item.label, enabled) {
+                onAction(item)
+            }
+        }
+        if (overflowActions.isNotEmpty()) {
+            var expanded by remember { mutableStateOf(false) }
+            val items = overflowActions.map { MochiItem(it.label) }.toPersistentList()
+            val select: (Int) -> Unit = { index ->
+                expanded = false
+                overflowActions.getOrNull(index)?.let(onAction)
+            }
+            val icon: @Composable () -> Unit = {
+                Icon(rememberKkIcon("ellipsis"), contentDescription = stringResource(R.string.khatkit_sheet_more_actions))
+            }
+            if (grouped) {
+                MochiBarGroupDropdownItem(
+                    expanded, { expanded = it }, items, select, enabled = enabled,
+                    navId = "card.overflow", contentKey = "ellipsis", icon = icon,
+                )
+            } else {
+                MochiBarIconDropdown(
+                    expanded, { expanded = it }, items, select, enabled = enabled,
+                    navId = "card.overflow", contentKey = "ellipsis", icon = icon,
+                )
+            }
+        }
+    }
+    if (grouped) MochiBarGroup(navId = "actions", content = buttons) else buttons()
+}
+
+@Composable
+private fun RowScope.CardBarAction(
+    grouped: Boolean,
+    navId: String,
+    icon: ImageVector,
+    label: String,
+    enabled: Boolean,
+    onClick: () -> Unit,
+) {
+    val button = Modifier.semantics(mergeDescendants = true) {
+        role = Role.Button
+        contentDescription = label
+        if (!enabled) disabled()
+    }
+    if (grouped) {
+        MochiBarGroupItem(onClick, modifier = button, enabled = enabled, navId = navId, contentKey = icon.name) {
+            Icon(icon, contentDescription = null)
+        }
+    } else {
+        MochiBarIconButton(onClick, modifier = button, enabled = enabled, navId = navId, contentKey = icon.name) {
+            Icon(icon, contentDescription = null)
+        }
+    }
+}
+
 internal val LocalKhatKitContentBottomInset = compositionLocalOf { 0.dp }
 internal val LocalKhatKitContentTopInset = compositionLocalOf { 0.dp }
 internal val LocalKhatKitContentHorizontalInset = compositionLocalOf { 16.dp }
@@ -160,35 +244,10 @@ fun KhatKitPage(
     }
 
     val actions: @Composable RowScope.() -> Unit = {
-        options.topActions.forEach { item ->
-            val icon = UiIconVectors.vector(item.icon ?: "more") ?: rememberKkIcon("ellipsis")
-            MochiBarIconButton(
-                onClick = { onNavigate(item.event) },
-                navId = "card.action.${item.event}",
-                contentKey = icon.name,
-            ) { Icon(icon, contentDescription = item.label) }
-        }
-        headerActions.forEach { item ->
-            MochiBarIconButton(
-                onClick = { onAction(item) },
-                navId = "card.header.${item.event}",
-                contentKey = item.imageVector.name,
-            ) { Icon(item.imageVector, contentDescription = item.label) }
-        }
-        if (overflowActions.isNotEmpty()) {
-            var expanded by remember { mutableStateOf(false) }
-            MochiBarIconDropdown(
-                expanded = expanded,
-                navId = "card.overflow",
-                contentKey = "ellipsis",
-                onExpandedChange = { expanded = it },
-                items = overflowActions.map { MochiItem(it.label) }.toPersistentList(),
-                onItemClick = { index ->
-                    expanded = false
-                    overflowActions.getOrNull(index)?.let(onAction)
-                },
-            ) { Icon(rememberKkIcon("ellipsis"), contentDescription = stringResource(R.string.khatkit_sheet_more_actions)) }
-        }
+        KhatKitPageActions(
+            options, onNavigate, headerActions = headerActions,
+            overflowActions = overflowActions, onAction = onAction,
+        )
     }
     val background = LocalKhatKitPageBackground.current.takeOrElse { MochiDefaults.groupedBackground() }
     val barBackdrop = rememberMochiBackdrop(background = background)
@@ -251,7 +310,10 @@ fun KhatKitPage(
             }
             Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().onSizeChanged { bottomHeight = it.height }) {
                 if (confirmText != null && onConfirm != null) {
-                    MochiButton(onClick = onConfirm, modifier = Modifier.fillMaxWidth().padding(16.dp)) { Text(confirmText) }
+                    MochiButton(
+                        onClick = onConfirm,
+                        modifier = Modifier.align(Alignment.CenterHorizontally).padding(MochiDefaults.PageHorizontalPadding),
+                    ) { Text(confirmText) }
                 }
                 if (navigation != null) {
                     MochiNavigationBar(

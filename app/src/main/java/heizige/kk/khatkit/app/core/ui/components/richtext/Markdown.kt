@@ -14,6 +14,7 @@ import ui.feice.mochi.theme.mochiOpticalLeading
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.clickable
+import ui.feice.mochi.effect.glow.mochiPressIndication
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -468,7 +469,7 @@ private fun MarkdownNode(
                 text = linkText,
                 color = MochiTheme.colorScheme.primary,
                 textDecoration = TextDecoration.Underline,
-                modifier = modifier.clickable {
+                modifier = modifier.clickable(interactionSource = null, indication = mochiPressIndication()) {
                     val intent = Intent(Intent.ACTION_VIEW, linkDest.toUri())
                     context.startActivity(intent)
                 })
@@ -1023,7 +1024,7 @@ private fun AnnotatedString.Builder.appendMarkdownNodeContent(
                             ), children = {
                                 Box(
                                     modifier = Modifier
-                                        .clickable {
+                                        .clickable(interactionSource = null, indication = mochiPressIndication()) {
                                             onClickCitation(id.trim())
                                         }
                                         .fillMaxSize()

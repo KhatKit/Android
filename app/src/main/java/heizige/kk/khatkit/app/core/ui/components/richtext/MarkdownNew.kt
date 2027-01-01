@@ -17,6 +17,7 @@ import heizige.kk.khatkit.uikit.mochi.KkProgressIndicator
 import heizige.kk.khatkit.uikit.mochi.KkProgressIndicatorType
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import ui.feice.mochi.effect.glow.mochiPressIndication
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
@@ -963,7 +964,7 @@ private fun AnnotatedString.Builder.appendHtmlInlineElement(
                                 children = {
                                     Box(
                                         modifier = Modifier
-                                            .clickable { onClickCitation(id.trim()) }
+                                            .clickable(interactionSource = null, indication = mochiPressIndication()) { onClickCitation(id.trim()) }
                                             .fillMaxSize()
                                             .clip(CircleShape)
                                             .background(colorScheme.tertiaryContainer.copy(0.2f)),

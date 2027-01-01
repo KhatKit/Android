@@ -237,6 +237,7 @@ data class UiSheetOptions(
                     event = event,
                     label = label.ifEmpty { event },
                     icon = item["icon"]?.toString()?.trim()?.takeIf { UiIcons.isValid(it) },
+                    enabled = item["enabled"]?.toBooleanFlag() ?: (item["disabled"]?.toBooleanFlag() != true),
                 )
             }.take(3)
         }

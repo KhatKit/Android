@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -42,10 +41,9 @@ import heizige.kk.khatkit.uikit.LocalKhatKitPageInline
 import heizige.kk.khatkit.uikit.LocalKhatKitPageTopInset
 import heizige.kk.khatkit.uikit.LocalKhatKitPageRegisterScrollEdgeProgress
 import heizige.kk.khatkit.uikit.LocalKhatKitPageRegisterScrollProgress
-import heizige.kk.khatkit.uikit.UiIconVectors
+import heizige.kk.khatkit.uikit.KhatKitPageActions
 import heizige.kk.khatkit.uikit.mochi.KkProgressIndicator
 import heizige.kk.khatkit.uikit.mochi.KkLoadingSkeleton
-import ui.feice.mochi.basic.MochiBarIconButton
 import ui.feice.mochi.effect.content.MochiBlurCrossfade
 import ui.feice.mochi.theme.MochiTheme
 
@@ -193,22 +191,13 @@ internal fun CardWidgetPage(name: String, title: String) {
         },
         scrollEdgeProgress = { cardEdgeProgress?.value ?: 0f },
         actions = {
-            requestOptions.topActions.forEach { action ->
-                val icon = UiIconVectors.vector(action.icon ?: "more_vert")
-                    ?: UiIconVectors.vector("more_vert")!!
-                MochiBarIconButton(
-                    onClick = {
-                        if (screenRequest != null) {
-                            provider.submitScreen(action.event, emptyMap())
-                        }
-                    },
-                    enabled = screenRequest != null,
-                    navId = "card.action.${action.event}",
-                    contentKey = icon.name,
-                ) {
-                    Icon(icon, contentDescription = action.label)
-                }
-            }
+            KhatKitPageActions(
+                options = requestOptions,
+                enabled = screenRequest != null,
+                onNavigate = { event ->
+                    if (screenRequest != null) provider.submitScreen(event, emptyMap())
+                },
+            )
         },
     ) { padding ->
         Box(Modifier.fillMaxSize()) {

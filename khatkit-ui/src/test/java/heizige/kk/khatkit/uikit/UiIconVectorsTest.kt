@@ -42,7 +42,8 @@ class UiIconVectorsTest {
         val version = Regex("(?m)^mochi\\s*=\\s*\"([^\"]+)\"").find(versions)!!.groupValues[1]
         val repository = System.getProperty("maven.repo.local")?.let(::File)
             ?: File(System.getProperty("user.home"), ".m2/repository")
-        val artifact = File(repository, "io/github/feice11/mochi-icons/$version/mochi-icons-$version.aar")
+        // Mochi 0.8.8 publishes KMP metadata at the root and Android assets in the platform AAR.
+        val artifact = File(repository, "io/github/feice11/mochi-icons-android/$version/mochi-icons-android-$version.aar")
         check(artifact.isFile) { "Publish the pinned Mochi dependency with .github/scripts/build-mochi.sh first" }
         ZipFile(artifact).use { zip ->
             zip.getInputStream(zip.getEntry("assets/mochi-icons/lucide-index.txt")).bufferedReader().use { reader ->

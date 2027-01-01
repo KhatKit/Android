@@ -3,9 +3,12 @@ package heizige.kk.khatkit.app.core.ui.components.ui.mochi
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.pager.PagerState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import heizige.kk.khatkit.app.core.ui.components.nav.BackButton
+import kotlinx.collections.immutable.ImmutableList
+import ui.feice.mochi.basic.MochiTabRow
 
 /**
  * 「顶栏 + Tab 条 + Pager」三段式页面的统一骨架。
@@ -15,9 +18,8 @@ import heizige.kk.khatkit.app.core.ui.components.nav.BackButton
 @Composable
 fun MochiTabPageScaffold(
     title: String,
-    titles: List<String>,
-    selectedTabIndex: Int,
-    onTabSelected: (Int) -> Unit,
+    titles: ImmutableList<String>,
+    pagerState: PagerState,
     modifier: Modifier = Modifier,
     navigationIcon: @Composable () -> Unit = { BackButton() },
     scrollableTab: Boolean = false,
@@ -39,9 +41,8 @@ fun MochiTabPageScaffold(
                 .padding(innerPadding),
         ) {
             MochiTabRow(
-                titles = titles,
-                selectedTabIndex = selectedTabIndex,
-                onTabSelected = onTabSelected,
+                tabs = titles,
+                state = pagerState,
                 scrollable = scrollableTab,
             )
             pageContent(Modifier.weight(1f))

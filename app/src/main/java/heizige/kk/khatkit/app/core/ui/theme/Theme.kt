@@ -9,7 +9,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ripple
+import ui.feice.mochi.effect.glow.mochiPressIndication
 import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
@@ -303,11 +303,9 @@ fun KhatKitTheme(
             LocalOptionSwitchExpressiveEnabled provides false,
         ) {
             ProvideMaterial3Theme(amoled = amoledDarkMode) {
-                // U8：把 MD3 的默认水波换成 Mochi 的浅高光（onSurface 10%），
-                // 配合 core/ui/modifier/Clickable.kt 的 kkPressState 就是「高光 + 轻形变」一层效果，
-                // 不是水波叠缩放。MaterialTheme 在里层 provide LocalIndication，所以这里必须在它内侧覆盖。
+                // MaterialTheme 会设置默认水波；在桥接层内统一接管 Foundation 的按压、悬停和焦点反馈。
                 CompositionLocalProvider(
-                    LocalIndication provides ripple(color = MochiTheme.colorScheme.onSurface.copy(alpha = 0.10f)),
+                    LocalIndication provides mochiPressIndication(),
                 ) {
                     // U4f1：全局 Toast 宿主（Mochi 胶囊）。Toast.show() 的跨页面提示都落在这里，
                     // 新的提示替换旧的，不堆叠；host 只吃胶囊区域的触摸。

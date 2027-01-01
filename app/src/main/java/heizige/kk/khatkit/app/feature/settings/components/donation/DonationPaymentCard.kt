@@ -2,6 +2,7 @@ package heizige.kk.khatkit.app.feature.settings.components.donation
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import ui.feice.mochi.effect.glow.mochiPressIndication
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -92,13 +93,10 @@ internal fun DonationPaymentCard(
                 style = MochiTheme.textStyles.footnote.copy(textAlign = TextAlign.Center),
                 color = MochiTheme.colorScheme.onSurfaceVariant,
             )
-            // Stacked full-width actions retain their labels at large system font sizes.
-            MochiButton(onClick = onSave, enabled = canSave, modifier = Modifier.fillMaxWidth()) {
-                MochiIonicon("download-outline", modifier = Modifier.size(20.dp))
+            MochiButton(onClick = onSave, enabled = canSave) {
                 Text(stringResource(R.string.donate_page_save_qr))
             }
-            MochiButton(onClick = onCopy, enabled = !copying, style = MochiButtonStyle.Tonal, modifier = Modifier.fillMaxWidth()) {
-                MochiIonicon("copy-outline", modifier = Modifier.size(20.dp))
+            MochiButton(onClick = onCopy, enabled = !copying, style = MochiButtonStyle.Tonal) {
                 Text(stringResource(if (copying) R.string.sponsor_copying else R.string.sponsor_copy_link))
             }
         }
@@ -117,7 +115,7 @@ internal fun DonationQrImage(channel: DonationChannel, modifier: Modifier = Modi
             .clip(MochiTheme.shapes.large)
             .background(Color.White)
             .then(if (onClick == null) Modifier else Modifier
-                .clickable(role = Role.Button, onClickLabel = clickLabel, onClick = onClick)
+                .clickable(interactionSource = null, indication = mochiPressIndication(), role = Role.Button, onClickLabel = clickLabel, onClick = onClick)
                 .mochiPressDeform()),
     )
 }

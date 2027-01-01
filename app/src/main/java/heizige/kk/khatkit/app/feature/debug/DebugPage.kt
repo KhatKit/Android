@@ -29,8 +29,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SecondaryTabRow
-import androidx.compose.material3.Tab
+import kotlinx.collections.immutable.persistentListOf
 import androidx.compose.material3.Text
 import heizige.kk.khatkit.app.R
 import androidx.compose.runtime.Composable
@@ -72,25 +71,20 @@ import heizige.kk.khatkit.app.core.util.Emoji
 
 @Composable
 fun DebugPage(vm: DebugViewModel = hiltViewModel()) {
-    val scope = rememberCoroutineScope()
-    val context = LocalContext.current
-    val resources = LocalResources.current
     // Tab 数 = titles.size：原先第 3 个 tab「Logging」的页体是 `2 -> Box {}`（空页），
     // 已按上游判定删除 —— 上游 2.5.6（447bb7e89）本身就是 `2 -> Box {}`，没有任何页体内容，
     // 且 f8141eeb7 的提交信息明写「移除原 DebugPage 中的废弃日志查看代码」并把日志查看器
     // 挪到设置页（本地 feature/log/LogPage.kt 仍在 RouteActivity 里注册，入口不受影响）。
     // 删 tab 时同步删 titles 项并把后续页索引前移，保持 pager 数与 titles 一致。
     val state = rememberPagerState { 3 }
-    // Tab 页统一骨架：MD3 下保持 SecondaryTabRow，Miuix 下换原生 TabRow。
     MochiTabPageScaffold(
         title = stringResource(R.string.debug_page_title),
-        titles = listOf(
+        titles = persistentListOf(
             stringResource(R.string.debug_page_tab_main),
             stringResource(R.string.debug_page_tab_colors),
             stringResource(R.string.debug_page_tab_recovery),
         ),
-        selectedTabIndex = state.currentPage,
-        onTabSelected = { scope.launch { state.animateScrollToPage(it) } },
+        pagerState = state,
     ) { pagerModifier ->
         HorizontalPager(
             state = state,

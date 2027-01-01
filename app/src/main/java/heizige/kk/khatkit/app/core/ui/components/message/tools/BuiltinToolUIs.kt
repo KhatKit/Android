@@ -8,6 +8,7 @@ import heizige.kk.khatkit.uikit.mochi.MochiIconButton
 import heizige.kk.khatkit.uikit.mochi.KkCard
 import heizige.kk.khatkit.uikit.mochi.KkSurface
 import androidx.compose.foundation.clickable
+import ui.feice.mochi.effect.glow.mochiPressIndication
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -817,7 +818,7 @@ private fun SearchWebPreview(
                                 .height(120.dp)
                                 .width(160.dp)
                                 .clip(MochiTheme.shapes.medium)
-                                .clickable(enabled = !imageLoading) { context.openUrl(imageUrl) },
+                                .clickable(interactionSource = null, indication = mochiPressIndication(), enabled = !imageLoading) { context.openUrl(imageUrl) },
                         ) {
                             AsyncImage(
                                 model = imageUrl,

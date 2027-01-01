@@ -55,6 +55,7 @@ import ui.feice.mochi.list.MochiListRow
 import ui.feice.mochi.list.mochiListSection
 import ui.feice.mochi.list.rows
 import ui.feice.mochi.theme.MochiTheme
+import ui.feice.mochi.effect.content.MochiCounterText
 
 @Composable
 fun McpPickerButton(
@@ -96,7 +97,7 @@ fun McpPickerButton(
                                 MochiBadge(
                                     containerColor = MaterialTheme.colorScheme.tertiaryContainer
                                 ) {
-                                    Text(text = enabledServers.size.toString())
+                                    MochiCounterText(enabledServers.size.toLong(), style = MochiTheme.textStyles.labelSmall)
                                 }
                             }
                         }

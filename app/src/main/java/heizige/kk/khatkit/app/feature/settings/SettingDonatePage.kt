@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -245,8 +244,7 @@ fun SettingDonatePage(vm: DonationViewModel = hiltViewModel()) {
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
                 DonationQrImage(enlarged, Modifier.widthIn(max = 400.dp).fillMaxWidth())
-                MochiButton(onClick = { saveQr(enlarged) }, enabled = canSave, modifier = Modifier.fillMaxWidth()) {
-                    MochiIonicon("download-outline", modifier = Modifier.size(20.dp))
+                MochiButton(onClick = { saveQr(enlarged) }, enabled = canSave) {
                     Text(stringResource(R.string.donate_page_save_qr))
                 }
             }

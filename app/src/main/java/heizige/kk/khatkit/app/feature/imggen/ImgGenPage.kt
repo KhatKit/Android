@@ -16,6 +16,7 @@ import heizige.kk.khatkit.uikit.mochi.KkSurface
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.clickable
+import ui.feice.mochi.effect.glow.mochiPressIndication
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -313,7 +314,7 @@ private fun ImageGenScreen(
                             .weight(1f)
                             .aspectRatio(1f)
                             .clip(MochiTheme.shapes.small)
-                            .clickable {
+                            .clickable(interactionSource = null, indication = mochiPressIndication()) {
                                 if (image.isVideo) openGeneratedVideo(context, image) else showPreview = true
                             },
                     )

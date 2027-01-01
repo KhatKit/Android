@@ -47,7 +47,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
+import ui.feice.mochi.basic.MochiSurface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -64,6 +64,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import ui.feice.mochi.icons.MochiIonicon
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -451,7 +452,7 @@ private fun FeaturedCard(
                             modifier = Modifier.weight(1f)
                         )
                         if (installedVersion != null) {
-                            Surface(
+                            MochiSurface(
                                 shape = MochiTheme.shapes.medium,
                                 color = MaterialTheme.colorScheme.primary,
                                 modifier = Modifier.padding(start = 8.dp)
@@ -637,7 +638,7 @@ private fun LocalOnlyCompactCard(
 /** 小徽章 */
 @Composable
 private fun SmallBadge(text: String, primary: Boolean = false) {
-    Surface(
+    MochiSurface(
         shape = MochiTheme.shapes.extraSmall,
         color = if (primary) MaterialTheme.colorScheme.primaryContainer
                 else MaterialTheme.colorScheme.secondaryContainer
@@ -655,7 +656,7 @@ private fun SmallBadge(text: String, primary: Boolean = false) {
 /** 徽章芯片 */
 @Composable
 private fun BadgeChip(text: String, primary: Boolean = false) {
-    Surface(
+    MochiSurface(
         shape = MochiTheme.shapes.small,
         color = if (primary) MaterialTheme.colorScheme.primary
                 else MaterialTheme.colorScheme.surfaceVariant
@@ -690,6 +691,7 @@ private fun CardDetailDialog(
 ) {
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
+    val resources = LocalResources.current
     val displayTriggers = triggers.filter { it in CardManifest.ALL_TRIGGERS }
 
     MochiDialog(
@@ -713,7 +715,7 @@ private fun CardDetailDialog(
                     color = MaterialTheme.colorScheme.primary
                 )
                 if (installedVersion != null) {
-                    Surface(
+                    MochiSurface(
                         shape = MochiTheme.shapes.medium,
                         color = MaterialTheme.colorScheme.primaryContainer
                     ) {
@@ -790,7 +792,7 @@ private fun CardDetailDialog(
                                 controller.startCard(entry.name) { result ->
                                     onToast(
                                         result.message.ifBlank {
-                                            if (result.ok) context.getString(R.string.khatkit_market_run_done, entry.name) else context.getString(R.string.khatkit_market_run_failed)
+                                            if (result.ok) resources.getString(R.string.khatkit_market_run_done, entry.name) else resources.getString(R.string.khatkit_market_run_failed)
                                         },
                                         !result.ok
                                     )
@@ -804,7 +806,7 @@ private fun CardDetailDialog(
                                 scope.launch {
                                     val ok = controller.installCard(entry, force = true)
                                     onToast(
-                                        if (ok) context.getString(R.string.khatkit_market_updated, entry.name) else context.getString(R.string.khatkit_market_update_failed),
+                                        if (ok) resources.getString(R.string.khatkit_market_updated, entry.name) else resources.getString(R.string.khatkit_market_update_failed),
                                         !ok
                                     )
                                     onRefreshInstalled()
@@ -820,7 +822,7 @@ private fun CardDetailDialog(
                             scope.launch {
                                 val ok = controller.uninstallCard(entry.name)
                                 onToast(
-                                    if (ok) context.getString(R.string.khatkit_market_uninstalled, entry.name) else context.getString(R.string.khatkit_market_uninstall_failed),
+                                    if (ok) resources.getString(R.string.khatkit_market_uninstalled, entry.name) else resources.getString(R.string.khatkit_market_uninstall_failed),
                                     !ok
                                 )
                                 if (ok) onDismiss()
@@ -834,7 +836,7 @@ private fun CardDetailDialog(
                             scope.launch {
                                 val ok = controller.installCard(entry)
                                 onToast(
-                                    if (ok) context.getString(R.string.khatkit_market_installed, entry.name) else context.getString(R.string.khatkit_market_install_failed),
+                                    if (ok) resources.getString(R.string.khatkit_market_installed, entry.name) else resources.getString(R.string.khatkit_market_install_failed),
                                     !ok
                                 )
                                 onRefreshInstalled()
@@ -847,12 +849,12 @@ private fun CardDetailDialog(
                     if (installedVersion != null) {
                         MochiTextButton(
                             onClick = {
-                                if (activated) onPublishClick() else onToast(context.getString(R.string.khatkit_market_need_activation), true)
+                                if (activated) onPublishClick() else onToast(resources.getString(R.string.khatkit_market_need_activation), true)
                             }
                         ) { Text(stringResource(R.string.khatkit_market_publish)) }
                         MochiTextButton(
                             onClick = {
-                                if (activated) onForkClick() else onToast(context.getString(R.string.khatkit_market_need_activation), true)
+                                if (activated) onForkClick() else onToast(resources.getString(R.string.khatkit_market_need_activation), true)
                             }
                         ) { Text(stringResource(R.string.khatkit_market_fork)) }
                     }
@@ -860,13 +862,13 @@ private fun CardDetailDialog(
                         MochiTextButton(
                             onClick = {
                                 if (!activated) {
-                                    onToast(context.getString(R.string.khatkit_market_need_activation), true)
+                                    onToast(resources.getString(R.string.khatkit_market_need_activation), true)
                                 } else {
                                     scope.launch {
                                         val result = controller.voteCard(context, entry.name)
                                         onToast(
                                             result.message.ifBlank {
-                                                if (result.ok) context.getString(R.string.khatkit_market_vote_done, entry.name) else context.getString(R.string.khatkit_market_vote_failed)
+                                                if (result.ok) resources.getString(R.string.khatkit_market_vote_done, entry.name) else resources.getString(R.string.khatkit_market_vote_failed)
                                             },
                                             !result.ok
                                         )

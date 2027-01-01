@@ -9,6 +9,7 @@ import heizige.kk.khatkit.uikit.mochi.KkCard
 import android.content.ClipData
 import androidx.compose.ui.platform.ClipEntry
 import androidx.compose.foundation.clickable
+import ui.feice.mochi.effect.glow.mochiPressIndication
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -194,7 +195,7 @@ private fun RequestLogCard(log: LogEntry.RequestLog, onClick: () -> Unit) {
     KkCard(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(onClick = onClick),
+            .clickable(interactionSource = null, indication = mochiPressIndication(), onClick = onClick),
         colors = CustomColors.cardColorsOnSurfaceContainer,
     ) {
         Column(

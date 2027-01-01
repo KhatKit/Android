@@ -11,6 +11,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import ui.feice.mochi.effect.glow.mochiPressIndication
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -74,7 +75,7 @@ fun ChatMessageNerdLine(
                 itemVerticalAlignment = Alignment.CenterVertically,
                 modifier = modifier
                     .clip(MochiTheme.shapes.small)
-                    .clickable(onClickLabel = detailsLabel) { details.show() }
+                    .clickable(interactionSource = null, indication = mochiPressIndication(), onClickLabel = detailsLabel) { details.show() }
                     .heightIn(min = 44.dp)
                     .padding(horizontal = 4.dp, vertical = 2.dp),
             ) {
