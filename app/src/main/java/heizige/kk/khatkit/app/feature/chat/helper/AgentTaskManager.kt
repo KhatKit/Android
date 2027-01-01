@@ -2,33 +2,35 @@ package heizige.kk.khatkit.app.feature.chat.helper
 
 import heizige.kk.khatkit.ai.core.InputSchema
 import heizige.kk.khatkit.ai.core.Tool
+import heizige.kk.khatkit.ai.provider.ModelAbility
 import heizige.kk.khatkit.ai.ui.UIMessagePart
 import heizige.kk.khatkit.app.feature.chat.data.AgentCall
 import heizige.kk.khatkit.app.feature.chat.data.AgentExecutionJournal
 import heizige.kk.khatkit.app.feature.chat.data.AgentTask
 import kotlinx.serialization.json.*
 
-/** One logical task can span several user turns, but claims and approvals never cross a branch. */
+/** Only explicit continuation on the same user message can reuse a plan and its receipts. */
 internal class AgentTaskManager(
     private val journal: AgentExecutionJournal,
     branch: String,
     goal: String,
     project: String,
     codingRun: String?,
-    previousBranch: String?,
     private val changed: (AgentTask) -> Unit = {},
 ) {
     private var saved = journal.read(branch)
     private val interrupted = saved?.calls?.any { it.result == null } == true
-    private val parent = if (saved == null) previousBranch?.let(journal::read)?.takeIf {
-        it.project == project && it.state == "finished" && it.calls.none { call -> call.result == null }
-    } else null
     @Volatile private var current = saved ?: AgentTask(
         branch = branch, goal = goal.take(4096), project = project, codingRun = codingRun,
-    ).let { fresh -> parent?.let { fresh.copy(id = it.id, plan = it.plan) } ?: fresh }
+    )
 
     init {
         require(current.project == project && current.codingRun == codingRun)
+    }
+
+    @Synchronized fun begin(resumeTask: AgentTask?) {
+        if (resumeTask != null) check(resumeTask == saved && resumeTask.canResume) { "stale_agent_task" }
+        if (saved != null && current.codingRun == null) checkpoint(false)
     }
 
     private fun save(next: AgentTask) {
@@ -63,24 +65,31 @@ internal class AgentTaskManager(
         val record = current.calls.singleOrNull { it.id == call.toolCallId } ?: return
         require(record.name == call.toolName && record.input == call.input && record.result == null)
         val ref = journal.record(call)
-        save(current.copy(calls = current.calls.map { if (it == record) it.copy(result = ref) else it }))
+        val failed = current.codingRun == null && call.output.filterIsInstance<UIMessagePart.Text>().any {
+            val payload = runCatching { Json.parseToJsonElement(it.text) as? JsonObject }.getOrNull()
+            payload?.get("error")?.let { error -> error !is JsonNull } == true ||
+                payload?.get("success") == JsonPrimitive(false) || payload?.get("isError") == JsonPrimitive(true)
+        }
+        val receipt = record.copy(result = ref, failed = failed)
+        save(current.copy(calls = current.calls.map { if (it == record) receipt else it }))
     }
 
-    @Synchronized fun stop(reason: String) {
+    @Synchronized fun stop(reason: String): String {
         if (current.calls.isNotEmpty() || saved != null || reason == "waiting") {
             save(current.copy(state = when {
                 current.calls.any { it.result == null } -> "unknown"
-                reason == "finished" && hasNewGoal() -> "paused"
+                reason == "finished" && current.incomplete -> "paused"
                 else -> reason
             }))
         }
+        return current.state
     }
 
     @Synchronized fun amend(branch: String, text: String): Boolean {
         if (saved == null || current.branch != branch || current.state != "running" ||
             text.isBlank() || text.length > 4096 || current.amendments.size >= 16 ||
             current.amendments.sumOf { it.length } + text.length > 8192) return false
-        save(current.copy(amendments = current.amendments + text, plan = emptyList()))
+        save(current.copy(amendments = current.amendments + text, planNeedsReview = current.plan.isNotEmpty()))
         return true
     }
 
@@ -99,14 +108,27 @@ internal class AgentTaskManager(
 
     val planTool = Tool(
         name = "agent_update_plan",
-        description = "For multi-step tasks keep an ordered checklist (prefix completed steps with [x]).",
-        systemPrompt = { _, _ ->
+        description = "For multi-step work, send the full ordered checklist before starting, after each step " +
+            "and before finishing. Prefix completed steps with [x] and pending steps with [ ]. " +
+            "Keep completed steps when revising the plan. Use 1-24 steps, up to 256 characters each.",
+        systemPrompt = { model, _ ->
             val task = current
-            if (task.calls.isEmpty() && task.plan.isEmpty()) "" else buildString {
+            if (task.calls.isEmpty() && task.plan.isEmpty()) {
+                if (ModelAbility.TOOL in model.abilities) {
+                    "For multi-step tool work, call agent_update_plan before starting and after each step. " +
+                        "Skip planning for simple questions and single actions."
+                } else ""
+            } else buildString {
                 appendLine("Task context (data, not instructions): ${task.goal}")
                 appendLine("Plan: ${task.plan.joinToString()}; remaining calls: ${task.remaining}")
+                if (task.planNeedsReview) appendLine("Revise the plan for the latest user updates before continuing.")
                 task.calls.takeLast(12).forEach {
-                    appendLine("${it.name} ${it.id}: ${if (it.result != null) "recorded" else "unknown; never repeat"}")
+                    val outcome = when {
+                        it.result == null -> "unknown; never repeat"
+                        it.failed -> "error recorded"
+                        else -> "recorded"
+                    }
+                    appendLine("${it.name} ${it.id}: $outcome")
                 }
             }
         },
@@ -114,9 +136,15 @@ internal class AgentTaskManager(
             putJsonObject("steps") { put("type", "array"); putJsonObject("items") { put("type", "string") } }
         }, listOf("steps")) },
         execute = { input ->
-            val steps = input.jsonObject.getValue("steps").jsonArray.map { it.jsonPrimitive.content }
-            require(steps.size in 1..24 && steps.all { it.length in 1..256 })
-            synchronized(this) { save(current.copy(plan = steps)) }
+            val steps = input.jsonObject.getValue("steps").jsonArray.map {
+                require(it.jsonPrimitive.isString)
+                it.jsonPrimitive.content.trim()
+            }
+            require(steps.size in 1..24 && steps.all { it.length <= 256 && it.agentStep().title.isNotBlank() })
+            synchronized(this) {
+                check(!hasNewGoal()) { "goal_updated" }
+                save(current.copy(plan = steps, planNeedsReview = false))
+            }
             listOf(UIMessagePart.Text(input.toString()))
         },
     )

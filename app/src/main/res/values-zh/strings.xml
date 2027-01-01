@@ -3613,4 +3613,13 @@
   <string name="stats_cached_value">（缓存 %1$s）</string>
   <string name="stats_tokens_value">%1$s 词元</string>
     <string name="chat_agent_task">当前任务</string>
+    <string name="chat_agent_goal">任务目标</string>
+    <string name="chat_agent_amendments">追加要求</string>
+    <string name="chat_agent_review_plan">目标已更新，等待调整计划。</string>
+    <string name="chat_agent_limit">已达工具调用上限</string>
+    <string name="chat_agent_recorded">已记录结果</string>
+    <string name="chat_agent_plan_update">更新计划</string>
+    <string name="chat_agent_plan_done">计划已完成</string>
+    <string name="chat_agent_plan_note">步骤由助手标记，实际调用见执行记录。</string>
+    <string name="chat_agent_unknown_hint">请先核对工具是否已经执行。为避免重复操作，无法直接继续。</string>
 </resources>

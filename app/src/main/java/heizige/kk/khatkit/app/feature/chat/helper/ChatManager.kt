@@ -633,8 +633,7 @@ class ChatManager(
         }
         synchronized(session) {
             if (session.messageQueue.state.value.messages.isEmpty()) session.messageQueue.resume()
-            session.messageQueue.enqueue(content, answer, independent = session.getJob() != null ||
-                session.state.value.hasActivePendingTools() || session.messageQueue.state.value.messages.isNotEmpty())
+            session.messageQueue.enqueue(content, answer)
             dispatchNextQueuedMessage(conversationId)
         }
     }
@@ -704,7 +703,7 @@ class ChatManager(
 
                 // 开始补全
                 if (answer) {
-                    handleMessageComplete(conversationId, independent = queued.independent)
+                    handleMessageComplete(conversationId)
                 }
 
                 queued.reply?.completeWith(runCatching {
@@ -892,7 +891,7 @@ class ChatManager(
     private suspend fun handleMessageComplete(
         conversationId: Uuid,
         messageRange: ClosedRange<Int>? = null,
-        independent: Boolean = false,
+        resumeTask: AgentTask? = null,
     ) {
         val settings = settingsStore.settingsFlow.first()
         val initialConversation = getConversationFlow(conversationId).value
@@ -926,6 +925,14 @@ class ChatManager(
         val useExternalWebSearch = shouldUseExternalWebSearch(assistant, model)
 
         runCatching {
+            if (resumeTask != null) {
+                require(initialConversation.groupConfig == null && !initialConversation.hasActivePendingTools() &&
+                    initialConversation.assistantId == assistant.id && assistant.workspaceId == null &&
+                    initialConversation.currentMessages.lastOrNull { it.role == MessageRole.USER }?.id.toString() == resumeTask.branch &&
+                    resumeTask.project == "${assistant.workspaceId}:${initialConversation.workspaceCwd}" &&
+                    resumeTask.canResume
+                ) { context.getString(R.string.chat_coding_resume_failed) }
+            }
 
             // reset suggestions
             updateConversation(conversationId, initialConversation.copy(chatSuggestions = emptyList()))
@@ -1021,8 +1028,8 @@ class ChatManager(
                     }
                 }
             }
+            val userMessage = generationMessages.lastOrNull { it.role == MessageRole.USER }
             if (groupConfig == null && assistant.workspaceId != null && codingRunManager != null) {
-                val userMessage = generationMessages.lastOrNull { it.role == MessageRole.USER }
                 if (userMessage != null) {
                     codingRun = codingRunManager.prepare(
                         CodingRunBinding(
@@ -1037,13 +1044,11 @@ class ChatManager(
                 }
             }
             val run = codingRun
-            val users = generationMessages.filter { it.role == MessageRole.USER }
-            val task = users.lastOrNull()?.takeIf { groupConfig == null }?.let { user ->
+            val task = userMessage?.takeIf { groupConfig == null }?.let { user ->
                 withContext(Dispatchers.IO) {
                     AgentTaskManager(journal(conversationId, assistant.id), user.id.toString(), user.toText(),
-                        "${assistant.workspaceId}:${conversation.workspaceCwd}", run?.id,
-                        if (independent) null else users.getOrNull(users.lastIndex - 1)?.id?.toString()) {
-                        taskRevision.value++
+                        "${assistant.workspaceId}:${conversation.workspaceCwd}", run?.id) {
+                        taskRevision.update { it + 1 }
                     }
                 }
             }
@@ -1139,6 +1144,11 @@ class ChatManager(
 
             // start generating
             val session = sessionManager.getOrCreate(conversationId)
+            if (resumeTask != null) {
+                check(task != null && session.state.value == conversation) { context.getString(R.string.chat_coding_resume_failed) }
+            }
+            if (task != null && run == null) withContext(Dispatchers.IO) { task.begin(resumeTask) }
+            var continuing = resumeTask != null
             val generationFlow = generationLoop.generateText(
                 settings = settings,
                 model = model,
@@ -1190,7 +1200,13 @@ class ChatManager(
                     else if (run != null && codingRunManager != null) codingRunManager.claim(run.id, tool) else true
                 },
                 savedResult = { task?.result(it) },
-                amendments = { task?.instructions().orEmpty() },
+                amendments = {
+                    val updates = task?.instructions().orEmpty()
+                    if (continuing) {
+                        continuing = false
+                        updates + "Continue the unfinished task from its saved results. Do not repeat completed actions. Update the checklist."
+                    } else updates
+                },
                 hasNewGoal = { task?.hasNewGoal() == true },
                 onCheckpoint = { snapshot ->
                     val elapsed = lastTurnCheckpoint.elapsedNow().inWholeSeconds >= 30
@@ -1225,11 +1241,14 @@ class ChatManager(
                 },
                 onResultIndexed = { task?.finish(it) },
                 onStopped = { reason ->
-                    task?.stop(when (reason) {
+                    val taskState = task?.stop(when (reason) {
                         GenerationStopReason.FINISHED -> "finished"
                         GenerationStopReason.WAITING_APPROVAL -> "waiting"
                         else -> "paused"
                     })
+                    if (run == null && (taskState == "paused" || taskState == "unknown")) {
+                        session.messageQueue.pause()
+                    }
                     if (run != null && codingRunManager != null) {
                         val waitingForUser = (undeliveredCheckpoint.get()
                             ?: getConversationFlow(conversationId).value.currentMessages)
@@ -1261,7 +1280,9 @@ class ChatManager(
                     }
                 } else null,
             ).onCompletion { completionCause ->
-                if (completionCause != null) withContext(NonCancellable + Dispatchers.IO) { task?.stop("paused") }
+                if (completionCause != null) withContext(NonCancellable + Dispatchers.IO) {
+                    task?.stop(if (completionCause is CancellationException) "paused" else "failed")
+                }
                 // Cancellation can discard buffered frames after their effects were persisted.
                 // Bring the session up to its last undelivered checkpoint before the final save.
                 undeliveredCheckpoint.get()?.let { snapshot ->
@@ -2818,14 +2839,7 @@ class ChatManager(
         val session = sessionManager.getOrCreate(id)
         synchronized(session) {
             if (session.getJob()?.isActive == true) return
-            val job = launchGenerationJob(id) {
-                val chat = session.state.value
-                val branch = chat.currentMessages.lastOrNull { it.role == MessageRole.USER }?.id ?: return@launchGenerationJob
-                if (chat.groupConfig != null || task.codingRun != null || branch.toString() != task.branch ||
-                    chat.hasActivePendingTools() || task.calls.any { it.result == null } ||
-                    journal(id, chat.assistantId).read(task.branch) != task) return@launchGenerationJob
-                handleMessageComplete(id)
-            }
+            val job = launchGenerationJob(id) { handleMessageComplete(id, resumeTask = task) }
             session.setJob(job, cancelPrevious = false)
         }
     }

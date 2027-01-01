@@ -17,8 +17,7 @@ class MessageQueueManager {
     val state = mutableState.asStateFlow()
 
     @Synchronized
-    fun enqueue(parts: List<UIMessagePart>, answer: Boolean = true, reply: CompletableDeferred<String?>? = null,
-                independent: Boolean = false) {
+    fun enqueue(parts: List<UIMessagePart>, answer: Boolean = true, reply: CompletableDeferred<String?>? = null) {
         if (parts.isEmptyInputMessage()) {
             reply?.complete(null)
             return
@@ -28,7 +27,6 @@ class MessageQueueManager {
                 parts = parts.toList(),
                 answer = answer,
                 reply = reply,
-                independent = independent,
             ),
         )
     }

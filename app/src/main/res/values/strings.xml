@@ -3613,6 +3613,15 @@
   <string name="webview_renderer_retry">Page closed. Reload</string>
   <string name="chat_page_compress_incomplete">The summary was incomplete. Your chat was kept. Try compressing again.</string>
     <string name="chat_agent_task">Current task</string>
+    <string name="chat_agent_goal">Task goal</string>
+    <string name="chat_agent_amendments">Additional instructions</string>
+    <string name="chat_agent_review_plan">Goal updated. Waiting for a revised plan.</string>
+    <string name="chat_agent_limit">Tool call limit reached</string>
+    <string name="chat_agent_recorded">Result recorded</string>
+    <string name="chat_agent_plan_update">Update plan</string>
+    <string name="chat_agent_plan_done">Plan completed</string>
+    <string name="chat_agent_plan_note">The assistant marks these steps. See the execution records for actual calls.</string>
+    <string name="chat_agent_unknown_hint">Check whether the tool ran. Resume is unavailable to avoid repeating the action.</string>
     <string name="setting_mochi_material">Material 3</string>
     <string name="setting_mochi_mix">Mix and match</string>
     <string name="setting_mochi_lists">List style</string>

@@ -106,27 +106,12 @@ fun CodingRunPanel(vm: ChatViewModel, generating: Boolean, modifier: Modifier = 
         val current = task ?: return
         if (current.codingRun != null || conversation.groupConfig != null ||
             conversation.currentMessages.lastOrNull { it.role == heizige.kk.khatkit.ai.core.MessageRole.USER }
-                ?.id.toString() != current.branch || current.state == "finished" ||
-            (generating && current.calls.size < 2 && current.plan.isEmpty())) return
-        val unknown = !generating && current.calls.any { it.result == null }
-        val pending = conversation.hasActivePendingTools()
-        MochiListCard(modifier = modifier.fillMaxWidth().padding(horizontal = 8.dp)) {
-            MochiListRow(
-                title = stringResource(when {
-                    unknown -> R.string.chat_coding_outcome_unknown
-                    generating || pending -> R.string.chat_agent_task
-                    else -> R.string.chat_coding_paused
-                }),
-                subtitle = current.plan.firstOrNull { !it.startsWith("[x]") } ?: current.amendments.lastOrNull() ?: current.goal,
-                value = pluralStringResource(R.plurals.chat_coding_tool_count, current.calls.size, current.calls.size),
-                trailing = {
-                    if (!unknown && !pending && current.remaining > 0) {
-                        MochiButton(onClick = { vm.controlAgent(current, generating) }, style = MochiButtonStyle.Tonal) {
-                            Text(stringResource(if (generating) R.string.stop else R.string.chat_coding_resume))
-                        }
-                    }
-                },
-            )
+                ?.id.toString() != current.branch) return
+        val pending = if (conversation.hasActivePendingTools()) {
+            conversation.currentMessages.last().getTools().filter { it.isPending }.map { it.toolName }
+        } else emptyList()
+        key(conversation.assistantId, current.branch) {
+            AgentTaskPanel(current, generating, pending, modifier) { stop -> vm.controlAgent(current, stop) }
         }
         return
     }

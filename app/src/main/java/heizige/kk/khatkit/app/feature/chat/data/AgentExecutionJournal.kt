@@ -25,12 +25,14 @@ internal data class AgentTask(
     val delivered: Int = 0,
     val parent: String? = null,
     val report: String? = null,
+    val planNeedsReview: Boolean = false,
 )
 
 @Serializable
 internal data class AgentCall(
     val id: String, val name: String, val input: String,
     val result: String? = null,
+    val failed: Boolean = false,
 )
 
 /** A null result after restart means unknown, never a retry ticket. Persist blobs before their index. */

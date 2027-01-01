@@ -16,8 +16,8 @@ class AgentTaskManagerTest {
     @get:Rule val temp = TemporaryFolder()
     private val branch = UUID.randomUUID().toString()
     private val journal get() = AgentExecutionJournal(temp.root)
-    private fun manager(id: String = branch, project: String = "p", parent: String? = null) =
-        AgentTaskManager(journal, id, "goal", project, null, parent)
+    private fun manager(id: String = branch, project: String = "p") =
+        AgentTaskManager(journal, id, "goal", project, null)
     private fun call(id: String) = UIMessagePart.Tool(id, "read", "{}")
     private fun done(id: String) = call(id).copy(output = listOf(UIMessagePart.Text("result $id")))
 
@@ -74,7 +74,7 @@ class AgentTaskManagerTest {
         assertTrue(runCatching { manager(project = "other") }.isFailure)
     }
 
-    @Test fun parallelReadersKeepSeparateReceiptsAndPlanOnlyCrossesProjectMatchedBranches() = runBlocking {
+    @Test fun parallelReceiptsAndPlanStayOnTheOriginalUserMessage() = runBlocking {
         val task = manager()
         task.planTool.execute(Json.parseToJsonElement("""{"steps":["read","verify"]}"""))
         kotlinx.coroutines.coroutineScope {
@@ -88,12 +88,92 @@ class AgentTaskManagerTest {
         assertEquals(248, first.remaining)
         assertEquals(8, first.calls.mapNotNull(journal::result).distinct().size)
         val next = UUID.randomUUID().toString()
-        manager(next, parent = branch).checkpoint(false)
-        assertEquals(first.id, journal.read(next)?.id)
-        assertEquals(listOf("read", "verify"), journal.read(next)?.plan)
+        assertEquals("paused", first.state)
+        manager(next).checkpoint(false)
+        assertNotEquals(first.id, journal.read(next)?.id)
+        assertTrue(journal.read(next)!!.plan.isEmpty())
         assertTrue(journal.read(next)!!.calls.isEmpty())
-        val other = UUID.randomUUID().toString()
-        manager(other, "other", branch).checkpoint(false)
-        assertNotEquals(first.id, journal.read(other)?.id)
+        val resumed = manager()
+        resumed.begin(first)
+        assertEquals(listOf("read", "verify"), journal.read(branch)?.plan)
+        assertFalse(resumed.claim(call("1")))
+        assertEquals(done("1"), resumed.result(call("1")))
+    }
+
+    @Test fun unfinishedPlanResumesAndCompletedPlanRemainsVisible() = runBlocking {
+        val task = manager()
+        task.planTool.execute(Json.parseToJsonElement("""{"steps":["- [X] read","[ ] verify"]}"""))
+        assertEquals("paused", task.stop("finished"))
+        val paused = journal.read(branch)!!
+        assertTrue(paused.canResume)
+        assertEquals(listOf(AgentStep("read", true), AgentStep("verify", false)), paused.plan.map { it.agentStep() })
+        assertTrue(paused.copy(state = "finished").canResume)
+        val resumed = manager()
+        resumed.begin(paused)
+        assertEquals("running", journal.read(branch)!!.state)
+        assertTrue(runCatching { manager().begin(paused) }.isFailure)
+        resumed.planTool.execute(Json.parseToJsonElement("""{"steps":["[x] read","[x] verify"]}"""))
+        resumed.stop("finished")
+        val finished = journal.read(branch)!!
+        assertFalse(finished.canResume)
+        val status = finished.status(false, emptyList())
+        assertEquals(AgentStatus.COMPLETED, status)
+        assertTrue(finished.showProgress(status))
+        assertTrue(runCatching { manager().begin(finished) }.isFailure)
+        val next = UUID.randomUUID().toString()
+        manager(next).checkpoint(false)
+        assertNotEquals(finished.id, journal.read(next)!!.id)
+        assertTrue(journal.read(next)!!.plan.isEmpty())
+    }
+
+    @Test fun amendmentsKeepThePlanUntilTheAssistantRevisesIt() = runBlocking {
+        val task = manager()
+        val plan = Json.parseToJsonElement("""{"steps":["[x] read","[x] verify"]}""")
+        task.planTool.execute(plan)
+        assertTrue(task.amend(branch, "also summarize"))
+        assertTrue(runCatching { task.planTool.execute(plan) }.isFailure)
+        assertEquals(listOf("also summarize"), task.instructions())
+        assertEquals("paused", task.stop("finished"))
+        val paused = journal.read(branch)!!
+        assertTrue(paused.planNeedsReview)
+        assertEquals(2, paused.plan.size)
+        val resumed = manager()
+        resumed.begin(paused)
+        resumed.planTool.execute(Json.parseToJsonElement("""{"steps":["[x] read","[x] verify","[x] summarize"]}"""))
+        assertEquals("finished", resumed.stop("finished"))
+        assertFalse(journal.read(branch)!!.planNeedsReview)
+    }
+
+    @Test fun waitingInterruptedUnknownAndBudgetStatesAreDistinct() {
+        val task = manager()
+        task.checkpoint(true)
+        val waiting = journal.read(branch)!!
+        assertEquals(AgentStatus.ANSWER, waiting.status(false, listOf("ask_user")))
+        assertEquals(AgentStatus.APPROVAL, waiting.status(false, listOf("write")))
+        task.checkpoint(false)
+        val idle = journal.read(branch)!!
+        assertEquals(AgentStatus.INTERRUPTED, idle.status(false, emptyList()))
+        assertFalse(idle.showProgress(AgentStatus.RUNNING))
+        assertTrue(idle.canResume)
+        assertFalse(idle.copy(remaining = 0).canResume)
+        assertEquals(AgentStatus.LIMIT, idle.copy(remaining = 0).status(false, emptyList()))
+        task.claim(call("1"))
+        val uncertain = journal.read(branch)!!
+        assertEquals(AgentStatus.RUNNING, uncertain.status(true, emptyList()))
+        assertEquals(AgentStatus.UNKNOWN, uncertain.status(false, emptyList()))
+        assertFalse(uncertain.canResume)
+        assertTrue(runCatching { manager().begin(uncertain) }.isFailure)
+    }
+
+    @Test fun toolErrorsAreRecordedSeparatelyFromGenerationFailure() {
+        val task = manager()
+        task.claim(call("1"))
+        task.finish(call("1").copy(output = listOf(UIMessagePart.Text("""{"error":"offline"}"""))))
+        task.stop("failed")
+        val failed = journal.read(branch)!!
+        assertTrue(failed.calls.single().failed)
+        assertEquals(AgentStatus.FAILED, failed.status(false, emptyList()))
+        assertTrue(failed.canResume)
+        assertTrue(failed.showProgress(AgentStatus.FINISHED))
     }
 }
