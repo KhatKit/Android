@@ -1,6 +1,6 @@
 package heizige.kk.khatkit.app.feature.workspace.data
 
-import com.termux.terminal.TerminalSession
+import heizige.kk.khatkit.terminal.api.TerminalSession
 import heizige.kk.khatkit.app.feature.workspace.helper.TerminalChatSession
 import heizige.kk.khatkit.app.feature.workspace.helper.WorkspaceTerminalSessionClient
 
@@ -38,5 +38,6 @@ internal enum class WorkspaceTerminalReadiness {
     Loading,
     Ready,
     NotInstalled,
+    PluginMissing,
     Failed,
 }

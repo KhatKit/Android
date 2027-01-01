@@ -297,7 +297,8 @@ internal fun cliSectionsForWorkspace(
         )
     }
     return {
-        if (!newProjectTab || !ready || tabs?.readiness == WorkspaceTerminalReadiness.Failed) item(key = "workspace") {
+        val missing = tabs?.readiness == WorkspaceTerminalReadiness.PluginMissing
+        if (!newProjectTab || !ready || missing || tabs?.readiness == WorkspaceTerminalReadiness.Failed) item(key = "workspace") {
             MochiListSection(
                 footer = if (tabs?.readiness == WorkspaceTerminalReadiness.Failed)
                     stringResource(R.string.workspace_terminal_launch_failed) else null,
@@ -318,6 +319,9 @@ internal fun cliSectionsForWorkspace(
                         subtitle = space.shellStatus.toShellStatusLabel(),
                         chevron = true, onClick = { open(Screen.WorkspaceDetail(space.id)) },
                     )
+                } else if (missing) {
+                    MochiListRow(title = stringResource(R.string.terminal_install_required),
+                        chevron = true, onClick = { open(Screen.Extensions) })
                 } else if (dismissPicker == null) {
                     MochiListRow(
                         title = stringResource(R.string.chat_welcome_open_terminal),

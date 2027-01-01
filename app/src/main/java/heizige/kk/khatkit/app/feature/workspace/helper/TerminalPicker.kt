@@ -1,7 +1,6 @@
 package heizige.kk.khatkit.app.feature.workspace.helper
 
-import com.termux.terminal.TerminalEmulator
-import com.termux.terminal.TextStyle
+import heizige.kk.khatkit.terminal.api.TerminalScreen
 import heizige.kk.khatkit.app.feature.orca.data.OrcaCli
 
 /** Verification only. The chat UI never uses terminal text as its menu data. */
@@ -13,27 +12,27 @@ private val optionEnd = Regex("""(?i)^(?:esc\b|enter\b|press enter|ctrl\+|view a
 
 /** An OpenCode modal floats over unrelated text on both sides. Crop to the contiguous
  * background of the header *before* looking for highlights or testing the option label. */
-internal fun TerminalEmulator.modelPicker(cli: OrcaCli?, visible: String): CliPicker? {
+internal fun TerminalScreen.modelPicker(cli: OrcaCli?, visible: String): CliPicker? {
     if (cli == null || cli == OrcaCli.Aider || !pickerHint.containsMatchIn(visible)) return null
-    val mid = mColumns / 2
-    fun color(row: Int, col: Int) = TextStyle.decodeBackColor(screen.getStyleAt(row, col))
-    for (top in mRows - 1 downTo 0) {
+    val mid = columns / 2
+    fun color(row: Int, col: Int) = background(row, col)
+    for (top in rows - 1 downTo 0) {
         var left = 0
-        var right = mColumns - 1
+        var right = columns - 1
         val panel = color(top, mid)
         val open = cli == OrcaCli.OpenCode
         if (open) {
             left = mid
             right = mid
             while (left > 0 && color(top, left - 1) == panel) left--
-            while (right < mColumns - 1 && color(top, right + 1) == panel) right++
+            while (right < columns - 1 && color(top, right + 1) == panel) right++
         }
-        fun line(row: Int) = screen.getSelectedText(left, row, right, row).trim().trim('│', '┃', '║').trim()
+        fun line(row: Int) = getSelectedText(left, row, right, row).trim().trim('│', '┃', '║').trim()
         val header = line(top)
         val kind = pickerTitle.find(header)?.groupValues?.get(1) ?: continue
         if (open && !header.endsWith("esc", true)) continue
         val effort = !kind.equals("model", true)
-        for (row in top + 1 until mRows) {
+        for (row in top + 1 until rows) {
             val text = line(row)
             if (optionEnd.containsMatchIn(text)) break
             if (text.isBlank()) continue

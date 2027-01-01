@@ -1,6 +1,7 @@
 package heizige.kk.khatkit.app.feature.workspace.helper
 
 import android.app.Activity
+import heizige.kk.khatkit.plugins.terminal.TerminalKeyboard
 import android.app.Application
 import android.os.Looper
 import android.view.inputmethod.InputMethodManager

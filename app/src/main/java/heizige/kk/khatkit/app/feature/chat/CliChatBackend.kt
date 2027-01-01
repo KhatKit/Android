@@ -166,7 +166,8 @@ internal fun rememberCliBackend(id: Uuid, original: CliChatTarget, vm: OrcaHisto
     LaunchedEffect(opening, tab?.id, tabs?.readiness) {
         if (!opening) return@LaunchedEffect
         if (live != null) opening = false else {
-            if (tabs?.readiness != WorkspaceTerminalReadiness.Failed) delay(15_000)
+            if (tabs?.readiness != WorkspaceTerminalReadiness.Failed &&
+                tabs?.readiness != WorkspaceTerminalReadiness.PluginMissing) delay(15_000)
             opening = false
             failed = true
         }
@@ -180,6 +181,7 @@ internal fun rememberCliBackend(id: Uuid, original: CliChatTarget, vm: OrcaHisto
         val notice = when {
             spaces == null || opening || tabs?.isCreating == true -> R.string.workspace_terminal_loading
             space == null || tool == null -> R.string.agent_history_missing
+            !history && tabs?.readiness == WorkspaceTerminalReadiness.PluginMissing -> R.string.terminal_install_required
             failed || tabs?.readiness == WorkspaceTerminalReadiness.Failed && !history -> R.string.workspace_terminal_launch_failed
             !history -> R.string.workspace_terminal_exited
             saved == null -> R.string.agent_history_loading

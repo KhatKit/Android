@@ -4,27 +4,43 @@ import android.content.Context
 import android.util.Log
 import dalvik.system.DexClassLoader
 import java.io.File
+import heizige.kk.khatkit.terminal.api.TerminalRuntime
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 object TerminalPluginLoader {
-    @Volatile private var loadedVersion: String? = null
+    private var loaded: Pair<String, TerminalRuntime>? = null
+
+    suspend fun runtime(context: Context): TerminalRuntime? = withContext(Dispatchers.IO) {
+        TerminalPluginRepository(context).read()?.let { load(context, it) }
+    }
 
     fun isLoadable(context: Context, record: TerminalPluginRecord?): Boolean {
-        if (record == null) return false
-        if (loadedVersion == record.version) return true
-        return runCatching {
-            val dex = File(TerminalPluginInstaller.versionDir(context, record.version), "classes.dex")
-            require(dex.isFile)
-            if (dex.canWrite()) dex.setReadOnly()
-            // The host includes Termux JNI. The plugin copy prepends a second argv[0]
-            // and would change the ABI of every workspace shell after opening this page.
-            val loader = DexClassLoader(dex.absolutePath, context.codeCacheDir.absolutePath, null, context.classLoader)
-            loader.loadClass(record.entryClass).getDeclaredConstructor().newInstance()
-            loadedVersion = record.version
-            true
-        }.onFailure { Log.w("TerminalPluginLoader", "terminal plugin load failed", it) }.getOrDefault(false)
+        return record != null && load(context, record) != null
     }
 
-    fun invalidate() {
-        loadedVersion = null
+    @Synchronized
+    private fun load(context: Context, record: TerminalPluginRecord): TerminalRuntime? {
+        return runCatching {
+            require(record.entryClass == TerminalPluginInfo.ENTRY && record.pluginId == TerminalPluginInfo.ID)
+            val root = TerminalPluginInstaller.versionDir(context, record)
+            val libs = requireNotNull(TerminalPluginInstaller.nativeLibDir(context, record))
+            val dex = File(root, "classes.dex")
+            val so = File(libs, "libtermux.so")
+            require(dex.isFile && so.isFile)
+            loaded?.takeIf { it.first == record.directory }?.let { return it.second }
+            for (file in listOf(dex, so)) {
+                require(!file.canWrite() && TerminalPluginInstaller.sha256(file) == record.hashes[file.relativeTo(root).path])
+            }
+            val loader = DexClassLoader(dex.absolutePath, context.codeCacheDir.absolutePath, libs.absolutePath, context.classLoader)
+            val runtime = loader.loadClass(record.entryClass).asSubclass(TerminalRuntime::class.java)
+                .getDeclaredConstructor().newInstance()
+            Class.forName("com.termux.terminal.JNI", true, loader)
+            loaded = record.directory to runtime
+            runtime
+        }.onFailure { Log.w("TerminalPluginLoader", "terminal plugin load failed", it) }.getOrNull()
     }
+
+    @Synchronized
+    fun invalidate() { loaded = null }
 }

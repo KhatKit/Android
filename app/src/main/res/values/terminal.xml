@@ -1,0 +1,31 @@
+<resources>
+    <string name="terminal_sessions">Terminal sessions</string>
+    <string name="terminal_install_required">Install the Termux plugin in Extensions to open a terminal.</string>
+    <string name="terminal_pad">Direction pad</string>
+    <string name="terminal_lock_pad">Lock pad position</string>
+    <string name="terminal_shortcuts">Shortcuts</string>
+    <string name="terminal_keyboard">Keyboard</string>
+    <string name="terminal_backspace">Backspace</string>
+    <string name="terminal_up">Up</string>
+    <string name="terminal_down">Down</string>
+    <string name="terminal_left">Left</string>
+    <string name="terminal_right">Right</string>
+    <string name="terminal_enter">Enter</string>
+    <string name="terminal_clear">Clear screen</string>
+    <string name="terminal_queue">Queue</string>
+    <string name="terminal_interrupt">Interrupt</string>
+    <string name="terminal_history">Search history</string>
+    <string name="terminal_eof">End input</string>
+    <string name="terminal_suspend">Suspend</string>
+    <string name="terminal_word">Delete word</string>
+    <string name="terminal_keys">Keys</string>
+    <string name="terminal_custom">Your keys</string>
+    <string name="terminal_add">Add shortcut</string>
+    <string name="terminal_hint">Ctrl+A, Alt+B, Shift+Tab, F1…F12</string>
+    <string name="terminal_shift_tab">Shift+Tab</string>
+    <string name="terminal_shift_left">Shift+←</string>
+    <string name="terminal_reverse_tab">⇧Tab</string>
+    <string name="terminal_page_up">PgUp</string>
+    <string name="terminal_page_down">PgDn</string>
+    <string name="terminal_control_code">^%1$s</string>
+</resources>

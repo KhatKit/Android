@@ -1,4 +1,4 @@
-package heizige.kk.khatkit.app.feature.workspace.helper
+package heizige.kk.khatkit.plugins.terminal
 
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -9,39 +9,38 @@ import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
 import android.view.inputmethod.InputMethodManager
-import androidx.core.net.toUri
+import android.net.Uri
 import com.termux.terminal.TerminalEmulator
 import com.termux.terminal.TerminalSession
 import com.termux.terminal.TerminalSessionClient
+import com.termux.terminal.TextStyle
 import com.termux.view.TerminalView
 import com.termux.view.TerminalViewClient
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.asStateFlow
+import heizige.kk.khatkit.terminal.api.TerminalDisplay
+import heizige.kk.khatkit.terminal.api.TerminalEvents
+
+private const val URL_MAX_WRAP_ROWS = 50
 
 
-class WorkspaceTerminalSessionClient(
+class TerminalClient(
     private val context: Context,
-    private val onTitleUpdated: (String?) -> Unit,
-    private val onFinished: () -> Unit,
+    private val events: TerminalEvents,
 ) : TerminalSessionClient {
     var terminalView: TerminalView? = null
 
-    private val revision = MutableStateFlow(0L)
-    internal val screenChanges = revision.asStateFlow()
-
     override fun onTextChanged(changedSession: TerminalSession) {
-        revision.value++
+        events.changed()
         terminalView?.onScreenUpdated()
     }
 
     override fun onTitleChanged(changedSession: TerminalSession) {
-        onTitleUpdated(changedSession.title)
+        events.title(changedSession.title)
     }
 
     override fun onSessionFinished(finishedSession: TerminalSession) {
-        revision.value++
+        events.changed()
         terminalView?.onScreenUpdated()
-        onFinished()
+        events.finished()
     }
 
     override fun onCopyTextToClipboard(session: TerminalSession, text: String) {
@@ -57,8 +56,7 @@ class WorkspaceTerminalSessionClient(
             ?.coerceToText(context)
             ?.toString()
             ?: return
-        val bytes = text.toByteArray()
-        session.write(bytes, 0, bytes.size)
+        session.emulator?.paste(text)
     }
 
     override fun onBell(session: TerminalSession) = Unit
@@ -103,14 +101,22 @@ class WorkspaceTerminalSessionClient(
     }
 }
 
-class WorkspaceTerminalViewClient(
+internal class TerminalViewAdapter(
     private val context: Context,
-) : TerminalViewClient {
-    var terminalView: TerminalView? = null
-    var controlDown: Boolean = false
-    var altDown: Boolean = false
+) : TerminalViewClient, TerminalDisplay {
+    override val view = TerminalView(context, null)
+    override var controlDown: Boolean = false
+    override var altDown: Boolean = false
+    override fun keyboard(show: Boolean) = if (show) keyboard.show(view) else keyboard.dismiss()
+    override fun resizeText(size: Int) = view.setTextSize(size)
+    private var palette: IntArray? = null
+    override fun colors(foreground: Int, background: Int, cursor: Int) {
+        palette = intArrayOf(foreground, background, cursor)
+        view.setBackgroundColor(background)
+        onEmulatorSet()
+    }
 
-    override fun onScale(scale: Float): Float = scale.coerceIn(0.8f, 1.25f)
+    override fun onScale(scale: Float): Float = Math.max(0.8f, Math.min(scale, 1.25f))
 
     override fun onSingleTapUp(e: MotionEvent) {
         if (openUrlAtTap(e)) return
@@ -123,7 +129,6 @@ class WorkspaceTerminalViewClient(
      * 并通过 getLineWrap() 还原被软换行拆开的长 URL.
      */
     private fun openUrlAtTap(e: MotionEvent): Boolean {
-        val view = terminalView ?: return false
         if (view.isSelectingText) return false
         val emulator = view.mEmulator ?: return false
         val screen = emulator.getScreen()
@@ -140,8 +145,8 @@ class WorkspaceTerminalViewClient(
         // 向上/向下扩展到完整逻辑行(被软换行拆开的行 mLineWrap 为 true).
         // 限制最多扩展 URL_MAX_WRAP_ROWS 行: 真实 URL 跨不了这么多行, 同时避免连续无换行的
         // 长输出导致单次点击遍历整个 transcript.
-        val minRow = (row - URL_MAX_WRAP_ROWS).coerceAtLeast(minAccessibleRow)
-        val maxRow = (row + URL_MAX_WRAP_ROWS).coerceAtMost(maxAccessibleRow)
+        val minRow = Math.max(row - URL_MAX_WRAP_ROWS, minAccessibleRow)
+        val maxRow = Math.min(row + URL_MAX_WRAP_ROWS, maxAccessibleRow)
         var startRow = row
         while (startRow > minRow && screen.getLineWrap(startRow - 1)) startRow--
         var endRow = row
@@ -152,29 +157,33 @@ class WorkspaceTerminalViewClient(
         for (r in startRow..endRow) {
             if (r == row) {
                 // 用 [0, column] 这段文本的长度精确换算点击字符在本行内的下标, 避免宽字符错位
-                tapIndex = line.length + (screen.getSelectedText(0, r, column, r).length - 1).coerceAtLeast(0)
+                tapIndex = line.length + Math.max(screen.getSelectedText(0, r, column, r).length - 1, 0)
             }
             line.append(screen.getSelectedText(0, r, columns - 1, r))
         }
         if (tapIndex < 0) return false
 
-        val match = URL_REGEX.findAll(line).firstOrNull { tapIndex in it.range } ?: return false
-        val url = match.value.trimEnd(*URL_TRAILING_TRIM)
-        return runCatching {
-            val intent = Intent(Intent.ACTION_VIEW, url.toUri())
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            context.startActivity(intent)
-            true
-        }.getOrElse {
-            Log.w("WorkspaceTerminal", "Failed to open url: $url", it)
-            false
+        val match = URL_REGEX.matcher(line)
+        while (match.find()) {
+            if (tapIndex < match.start() || tapIndex >= match.end()) continue
+            val url = URL_TRAILING_TRIM.matcher(match.group()).replaceFirst("")
+            return try {
+                val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url))
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                context.startActivity(intent)
+                true
+            } catch (error: Exception) {
+                Log.w("WorkspaceTerminal", "Failed to open URL", error)
+                false
+            }
         }
+        return false
     }
 
     internal val keyboard = TerminalKeyboard()
 
     fun focusAndShowKeyboard() {
-        terminalView?.let(keyboard::show)
+        keyboard.show(view)
     }
 
     override fun shouldBackButtonBeMappedToEscape(): Boolean = false
@@ -203,7 +212,14 @@ class WorkspaceTerminalViewClient(
 
     override fun onCodePoint(codePoint: Int, ctrlDown: Boolean, session: TerminalSession): Boolean = false
 
-    override fun onEmulatorSet() = Unit
+    override fun onEmulatorSet() {
+        val values = palette ?: return
+        val colors = view.mEmulator?.mColors?.mCurrentColors ?: return
+        colors[TextStyle.COLOR_INDEX_FOREGROUND] = values[0]
+        colors[TextStyle.COLOR_INDEX_BACKGROUND] = values[1]
+        colors[TextStyle.COLOR_INDEX_CURSOR] = values[2]
+        view.invalidate()
+    }
 
     override fun logError(tag: String, message: String) {
         Log.e(tag, message)
@@ -235,14 +251,13 @@ class WorkspaceTerminalViewClient(
 }
 
 
-internal val URL_REGEX =
-    Regex("""(https?|ftp)://[\w\-._~:/?#\[\]@!$&'()*+,;=%]+""", RegexOption.IGNORE_CASE)
+private val URL_REGEX = java.util.regex.Pattern.compile("""(?i)(https?|ftp)://[\w\-._~:/?#\[\]@!$&'()*+,;=%]+""")
 
 // 终端里 URL 后面常跟标点(行尾句号、被括号包裹等), 打开前去掉这些结尾字符
-internal val URL_TRAILING_TRIM = charArrayOf('.', ',', ';', ':', '!', '?', ')', ']', '}', '\'', '"')
+private val URL_TRAILING_TRIM = java.util.regex.Pattern.compile("""[.,;:!?)\]}'"]+$""")
 
 /** The PTY view, not Compose's text input service, owns this IME request. */
-internal class TerminalKeyboard {
+class TerminalKeyboard {
     private var target: View? = null
     private val showRequest = Runnable {
         val view = target ?: return@Runnable

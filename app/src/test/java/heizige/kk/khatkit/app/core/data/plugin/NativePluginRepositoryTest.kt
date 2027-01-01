@@ -6,7 +6,12 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class NativePluginRepositoryTest {
-    private val terminal = HubItemSummary(id = "4", name = "terminal", kind = "dependency", status = "approved")
+    private val terminal = HubItemSummary(id = "4", name = "terminal", kind = "dependency", status = "approved", apiVersion = "2.0.0")
+
+    @Test fun skipPreferredMarkerOnlyPlugin() {
+        val old = terminal.copy(id = "3", apiVersion = null, preferred = true)
+        assertEquals(listOf(terminal), nativePluginCatalog(listOf(old, terminal), emptyList()))
+    }
     private val ssh = terminal.copy(
         id = "3", name = "remote-ssh", minAppVersion = "2.5.5",
         sha256 = "156ad1027e4ecdac5468bc25fb0646366e2df4d4a0dcda713a902488a183a9c5",

@@ -2,7 +2,7 @@ package heizige.kk.khatkit.app.feature.workspace.helper
 
 import android.content.Context
 import android.util.Log
-import com.termux.terminal.TerminalSession
+import heizige.kk.khatkit.app.core.data.terminal.TerminalPluginLoader
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
@@ -40,7 +40,7 @@ import heizige.kk.khatkit.app.feature.workspace.data.WorkspaceTerminalTabsState
 /**
  * Owns workspace terminal sessions independently from the terminal page lifecycle.
  *
- * A page only attaches a [com.termux.view.TerminalView] to the selected tab. Navigating away
+ * A page only attaches a plugin view to the selected tab. Navigating away
  * therefore keeps every shell and its screen buffer alive; a session is finished only when its
  * tab is explicitly closed (or the shell exits by itself).
  */
@@ -93,6 +93,8 @@ class WorkspaceTerminalSessionManager internal constructor(
     internal suspend fun handoff(source: CliChatSession, compatibility: Boolean): Boolean =
         withContext(Dispatchers.Main.immediate) {
             val manager = cliSessions ?: return@withContext false
+            // Do not transfer ownership away from a live CLI without a usable PTY runtime.
+            if (TerminalPluginLoader.runtime(appContext) == null) return@withContext false
             val root = source.root
             val native = source.state.value.session ?: return@withContext false
             val cli = OrcaCli.entries.find { it.executable == source.agent } ?: return@withContext false
@@ -164,7 +166,7 @@ class WorkspaceTerminalSessionManager internal constructor(
                 dir.delete()
             }
         }
-        tab.client.terminalView = null
+        tab.session.detach(null)
         val session = tab.session
         val pid = session.pid
         fun release() { tab.chat?.let { cliSessions?.writers?.release(it.conversationId) } }
@@ -241,6 +243,11 @@ class WorkspaceTerminalSessionManager internal constructor(
             return@withContext
         }
         updateState(root) { it.copy(isCreating = true) }
+        val runtime = TerminalPluginLoader.runtime(appContext)
+        if (runtime == null) {
+            updateState(root) { it.copy(isCreating = false, readiness = WorkspaceTerminalReadiness.PluginMissing) }
+            return@withContext
+        }
 
         val prepared = if (initialState.readiness == WorkspaceTerminalReadiness.Ready) {
             true
@@ -289,7 +296,6 @@ class WorkspaceTerminalSessionManager internal constructor(
         val tabId = nextTabId.getAndIncrement()
         val tabNumber = currentState(root).nextTabNumber
         val client = WorkspaceTerminalSessionClient(
-            context = appContext,
             onTitleUpdated = { title -> updateTitle(root, tabId, title) },
             onFinished = {
                 if (restored != null) cliSessions?.writers?.release(chatId)
@@ -303,7 +309,7 @@ class WorkspaceTerminalSessionManager internal constructor(
         }
         val startedAt = System.currentTimeMillis()
         val session = runCatching {
-            createWorkspaceTerminalSession(
+            runtime.createWorkspaceTerminalSession(
                 context = appContext,
                 workspaceManager = workspaceManager,
                 root = root,

@@ -2960,9 +2960,9 @@
   <string name="extensions_edit_workspace">编辑工作区</string>
   <string name="extensions_plugins">插件</string>
   <string name="extensions_edit_terminal_plugin">编辑终端插件</string>
-  <string name="extensions_terminal">终端</string>
+  <string name="extensions_terminal">Termux 终端</string>
   <string name="extensions_ssh">远程 SSH</string>
-  <string name="extensions_terminal_description">Uproot Linux 终端</string>
+  <string name="extensions_terminal_description">Linux 工作区终端</string>
   <string name="terminal_workspace_hint">选择工作区。若尚未安装 Linux，请先在工作区设置中安装 Rootfs。</string>
   <string name="extensions_installed_version_desc">已安装 %1$s · %2$s</string>
   <string name="extensions_install_from_server_desc">从服务器下载安装 · %1$s</string>

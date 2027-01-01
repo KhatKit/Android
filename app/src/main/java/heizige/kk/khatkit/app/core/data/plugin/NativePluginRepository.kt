@@ -9,7 +9,6 @@ import heizige.kk.khatkit.app.core.data.ssh.SshPluginInstaller
 import heizige.kk.khatkit.app.core.data.ssh.SshPluginLoader
 import heizige.kk.khatkit.app.core.data.terminal.TerminalPluginInfo
 import heizige.kk.khatkit.app.core.data.terminal.TerminalPluginInstaller
-import heizige.kk.khatkit.app.core.data.terminal.TerminalPluginLoader
 import heizige.kk.khatkit.hub.HubClient
 import heizige.kk.khatkit.hub.HubItemSummary
 import heizige.kk.khatkit.ssh.api.SshPluginInfo
@@ -41,6 +40,7 @@ internal fun nativePluginCatalog(current: List<HubItemSummary>, legacy: List<Hub
     return (current + compatible.filterNot { old -> current.any { it.name == old.name } })
         .filter { it.kind == "dependency" && it.id.isNotBlank() && NativePlugin.named(it.name) != null }
         .filter { it.status.isBlank() || it.status == "approved" }
+        .filter { it.name != TerminalPluginInfo.MARKET_NAME || it.apiVersion == TerminalPluginInfo.API }
         .groupBy { it.name }.values.map { releases -> releases.firstOrNull { it.preferred } ?: releases.first() }
 }
 
@@ -71,8 +71,8 @@ internal class NativePluginRepository(private val context: Context, baseUrl: Str
                 val file = hub.downloadExtension(item, context.cacheDir)
                 try {
                     when (plugin) {
-                        NativePlugin.Terminal -> TerminalPluginInstaller.install(context, file, item.sha256, item.id)
-                            .getOrThrow().also { TerminalPluginLoader.invalidate() }.version
+                        NativePlugin.Terminal -> TerminalPluginInstaller.install(context, file, item.sha256, item.id, item.version)
+                            .getOrThrow().version
                         NativePlugin.Ssh -> SshPluginInstaller.install(context, file, item.sha256, item.id)
                             .getOrThrow().also { SshPluginLoader.updateRecord(it) }.version
                         NativePlugin.Ocr -> OcrPluginInstaller.install(context, file, item.sha256, item.id)

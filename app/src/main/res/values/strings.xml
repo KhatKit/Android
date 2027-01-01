@@ -2996,9 +2996,9 @@
   <string name="extensions_edit_workspace">Edit workspace</string>
   <string name="extensions_plugins">Plugins</string>
   <string name="extensions_edit_terminal_plugin">Edit terminal plugin</string>
-  <string name="extensions_terminal">Terminal</string>
+  <string name="extensions_terminal">Termux terminal</string>
   <string name="extensions_ssh">Remote SSH</string>
-  <string name="extensions_terminal_description">Uproot Linux terminal</string>
+  <string name="extensions_terminal_description">Linux workspace terminal</string>
   <string name="terminal_workspace_hint">Select a workspace. If Linux is not installed, open its settings and install Rootfs first.</string>
   <string name="extensions_installed_version_desc">Installed %1$s · %2$s</string>
   <string name="extensions_install_from_server_desc">Download and install from the server · %1$s</string>

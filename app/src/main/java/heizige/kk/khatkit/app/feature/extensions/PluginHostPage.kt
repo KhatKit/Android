@@ -23,7 +23,6 @@ import heizige.kk.khatkit.app.core.data.ssh.SshPluginLoader
 import heizige.kk.khatkit.app.core.data.ssh.SshPluginRecord
 import heizige.kk.khatkit.app.core.data.ssh.SshPluginRepository
 import heizige.kk.khatkit.app.core.data.terminal.TerminalPluginLoader
-import heizige.kk.khatkit.app.core.data.terminal.TerminalPluginRepository
 import heizige.kk.khatkit.app.core.ui.context.LocalNavController
 import heizige.kk.khatkit.app.core.ui.shell.MochiSettingsPageScaffold
 import heizige.kk.khatkit.ssh.api.SshPluginInfo
@@ -47,7 +46,7 @@ fun PluginHostPage(pluginId: String) {
         val installed = runCatching { SshPluginRepository(context).read() }.getOrNull()
         SshPluginLoader.updateRecord(installed)
         record = installed
-        terminalInstalled = TerminalPluginLoader.isLoadable(context, TerminalPluginRepository(context).read())
+        terminalInstalled = pluginId == TerminalPluginInfo.ID && TerminalPluginLoader.runtime(context) != null
         loaded = true
     }
 

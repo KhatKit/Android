@@ -57,6 +57,7 @@ class ExtensionsViewModel @Inject constructor(
         SshPluginLoader.updateRecord(record)
         _sshPlugin.value = record
         _terminalPlugin.value = TerminalPluginRepository(appContext).read()
+            ?.takeIf { TerminalPluginLoader.isLoadable(appContext, it) }
         _cards.value = provider.chatCards()
     }
 
@@ -141,7 +142,6 @@ class ExtensionsViewModel @Inject constructor(
             val ok = withContext(Dispatchers.IO) { TerminalPluginInstaller.uninstall(appContext) }
             _busy.value = false
             if (ok) {
-                TerminalPluginLoader.invalidate()
                 _terminalPlugin.value = null
                 _message.value = appContext.getString(R.string.extensions_terminal_uninstalled)
             } else {

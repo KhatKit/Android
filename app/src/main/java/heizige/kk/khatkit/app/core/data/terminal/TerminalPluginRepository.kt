@@ -19,6 +19,8 @@ data class TerminalPluginRecord(
     val sha256: String = "",
     val itemId: String = "",
     val installedAt: Long = 0L,
+    val hashes: Map<String, String> = emptyMap(),
+    val directory: String = "",
 )
 
 private val Context.terminalPluginDataStore by preferencesDataStore(name = "terminal_plugin")
@@ -31,6 +33,7 @@ class TerminalPluginRepository(private val context: Context) {
         .map { it[key] }
         .first()
         ?.let { runCatching { json.decodeFromString(TerminalPluginRecord.serializer(), it) }.getOrNull() }
+        ?.takeIf { it.directory.matches(Regex("runtime-[a-f0-9-]{36}")) && it.entryClass == TerminalPluginInfo.ENTRY }
 
     suspend fun write(record: TerminalPluginRecord) {
         context.terminalPluginDataStore.edit {

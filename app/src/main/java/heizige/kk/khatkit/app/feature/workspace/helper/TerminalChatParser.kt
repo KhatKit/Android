@@ -1,6 +1,6 @@
 package heizige.kk.khatkit.app.feature.workspace.helper
 
-import com.termux.terminal.TerminalEmulator
+import heizige.kk.khatkit.terminal.api.TerminalScreen
 import heizige.kk.khatkit.app.feature.orca.data.OrcaCli
 
 private val terminalDialog = Regex(
@@ -24,13 +24,13 @@ private val startupChoice = Regex(
 
 /** Read rendered cells, not ANSI bytes. Split at the *cursor row*, not the last occurrence
  * of the prompt glyph: OpenCode also draws that same gutter below and above its editor. */
-internal fun TerminalEmulator.chatFrame(cli: OrcaCli? = null, profile: TerminalProfile? = null): TerminalFrame {
-    val first = -minOf(screen.activeTranscriptRows, 300)
+internal fun TerminalScreen.chatFrame(cli: OrcaCli? = null, profile: TerminalProfile? = null): TerminalFrame {
+    val first = -minOf(activeTranscriptRows, 300)
     var row = cursorRow
-    while (row > first && screen.getLineWrap(row - 1)) row--
-    val line = screen.getSelectedText(0, row, mColumns - 1, cursorRow).trimEnd()
-    val above = if (row > first) screen.getSelectedText(0, first, mColumns - 1, row - 1) else ""
-    val below = if (cursorRow + 1 < mRows) screen.getSelectedText(0, cursorRow + 1, mColumns - 1, mRows - 1) else ""
+    while (row > first && getLineWrap(row - 1)) row--
+    val line = getSelectedText(0, row, columns - 1, cursorRow).trimEnd()
+    val above = if (row > first) getSelectedText(0, first, columns - 1, row - 1) else ""
+    val below = if (cursorRow + 1 < rows) getSelectedText(0, cursorRow + 1, columns - 1, rows - 1) else ""
     val text = "$above\n$line\n$below"
     return TerminalFrame(text, line, if (row == cursorRow) cursorCol else null, profile, above, below, modelPicker(cli, text.takeLast(4500)))
 }

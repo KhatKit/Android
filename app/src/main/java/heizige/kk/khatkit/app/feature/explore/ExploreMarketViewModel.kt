@@ -24,7 +24,6 @@ import heizige.kk.khatkit.app.core.data.ocr.OcrPluginInstaller
 import heizige.kk.khatkit.app.core.data.ocr.OcrPluginLoader
 import heizige.kk.khatkit.app.core.data.ocr.OcrPluginRepository
 import heizige.kk.khatkit.app.core.data.terminal.TerminalPluginInstaller
-import heizige.kk.khatkit.app.core.data.terminal.TerminalPluginLoader
 import heizige.kk.khatkit.app.core.data.terminal.TerminalPluginRepository
 import heizige.kk.khatkit.app.core.data.ssh.SshPluginInstaller
 import heizige.kk.khatkit.app.core.data.ssh.SshPluginLoader
@@ -175,7 +174,7 @@ class ExploreMarketViewModel @Inject constructor(
             val ok = when (NativePlugin.named(entry.name)) {
                 NativePlugin.Ssh -> SshPluginInstaller.uninstall(appContext).also { SshPluginLoader.updateRecord(null) }
                 NativePlugin.Ocr -> OcrPluginInstaller.uninstall(appContext).also { OcrPluginLoader.updateRecord(null) }
-                NativePlugin.Terminal -> TerminalPluginInstaller.uninstall(appContext).also { TerminalPluginLoader.invalidate() }
+                NativePlugin.Terminal -> TerminalPluginInstaller.uninstall(appContext)
                 null -> return@launch
             }
             readPlugins()

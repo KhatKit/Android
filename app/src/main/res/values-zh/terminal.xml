@@ -1,0 +1,31 @@
+<resources>
+    <string name="terminal_sessions">终端会话</string>
+    <string name="terminal_install_required">请先在扩展中安装 Termux 插件</string>
+    <string name="terminal_pad">方向键盘</string>
+    <string name="terminal_lock_pad">锁定方向键盘位置</string>
+    <string name="terminal_shortcuts">快捷键</string>
+    <string name="terminal_keyboard">键盘</string>
+    <string name="terminal_backspace">退格</string>
+    <string name="terminal_up">向上</string>
+    <string name="terminal_down">向下</string>
+    <string name="terminal_left">向左</string>
+    <string name="terminal_right">向右</string>
+    <string name="terminal_enter">回车</string>
+    <string name="terminal_clear">清屏</string>
+    <string name="terminal_queue">加入队列</string>
+    <string name="terminal_interrupt">中断</string>
+    <string name="terminal_history">搜索历史</string>
+    <string name="terminal_eof">结束输入</string>
+    <string name="terminal_suspend">挂起</string>
+    <string name="terminal_word">删除词</string>
+    <string name="terminal_keys">按键</string>
+    <string name="terminal_custom">你的按键</string>
+    <string name="terminal_add">添加快捷键</string>
+    <string name="terminal_hint">Ctrl+A、Alt+B、Shift+Tab、F1 到 F12</string>
+    <string name="terminal_shift_tab">Shift+Tab</string>
+    <string name="terminal_shift_left">Shift+←</string>
+    <string name="terminal_reverse_tab">⇧Tab</string>
+    <string name="terminal_page_up">PgUp</string>
+    <string name="terminal_page_down">PgDn</string>
+    <string name="terminal_control_code">^%1$s</string>
+</resources>

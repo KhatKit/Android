@@ -1,7 +1,7 @@
 package heizige.kk.khatkit.app.feature.workspace.helper
 import android.content.Context
-import com.termux.terminal.TerminalSession
-import com.termux.terminal.TerminalSessionClient
+import heizige.kk.khatkit.terminal.api.*
+import kotlinx.coroutines.flow.MutableStateFlow
 import heizige.kk.khatkit.workspace.WorkspaceBindMount
 import heizige.kk.khatkit.workspace.activeDnsServers
 import heizige.kk.khatkit.workspace.workspaceShellLaunch
@@ -11,11 +11,21 @@ import heizige.kk.khatkit.workspace.RootfsPatcher
 import heizige.kk.khatkit.workspace.WorkspaceManager
 import java.io.File
 
-internal fun createWorkspaceTerminalSession(
+internal class WorkspaceTerminalSessionClient(
+    private val onTitleUpdated: (String?) -> Unit,
+    private val onFinished: () -> Unit,
+) : TerminalEvents {
+    val screenChanges = MutableStateFlow(0L)
+    override fun changed() { screenChanges.value++ }
+    override fun title(value: String?) = onTitleUpdated(value)
+    override fun finished() = onFinished()
+}
+
+internal fun TerminalRuntime.createWorkspaceTerminalSession(
     context: Context,
     workspaceManager: WorkspaceManager,
     root: String,
-    client: TerminalSessionClient,
+    client: TerminalEvents,
     shellCompatibilityMode: Boolean,
     agent: String? = null,
     agentArgs: List<String> = emptyList(),
@@ -40,16 +50,13 @@ internal fun createWorkspaceTerminalSession(
         agent = agent,
         agentArgs = agentArgs,
     )
-    return TerminalSession(
-        launch.argv.first(),
+    return open(
+        appContext, root,
         filesDir.absolutePath,
         launch.argv.toTypedArray(),
         launch.environment.map { (key, value) -> "$key=$value" }.toTypedArray(),
-        2_000,
         client,
-    ).apply {
-        mSessionName = root
-    }
+    )
 }
 
 internal fun prepareWorkspaceTerminalSession(
@@ -73,6 +80,3 @@ internal fun workspaceRootfsReady(workspaceManager: WorkspaceManager, root: Stri
 }
 private const val SKILLS_DIR = "/skills"
 private const val BUILTIN_SKILLS_DIR = "/builtin_skills"
-
-// 一个 URL 最多还原跨越的软换行行数(向上/向下各算), 足够覆盖任意真实 URL
-internal const val URL_MAX_WRAP_ROWS = 50

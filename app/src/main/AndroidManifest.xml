@@ -47,6 +47,9 @@
 
   <queries>
     <intent>
+      <action android:name="android.speech.action.RECOGNIZE_SPEECH" />
+    </intent>
+    <intent>
       <action android:name="android.intent.action.TTS_SERVICE" />
     </intent>
     <!-- 用于解析屏幕使用时间里各 App 的名称(可见性受 Android 11+ 包可见性限制) -->

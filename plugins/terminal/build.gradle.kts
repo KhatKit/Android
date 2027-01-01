@@ -4,18 +4,7 @@ plugins {
 
 android {
     namespace = "heizige.kk.khatkit.plugins.terminal"
-    defaultConfig {
-        minSdk = 26
-        externalNativeBuild {
-            cmake { cppFlags += "" }
-        }
-    }
-    externalNativeBuild {
-        cmake {
-            path = file("src/main/cpp/CMakeLists.txt")
-            version = "3.22.1"
-        }
-    }
+    defaultConfig { minSdk = 26 }
 }
 
 dependencies {
@@ -24,8 +13,14 @@ dependencies {
 }
 
 tasks.register("printReleaseRuntimeClasspath") {
+    // Use AGP's Kotlin-compatible D8; the SDK build-tools copy can lag behind Kotlin.
+    val d8 = File(Class.forName("com.android.tools.r8.D8").protectionDomain.codeSource.location.toURI())
+    inputs.file(d8).withPropertyName("d8")
     val pluginClasspath = configurations.getByName("releaseRuntimeClasspath")
         .incoming.artifactView { lenient(true) }.files
     inputs.files(pluginClasspath).withPropertyName("pluginClasspath")
-    doLast { inputs.files.files.map { it.absolutePath }.sorted().forEach(::println) }
+    doLast {
+        println("D8=${d8.absolutePath}")
+        inputs.files.files.map { it.absolutePath }.sorted().forEach(::println)
+    }
 }

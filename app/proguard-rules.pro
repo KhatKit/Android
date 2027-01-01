@@ -3,3 +3,7 @@
 -keep,allowshrinking class ui.feice.mochi.basic.menu.DropdownOverlayKt {
     static void MochiOverlay-*(...);
 }
+-keep class heizige.kk.khatkit.terminal.api.** { *; }
+-keep class * implements heizige.kk.khatkit.terminal.api.TerminalEvents { *; }
+-keep class com.termux.view.R$* { *; }
+-keep class kotlin.jvm.internal.Intrinsics { *; }

@@ -1,6 +1,6 @@
 package heizige.kk.khatkit.app.feature.workspace.helper
 
-import com.termux.terminal.TerminalSession
+import heizige.kk.khatkit.terminal.api.TerminalSession
 import heizige.kk.khatkit.ai.core.MessageRole
 import heizige.kk.khatkit.ai.ui.UIMessage
 import heizige.kk.khatkit.ai.ui.UIMessagePart
@@ -50,7 +50,7 @@ internal class TerminalChatSession(
     ) : this(
         screen = { session.emulator?.chatFrame(cli, profile) ?: TerminalFrame("") },
         running = { session.isRunning && session.emulator != null },
-        paste = { session.emulator.paste(it) },
+        paste = { session.emulator?.paste(it) },
         enter = { session.write("\r") },
         cli = cli,
         conversationId = id,

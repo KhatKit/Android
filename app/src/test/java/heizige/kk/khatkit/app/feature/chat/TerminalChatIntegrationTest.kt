@@ -22,7 +22,9 @@ import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performTextInput
 import com.termux.terminal.TerminalEmulator
 import com.termux.terminal.TerminalOutput
-import com.termux.terminal.TerminalSession
+import heizige.kk.khatkit.plugins.terminal.TerminalClient
+import heizige.kk.khatkit.plugins.terminal.TerminalPlugin
+import heizige.kk.khatkit.plugins.terminal.TermuxScreen
 import heizige.kk.khatkit.app.core.data.datastore.Settings
 import heizige.kk.khatkit.app.core.ui.context.LocalNavController
 import heizige.kk.khatkit.app.core.ui.context.LocalSettings
@@ -66,9 +68,13 @@ class TerminalChatIntegrationTest {
         override fun onColorsChanged() = Unit
     }
     private val emulator by lazy {
-        val client = WorkspaceTerminalSessionClient(RuntimeEnvironment.getApplication(), {}, {})
+        val client = TerminalClient(RuntimeEnvironment.getApplication(), WorkspaceTerminalSessionClient({}, {}))
         TerminalEmulator(output, 80, 24, 1000, client)
     }
+    private fun TerminalEmulator.chatFrame() = TermuxScreen(this).chatFrame()
+    private fun handle(client: WorkspaceTerminalSessionClient) = TerminalPlugin().open(
+        RuntimeEnvironment.getApplication(), "test", "/", arrayOf("unused"), emptyArray(), client,
+    )
     private val revision = MutableStateFlow(0L)
     private fun emit(text: String) {
         val bytes = text.toByteArray()
@@ -77,9 +83,9 @@ class TerminalChatIntegrationTest {
     }
 
     @Test fun switchingViewsPreservesTheSessionAndDoesNotEnableChatForShellTabs() {
-        val client = WorkspaceTerminalSessionClient(RuntimeEnvironment.getApplication(), {}, {})
+        val client = WorkspaceTerminalSessionClient({}, {})
         // No updateSize: construct the Java handle without starting a native process.
-        fun session() = TerminalSession("unused", "/", emptyArray(), emptyArray(), 1000, client)
+        fun session() = handle(client)
         val handle = session()
         val chat = TerminalChatSession(handle)
         val agent = WorkspaceTerminalTab(1, 1, handle, client, agent = "codex", chat = chat)
@@ -103,9 +109,9 @@ class TerminalChatIntegrationTest {
     }
 
     @Test fun panelReopensSelectedCliInsteadOfADifferentNewerSession() {
-        val client = WorkspaceTerminalSessionClient(RuntimeEnvironment.getApplication(), {}, {})
+        val client = WorkspaceTerminalSessionClient({}, {})
         fun tab(id: Long): WorkspaceTerminalTab {
-            val handle = TerminalSession("unused", "/", emptyArray(), emptyArray(), 1000, client)
+            val handle = handle(client)
             return WorkspaceTerminalTab(id, id.toInt(), handle, client, agent = "codex", chat = TerminalChatSession(handle))
         }
         val first = tab(1)
