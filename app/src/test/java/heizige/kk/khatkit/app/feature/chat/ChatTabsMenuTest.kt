@@ -4,15 +4,14 @@ import android.app.Application
 
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.runtime.mutableStateListOf
-import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import heizige.kk.khatkit.app.CliChatTarget
 import heizige.kk.khatkit.app.R
@@ -39,13 +38,34 @@ class ChatTabsMenuTest {
     @get:Rule val compose = createComposeRule()
 
     @Test
-    fun projectRowAndPlusTargetTheirOwnWorkspace() {
+    fun noProjectsStillHasADirectCreateAction() {
+        val app = RuntimeEnvironment.getApplication()
+        var opened = 0
+        compose.setContent {
+            MochiTheme(colors = lightColorScheme(), systemBarAppearance = false) {
+                LazyColumn {
+                    drawerProjects(
+                        projects = emptyList(), tabs = emptyMap(), current = ChatTab("a"),
+                        titles = emptyMap(), collapsed = emptyList(), runningConversationIds = emptySet(),
+                        onExpand = { _, _ -> }, onSelect = {}, onClose = {}, onNew = {}, onCli = {},
+                        onManage = { opened++ },
+                    )
+                }
+            }
+        }
+        compose.onNodeWithText(app.getString(R.string.workspace_page_create)).performClick()
+        compose.runOnIdle { assertEquals(1, opened) }
+    }
+
+    @Test
+    fun projectMenuTargetsItsOwnWorkspaceWithoutTogglingIt() {
         val app = RuntimeEnvironment.getApplication()
         val projects = listOf("One", "Two").map {
             WorkspaceEntity(id = it, name = it, root = "/$it", createdAt = 0L, updatedAt = 0L)
         }
         val collapsed = mutableStateListOf<String>()
         val created = mutableListOf<String>()
+        var managed = 0
         compose.setContent {
             MochiTheme(colors = lightColorScheme(), systemBarAppearance = false) {
                 LazyColumn {
@@ -58,7 +78,7 @@ class ChatTabsMenuTest {
                         current = ChatTab("a"), titles = emptyMap(), collapsed = collapsed.toList(),
                         runningConversationIds = emptySet(),
                         onExpand = { id, expand -> if (expand) collapsed.remove(id) else collapsed.add(id) },
-                        onSelect = {}, onClose = {}, onCli = {}, onNew = { created += it }, onManage = {},
+                        onSelect = {}, onClose = {}, onCli = {}, onNew = { created += it }, onManage = { managed++ },
                     )
                 }
             }
@@ -67,10 +87,14 @@ class ChatTabsMenuTest {
         compose.onNodeWithText("Second").assertDoesNotExist()
         compose.onNodeWithText("First").assertIsSelected()
         for (name in listOf("Two", "One", "One")) {
-            compose.onNodeWithContentDescription(app.getString(R.string.chat_drawer_new_project_tab, name))
+            compose.onNodeWithContentDescription(app.getString(R.string.chat_drawer_project_actions, name))
                 .assertHasClickAction().performTouchInput { click() }
+            compose.onNodeWithText(app.getString(R.string.chat_drawer_new_tab_action)).performClick()
         }
+        compose.onNodeWithContentDescription(app.getString(R.string.chat_drawer_project_actions, "Two")).performClick()
+        compose.onNodeWithText(app.getString(R.string.workspace_manage)).performClick()
         compose.waitForIdle()
+        assertEquals(1, managed)
         assertEquals(listOf("Two"), collapsed.toList())
         assertEquals(listOf("Two", "One", "One"), created)
         compose.onNodeWithText("Two").performClick()
@@ -105,12 +129,14 @@ class ChatTabsMenuTest {
             compose.onNodeWithText(title).performClick()
             compose.waitForIdle()
             assertEquals(i + 1, selected.size)
-            val close = compose.onNodeWithContentDescription(app.getString(R.string.chat_drawer_close_tab, title))
-                .assertHasClickAction()
-            if (i == 0) close.performTouchInput { click() } else close.performSemanticsAction(SemanticsActions.OnClick)
+            val close = compose.onNodeWithText(app.getString(R.string.chat_drawer_close_tab_action))
+            close.assertDoesNotExist()
+            compose.onNodeWithText(title).performTouchInput { longClick() }
+            close.assertHasClickAction().performClick()
             compose.waitForIdle()
             assertEquals(i + 1, closed.size)
         }
+        compose.onNodeWithContentDescription(app.getString(R.string.chat_drawer_project_actions, project.name)).performClick()
         compose.onNodeWithText(app.getString(R.string.agent_page_external_cli)).performClick()
         assertEquals(listOf(cli, chat), selected)
         assertEquals(listOf(cli, chat), closed)

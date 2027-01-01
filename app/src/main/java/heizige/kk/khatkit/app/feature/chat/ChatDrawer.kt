@@ -7,14 +7,15 @@ import ui.feice.mochi.shape.MochiRoundedRectangle
 import ui.feice.mochi.navigation.MochiSidebarHeader
 import ui.feice.mochi.navigation.MochiSidebarHeaderButton
 import ui.feice.mochi.navigation.MochiSidebarItem
+import ui.feice.mochi.navigation.MochiSidebarDefaults
+import ui.feice.mochi.navigation.MochiSidebarSectionHeader
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import heizige.kk.khatkit.app.LocalKkNavController
 import ui.feice.mochi.basic.MochiIconButton
+import ui.feice.mochi.basic.MochiButtonStyle
+import ui.feice.mochi.basic.MochiSurface
 import ui.feice.mochi.icons.MochiLucideIcon
-import ui.feice.mochi.shape.MochiCapsule
-import androidx.compose.foundation.background
-import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -23,13 +24,12 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.text.BasicText
 import heizige.kk.khatkit.app.core.ui.components.ui.kkScrollEdgeFade
-import androidx.compose.material3.Icon
-import androidx.compose.material3.Text
+import ui.feice.mochi.basic.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -39,7 +39,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -60,7 +59,6 @@ import heizige.kk.khatkit.app.core.data.db.fts.MessageSearchResult
 import heizige.kk.khatkit.app.core.data.model.Conversation
 import heizige.kk.khatkit.app.feature.chat.components.ui.BackupReminderCard
 import heizige.kk.khatkit.app.feature.chat.components.ui.UpdateCard
-import heizige.kk.khatkit.uikit.mochi.KkSurface
 import ui.feice.mochi.navigation.MochiSidebarProfileRow
 import ui.feice.mochi.navigation.MochiSidebarState
 import ui.feice.mochi.theme.MochiTheme
@@ -75,15 +73,12 @@ import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import kotlin.uuid.Uuid
-import heizige.kk.khatkit.app.core.ui.icons.chat.chat
-import heizige.kk.khatkit.app.core.ui.icons.utility.edit
-import heizige.kk.khatkit.app.core.ui.icons.settings.settings as settingsIcon
 
 /**
  * 侧边栏（工作区视图）。
  *
  * 角色不再在侧栏列出：切换角色走聊天页顶栏的角色 chip（AssistantPickerSheet），
- * 管理角色走侧栏头部的编辑圆钮。侧栏主体只显示工作区分组 —— 可折叠，
+ * 管理角色走侧栏头部的角色按钮。侧栏主体只显示工作区分组 —— 可折叠，
  * 组头带「活跃会话数」（正在生成的 Agent 数）徽标。
  */
 @Composable
@@ -164,11 +159,9 @@ internal fun ChatDrawerContent(
             placeholder = stringResource(R.string.chat_page_search_chats),
         ) {
             MochiSidebarHeaderButton(onClick = { navController.navigate(Screen.Assistant) }) {
-                Icon(
-                    imageVector = edit,
-                    contentDescription = null,
-                    tint = MochiTheme.colorScheme.onSurface,
-                    modifier = Modifier.size(18.dp),
+                MochiLucideIcon(
+                    "users", size = 18.dp,
+                    contentDescription = stringResource(R.string.role_drawer_manage_roles),
                 )
             }
         }
@@ -198,12 +191,10 @@ internal fun ChatDrawerContent(
                     settings = settings,
                     currentTab = currentTab,
                     projectTabs = projectTabs,
-                    tabs = tabs,
                     titles = titles,
                     projects = projects,
                     collapsed = collapsed,
                     runningConversationIds = runningConversationIds,
-                    roleProjects = roleProjects,
                     onSelectTab = ::openTab,
                     onCloseTab = { tab ->
                         // 关闭当前标签页：先找邻居再关闭，让用户不会停留在已关闭的 tab
@@ -242,25 +233,13 @@ internal fun ChatDrawerContent(
             name = stringResource(R.string.app_name),
             subtitle = stringResource(R.string.settings),
             onClick = { navController.navigate(Screen.Setting) },
-            avatar = {
-                Box(
-                    modifier = Modifier.size(32.dp).background(MochiTheme.colorScheme.primaryContainer, MochiCapsule),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        imageVector = settingsIcon,
-                        contentDescription = null,
-                        tint = MochiTheme.colorScheme.onPrimaryContainer,
-                        modifier = Modifier.size(18.dp),
-                    )
-                }
-            },
             trailing = {
                 val title = stringResource(R.string.multi_agent)
                 val nav = LocalKkNavController.current
                 MochiIconButton(
                     modifier = Modifier.testTag("drawer_multi_agent").semantics { contentDescription = title },
                     size = 44.dp,
+                    style = MochiButtonStyle.Text,
                     onClick = {
                         navController.navigate(Screen.MultiAgent)
                     },
@@ -283,12 +262,10 @@ private fun WorkspaceDrawerList(
     settings: Settings,
     currentTab: ChatTab,
     projectTabs: Map<String?, List<ChatTab>>,
-    tabs: List<ChatTab>,
     titles: Map<String, String>,
     projects: List<WorkspaceEntity>,
     collapsed: List<String>,
     runningConversationIds: Set<Uuid>,
-    roleProjects: Map<String, String?>,
     onSelectTab: (ChatTab) -> Unit,
     onCloseTab: (ChatTab) -> Unit,
     onExpand: (String, Boolean) -> Unit,
@@ -410,14 +387,7 @@ private fun DrawerMessageSearchList(
     ) {
         roleName?.let { name ->
             item("search-role") {
-                Text(
-                    text = name,
-                    style = footnote,
-                    color = muted,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 4.dp),
-                )
+                MochiSidebarSectionHeader(name)
             }
         }
         when {
@@ -442,13 +412,11 @@ private fun DrawerMessageSearchList(
             else -> {
                 if (grouped.isNotEmpty()) {
                     item("search-heading") {
-                        Text(
-                            text = stringResource(
+                        MochiSidebarSectionHeader(
+                            stringResource(
                                 R.string.chat_drawer_search_hits_heading,
                                 state.hits.size, grouped.size, DRAWER_SEARCH_HIT_LIMIT,
                             ),
-                            style = footnote, color = muted,
-                            modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 4.dp),
                         )
                     }
                     if (groupByConversation) {
@@ -482,28 +450,16 @@ private fun DrawerMessageSearchList(
                 }
                 if (state.titleFallback.isNotEmpty()) {
                     item("fallback-heading") {
-                        Text(
-                            text = stringResource(R.string.chat_drawer_search_title_fallback),
-                            style = footnote, color = muted,
-                            modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 4.dp),
-                        )
+                        MochiSidebarSectionHeader(stringResource(R.string.chat_drawer_search_title_fallback))
                     }
                     items(state.titleFallback, key = { "title-${it.id}" }, contentType = { "title-fallback" }) { conversation ->
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(MochiRoundedRectangle(10.dp))
-                                .combinedClickable(onClick = { onOpenConversation(conversation) })
-                                .padding(horizontal = 14.dp, vertical = 10.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Text(
-                                text = conversation.title.ifBlank { stringResource(R.string.chat_drawer_unnamed_conversation) },
-                                style = bodyStyle, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.weight(1f),
-                            )
-                            Text(drawerSearchTimeLabel(conversation.updateAt), style = footnote, color = muted, maxLines = 1)
-                        }
+                        MochiSidebarItem(
+                            title = conversation.title.ifBlank { stringResource(R.string.chat_drawer_unnamed_conversation) },
+                            onClick = { onOpenConversation(conversation) },
+                            trailing = {
+                                Text(drawerSearchTimeLabel(conversation.updateAt), style = footnote, color = muted, maxLines = 1)
+                            },
+                        )
                     }
                 }
             }
@@ -520,15 +476,17 @@ private fun DrawerSearchHitRow(
 ) {
     val muted = MochiTheme.colorScheme.onSurfaceVariant
     val snippet = remember(hit.snippet, highlight) { highlightedSnippet(hit.snippet, highlight) }
+    val snippetStyle = MochiTheme.textStyles.body.copy(color = MochiSidebarDefaults.colors().content)
     val time = drawerSearchTimeLabel(hit.updateAt)
-    KkSurface(
+    // SidebarItem only takes a single plain title; message hits need a highlighted two-line snippet.
+    MochiSurface(
         onClick = onClick,
-        shape = MochiRoundedRectangle(10.dp),
+        shape = MochiRoundedRectangle(MochiSidebarDefaults.ItemHeight / 2),
         color = Color.Transparent,
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth().padding(horizontal = MochiSidebarDefaults.ItemInset),
     ) {
         Column(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = MochiSidebarDefaults.ItemPadding, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {
             if (showTitle) {
@@ -541,10 +499,10 @@ private fun DrawerSearchHitRow(
                     )
                     Text(time, style = MochiTheme.textStyles.labelSmall, color = muted, maxLines = 1)
                 }
-                Text(text = snippet, style = MochiTheme.textStyles.body, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                BasicText(text = snippet, style = snippetStyle, maxLines = 2, overflow = TextOverflow.Ellipsis)
             } else {
                 Row(verticalAlignment = Alignment.Top) {
-                    Text(text = snippet, style = MochiTheme.textStyles.body, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                    BasicText(text = snippet, style = snippetStyle, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                     Text(time, style = MochiTheme.textStyles.labelSmall, color = muted, maxLines = 1, modifier = Modifier.padding(start = 8.dp))
                 }
             }

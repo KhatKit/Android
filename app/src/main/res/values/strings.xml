@@ -1724,6 +1724,9 @@
   <string name="chat_drawer_plan_remaining_tokens">Plan · %1$d tokens left</string>
   <string name="chat_drawer_download_center">Download Center</string>
   <string name="chat_drawer_projects">Projects</string>
+  <string name="chat_drawer_project_actions">Actions for %1$s</string>
+  <string name="chat_drawer_new_tab_action">New tab</string>
+  <string name="chat_drawer_close_tab_action">Close tab</string>
   <string name="chat_drawer_main_chat">Main chat</string>
   <string name="chat_drawer_new_project_tab">New tab in %1$s</string>
   <string name="chat_drawer_bind_role">Link a role to this workspace to start a regular chat.</string>
