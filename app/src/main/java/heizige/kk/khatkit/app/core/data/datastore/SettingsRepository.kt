@@ -1006,6 +1006,24 @@ fun Settings.getSelectedASRProvider(): ASRProviderSetting? {
     } ?: asrProviders.firstOrNull()
 }
 
+enum class AsrSetupIssue { SERVICE, API_KEY, LOCAL_MODEL }
+
+/** Dictation uses only the selected speech provider, never a chat provider's credentials. */
+fun ASRProviderSetting?.dictationIssue(): AsrSetupIssue? {
+    val key = when (this) {
+        null -> return AsrSetupIssue.SERVICE
+        is ASRProviderSetting.SherpaLocal -> return AsrSetupIssue.LOCAL_MODEL.takeIf { modelId.isBlank() }
+        is ASRProviderSetting.OpenAIRealtime -> apiKey
+        is ASRProviderSetting.DashScope -> apiKey
+        is ASRProviderSetting.Volcengine -> apiKey
+        is ASRProviderSetting.MiMo -> apiKey
+        is ASRProviderSetting.Step -> apiKey
+        is ASRProviderSetting.OpenAITranscribe -> apiKey
+        is ASRProviderSetting.GeminiTranscribe -> apiKey
+    }
+    return AsrSetupIssue.API_KEY.takeIf { key.isBlank() }
+}
+
 /**
  * 「最佳 ASR」选择：
  * 1. 用户显式选中的 ASR 服务商（有 key 时优先）；
@@ -1014,16 +1032,7 @@ fun Settings.getSelectedASRProvider(): ASRProviderSetting? {
  * 4. 都没有返回 null（输入框不显示语音按钮）。
  */
 fun Settings.resolveBestASRProvider(): ASRProviderSetting? {
-    fun configured(provider: ASRProviderSetting): Boolean = when (provider) {
-        is ASRProviderSetting.OpenAIRealtime -> provider.apiKey.isNotBlank()
-        is ASRProviderSetting.DashScope -> provider.apiKey.isNotBlank()
-        is ASRProviderSetting.Volcengine -> provider.apiKey.isNotBlank()
-        is ASRProviderSetting.MiMo -> provider.apiKey.isNotBlank()
-        is ASRProviderSetting.Step -> provider.apiKey.isNotBlank()
-        is ASRProviderSetting.OpenAITranscribe -> provider.apiKey.isNotBlank()
-        is ASRProviderSetting.GeminiTranscribe -> provider.apiKey.isNotBlank()
-        is ASRProviderSetting.SherpaLocal -> provider.modelId.isNotBlank()
-    }
+    fun configured(provider: ASRProviderSetting) = provider.dictationIssue() == null
 
     selectedASRProviderId
         ?.let { id -> asrProviders.find { it.id == id } }

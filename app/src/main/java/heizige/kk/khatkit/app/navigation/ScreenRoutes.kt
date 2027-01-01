@@ -105,7 +105,7 @@ object ScreenRoutes {
         Screen.SettingSearch -> "setting-search"
         Screen.SettingFeatureSearch -> "setting-feature-search"
         is Screen.SettingSearchDetail -> Route("setting-search-detail").str("serviceId", screen.serviceId).build()
-        Screen.SettingSpeech -> "setting-speech"
+        is Screen.SettingSpeech -> if (screen.openAsr) "setting-speech?tab=asr" else "setting-speech"
         Screen.SettingMcp -> "setting-mcp"
         Screen.ExploreMarket -> "explore-market"
         Screen.ToolCatalogue -> "tool-catalogue"
@@ -220,7 +220,7 @@ object ScreenRoutes {
             "setting-search" -> Screen.SettingSearch
             "setting-feature-search" -> Screen.SettingFeatureSearch
             "setting-search-detail" -> Screen.SettingSearchDetail(params.str("serviceId") ?: return null)
-            "setting-speech" -> Screen.SettingSpeech
+            "setting-speech" -> Screen.SettingSpeech(openAsr = params.str("tab") == "asr")
             "setting-mcp" -> Screen.SettingMcp
             "explore-market" -> Screen.ExploreMarket
             "tool-catalogue" -> Screen.ToolCatalogue

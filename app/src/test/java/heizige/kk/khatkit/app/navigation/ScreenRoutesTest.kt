@@ -62,7 +62,7 @@ class ScreenRoutesTest {
         Screen.SettingSearch,
         Screen.SettingFeatureSearch,
         Screen.SettingSearchDetail(serviceId = "s-1"),
-        Screen.SettingSpeech,
+        Screen.SettingSpeech(),
         Screen.SettingMcp,
         Screen.ExploreMarket,
         Screen.ToolCatalogue,
@@ -119,6 +119,13 @@ class ScreenRoutesTest {
         assertEquals("route 两两不同", routes.size, routes.toSet().size)
         assertEquals("名字集合与 routeNames 一致", ScreenRoutes.routeNames, routes.map { it.substringBefore('?') }.toSet())
         assertEquals("routeNames 条数", 78, ScreenRoutes.routeNames.size)
+    }
+
+    @Test
+    fun dictationOpensRecognitionWithoutChangingTheExistingSpeechRoute() {
+        assertEquals("setting-speech", ScreenRoutes.routeOf(Screen.SettingSpeech()))
+        val dictation = Screen.SettingSpeech(openAsr = true)
+        assertEquals(dictation, ScreenRoutes.screenOf(ScreenRoutes.routeOf(dictation)))
     }
 
     @Test

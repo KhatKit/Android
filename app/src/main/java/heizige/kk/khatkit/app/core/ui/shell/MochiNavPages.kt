@@ -52,9 +52,9 @@ class MochiNavPagesState internal constructor(
 }
 
 @Composable
-fun rememberMochiNavPagesState(pageCount: Int): MochiNavPagesState {
-    require(pageCount > 0)
-    val tabs = rememberMochiTabScaffoldState()
+fun rememberMochiNavPagesState(pageCount: Int, initialPage: Int = 0): MochiNavPagesState {
+    require(initialPage in 0 until pageCount)
+    val tabs = rememberMochiTabScaffoldState(initialIndex = initialPage)
     val scope = rememberCoroutineScope()
     return remember(tabs, scope, pageCount) {
         MochiNavPagesState(List(pageCount) { it }, tabs, scope)

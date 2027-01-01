@@ -75,6 +75,7 @@ import kotlinx.coroutines.flow.collect
 import kotlinx.serialization.Serializable
 import heizige.kk.khatkit.app.core.data.datastore.Settings
 import heizige.kk.khatkit.app.core.data.datastore.SettingsRepository
+import heizige.kk.khatkit.app.core.data.datastore.getSelectedASRProvider
 import heizige.kk.khatkit.app.core.data.db.DatabaseMigrationTracker
 import heizige.kk.khatkit.app.core.data.db.MigrationState
 import heizige.kk.khatkit.app.core.data.event.AppEvent
@@ -347,8 +348,9 @@ class RouteActivity : ComponentActivity() {
     fun AppRoutes(showAnnouncements: Boolean = true) {
         val settings by settingsStore.settingsFlow.collectAsStateWithLifecycle()
         val tts = rememberCustomTtsState()
-        val asr = rememberCustomAsrState()
-        val eventBus = rememberAppEntryPoint().appEventBus()
+        val entryPoint = rememberAppEntryPoint()
+        val asr = rememberCustomAsrState(settings.getSelectedASRProvider(), entryPoint.okHttpClient())
+        val eventBus = entryPoint.appEventBus()
         LaunchedEffect(tts) {
             eventBus.events.collect { event ->
                 when (event) {
@@ -555,7 +557,7 @@ class RouteActivity : ComponentActivity() {
                                 val id = Uuid.parse(screen.serviceId)
                                 SettingSearchDetailPage(id)
                             }
-                            is Screen.SettingSpeech -> SettingSpeechPage()
+                            is Screen.SettingSpeech -> SettingSpeechPage(openAsr = screen.openAsr)
                             is Screen.SettingMcp -> SettingMcpPage()
                             is Screen.ExploreMarket -> ExploreMarketPage()
                             is Screen.ToolCatalogue -> heizige.kk.khatkit.app.feature.extensions.ToolMigrationPage()
@@ -896,7 +898,7 @@ sealed interface Screen : NavKey {
     data class SettingSearchDetail(val serviceId: String) : Screen
 
     @Serializable
-    data object SettingSpeech : Screen
+    data class SettingSpeech(val openAsr: Boolean = false) : Screen
 
     @Serializable
     data object SettingMcp : Screen

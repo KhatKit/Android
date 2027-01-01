@@ -3142,6 +3142,10 @@
   <string name="chat_input_photo">照片</string>
   <string name="chat_input_file">文件</string>
   <string name="chat_input_voice">语音</string>
+  <string name="chat_input_voice_setup">设置语音输入</string>
+  <string name="chat_input_voice_add_service">请先在「语音识别」中添加并选择一个识别服务。</string>
+  <string name="chat_input_voice_missing_key">当前选中的识别服务缺少 API 密钥。请填写密钥，或选择已配置的服务。</string>
+  <string name="chat_input_voice_missing_model">当前使用本地识别。请下载并选择一个语音模型。</string>
   <string name="chat_input_context">上下文</string>
   <string name="approval_allow_confirm">允许以后执行此类操作时不再逐次询问？</string>
   <string name="chat_input_append">追加到输入框</string>

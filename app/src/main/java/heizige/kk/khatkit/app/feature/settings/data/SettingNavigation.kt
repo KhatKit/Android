@@ -23,7 +23,7 @@ internal val settingNavigationGroups = listOf(
         SettingDestination(Screen.SettingProvider, R.string.setting_page_providers, "server", keywords = R.string.setting_page_providers_keywords),
         SettingDestination(Screen.SettingModels, R.string.setting_page_default_model, "message-circle", keywords = R.string.setting_page_default_model_keywords),
         SettingDestination(Screen.SettingSearch, R.string.setting_page_search_service, "search", keywords = R.string.setting_page_search_service_keywords),
-        SettingDestination(Screen.SettingSpeech, R.string.setting_page_tts_service, "mic", keywords = R.string.setting_page_tts_service_keywords),
+        SettingDestination(Screen.SettingSpeech(), R.string.setting_page_tts_service, "mic", keywords = R.string.setting_page_tts_service_keywords),
     )),
     SettingNavigationGroup(R.string.setting_group_assistants, listOf(
         SettingDestination(Screen.Assistant, R.string.setting_page_assistant, "users", keywords = R.string.setting_page_assistant_keywords),

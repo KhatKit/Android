@@ -83,13 +83,13 @@ import heizige.kk.khatkit.app.core.ui.components.ui.PrimaryBottomSheet
 
 
 @Composable
-fun SettingSpeechPage(vm: SettingViewModel = hiltViewModel()) {
+fun SettingSpeechPage(vm: SettingViewModel = hiltViewModel(), openAsr: Boolean = false) {
 
     val settings by vm.settings.collectAsStateWithLifecycle()
     var editingTTSProvider by remember { mutableStateOf<TTSProviderSetting?>(null) }
     var editingASRProvider by remember { mutableStateOf<ASRProviderSetting?>(null) }
     // Bottom bar and committed library swipes share one saveable target.
-    val navPages = rememberMochiNavPagesState(2)
+    val navPages = rememberMochiNavPagesState(2, initialPage = if (openAsr) 1 else 0)
     val selectedPage = navPages.currentPage
 
     MochiSettingsPageScaffold(

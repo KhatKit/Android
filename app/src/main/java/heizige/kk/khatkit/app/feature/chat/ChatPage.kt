@@ -491,7 +491,7 @@ internal fun ChatScaffold(
                 CliInputActions(
                     cli, inputState, chatScrollAnchor, sidebarState.isOpen || previewMode,
                     attachments = attachmentPickerActions, settings = setting,
-                    configureVoice = { navController.navigate(Screen.SettingSpeech) },
+                    configureVoice = { navController.navigate(Screen.SettingSpeech(openAsr = true)) },
                 )
                 return@composer
             }
@@ -606,7 +606,7 @@ internal fun ChatScaffold(
                     vm.clearSentDraft()
                 },
                 // 长按发送键但没配语音识别模型 → 弹「去配置」→ 跳到语音设置页
-                onConfigureVoice = { navController.navigate(Screen.SettingSpeech) },
+                onConfigureVoice = { navController.navigate(Screen.SettingSpeech(openAsr = true)) },
                 onUpdateSearchRepository = { index ->
                     vm.updateSettings(
                         setting.copy(

@@ -6,10 +6,8 @@ import android.media.AudioFocusRequest
 import android.media.AudioManager
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import heizige.kk.khatkit.asr.ASRController
@@ -23,28 +21,18 @@ import heizige.kk.khatkit.asr.providers.OpenAIRealtimeASRController
 import heizige.kk.khatkit.asr.providers.SherpaASRController
 import heizige.kk.khatkit.asr.providers.StepASRController
 import heizige.kk.khatkit.asr.providers.VolcengineASRController
-import heizige.kk.khatkit.app.core.data.datastore.SettingsRepository
-import heizige.kk.khatkit.app.core.data.datastore.getSelectedASRProvider
+import heizige.kk.khatkit.app.core.data.datastore.AsrSetupIssue
+import heizige.kk.khatkit.app.core.data.datastore.dictationIssue
 import heizige.kk.khatkit.common.http.okhttp.OkHttpClient
-import heizige.kk.khatkit.app.core.di.rememberAppEntryPoint
 
 @Composable
-fun rememberCustomAsrState(): CustomAsrState {
-    val context = LocalContext.current
-    val settingsStore = rememberAppEntryPoint().settingsStore()
-    val httpClient = rememberAppEntryPoint().okHttpClient()
-    val settings by settingsStore.settingsFlow.collectAsStateWithLifecycle()
+fun rememberCustomAsrState(provider: ASRProviderSetting?, httpClient: OkHttpClient): CustomAsrState {
+    val context = LocalContext.current.applicationContext
 
-    val asrState = remember {
-        CustomAsrStateImpl(context.applicationContext, httpClient)
-    }
-
-    // 语音输入只使用语音设置中明确选择的识别模型。
-    // 不要回退到聊天服务商的凭据：用户没有配置 ASR 时，长按发送键应该明确提示配置，
-    // 而不是悄悄用另一条凭据开始录音。
-    DisposableEffect(settings.selectedASRProviderId, settings.asrProviders) {
-        asrState.updateProvider(settings.getSelectedASRProvider())
-        onDispose { }
+    // Publish the controller and its flow together. Replacing a plain field in DisposableEffect
+    // left subscribers attached to the idle flow after loading or editing a provider.
+    val asrState = remember(context, httpClient, provider) {
+        CustomAsrStateImpl(context, httpClient, provider)
     }
 
     DisposableEffect(asrState) {
@@ -57,6 +45,7 @@ fun rememberCustomAsrState(): CustomAsrState {
 }
 
 interface CustomAsrState {
+    val setupIssue: AsrSetupIssue?
     val state: StateFlow<ASRState>
     fun start(onTranscriptChange: (String) -> Unit)
     fun stop()
@@ -65,10 +54,12 @@ interface CustomAsrState {
 
 private class CustomAsrStateImpl(
     private val context: Context,
-    private val httpClient: OkHttpClient
+    private val httpClient: OkHttpClient,
+    provider: ASRProviderSetting?,
 ) : CustomAsrState {
-    private var controller: ASRController? = null
-    private val idleState = MutableStateFlow(ASRState())
+    override val setupIssue = provider.dictationIssue()
+    private val controller = if (setupIssue == null) createController(requireNotNull(provider)) else null
+    override val state: StateFlow<ASRState> = controller?.state ?: MutableStateFlow(ASRState())
 
     private val audioManager = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
     private val audioFocusRequest = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_EXCLUSIVE)
@@ -81,21 +72,11 @@ private class CustomAsrStateImpl(
         .setAcceptsDelayedFocusGain(false)
         .build()
 
-    override val state: StateFlow<ASRState>
-        get() = controller?.state ?: idleState
-
-    fun updateProvider(provider: ASRProviderSetting?) {
-        controller?.dispose()
-        controller = provider?.let { createController(it) }
-        if (controller == null) {
-            idleState.value = ASRState()
-        }
-    }
-
     override fun start(onTranscriptChange: (String) -> Unit) {
+        if (controller == null) return
         val result = audioManager.requestAudioFocus(audioFocusRequest)
         if (result == AudioManager.AUDIOFOCUS_REQUEST_GRANTED) {
-            controller?.start(onTranscriptChange)
+            controller.start(onTranscriptChange)
         }
     }
 
@@ -106,51 +87,17 @@ private class CustomAsrStateImpl(
 
     override fun cleanup() {
         controller?.dispose()
-        controller = null
         audioManager.abandonAudioFocusRequest(audioFocusRequest)
     }
 
-    private fun createController(provider: ASRProviderSetting): ASRController? {
-        return when (provider) {
-            is ASRProviderSetting.OpenAIRealtime -> {
-                if (provider.apiKey.isBlank()) return null
-                OpenAIRealtimeASRController(context, httpClient, provider)
-            }
-
-            is ASRProviderSetting.DashScope -> {
-                if (provider.apiKey.isBlank()) return null
-                DashScopeASRController(context, httpClient, provider)
-            }
-
-            is ASRProviderSetting.Volcengine -> {
-                if (provider.apiKey.isBlank()) return null
-                VolcengineASRController(context, httpClient, provider)
-            }
-
-            is ASRProviderSetting.MiMo -> {
-                if (provider.apiKey.isBlank()) return null
-                MiMoASRController(context, httpClient, provider)
-            }
-
-            is ASRProviderSetting.Step -> {
-                if (provider.apiKey.isBlank()) return null
-                StepASRController(context, httpClient, provider)
-            }
-
-            is ASRProviderSetting.OpenAITranscribe -> {
-                if (provider.apiKey.isBlank()) return null
-                OpenAITranscribeASRController(context, httpClient, provider)
-            }
-
-            is ASRProviderSetting.GeminiTranscribe -> {
-                if (provider.apiKey.isBlank()) return null
-                GeminiTranscribeASRController(context, httpClient, provider)
-            }
-
-            is ASRProviderSetting.SherpaLocal -> {
-                if (provider.modelId.isBlank()) return null
-                SherpaASRController(context, provider)
-            }
-        }
+    private fun createController(provider: ASRProviderSetting): ASRController = when (provider) {
+        is ASRProviderSetting.OpenAIRealtime -> OpenAIRealtimeASRController(context, httpClient, provider)
+        is ASRProviderSetting.DashScope -> DashScopeASRController(context, httpClient, provider)
+        is ASRProviderSetting.Volcengine -> VolcengineASRController(context, httpClient, provider)
+        is ASRProviderSetting.MiMo -> MiMoASRController(context, httpClient, provider)
+        is ASRProviderSetting.Step -> StepASRController(context, httpClient, provider)
+        is ASRProviderSetting.OpenAITranscribe -> OpenAITranscribeASRController(context, httpClient, provider)
+        is ASRProviderSetting.GeminiTranscribe -> GeminiTranscribeASRController(context, httpClient, provider)
+        is ASRProviderSetting.SherpaLocal -> SherpaASRController(context, provider)
     }
 }

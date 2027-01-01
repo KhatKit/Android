@@ -3179,6 +3179,10 @@
   <string name="chat_input_photo">Photo</string>
   <string name="chat_input_file">File</string>
   <string name="chat_input_voice">Voice</string>
+  <string name="chat_input_voice_setup">Set up voice input</string>
+  <string name="chat_input_voice_add_service">Add and select a provider under Speech recognition.</string>
+  <string name="chat_input_voice_missing_key">The selected speech provider needs an API key. Enter the key or select a configured provider.</string>
+  <string name="chat_input_voice_missing_model">Download and select a speech model for local recognition.</string>
   <string name="chat_input_context">Context</string>
   <string name="approval_allow_confirm">Allow future actions of this type without asking each time?</string>
   <string name="chat_input_append">Append to input</string>

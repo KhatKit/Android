@@ -1,7 +1,10 @@
 package heizige.kk.khatkit.app.feature.chat.components.ai
 
-import heizige.kk.khatkit.uikit.mochi.MochiTextButton
-import heizige.kk.khatkit.uikit.mochi.MochiDialog
+import kotlinx.collections.immutable.persistentListOf
+import ui.feice.mochi.basic.MochiDialog
+import ui.feice.mochi.basic.MochiDialogAction
+import ui.feice.mochi.basic.MochiDialogActionRole
+import ui.feice.mochi.icons.MochiLucideIcon
 import heizige.kk.khatkit.uikit.mochi.rememberKkHaptics
 import heizige.kk.khatkit.uikit.mochi.rememberKkIcon
 import heizige.kk.khatkit.uikit.mochi.KkSurface
@@ -44,6 +47,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.key
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -78,7 +82,7 @@ import heizige.kk.khatkit.ai.ui.UIMessagePart
 import heizige.kk.khatkit.asr.ASRStatus
 import heizige.kk.khatkit.app.R
 import heizige.kk.khatkit.app.core.data.datastore.Settings
-import heizige.kk.khatkit.app.core.data.datastore.getSelectedASRProvider
+import heizige.kk.khatkit.app.core.data.datastore.AsrSetupIssue
 import heizige.kk.khatkit.app.core.data.datastore.getCurrentAssistant
 import heizige.kk.khatkit.app.core.data.datastore.getCurrentChatModel
 import heizige.kk.khatkit.app.core.data.datastore.getQuickMessagesOfAssistant
@@ -204,7 +208,7 @@ fun ChatInput(
     }
 
     val asr = LocalASRState.current
-    val asrState by asr.state.collectAsState()
+    val asrState by key(asr) { asr.state.collectAsState() }
     val haptics = rememberKkHaptics()
     val soundEffectPlayer: SoundEffectPlayer = rememberAppEntryPoint().soundEffectPlayer()
     LaunchedEffect(Unit) {
@@ -251,20 +255,12 @@ fun ChatInput(
         }
     }
 
-    val asrConfigureHint = stringResource(R.string.chat_page_voice_configure_asr)
-    // 未配置语音识别模型的提示弹层（长按发送键时弹出）
-    var asrSetupSheetVisible by remember { mutableStateOf(false) }
-    val selectedAsrProvider = settings.getSelectedASRProvider()
+    var showAsrSetup by remember(asr) { mutableStateOf(false) }
 
-    /**
-     * 长按发送键 = 语音输入（语音转文字填进输入框）。
-     * 没配语音识别模型（[ASRState.isAvailable] == false）时不进录音，只弹「去配置」提示。
-     */
     fun startVoiceInput() {
-        if (!inputEnabled || !stillSelected() || asrState.isRecording) return
-        // 同时检查设置中的选中项和控制器状态：空白 API key / 本地模型路径会被视为未配置。
-        if (selectedAsrProvider == null || !asrState.isAvailable) {
-            asrSetupSheetVisible = true
+        if (settings.init || !inputEnabled || !stillSelected() || asr.state.value.isRecording) return
+        if (asr.setupIssue != null) {
+            showAsrSetup = true
             return
         }
         if (!asrPermission.allRequiredPermissionsGranted) {
@@ -391,24 +387,33 @@ fun ChatInput(
         if (loading || asrState.isRecording) KeepScreenOn()
     }
 
-    // 长按发送键但没配语音识别模型：只提示去配置，不进录音
-    // U7b-2c：去 if 门控，显隐交给 MochiSheet 内部状态（收起有动画，内容只读布尔不读空值）。
-    // U7b-5：纯提示 + 一个跳转动作，改成 MochiDialog（不再占半屏 sheet）。
-    MochiDialog(
-        show = asrSetupSheetVisible,
-        onDismissRequest = { asrSetupSheetVisible = false },
-        title = asrConfigureHint,
-    ) {
-        MochiTextButton(
-            onClick = {
-                asrSetupSheetVisible = false
-                onConfigureVoice()
-            },
-        ) {
-            Text(stringResource(R.string.setting_page_config))
-        }
-    }
+    VoiceInputSetupDialog(showAsrSetup, asr.setupIssue, { showAsrSetup = false }, onConfigureVoice)
+}
 
+@Composable
+internal fun VoiceInputSetupDialog(
+    visible: Boolean,
+    issue: AsrSetupIssue?,
+    onDismiss: () -> Unit,
+    onConfigure: () -> Unit,
+) {
+    MochiDialog(
+        visible = visible && issue != null,
+        onDismissRequest = onDismiss,
+        title = stringResource(R.string.chat_input_voice_setup),
+        message = when (issue) {
+            AsrSetupIssue.SERVICE -> stringResource(R.string.chat_input_voice_add_service)
+            AsrSetupIssue.API_KEY -> stringResource(R.string.chat_input_voice_missing_key)
+            AsrSetupIssue.LOCAL_MODEL -> stringResource(R.string.chat_input_voice_missing_model)
+            null -> null
+        },
+        icon = { MochiLucideIcon("mic", size = 44.dp, tint = MochiTheme.colorScheme.primary) },
+        actions = persistentListOf(
+            MochiDialogAction(stringResource(R.string.cancel), MochiDialogActionRole.Cancel),
+            MochiDialogAction(stringResource(R.string.permission_go_to_settings), MochiDialogActionRole.Primary,
+                onClick = onConfigure),
+        ),
+    )
 }
 
 /** Dictation edits the draft only. Newlines/control keys must never become PTY submissions. */
@@ -476,7 +481,7 @@ private fun SendButton(
             onLongClick = onLongClick,
             modifier = modifier.testTag("chat_send_button"),
         ) {
-            ui.feice.mochi.icons.MochiLucideIcon(
+            MochiLucideIcon(
                 "mic",
                 contentDescription = stringResource(R.string.chat_input_voice),
                 size = 22.dp,
