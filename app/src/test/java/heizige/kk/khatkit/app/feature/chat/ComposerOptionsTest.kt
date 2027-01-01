@@ -102,7 +102,15 @@ class ComposerOptionsTest {
         chip.assert(hasStateDescription("自动")).performClick()
         val slider = compose.onNode(SemanticsMatcher.keyIsDefined(SemanticsActions.SetProgress))
         slider.assertIsDisplayed().performSemanticsAction(SemanticsActions.SetProgress) { it(2f) }
-        slider.assert(hasStateDescription("低")).performSemanticsAction(SemanticsActions.SetProgress) { it(3f) }
+        slider.assert(hasStateDescription("低"))
+        compose.onNodeWithText("低").assertIsDisplayed()
+        // 高档的粒子效果会持续请求帧；在静止档位间验证两个方向的文字替换。
+        slider.performSemanticsAction(SemanticsActions.SetProgress) { it(1f) }
+        compose.onNodeWithText("自动").assertIsDisplayed()
+        compose.onNodeWithText("低").assertDoesNotExist()
+        slider.performSemanticsAction(SemanticsActions.SetProgress) { it(3f) }
+        compose.onNodeWithText("自动").assertDoesNotExist()
+        compose.onNodeWithText("中等").assertIsDisplayed()
         slider.assert(hasStateDescription("中等"))
         compose.runOnIdle { assertTrue(updates.isEmpty()) }
         compose.onNodeWithText("确认").performClick()

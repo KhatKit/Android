@@ -26,6 +26,7 @@ import heizige.kk.khatkit.app.core.ui.context.LocalNavController
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
 import ui.feice.mochi.basic.*
+import ui.feice.mochi.effect.content.MochiRollText
 import ui.feice.mochi.effect.mask.mochiScrollFadeMask
 import ui.feice.mochi.effect.overscroll.MochiScrollDefaults
 import ui.feice.mochi.icons.MochiLucideIcon
@@ -225,8 +226,14 @@ internal fun ReasoningSliderChip(
         buttonMinHeight = MochiChipDefaults.Height,
         buttonPadding = MochiChipDefaults.ContentPadding,
         popover = {
+            var forward by remember { mutableStateOf(true) }
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text(labels[draft], modifier = Modifier.weight(1f), style = MochiTheme.textStyles.navTitle)
+                MochiRollText(
+                    text = labels[draft],
+                    modifier = Modifier.weight(1f),
+                    style = MochiTheme.textStyles.navTitle,
+                    forward = forward,
+                )
                 // Dragging previews steps locally. In particular, never send intermediate CLI commands.
                 MochiButton(
                     style = MochiButtonStyle.Text,
@@ -237,7 +244,12 @@ internal fun ReasoningSliderChip(
                 ) { Text(stringResource(R.string.confirm)) }
             }
             if (labels.size > 1) {
-                ReasoningStepSlider(draft, labels[draft], labels.size) { draft = it }
+                ReasoningStepSlider(draft, labels[draft], labels.size) { next ->
+                    if (next != draft) {
+                        forward = next > draft
+                        draft = next
+                    }
+                }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     Text(labels.first(), style = MochiTheme.textStyles.footnote)
                     Text(labels.last(), style = MochiTheme.textStyles.footnote)

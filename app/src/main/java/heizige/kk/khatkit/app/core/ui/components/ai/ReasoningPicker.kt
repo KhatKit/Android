@@ -11,6 +11,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -31,6 +32,7 @@ import ui.feice.mochi.basic.MochiStepSlider
 import ui.feice.mochi.basic.Text
 import ui.feice.mochi.basic.rememberMochiSheetState
 import ui.feice.mochi.effect.content.MochiBlurText
+import ui.feice.mochi.effect.content.MochiRollText
 import ui.feice.mochi.icons.MochiIonicon
 import ui.feice.mochi.list.MochiListDefaults
 import ui.feice.mochi.list.MochiListRow
@@ -145,15 +147,16 @@ fun ReasoningPicker(
         ) {
             val selectedLevel = levels[selectedIndex]
             val selectedLabel = selectedLevel.label()
+            var forward by remember { mutableStateOf(true) }
             MochiListSection(
                 footer = stringResource(R.string.reasoning_picker_hint),
                 // The changing description already owns its animated height.
                 animateHeight = false,
             ) {
                 Column(modifier = Modifier.padding(MochiListDefaults.RowPadding), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                    // Discrete readouts follow the finger immediately, without chasing it.
-                    Text(
+                    MochiRollText(
                         text = selectedLabel,
+                        forward = forward,
                         style = MochiTheme.textStyles.titleLarge.emphasized(),
                         color = MochiTheme.colorScheme.primary,
                     )
@@ -162,6 +165,7 @@ fun ReasoningPicker(
                         label = selectedLabel,
                         onValueChange = { index ->
                             if (selectedIndex != index) {
+                                forward = index > selectedIndex
                                 selectedIndex = index
                                 onUpdateReasoningLevel(levels[index])
                             }
