@@ -75,6 +75,8 @@ import androidx.compose.foundation.layout.PaddingValues
 import heizige.kk.khatkit.uikit.mochi.Md3OutlinedTextFieldWithSlots
 import heizige.kk.khatkit.uikit.mochi.MochiButton
 import heizige.kk.khatkit.uikit.mochi.MochiIconButton
+import ui.feice.mochi.basic.MochiButtonDefaults
+import ui.feice.mochi.basic.MochiButtonStyle
 import heizige.kk.khatkit.uikit.mochi.MochiTextButton
 import heizige.kk.khatkit.uikit.mochi.Toast
 import kotlinx.collections.immutable.persistentListOf
@@ -267,9 +269,9 @@ fun SettingPreferencesThemePage(vm: SettingViewModel = hiltViewModel()) {
                                 }
                                 MochiIconButton(
                                     onClick = { deletingTheme = theme },
-                                    shapes = IconButtonDefaults.shapes(),
+                                    colors = MochiButtonDefaults.destructiveColors(MochiButtonStyle.Text),
                                 ) {
-                                    Icon(deleteForever, null, tint = MaterialTheme.colorScheme.error)
+                                    Icon(deleteForever, null)
                                 }
                             }
                         },

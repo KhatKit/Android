@@ -28,6 +28,8 @@ import heizige.kk.khatkit.ai.provider.CustomBody
 import heizige.kk.khatkit.ai.provider.CustomHeader
 import heizige.kk.khatkit.highlight.LocalCodeHighlighter
 import heizige.kk.khatkit.app.R
+import ui.feice.mochi.basic.MochiButtonDefaults
+import ui.feice.mochi.basic.MochiButtonStyle
 import ui.feice.mochi.basic.MochiIconButton
 import ui.feice.mochi.basic.MochiIconDropdown
 import ui.feice.mochi.basic.MochiItem
@@ -137,8 +139,8 @@ private fun PropertyFirstLine(content: @Composable RowScope.() -> Unit) {
 
 @Composable
 private fun PropertyDeleteButton(label: String, onClick: () -> Unit) {
-    MochiIconButton(onClick = onClick) {
-        Icon(delete, contentDescription = label, tint = MochiTheme.colorScheme.error)
+    MochiIconButton(onClick = onClick, colors = MochiButtonDefaults.destructiveColors(MochiButtonStyle.Tonal)) {
+        Icon(delete, contentDescription = label, tint = ui.feice.mochi.theme.LocalContentColor.current)
     }
 }
 

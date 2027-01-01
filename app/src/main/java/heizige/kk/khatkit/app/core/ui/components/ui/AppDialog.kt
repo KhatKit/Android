@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ProvideTextStyle
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -15,8 +16,10 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
+import heizige.kk.khatkit.uikit.mochi.LocalKkDialogActionRole
 import kotlinx.collections.immutable.persistentListOf
 import ui.feice.mochi.basic.MochiDialog
+import ui.feice.mochi.basic.MochiDialogActionRole
 
 /**
  * 通用对话框宿主（DG2 起由 Mochi 警告框渲染，不再用 material3 的 AlertDialog）。
@@ -52,6 +55,7 @@ fun AppDialog(
     tonalElevation: Dp = 0.dp,
     properties: DialogProperties = DialogProperties(),
     visible: Boolean = true,
+    destructive: Boolean = false,
 ) {
     // 点外面等同取消：与旧弹窗一致；标题走 content（宿主签名收的是 composable）
     MochiDialog(
@@ -76,8 +80,11 @@ fun AppDialog(
             horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            dismissButton?.invoke()
-            confirmButton()
+            dismissButton?.let {
+                CompositionLocalProvider(LocalKkDialogActionRole provides MochiDialogActionRole.Cancel, content = it)
+            }
+            val role = if (destructive) MochiDialogActionRole.Destructive else MochiDialogActionRole.Primary
+            CompositionLocalProvider(LocalKkDialogActionRole provides role, content = confirmButton)
         }
     }
 }

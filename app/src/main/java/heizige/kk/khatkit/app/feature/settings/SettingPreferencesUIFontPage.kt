@@ -44,6 +44,8 @@ import heizige.kk.khatkit.app.core.util.plus
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import ui.feice.mochi.basic.MochiButtonDefaults
+import ui.feice.mochi.basic.MochiButtonStyle
 import ui.feice.mochi.basic.MochiIconButton
 import ui.feice.mochi.basic.Text
 import ui.feice.mochi.effect.content.crossfadeOrChange
@@ -201,6 +203,7 @@ fun SettingPreferencesUIFontPage(vm: SettingViewModel = hiltViewModel()) {
                                 }
                                 if (displaySetting.chatCustomFontPath.isNotBlank()) {
                                     MochiIconButton(
+                                        colors = MochiButtonDefaults.destructiveColors(MochiButtonStyle.Tonal),
                                         onClick = {
                                             deleteCustomChatFont(context, displaySetting.chatCustomFontPath)
                                             updateDisplaySetting { current ->
@@ -220,7 +223,6 @@ fun SettingPreferencesUIFontPage(vm: SettingViewModel = hiltViewModel()) {
                                         MochiIonicon(
                                             "trash",
                                             size = 20.dp,
-                                            tint = MochiTheme.colorScheme.error,
                                             contentDescription = stringResource(
                                                 R.string.setting_display_page_custom_font_remove
                                             )

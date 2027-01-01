@@ -152,10 +152,12 @@ fun KkFloatingActionButton(
     contentColor: Color? = null,
     content: @Composable () -> Unit,
 ) {
+    val base = ui.feice.mochi.basic.MochiButtonDefaults.colors()
     MochiIconButton(
         onClick = onClick,
         modifier = modifier,
         variant = MochiIconButtonVariant.Filled,
+        colors = base.copy(container = containerColor ?: base.container, content = contentColor ?: base.content),
         content = content,
     )
 }

@@ -16,6 +16,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.assertIsEnabled
+import heizige.kk.khatkit.app.core.ui.theme.ProvideMaterial3Theme
 import heizige.kk.khatkit.ui.UiSheetNavItem
 import heizige.kk.khatkit.ui.UiSheetOptions
 import heizige.kk.khatkit.uikit.KhatKitPageActions
@@ -23,6 +24,7 @@ import heizige.kk.khatkit.uikit.mochi.KkCard
 import heizige.kk.khatkit.uikit.mochi.KkSurface
 import heizige.kk.khatkit.uikit.mochi.KkBarIconScope
 import heizige.kk.khatkit.uikit.mochi.KkExtendedFloatingActionButton
+import heizige.kk.khatkit.uikit.mochi.KkFloatingActionButton
 import heizige.kk.khatkit.uikit.mochi.MochiButton
 import heizige.kk.khatkit.uikit.mochi.MochiButtonVariant
 import heizige.kk.khatkit.uikit.mochi.MochiIconButton
@@ -35,6 +37,9 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import ui.feice.mochi.basic.MochiButtonDefaults
+import ui.feice.mochi.basic.MochiButtonStyle
+import ui.feice.mochi.basic.MochiDialogDefaults
 import ui.feice.mochi.theme.MochiTheme
 import ui.feice.mochi.theme.darkColorScheme
 import ui.feice.mochi.theme.lightColorScheme
@@ -150,6 +155,111 @@ class MochiButtonContentTest {
         compose.runOnIdle {
             assertEquals(scheme.onErrorContainer, iconColor)
             assertEquals(iconColor, textColor)
+        }
+    }
+
+    @Test
+    fun `explicit mochi palettes reach legacy slots and preserve disabled foreground`() {
+        val enabled = mutableStateOf(true)
+        compose.setContent {
+            MochiTheme(colors = darkColorScheme(), systemBarAppearance = false) {
+                val palette = MochiButtonDefaults.destructiveColors(MochiButtonStyle.Text)
+                val expected = if (enabled.value) palette.content else palette.disabledContent
+                Column {
+                    MochiButton({}, enabled = enabled.value, colors = palette) {
+                        assertEquals(expected, LocalContentColor.current)
+                    }
+                    MochiTextButton({}, enabled = enabled.value, colors = palette) {
+                        assertEquals(expected, LocalContentColor.current)
+                    }
+                    MochiIconButton({}, enabled = enabled.value, colors = palette) {
+                        assertEquals(expected, LocalContentColor.current)
+                    }
+                    KkFloatingActionButton({}, containerColor = palette.container, contentColor = palette.content) {
+                        assertEquals(palette.content, LocalContentColor.current)
+                    }
+                }
+            }
+        }
+        compose.runOnIdle { enabled.value = false }
+        compose.waitForIdle()
+    }
+
+    @Test
+    fun `native buttons override page and card foreground even when disabled`() {
+        val enabled = mutableStateOf(true)
+        val dark = mutableStateOf(false)
+        compose.setContent {
+            val scheme = if (dark.value) darkColorScheme() else lightColorScheme()
+            MochiTheme(colors = scheme, systemBarAppearance = false) {
+                ProvideMaterial3Theme(amoled = dark.value) {
+                    val palette = MochiButtonDefaults.colors()
+                    val expected = if (enabled.value) palette.content else palette.disabledContent
+                    Column {
+                        ui.feice.mochi.basic.MochiButton({}, enabled = enabled.value) {
+                            assertEquals(expected, LocalContentColor.current)
+                        }
+                        KkCard(contentColor = Color.Magenta) {
+                            ui.feice.mochi.basic.MochiIconButton(
+                                {}, enabled = enabled.value, style = MochiButtonStyle.Filled,
+                            ) {
+                                assertEquals(expected, LocalContentColor.current)
+                            }
+                            assertEquals(Color.Magenta, LocalContentColor.current)
+                        }
+                    }
+                }
+            }
+        }
+        compose.runOnIdle { enabled.value = false }
+        compose.runOnIdle { dark.value = true }
+        compose.runOnIdle { enabled.value = true }
+        compose.waitForIdle()
+    }
+
+    @Test
+    fun `dialog actions distinguish cancel confirm and destructive without recoloring body buttons`() {
+        val danger = mutableStateOf(false)
+        val enabled = mutableStateOf(true)
+        var confirm = Color.Unspecified
+        var cancel = Color.Unspecified
+        var body = Color.Unspecified
+        val scheme = lightColorScheme()
+        var disabled = Color.Unspecified
+        compose.setContent {
+            MochiTheme(colors = scheme, systemBarAppearance = false) {
+                ProvideMaterial3Theme(amoled = false) {
+                    disabled = MochiButtonDefaults.colors().disabledContent
+                    AppDialog(
+                        onDismissRequest = {},
+                        destructive = danger.value,
+                        text = { MochiTextButton({}) { body = LocalContentColor.current } },
+                        dismissButton = {
+                            MochiTextButton({}) {
+                                cancel = LocalContentColor.current
+                                assertEquals(MochiDialogDefaults.colors().buttonContent, cancel)
+                            }
+                        },
+                        confirmButton = {
+                            MochiTextButton({}, enabled = enabled.value) { confirm = LocalContentColor.current }
+                        },
+                    )
+                }
+            }
+        }
+        compose.runOnIdle {
+            assertEquals(scheme.primary, body)
+            assertEquals(scheme.onSurface, cancel)
+            assertEquals(scheme.onPrimary, confirm)
+            danger.value = true
+        }
+        compose.runOnIdle {
+            assertEquals(scheme.error, confirm)
+            enabled.value = false
+        }
+        compose.runOnIdle {
+            assertEquals(disabled, confirm)
+            assertEquals(scheme.onSurface, cancel)
         }
     }
 

@@ -10,6 +10,8 @@ import ui.feice.mochi.basic.MochiChipGroup
 import heizige.kk.khatkit.uikit.mochi.Md3OutlinedTextFieldWithSlots
 import heizige.kk.khatkit.uikit.mochi.Md3Checkbox
 import heizige.kk.khatkit.uikit.mochi.MochiTextButton
+import ui.feice.mochi.basic.MochiButtonDefaults
+import ui.feice.mochi.basic.MochiButtonStyle
 import heizige.kk.khatkit.uikit.mochi.MochiIconButton
 import heizige.kk.khatkit.uikit.mochi.KkCard
 import heizige.kk.khatkit.uikit.mochi.KkSurface
@@ -220,6 +222,7 @@ private fun CancelDialog(
 ) {
     AppDialog(
         onDismissRequest = onDismiss,
+        destructive = true,
         title = { Text(stringResource(R.string.imggen_page_cancel_generation_title)) },
         text = { Text(stringResource(R.string.imggen_page_cancel_generation_message)) },
         confirmButton = {
@@ -644,6 +647,7 @@ private fun ImageGalleryScreen(
     if (showDeleteDialog) {
         AppDialog(
             onDismissRequest = { showDeleteDialog = false },
+            destructive = true,
             title = { Text(stringResource(R.string.imggen_page_delete_images_title)) },
             text = { Text(stringResource(R.string.imggen_page_delete_images_message, selectedImages.size)) },
             confirmButton = {
@@ -691,6 +695,7 @@ private fun ImageGalleryScreen(
                 )
                 MochiTextButton(
                     onClick = { showDeleteDialog = true },
+                    colors = MochiButtonDefaults.destructiveColors(MochiButtonStyle.Text),
                     enabled = selectedImages.isNotEmpty() && !isDeleting,
                     shapes = ButtonDefaults.shapes(),
                 ) { Text(stringResource(R.string.imggen_page_delete)) }
@@ -866,6 +871,7 @@ private fun ImageGalleryScreen(
 
                                             MochiIconButton(
                                                 onClick = { vm.deleteImage(it) },
+                                                colors = MochiButtonDefaults.destructiveColors(MochiButtonStyle.Text),
                                                 modifier = Modifier.size(32.dp),
                                                 shapes = IconButtonDefaults.shapes(),
                                             ) {
@@ -873,7 +879,6 @@ private fun ImageGalleryScreen(
                                                     imageVector = delete,
                                                     contentDescription = stringResource(R.string.imggen_page_delete),
                                                     modifier = Modifier.size(16.dp),
-                                                    tint = MochiTheme.colorScheme.error
                                                 )
                                             }
                                         }

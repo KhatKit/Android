@@ -19,8 +19,7 @@ import heizige.kk.khatkit.app.core.di.rememberAppEntryPoint
 import heizige.kk.khatkit.app.core.ui.components.ui.AppDialog
 import heizige.kk.khatkit.mediapicker.domain.AllowedMedia
 import heizige.kk.khatkit.mediapicker.ui.KhatKitMediaPicker
-import ui.feice.mochi.basic.MochiButton
-import ui.feice.mochi.basic.MochiButtonStyle
+import heizige.kk.khatkit.uikit.mochi.MochiTextButton
 import ui.feice.mochi.basic.MochiTextField
 import ui.feice.mochi.basic.Text
 import ui.feice.mochi.list.MochiListButton
@@ -119,24 +118,23 @@ fun BackgroundPicker(
                 )
             },
             confirmButton = {
-                MochiButton(
+                MochiTextButton(
                     onClick = {
                         if (urlInput.isNotBlank()) {
                             onUpdate(urlInput.trim())
                             showUrlInput = false
                         }
                     },
-                    style = MochiButtonStyle.Text,
+                    enabled = urlInput.isNotBlank(),
                 ) {
                     Text(stringResource(R.string.assistant_page_confirm))
                 }
             },
             dismissButton = {
-                MochiButton(
+                MochiTextButton(
                     onClick = {
                         showUrlInput = false
                     },
-                    style = MochiButtonStyle.Text,
                 ) {
                     Text(stringResource(R.string.assistant_page_cancel))
                 }

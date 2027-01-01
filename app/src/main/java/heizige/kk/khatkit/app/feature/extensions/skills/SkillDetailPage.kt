@@ -4,6 +4,8 @@ import ui.feice.mochi.effect.overscroll.MochiScrollDefaults
 import heizige.kk.khatkit.uikit.mochi.Md3OutlinedTextFieldWithSlots
 import heizige.kk.khatkit.uikit.mochi.MochiTextButton
 import heizige.kk.khatkit.uikit.mochi.MochiIconButton
+import ui.feice.mochi.basic.MochiButtonDefaults
+import ui.feice.mochi.basic.MochiButtonStyle
 import heizige.kk.khatkit.uikit.mochi.KkSurface
 import ui.feice.mochi.effect.content.MochiBlurVisibility
 import androidx.compose.foundation.clickable
@@ -236,12 +238,15 @@ private fun FileItem(
                 )
             }
             if (!readOnly && skillFile.relativePath != "SKILL.md") {
-                MochiIconButton(onClick = onDelete, modifier = Modifier.size(36.dp), shapes = IconButtonDefaults.shapes()) {
+                MochiIconButton(
+                    onClick = onDelete,
+                    modifier = Modifier.size(36.dp),
+                    colors = MochiButtonDefaults.destructiveColors(MochiButtonStyle.Text),
+                ) {
                     Icon(
                         imageVector = delete,
                         contentDescription = stringResource(R.string.delete),
                         modifier = Modifier.size(16.dp),
-                        tint = MochiTheme.colorScheme.error,
                     )
                 }
             }

@@ -15,6 +15,8 @@ import heizige.kk.khatkit.app.feature.workflow.helper.workflowStatusLabel
 import heizige.kk.khatkit.app.feature.workflow.helper.workflowParameterLabel
 import heizige.kk.khatkit.uikit.mochi.Md3OutlinedTextFieldWithSlots
 import heizige.kk.khatkit.uikit.mochi.MochiTextButton
+import ui.feice.mochi.basic.MochiButtonDefaults
+import ui.feice.mochi.basic.MochiButtonStyle
 import heizige.kk.khatkit.uikit.mochi.KkSwitch
 import heizige.kk.khatkit.uikit.mochi.KkCard
 import androidx.compose.foundation.layout.Arrangement
@@ -355,7 +357,11 @@ private fun WorkflowNodeCard(
                 MochiTextButton(onClick = onUp, enabled = canMoveUp) { Text(stringResource(R.string.setting_workflow_move_up)) }
                 MochiTextButton(onClick = onDown, enabled = canMoveDown) { Text(stringResource(R.string.setting_workflow_move_down)) }
                 MochiTextButton(onClick = onDuplicate) { Text(stringResource(R.string.copy)) }
-                MochiTextButton(onClick = onDelete, enabled = index > 0) { Text(stringResource(R.string.common_delete)) }
+                MochiTextButton(
+                    onClick = onDelete,
+                    enabled = index > 0,
+                    colors = MochiButtonDefaults.destructiveColors(MochiButtonStyle.Text),
+                ) { Text(stringResource(R.string.common_delete)) }
             }
         }
     }

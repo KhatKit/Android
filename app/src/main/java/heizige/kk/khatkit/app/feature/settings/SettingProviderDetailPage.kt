@@ -412,6 +412,7 @@ internal fun SettingProviderConfigPage(
     if (showDeleteDialog) {
         AppDialog(
             onDismissRequest = { showDeleteDialog = false },
+            destructive = true,
             title = {
                 Text(stringResource(R.string.confirm_delete))
             },

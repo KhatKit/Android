@@ -21,6 +21,15 @@ import ui.feice.mochi.basic.MochiDividerDefaults
 import ui.feice.mochi.list.MochiListDefaults
 import ui.feice.mochi.effect.content.mochiAnimateHeight
 
+/** 在读取处解析颜色，嵌套的原生 Mochi 按钮可以覆盖外层页面、卡片的前景。 */
+@Composable
+fun ProvideMochiContentColor(content: @Composable () -> Unit) {
+    CompositionLocalProvider(
+        LocalContentColor providesComputed { ui.feice.mochi.theme.LocalContentColor.currentValue },
+        content = content,
+    )
+}
+
 /** Mochi 负责形状、前景和交互；旧插槽里的 Material Text / Icon 同步前景色。 */
 @Composable
 fun KkSurface(
@@ -43,7 +52,7 @@ fun KkSurface(
         enabled = enabled,
         onClick = onClick,
     ) {
-        CompositionLocalProvider(LocalContentColor provides foreground, content = content)
+        ProvideMochiContentColor(content)
     }
 }
 

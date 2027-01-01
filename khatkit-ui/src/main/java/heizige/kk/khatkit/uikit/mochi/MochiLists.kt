@@ -345,7 +345,7 @@ fun MochiTooltipIconButton(
         enabled = enabled,
         size = if (inBar) MochiButtonDefaults.BarItemSize else MochiButtonDefaults.IconSize,
         colors = MochiDropdownDefaults.iconDropdownColors(colors.container, colors.content),
-        buttonContent = content,
+        buttonContent = { ButtonContent(content) },
     )
 }
 

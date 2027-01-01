@@ -17,7 +17,11 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import ui.feice.mochi.basic.MochiButton as MochiRealButton
+import ui.feice.mochi.basic.MochiButtonColors
+import ui.feice.mochi.basic.MochiButtonDefaults as RealButtonDefaults
 import ui.feice.mochi.basic.MochiButtonStyle as MochiRealButtonStyle
+import ui.feice.mochi.basic.MochiDialogActionRole
+import ui.feice.mochi.basic.MochiDialogDefaults
 import ui.feice.mochi.basic.MochiIconButton as MochiRealIconButton
 import ui.feice.mochi.effect.elastic.mochiPressDeform
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
@@ -86,7 +90,7 @@ import androidx.compose.ui.draw.alpha
  * P4b：Kedge 按钮/标签/表单族的 Mochi 版。
  *
  * 与 P4a 同策略：参数名沿用旧 Kedge 组件，调用点只改名字；Miuix/MD3 专有参数
- * （colors/shapes/variant 等）只收不用 —— 配色与形状全部来自 MochiTheme。
+ * （miuixColors/shapes 等）只收不用；按钮配色只接受 MochiButtonColors。
  *
  * 兼容旧表单的选择语义：
  *  - [KkSwitch]：开关，保持「即时生效」语义；
@@ -123,20 +127,25 @@ fun MochiButton(
     contentPadding: PaddingValues = MochiButtonDefaults.ContentPadding,
     interactionSource: Any? = null,
     shapes: Any? = null,
-    colors: Any? = null,
+    colors: MochiButtonColors? = null,
     miuixCornerRadius: Dp = 24.dp,
     content: @Composable RowScope.() -> Unit,
 ) {
     // INT2①：直接走 Mochi 真按钮 —— 按压缩放 1.08、跟手位移、pressedContainer 高光、glow 与触觉都由库内实现，
     // 这里只保留旧调用面（variant/contentPadding）。
+    val style = if (variant == MochiButtonVariant.Primary) MochiRealButtonStyle.Filled else MochiRealButtonStyle.Tonal
     MochiRealButton(
         onClick = onClick,
         modifier = modifier,
         enabled = enabled,
-        style = if (variant == MochiButtonVariant.Primary) MochiRealButtonStyle.Filled else MochiRealButtonStyle.Tonal,
+        style = style,
+        colors = colors ?: RealButtonDefaults.colors(style),
         contentPadding = contentPadding,
     ) { ButtonContent { content() } }
 }
+
+/** 只在自定义对话框的操作槽中指定角色，正文里的文字按钮仍使用 Text。 */
+val LocalKkDialogActionRole = androidx.compose.runtime.staticCompositionLocalOf<MochiDialogActionRole?> { null }
 
 @Composable
 fun MochiTextButton(
@@ -146,15 +155,33 @@ fun MochiTextButton(
     contentPadding: PaddingValues = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
     interactionSource: Any? = null,
     shapes: Any? = null,
-    colors: Any? = null,
+    colors: MochiButtonColors? = null,
     content: @Composable RowScope.() -> Unit,
 ) {
-    // INT2①：文本按钮也是 Mochi 真按钮的 Text 样式，同样有按压高光/形变与触觉。
+    val role = LocalKkDialogActionRole.current
+    val style = when (role) {
+        null -> MochiRealButtonStyle.Text
+        MochiDialogActionRole.Primary -> MochiRealButtonStyle.ProminentGlass
+        else -> MochiRealButtonStyle.Tonal
+    }
+    val base = RealButtonDefaults.colors(style)
+    val palette = colors ?: if (role == null) base else {
+        val dialog = MochiDialogDefaults.colors()
+        base.copy(
+            container = if (role == MochiDialogActionRole.Primary) dialog.primary else dialog.button,
+            content = when (role) {
+                MochiDialogActionRole.Primary -> dialog.onPrimary
+                MochiDialogActionRole.Destructive -> dialog.destructive
+                else -> dialog.buttonContent
+            },
+        )
+    }
     MochiRealButton(
         onClick = onClick,
         modifier = modifier,
         enabled = enabled,
-        style = MochiRealButtonStyle.Text,
+        style = style,
+        colors = palette,
         contentPadding = contentPadding,
     ) { ButtonContent { content() } }
 }
@@ -201,7 +228,7 @@ fun MochiIconButton(
     selected: Boolean = false,
     variant: MochiIconButtonVariant = MochiIconButtonVariant.Standard,
     shapes: Any? = null,
-    colors: Any? = null,
+    colors: MochiButtonColors? = null,
     content: @Composable () -> Unit,
 ) {
     // 顶栏上下文：和 MochiBackButton 同一枚栏按钮（圆底 + 栏的配色）
@@ -210,21 +237,23 @@ fun MochiIconButton(
             onClick = onClick,
             modifier = modifier,
             enabled = enabled,
-            colors = kkBarButtonColors(),
+            colors = colors ?: kkBarButtonColors(),
             content = { ButtonContent(content) },
         )
         return
     }
     // 正文内嵌按钮用实色，浮动栏材质由上面的栏按钮承接。
+    val style = when (variant) {
+        MochiIconButtonVariant.Standard -> MochiRealButtonStyle.Text
+        MochiIconButtonVariant.Tonal -> MochiRealButtonStyle.Tonal
+        MochiIconButtonVariant.Filled -> MochiRealButtonStyle.Filled
+    }
     MochiRealIconButton(
         onClick = onClick,
         modifier = modifier,
         enabled = enabled,
-        style = when (variant) {
-            MochiIconButtonVariant.Standard -> MochiRealButtonStyle.Text
-            MochiIconButtonVariant.Tonal -> MochiRealButtonStyle.Tonal
-            MochiIconButtonVariant.Filled -> MochiRealButtonStyle.Filled
-        },
+        style = style,
+        colors = colors ?: RealButtonDefaults.colors(style),
     ) { ButtonContent(content) }
 }
 

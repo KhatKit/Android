@@ -144,6 +144,7 @@ fun WorkspaceTerminalPage(id: String) {
         if (pendingCloseTab != null) {
             AppDialog(
                 onDismissRequest = { pendingCloseTabId = null },
+                destructive = true,
                 title = {
                     Text(
                         stringResource(

@@ -115,10 +115,10 @@ fun ErrorCardsDisplay(
                     minHeight = 44.dp,
                     contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
                 ) {
-                    MochiIonicon("trash", size = 16.dp, tint = errorColors.content)
+                    MochiIonicon("trash", size = 16.dp)
                     BasicText(
                         text = stringResource(R.string.chat_page_clear_all_errors),
-                        style = MochiTheme.textStyles.labelMedium.copy(color = errorColors.content),
+                        style = MochiTheme.textStyles.labelMedium.copy(color = ui.feice.mochi.theme.LocalContentColor.current),
                     )
                 }
             }
@@ -244,7 +244,6 @@ private fun ErrorCardContent(
                 MochiIonicon(
                     "copy",
                     contentDescription = stringResource(R.string.error_card_copy),
-                    tint = colors.content,
                     size = 18.dp,
                 )
             }
@@ -257,7 +256,6 @@ private fun ErrorCardContent(
                 MochiIonicon(
                     "close",
                     contentDescription = stringResource(R.string.chat_page_dismiss_error),
-                    tint = colors.content,
                     size = 20.dp,
                 )
             }

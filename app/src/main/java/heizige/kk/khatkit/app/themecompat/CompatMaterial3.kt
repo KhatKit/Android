@@ -1,11 +1,10 @@
 package heizige.kk.khatkit.app.core.ui.theme
 
-import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.compositionLocalOf
+import heizige.kk.khatkit.uikit.mochi.ProvideMochiContentColor
 import heizige.kk.khatkit.uikit.mochi.rememberMochiMaterialTokens
 
 /**
@@ -29,7 +28,7 @@ fun ProvideMaterial3Theme(
     content: @Composable () -> Unit,
 ) {
     val tokens = rememberMochiMaterialTokens(amoled = amoled)
-    CompositionLocalProvider(LocalContentColor provides tokens.colorScheme.onBackground) {
+    ProvideMochiContentColor {
         MaterialTheme(
             colorScheme = tokens.colorScheme,
             shapes = tokens.shapes,

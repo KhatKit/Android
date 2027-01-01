@@ -117,7 +117,7 @@ private fun AgentDialogs(
     val cancel = MochiDialogAction(stringResource(R.string.cancel), role = MochiDialogActionRole.Cancel)
     MochiDialog(
         visible = creating, onDismissRequest = onDismiss, title = stringResource(R.string.agent_new),
-        actions = persistentListOf(cancel, MochiDialogAction(stringResource(R.string.confirm), enabled = name.isNotBlank()) {
+        actions = persistentListOf(cancel, MochiDialogAction(stringResource(R.string.confirm), role = MochiDialogActionRole.Primary, enabled = name.isNotBlank()) {
             create(name.trim())
         }),
     ) {
@@ -131,7 +131,7 @@ private fun AgentDialogs(
     )
     MochiDialog(
         visible = confirming, onDismissRequest = onDismiss, title = stringResource(R.string.agent_agenda),
-        message = notice, actions = persistentListOf(cancel, MochiDialogAction(stringResource(R.string.agent_run), onClick = run)),
+        message = notice, actions = persistentListOf(cancel, MochiDialogAction(stringResource(R.string.agent_run), role = MochiDialogActionRole.Primary, onClick = run)),
     )
 }
 

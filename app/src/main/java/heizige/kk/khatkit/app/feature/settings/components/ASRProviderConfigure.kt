@@ -43,6 +43,7 @@ import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import ui.feice.mochi.basic.MochiButton
+import ui.feice.mochi.basic.MochiButtonDefaults
 import ui.feice.mochi.basic.MochiButtonStyle
 import ui.feice.mochi.basic.MochiIconButton
 import ui.feice.mochi.basic.MochiIconDropdown
@@ -922,13 +923,12 @@ private fun SherpaActionButton(
         onClick = onClick,
         enabled = enabled,
         style = MochiButtonStyle.Text,
+        colors = if (destructive) MochiButtonDefaults.destructiveColors(MochiButtonStyle.Text)
+        else MochiButtonDefaults.colors(MochiButtonStyle.Text),
         minHeight = 32.dp,
         contentPadding = PaddingValues(horizontal = 12.dp),
     ) {
-        Text(
-            text = text,
-            color = if (destructive) MochiTheme.colorScheme.error else MochiTheme.colorScheme.primary,
-        )
+        Text(text = text)
     }
 }
 

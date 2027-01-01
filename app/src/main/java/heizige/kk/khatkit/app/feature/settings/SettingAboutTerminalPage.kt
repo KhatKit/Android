@@ -324,11 +324,10 @@ private fun TerminalPrompt(
                 }
             },
         )
-        MochiIconButton(onClick = onSubmit, shapes = IconButtonDefaults.shapes()) {
+        MochiIconButton(onClick = onSubmit, enabled = input.isNotBlank(), shapes = IconButtonDefaults.shapes()) {
             Icon(
                 imageVector = arrowForward,
                 contentDescription = stringResource(R.string.setting_terminal_execute),
-                tint = if (input.isBlank()) cs.onSurfaceVariant.copy(alpha = 0.4f) else cs.primary,
             )
         }
     }

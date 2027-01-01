@@ -64,6 +64,7 @@ import heizige.kk.khatkit.app.core.ui.shell.MochiNavTab
 import heizige.kk.khatkit.asr.ASRProviderSetting
 import heizige.kk.khatkit.tts.provider.TTSProviderSetting
 import heizige.kk.khatkit.uikit.mochi.MochiIconButton as KkIconButton
+import ui.feice.mochi.basic.MochiButtonDefaults
 import ui.feice.mochi.basic.MochiButtonStyle
 import ui.feice.mochi.basic.MochiDropdown
 import ui.feice.mochi.basic.MochiIconButton
@@ -622,12 +623,14 @@ private fun TTSProviderItem(
                             }
                         },
                         style = MochiButtonStyle.Text,
+                        colors = if (isSpeaking) MochiButtonDefaults.destructiveColors(MochiButtonStyle.Text)
+                        else MochiButtonDefaults.colors(MochiButtonStyle.Text),
                         size = 32.dp,
                     ) {
                         Icon(
                             imageVector = if (isSpeaking) stopCircle else playArrow,
                             contentDescription = if (isSpeaking) stringResource(R.string.stop) else stringResource(R.string.test_tts),
-                            tint = if (isSpeaking) MochiTheme.colorScheme.error else MochiTheme.colorScheme.primary,
+                            tint = ui.feice.mochi.theme.LocalContentColor.current,
                             modifier = Modifier.size(20.dp),
                         )
                     }

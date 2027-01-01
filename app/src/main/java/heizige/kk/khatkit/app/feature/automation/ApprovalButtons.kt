@@ -69,7 +69,7 @@ internal fun ApprovalButtons(
             onClick = { answer(onDeny) }, enabled = enabled, size = ButtonSize,
             colors = MochiButtonDefaults.colors(MochiButtonStyle.Tonal).copy(container = scheme.errorContainer, content = scheme.onErrorContainer),
             modifier = Modifier.approvalKeys(enabled, { answer(onDeny) }).semantics { contentDescription = denyLabel },
-        ) { MochiIonicon("close", size = 20.dp, tint = scheme.onErrorContainer) }
+        ) { MochiIonicon("close", size = 20.dp) }
 
         Box(contentAlignment = Alignment.Center) {
             // 两个宿主共用触发按钮。系统窗口只包住胶囊，菜单需另开 Popup 才能超出窗口。
@@ -90,7 +90,7 @@ internal fun ApprovalButtons(
                     onClick(label = allowOnce, action = null)
                     onLongClick(label = moreOptions, action = null)
                 },
-            ) { MochiIonicon("checkmark", size = 20.dp, tint = scheme.onPrimary) }
+            ) { MochiIonicon("checkmark", size = 20.dp) }
             if (systemWindow && active) {
                 MochiMenuPopup(
                     expanded, { expanded = false }, modifier = Modifier.width(IntrinsicSize.Max),
