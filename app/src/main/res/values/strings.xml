@@ -1852,6 +1852,11 @@
   <!-- Greeting / onboarding -->
   <string name="greeting_welcome_title">Welcome to %1$s</string>
   <string name="setting_chat_widget_board">Show widget board in new chats</string>
+  <string name="setting_chat_task_progress">Show task tracker</string>
+  <string name="setting_chat_task_progress_desc">Show progress for regular and coding tasks above the chat input. Hiding it won’t stop tasks or hide approval requests.</string>
+  <string name="setting_chat_task_progress_keywords">task tracking progress coding hide task bar</string>
+  <string name="chat_task_hide">Hide progress for this task</string>
+  <string name="chat_task_restore">Task progress</string>
   <string name="greeting_welcome_desc">After reading the agreement, choose permissions, connect an AI service, and personalize the app.</string>
   <string name="greeting_agreement_subtitle">Read it through, then accept to continue</string>
   <string name="greeting_title_agreement">User Agreement</string>

@@ -86,7 +86,7 @@ data class CodingChangePreview(
 
 /** A single compact row shares the composer's measured height; details remain in the chat. */
 @Composable
-fun CodingRunPanel(vm: ChatViewModel, generating: Boolean, modifier: Modifier = Modifier) {
+fun CodingRunPanel(vm: ChatViewModel, generating: Boolean, onHide: (String) -> Unit, modifier: Modifier = Modifier) {
     val run by vm.codingRun.collectAsStateWithLifecycle()
     val conversation by vm.conversation.collectAsStateWithLifecycle()
     val selected = run?.takeIf { conversation.selectsCodingTask(it.binding) }
@@ -115,7 +115,9 @@ fun CodingRunPanel(vm: ChatViewModel, generating: Boolean, modifier: Modifier = 
             conversation.currentMessages.last().getTools().filter { it.isPending }.map { it.toolName }
         } else emptyList()
         key(conversation.assistantId, current.branch) {
-            AgentTaskPanel(current, generating, pending, modifier) { stop -> vm.controlAgent(current, stop) }
+            AgentTaskPanel(current, generating, pending, modifier, onHide = { onHide(current.branch) }) { stop ->
+                vm.controlAgent(current, stop)
+            }
         }
         return
     }
@@ -148,7 +150,7 @@ fun CodingRunPanel(vm: ChatViewModel, generating: Boolean, modifier: Modifier = 
                 leading = { MochiIonicon("code-slash-outline") },
                 leadingStyle = MochiListLeadingStyle.Symbol,
                 onClick = { sheet.show() },
-                chevron = true,
+                trailing = { HideTaskButton { onHide(selected.binding.branchId) } },
             )
         }
         MochiSheet(state = sheet, onDismiss = { sheet.hide() }) {

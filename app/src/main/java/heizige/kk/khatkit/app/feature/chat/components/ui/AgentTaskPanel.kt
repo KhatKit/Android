@@ -9,6 +9,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import heizige.kk.khatkit.app.R
 import heizige.kk.khatkit.app.feature.chat.data.AgentTask
@@ -18,6 +19,8 @@ import heizige.kk.khatkit.app.feature.chat.helper.canResume
 import heizige.kk.khatkit.app.feature.chat.helper.showProgress
 import heizige.kk.khatkit.app.feature.chat.helper.status
 import ui.feice.mochi.basic.MochiBarIconButton
+import ui.feice.mochi.basic.MochiButtonStyle
+import ui.feice.mochi.basic.MochiIconButton
 import ui.feice.mochi.basic.MochiLazySheetScaffold
 import ui.feice.mochi.basic.MochiProgressBar
 import ui.feice.mochi.basic.MochiSheet
@@ -35,11 +38,25 @@ import ui.feice.mochi.list.rows
 import ui.feice.mochi.theme.MochiTheme
 
 @Composable
+internal fun HideTaskButton(onHide: () -> Unit) {
+    MochiIconButton(
+        onClick = onHide,
+        // Keep the close action separate from the list row's "open details" semantics.
+        modifier = Modifier.semantics(mergeDescendants = true) {},
+        style = MochiButtonStyle.Text,
+        size = 44.dp,
+    ) {
+        MochiLucideIcon("x", contentDescription = stringResource(R.string.chat_task_hide), size = 18.dp)
+    }
+}
+
+@Composable
 internal fun AgentTaskPanel(
     task: AgentTask,
     generating: Boolean,
     pending: List<String>,
     modifier: Modifier,
+    onHide: () -> Unit,
     onControl: (stop: Boolean) -> Unit,
 ) {
     val status = task.status(generating, pending)
@@ -75,7 +92,7 @@ internal fun AgentTaskPanel(
             subtitle = hint,
             value = if (steps.isEmpty()) count else stringResource(R.string.chat_coding_plan_progress, done, steps.size),
             onClick = sheet::show,
-            chevron = true,
+            trailing = { HideTaskButton(onHide) },
         )
         if (steps.isNotEmpty()) {
             MochiProgressBar(

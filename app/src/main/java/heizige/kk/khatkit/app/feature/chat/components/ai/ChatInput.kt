@@ -132,6 +132,7 @@ import androidx.compose.ui.text.style.TextAlign
 import heizige.kk.khatkit.app.core.ui.icons.utility.search
 import ui.feice.mochi.shape.MochiRoundedRectangle
 import ui.feice.mochi.theme.MochiDefaults
+import ui.feice.mochi.icons.rememberMochiLucideIcon
 
 
 
@@ -149,6 +150,7 @@ fun ChatInput(
     commands: List<ChatInputCommand> = emptyList(),
     onUpdateSearchRepository: (Int) -> Unit,
     onMoreClick: () -> Unit,
+    onRestoreTask: (() -> Unit)? = null,
     attachmentActions: ChatAttachmentPickerActions? = null,
     onCancelClick: () -> Unit,
     onSendClick: () -> Unit,
@@ -357,6 +359,13 @@ fun ChatInput(
                     add(PanelTile(mic, stringResource(R.string.chat_input_voice), PanelTone.Secondary) { trayExpanded = false; startVoiceInput() })
                     onStartVoiceMode?.let { start ->
                         add(PanelTile(videocam, stringResource(R.string.chat_input_voice_mode), PanelTone.Primary) { trayExpanded = false; start() })
+                    }
+                    onRestoreTask?.let { restore ->
+                        val icon = rememberMochiLucideIcon("list-checks") ?: moreVert
+                        add(PanelTile(icon, stringResource(R.string.chat_task_restore), PanelTone.Primary) {
+                            trayExpanded = false
+                            restore()
+                        })
                     }
                     if (!terminal) add(PanelTile(moreVert, stringResource(R.string.more_options), PanelTone.Tertiary) { trayExpanded = false; onMoreClick() })
                     if (!terminal && !state.isEmpty()) {

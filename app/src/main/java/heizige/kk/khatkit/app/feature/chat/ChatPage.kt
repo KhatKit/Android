@@ -417,6 +417,13 @@ internal fun ChatScaffold(
     val workspaceRepository = if (vm != null) rememberAppEntryPoint().workspaceRepository() else null
     var previewMode by rememberSaveable { mutableStateOf(false) }
     var previewSearchQuery by rememberSaveable { mutableStateOf("") }
+    val showTaskProgress = setting.displaySetting.showChatTaskProgress
+    // Scope dismissal to the user turn, including a generic plan that later becomes a coding run.
+    var hiddenTaskBranch by rememberSaveable(conversation.id, conversation.assistantId, showTaskProgress) {
+        mutableStateOf<String?>(null)
+    }
+    val taskHidden = hiddenTaskBranch != null && hiddenTaskBranch == conversation.messageNodes
+        .lastOrNull { it.role == MessageRole.USER }?.currentMessage?.id?.toString()
     val assistant = if (cli != null) setting.getCurrentAssistant() else setting.getAssistantById(conversation.assistantId) ?: setting.getCurrentAssistant()
     val messageSelection = remember(conversation.id) { ChatMessageSelectionManager() }
     val chatScrollAnchor = rememberChatScrollAnchor(conversation, setting)
@@ -510,7 +517,9 @@ internal fun ChatScaffold(
                 )
             } else Column {
                 ChatSelectionBar(messageSelection, inputState)
-                CodingRunPanel(vm = vm, generating = loadingJob != null)
+                if (showTaskProgress && !taskHidden) {
+                    CodingRunPanel(vm = vm, generating = loadingJob != null, onHide = { hiddenTaskBranch = it })
+                }
                 heizige.kk.khatkit.app.feature.chat.components.ui.ChatCardRunStatus(vm)
                 androidx.compose.runtime.key(assistant.id) {
                     ComposerChipRow(modelPopup.value) {
@@ -617,6 +626,7 @@ internal fun ChatScaffold(
                 onMoreClick = {
                     showFilesSheet = true
                 },
+                onRestoreTask = if (showTaskProgress && taskHidden) ({ hiddenTaskBranch = null }) else null,
                 attachmentActions = attachmentPickerActions,
             )
             }

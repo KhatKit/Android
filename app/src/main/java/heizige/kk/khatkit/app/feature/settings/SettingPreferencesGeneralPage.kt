@@ -120,6 +120,15 @@ fun SettingPreferencesGeneralPage(vm: SettingViewModel = hiltViewModel()) {
                     )
                     settingItem(
                         SwitchSetting(
+                            R.string.setting_chat_task_progress,
+                            R.string.setting_chat_task_progress_desc,
+                            checked = displaySetting.showChatTaskProgress,
+                            onCheckedChange = { updateDisplaySetting(displaySetting.copy(showChatTaskProgress = it)) },
+                        ),
+                        anchor = settingAnchor(R.string.setting_chat_task_progress),
+                    )
+                    settingItem(
+                        SwitchSetting(
                             R.string.setting_display_page_show_message_jumper_title,
                             R.string.setting_display_page_show_message_jumper_desc,
                             checked = displaySetting.showMessageJumper,

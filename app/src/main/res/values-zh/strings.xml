@@ -1818,6 +1818,11 @@
   <!-- Greeting / onboarding -->
   <string name="greeting_welcome_title">欢迎使用 %1$s</string>
   <string name="setting_chat_widget_board">新对话显示小组件看板</string>
+  <string name="setting_chat_task_progress">显示任务追踪栏</string>
+  <string name="setting_chat_task_progress_desc">在聊天输入框上方显示普通任务和编程任务的进度。关闭后任务仍会执行，审批提示仍会显示。</string>
+  <string name="setting_chat_task_progress_keywords">任务追踪 任务进度 编程任务 任务栏 隐藏 task progress</string>
+  <string name="chat_task_hide">隐藏本次任务进度</string>
+  <string name="chat_task_restore">任务进度</string>
   <string name="greeting_welcome_desc">阅读协议后，你可以按需授权、连接 AI 服务并选择喜欢的外观。</string>
   <string name="greeting_agreement_subtitle">读完并同意后继续</string>
   <string name="greeting_title_agreement">用户协议</string>

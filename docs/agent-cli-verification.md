@@ -2,6 +2,24 @@
 
 路径相对 `app/src/main/java/heizige/kk/khatkit/app/`。使用 GitHub Actions 的 Debug APK，在测试工作区操作。
 
+## 隐藏和恢复任务追踪栏（待手动验收）
+
+**改动点**：`feature/chat/components/ui/AgentTaskPanel.kt:41`、`feature/chat/components/ui/CodingRunPanel.kt:153`
+提供单次隐藏按钮；`feature/chat/ChatPage.kt:420` 按消息分支控制显示，`feature/chat/components/ai/ChatInput.kt:363`
+提供恢复入口；`feature/settings/SettingPreferencesGeneralPage.kt:123` 提供全局开关。
+
+**复现路径**：普通多步计划与工作区编程任务分别执行一次。点输入框上方任务行右端的 ×，再点输入框旁的「＋」→「任务进度」。
+从设置搜索「任务追踪」进入「常规」，关闭「显示任务追踪栏」，重启后再返回聊天，最后重新开启。
+
+**预期结果**：
+
+- [ ] 触摸或用 TalkBack 点击 × 仅隐藏当前任务行及追加要求入口，不弹详情、不停止生成、不清空草稿。点行内其他区域仍可查看详情。
+- [ ] 同一轮更新计划、切换到项目工具时不自动重现。由「＋」恢复可查看最新进度；下一轮独立任务默认显示。
+- [ ] 全局关闭后普通任务、编程任务均不占位，「＋」里也没有恢复入口。审批和聊天停止按钮仍能使用。
+- [ ] 重启后保留全局选择；重新开启后，未单独隐藏的当前任务可见，记录和进度仍在。
+
+**边界**：切换会话和消息分支、生成中和暂停时分别隐藏、旋转屏幕、深浅色、玻璃开关、窄屏和宽屏、大字号、减弱动效及预测性返回。
+
 ## 普通对话的任务连续性
 
 **改动点**：`feature/chat/helper/ChatManager.kt:1020` 只在原分支恢复已有编程任务；
