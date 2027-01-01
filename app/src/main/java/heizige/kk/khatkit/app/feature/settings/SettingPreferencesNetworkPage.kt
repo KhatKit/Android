@@ -277,6 +277,7 @@ fun SettingPreferencesNetworkPage(vm: SettingViewModel = hiltViewModel()) {
         scrollEdgeProgress = MochiScrollEdgeDefaults.progress(barListState),
         title = stringResource(R.string.setting_page_preferences_network),
     ) { contentPadding ->
+        ScrollToSettingGroup(barListState, 1, R.string.setting_page_preferences_network_auto_retry)
         LazyColumn(
             state = barListState,
             modifier = Modifier

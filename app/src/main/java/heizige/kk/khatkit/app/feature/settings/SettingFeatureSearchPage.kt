@@ -1,138 +1,170 @@
 package heizige.kk.khatkit.app.feature.settings
 
-import ui.feice.mochi.effect.overscroll.MochiScrollDefaults
-import heizige.kk.khatkit.app.feature.settings.data.SettingLeafEntries
+import android.content.res.Configuration
+import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
-import ui.feice.mochi.navigation.MochiScrollEdgeDefaults
-import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
 import heizige.kk.khatkit.app.R
-import heizige.kk.khatkit.app.core.ui.components.ui.SettingFocusController
-import heizige.kk.khatkit.app.navigation.ScreenRoutes
-import heizige.kk.khatkit.app.core.ui.components.ui.mochi.MochiSettingsPageScaffold
-import heizige.kk.khatkit.app.core.ui.context.LocalNavController
 import heizige.kk.khatkit.app.core.ui.components.ui.KkSearchBar
-import heizige.kk.khatkit.app.core.ui.components.ui.KkSearchHost
-import heizige.kk.khatkit.app.feature.settings.data.SettingSearchEntry
+import heizige.kk.khatkit.app.core.ui.components.ui.LocalSettingFocusKey
+import heizige.kk.khatkit.app.core.ui.components.ui.SettingFocusController
+import heizige.kk.khatkit.app.core.ui.components.ui.mochi.MochiSettingsPageScaffold
+import heizige.kk.khatkit.app.core.ui.components.ui.settingAnchor
+import heizige.kk.khatkit.app.core.ui.context.LocalNavController
+import heizige.kk.khatkit.app.core.util.plus
+import heizige.kk.khatkit.app.feature.settings.data.settingSearchEntries
+import heizige.kk.khatkit.app.navigation.ScreenRoutes
+import ui.feice.mochi.basic.MochiChip
+import ui.feice.mochi.basic.MochiChipGroup
 import ui.feice.mochi.basic.MochiEmptyState
-import ui.feice.mochi.icons.MochiIonicon
+import ui.feice.mochi.effect.overscroll.MochiScrollDefaults
+import ui.feice.mochi.icons.MochiLucideIcon
 import ui.feice.mochi.list.MochiListRow
+import ui.feice.mochi.list.MochiListSectionHeader
 import ui.feice.mochi.list.mochiListSection
 import ui.feice.mochi.list.rows
+import ui.feice.mochi.navigation.MochiScrollEdgeDefaults
+import ui.feice.mochi.theme.MochiDefaults
+import java.util.Locale
+
+/** 先让 LazyColumn 组合目标分组，行上的高亮和 bringIntoView 才能生效。 */
+@Composable
+internal fun ScrollToSettingGroup(state: LazyListState, index: Int, @StringRes vararg titles: Int) {
+    val target = LocalSettingFocusKey.current ?: return
+    if (titles.any { settingAnchor(it) == target }) {
+        LaunchedEffect(state, target, index) { state.scrollToItem(index) }
+    }
+}
+
+/** Shared by the settings overlay and the standalone search route. */
+internal class SettingSearchState(val list: LazyListState, initial: String) {
+    var query by mutableStateOf(initial)
+        private set
+
+    fun change(value: String) {
+        if (value == query) return
+        query = value
+        list.requestScrollToItem(0)
+    }
+}
+
+@Composable
+internal fun rememberSettingSearchState(): SettingSearchState {
+    val list = rememberLazyListState()
+    return rememberSaveable(saver = Saver<SettingSearchState, String>(
+        save = { it.query }, restore = { SettingSearchState(list, it) },
+    )) { SettingSearchState(list, "") }
+}
+
 @Composable
 fun SettingFeatureSearchPage() {
-    val listState = rememberLazyListState()
-    var query by remember { mutableStateOf("") }
-    val entries = rememberSettingSearchEntries()
-    // 选项级结果（「最小选项」）跟页面级结果一起筛：同一份过滤口径，页面级排在前面，
-    // 选项级按归属页分组接在后面（见 filteredSettingResults）。
-    val leafEntries = SettingLeafEntries.entries()
-    val filteredEntries = remember(query, entries, leafEntries) {
-        filteredSettingResults(query, entries, leafEntries)
-    }
-
-    KkSearchHost(
-        query = query,
-        onQueryChange = { query = it },
-        placeholder = stringResource(R.string.search_picker_title),
-        searchResults = { SettingSearchResults(filteredEntries, Modifier.weight(1f)) },
-    ) { openSearch, searching ->
-        MochiSettingsPageScaffold(
-            scrollEdgeProgress = MochiScrollEdgeDefaults.progress(listState),
-            title = stringResource(R.string.search_picker_title),
-            scrollUnderTopBar = true,
-            edgeFade = false,
-            searchBar = {
-                KkSearchBar(
-                    query = query,
-                    onQueryChange = { query = it },
-                    enabled = !searching,
-                    onFocusChange = { if (it.isFocused) openSearch() },
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                    placeholder = stringResource(R.string.search_picker_title),
-                )
-            },
-        ) { innerPadding ->
-            SettingSearchResults(filteredEntries, listState = listState, contentPadding = innerPadding)
-        }
+    val state = rememberSettingSearchState()
+    val title = stringResource(R.string.search_picker_title)
+    MochiSettingsPageScaffold(
+        title = title,
+        scrollEdgeProgress = MochiScrollEdgeDefaults.progress(state.list),
+        searchBar = {
+            KkSearchBar(
+                query = state.query, onQueryChange = state::change, placeholder = title,
+                modifier = Modifier.padding(horizontal = MochiDefaults.PageHorizontalPadding, vertical = 8.dp),
+            )
+        },
+    ) { insets ->
+        SettingSearchResults(
+            state, Modifier.imePadding(),
+            insets + PaddingValues(horizontal = MochiDefaults.PageHorizontalPadding),
+        )
     }
 }
 
 @Composable
 internal fun SettingSearchResults(
-    entries: List<SettingSearchEntry>,
-    modifier: Modifier = Modifier.fillMaxSize(),
-    listState: LazyListState = rememberLazyListState(),
+    state: SettingSearchState,
+    modifier: Modifier = Modifier,
     contentPadding: PaddingValues = PaddingValues.Zero,
 ) {
+    val context = LocalContext.current
+    val config = LocalConfiguration.current
+    val index = remember(context, config) {
+        val english = context.createConfigurationContext(Configuration(config).apply { setLocale(Locale.ENGLISH) })
+        SettingSearchIndex(settingSearchEntries(context.resources, english.resources))
+    }
+    val query = state.query
+    val browsing = query.isBlank()
+    val sections = remember(index, query) {
+        val entries = index.search(query)
+        entries.groupBy { if (browsing) it.pageTitle else "" }
+    }
     val nav = LocalNavController.current
+    val focus = LocalFocusManager.current
     LazyColumn(
-        state = listState,
+        state = state.list,
         modifier = modifier.fillMaxSize(),
-        contentPadding = PaddingValues(
-            start = 16.dp, end = 16.dp,
-            top = contentPadding.calculateTopPadding() + 8.dp,
-            bottom = contentPadding.calculateBottomPadding() + 8.dp,
-        ),
+        contentPadding = contentPadding + PaddingValues(bottom = MochiDefaults.SectionSpacing),
         flingBehavior = MochiScrollDefaults.flingBehavior(),
     ) {
-        if (entries.isEmpty()) {
-            item("empty") {
-                MochiEmptyState(
-                    title = stringResource(R.string.search_page_no_results),
-                    icon = { MochiIonicon("search") },
-                )
+        if (browsing) item("examples") {
+            Column {
+                MochiListSectionHeader(stringResource(R.string.setting_search_examples))
+                MochiChipGroup(contentPadding = PaddingValues.Zero, wrap = true) {
+                    listOf(
+                        R.string.setting_mochi_topbar_style, R.string.setting_theme_sidebar_style,
+                        R.string.setting_mochi_language_select, R.string.setting_display_page_font_size_title,
+                    ).forEach { id ->
+                        val text = stringResource(id)
+                        MochiChip(label = text, selected = false, onClick = { state.change(text) })
+                    }
+                }
             }
-        } else {
-            mochiListSection(key = "settings-results") {
-                rows(entries) { entry ->
+        }
+        if (sections.isEmpty()) item("empty") {
+            MochiEmptyState(
+                title = stringResource(R.string.setting_search_empty, query.trim().take(60)),
+                message = stringResource(R.string.setting_search_empty_hint),
+                icon = { MochiLucideIcon("search") },
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+        sections.forEach { (path, entries) ->
+            if (browsing) item("gap:$path") { Spacer(Modifier.height(MochiDefaults.SectionSpacing)) }
+            mochiListSection(key = "settings:$path", header = path.takeIf { browsing }) {
+                rows(entries, key = { "${ScreenRoutes.routeOf(it.destination)}:${it.anchor}" }) { entry ->
                     MochiListRow(
                         title = entry.title,
-                        subtitle = entry.supportingLine(),
-                        leading = { Icon(entry.icon, contentDescription = null) },
+                        subtitle = if (browsing) null else entry.supportingLine(),
+                        leading = { MochiLucideIcon(entry.icon) },
                         chevron = true,
                         onClick = {
-                            entry.anchor?.let { anchor ->
-                                SettingFocusController.request(ScreenRoutes.routeOf(entry.destination), anchor)
-                            }
+                            focus.clearFocus()
+                            entry.anchor?.let { SettingFocusController.request(ScreenRoutes.routeOf(entry.destination), it) }
                             nav.navigate(entry.destination)
                         },
                     )
                 }
             }
-        }
-    }
-}
-
-@Composable
-internal fun rememberSettingSearchEntries(): List<SettingSearchEntry> {
-    return heizige.kk.khatkit.app.feature.settings.data.settingNavigationGroups.flatMap { group ->
-        val path = stringResource(group.title)
-        group.entries.map { entry ->
-            SettingSearchEntry(
-                title = stringResource(entry.title),
-                description = path,
-                keywords = listOfNotNull(
-                    entry.description?.let { stringResource(it) },
-                    entry.keywords?.let { stringResource(it) },
-                ).joinToString(" "),
-                icon = entry.screen.leafIcon(),
-                destination = entry.screen,
-                pageTitle = path,
-            )
         }
     }
 }

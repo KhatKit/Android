@@ -947,6 +947,14 @@
   <string name="search_page_title">搜索消息</string>
   <string name="search_page_untitled">无标题</string>
   <string name="search_picker_title">搜索设置</string>
+  <string name="setting_search_examples">试试搜索</string>
+  <string name="setting_search_empty">没有找到与「%1$s」相关的设置</string>
+  <string name="setting_search_empty_hint">试试更短的名称或其他关键词。</string>
+  <string name="setting_search_appearance_keywords">外观 预设 主题风格 换肤 Mochi Material M3 iOS Nothing</string>
+  <string name="setting_search_mode_keywords">深色模式 浅色模式 暗色模式 亮色模式 夜间模式 黑暗模式 跟随系统 dark mode light mode system night</string>
+  <string name="setting_search_sidebar_keywords">侧栏 抽屉 浮动面板 推开 sidebar side bar drawer floating panel push</string>
+  <string name="setting_search_topbar_keywords">顶栏 顶部栏 标题栏 工具栏 毛玻璃 渐变模糊 实色渐隐 半透明渐隐 top bar topbar toolbar appbar blur</string>
+  <string name="setting_search_glass_keywords">玻璃 毛玻璃 标准折射 厚实折射 glass frosted refraction</string>
   <string name="search_picker_local_title">本地搜索</string>
   <string name="search_picker_local_description">接入各种三方搜索提供商</string>
   <string name="search_picker_model_title">模型搜索</string>
@@ -2085,7 +2093,7 @@
   <string name="setting_display_page_auto_play_tts_title_keywords">tts auto play 朗读 自动播放</string>
   <string name="setting_display_page_show_assistant_bubble_title_keywords">bubble assistant 气泡 助手</string>
   <string name="setting_display_page_split_assistant_bubble_title_keywords">paragraph split bubble 段落 分段 气泡</string>
-  <string name="setting_display_page_bubble_opacity_title_keywords">bubble opacity alpha 气泡 透明度</string>
+  <string name="setting_display_page_bubble_opacity_title_keywords">bubble opacity alpha 气泡透明度</string>
   <string name="setting_display_page_show_model_name_title_keywords">model name 模型 名称</string>
   <string name="setting_display_page_show_datetime_in_message_title_keywords">datetime time timestamp 时间 日期</string>
   <string name="setting_display_page_show_token_usage_title_keywords">token usage 令牌 用量</string>

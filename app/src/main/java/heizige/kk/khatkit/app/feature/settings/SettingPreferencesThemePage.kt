@@ -137,6 +137,11 @@ fun SettingPreferencesThemePage(vm: SettingViewModel = hiltViewModel()) {
         scrollUnderTopBar = true,
         scrollEdgeProgress = MochiScrollEdgeDefaults.progress(scroll),
     ) { innerPadding ->
+        ScrollToSettingGroup(scroll, 1, R.string.setting_theme_theme)
+        ScrollToSettingGroup(scroll, 2, R.string.setting_mochi_lists, R.string.setting_mochi_controls)
+        ScrollToSettingGroup(scroll, 3, R.string.setting_mochi_layout, R.string.setting_mochi_width)
+        ScrollToSettingGroup(scroll, 4, R.string.setting_mochi_haptic_profile)
+        ScrollToSettingGroup(scroll, 5, R.string.setting_mochi_onboarding_reopen, R.string.setting_mochi_onboarding_replay)
         LazyColumn(
             state = scroll,
             modifier = Modifier.fillMaxSize(),

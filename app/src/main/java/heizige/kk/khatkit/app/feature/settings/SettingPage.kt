@@ -19,10 +19,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
@@ -34,10 +30,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import heizige.kk.khatkit.app.R
 import heizige.kk.khatkit.app.Screen
 import heizige.kk.khatkit.app.core.data.datastore.getCurrentChatModel
-import heizige.kk.khatkit.app.core.ui.components.ui.KkSearchBar
 import heizige.kk.khatkit.app.core.ui.components.ui.KkSearchHost
 import heizige.kk.khatkit.app.core.ui.components.ui.PrimaryBottomSheet
-import heizige.kk.khatkit.app.core.ui.components.ui.rememberKkSearchBarState
 import heizige.kk.khatkit.app.core.ui.components.ui.mochi.MochiSettingsPageScaffold
 import heizige.kk.khatkit.app.core.ui.context.LocalNavController
 import heizige.kk.khatkit.app.core.ui.icons.chat.groups
@@ -46,10 +40,10 @@ import heizige.kk.khatkit.app.core.ui.theme.PageMetrics
 import heizige.kk.khatkit.app.core.util.joinQQGroup
 import heizige.kk.khatkit.app.core.util.plus
 import heizige.kk.khatkit.app.core.util.writeClipboardText
-import heizige.kk.khatkit.app.feature.settings.data.SettingLeafEntries
 import heizige.kk.khatkit.app.feature.settings.data.settingNavigationGroups
 import heizige.kk.khatkit.uikit.mochi.MochiIconButton
 import heizige.kk.khatkit.uikit.mochi.Toast
+import ui.feice.mochi.basic.MochiSearchBar
 import ui.feice.mochi.basic.MochiSheetState
 import ui.feice.mochi.basic.rememberMochiSheetState
 import ui.feice.mochi.effect.overscroll.MochiScrollDefaults
@@ -63,37 +57,31 @@ fun SettingPage(vm: SettingViewModel = hiltViewModel()) {
     val settings by vm.settings.collectAsStateWithLifecycle()
     val gridState = rememberLazyGridState()
     val nav = LocalNavController.current
-    var query by rememberSaveable { mutableStateOf("") }
-    val searchState = rememberKkSearchBarState(query, onQueryChange = { query = it })
-    val pages = rememberSettingSearchEntries()
-    val leaves = SettingLeafEntries.entries()
-    val results = remember(query, pages, leaves) { filteredSettingResults(query, pages, leaves) }
+    val search = rememberSettingSearchState()
     val community = rememberMochiSheetState()
 
     KkSearchHost(
-        query = query,
-        onQueryChange = { query = it },
+        query = search.query,
+        onQueryChange = search::change,
         placeholder = stringResource(R.string.search_picker_title),
-        searchResults = { SettingSearchResults(results, Modifier.weight(1f)) },
+        searchResults = { SettingSearchResults(search, Modifier.weight(1f)) },
     ) { openSearch, searching ->
-    MochiSettingsPageScaffold(
-        title = stringResource(R.string.settings),
-        titleProgress = { 1f },
-        scrollUnderTopBar = true,
-        scrollEdgeProgress = MochiScrollEdgeDefaults.progress(gridState),
-        searchBar = {
-                KkSearchBar(
-                    query = query,
-                    onQueryChange = { query = it },
-                    state = searchState,
+        MochiSettingsPageScaffold(
+            title = stringResource(R.string.settings),
+            scrollEdgeProgress = MochiScrollEdgeDefaults.progress(gridState),
+            searchBar = {
+                // Only the overlay owns back handling while searching.
+                MochiSearchBar(
+                    query = search.query,
+                    onQueryChange = search::change,
                     enabled = !searching,
                     onFocusChange = { if (it.isFocused) openSearch() },
                     placeholder = stringResource(R.string.search_picker_title),
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
                 )
-        },
-    ) { padding ->
-        SettingsGroupGrid(padding, gridState) {
+            },
+        ) { padding ->
+            SettingsGroupGrid(padding, gridState) {
                 if (settings.getCurrentChatModel() == null) {
                     item("connectModel", span = { GridItemSpan(maxLineSpan) }) {
                         MochiListSection(
@@ -131,8 +119,8 @@ fun SettingPage(vm: SettingViewModel = hiltViewModel()) {
                         }
                     }
                 }
+            }
         }
-    }
     }
     QQGroupBottomSheet(community) { community.hide() }
 }

@@ -1,12 +1,10 @@
 package heizige.kk.khatkit.app.feature.settings
 
 import heizige.kk.khatkit.app.Screen
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.unit.dp
+import heizige.kk.khatkit.app.feature.settings.data.SettingSearchEntry
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import heizige.kk.khatkit.app.feature.settings.data.SettingSearchEntry
 
 /**
  * 设置搜索「能搜到最小选项」的过滤口径护栏。
@@ -18,14 +16,6 @@ import heizige.kk.khatkit.app.feature.settings.data.SettingSearchEntry
  * 用真实中文标题（与 strings.xml 同字）构造条目，不依赖资源系统 —— 单测没有 Android 资源。
  */
 class SettingSearchFilterTest {
-    // 过滤测试只需要条目数据；不在 JVM 数据测试里启动依赖 Android assets 的图标组合。
-    private val testIcon = ImageVector.Builder(
-        defaultWidth = 24.dp,
-        defaultHeight = 24.dp,
-        viewportWidth = 24f,
-        viewportHeight = 24f,
-    ).build()
-
     private fun entry(
         title: String,
         keywords: String,
@@ -37,7 +27,7 @@ class SettingSearchFilterTest {
         title = title,
         description = description,
         keywords = keywords,
-        icon = testIcon,
+        icon = "settings",
         destination = destination,
         anchor = anchor,
         pageTitle = pageTitle,
@@ -69,20 +59,21 @@ class SettingSearchFilterTest {
         ),
     )
 
+    private val index = SettingSearchIndex(pages + leaves)
+
     @Test
     fun `empty query returns only page level entries`() {
-        val result = filteredSettingResults("", pages, leaves)
-        assertEquals("空关键词只给一级入口，不预先摊开所有选项", pages, result)
+        assertEquals("空关键词只给页面入口，不预先摊开所有选项", pages, index.search(""))
     }
 
     @Test
     fun `whitespace only query returns only page level entries`() {
-        assertEquals(pages, filteredSettingResults("   ", pages, leaves))
+        assertEquals(pages, index.search("   "))
     }
 
     @Test
     fun `single keyword finds the minimal option`() {
-        val result = filteredSettingResults("datetime", pages, leaves)
+        val result = index.search("datetime")
         assertEquals(1, result.size)
         assertEquals("显示时间", result.single().title)
         assertEquals("这个结果必须带锚点，否则跳过去定位不到", "r1002", result.single().anchor)
@@ -91,40 +82,46 @@ class SettingSearchFilterTest {
     @Test
     fun `multiple keywords are ANDed`() {
         // 「气泡」单独命中两行，「透明」只属于其中一行 → AND 后必须收敛到一行。
-        val result = filteredSettingResults("气泡 透明", pages, leaves)
+        val result = index.search("气泡 透明")
         assertEquals(1, result.size)
         assertEquals("气泡不透明度", result.single().title)
     }
 
     @Test
-    fun `page level results come before leaf results`() {
-        // 「通知」既是页面级入口，也出现在页面级候选里；选项级里没有任何行命中它。
-        val result = filteredSettingResults("通知", pages, leaves)
-        assertEquals(1, result.size)
-        assertEquals("通知", result.single().title)
-        assertTrue("页面级结果在前", result.indexOfFirst { it.anchor == null } < result.size)
+    fun `exact control wins over same name page and broad description matches`() {
+        val page = entry("主题", "", destination = Screen.SettingPreferencesTheme)
+        val control = page.copy(anchor = "theme", pageTitle = "界面 → 主题")
+        val other = page.copy(title = "主题配色", destination = Screen.SettingThemeColors)
+        val result = SettingSearchIndex(pages + listOf(page, other, control)).search("主题")
+        assertEquals(listOf(control, other, pages.first()), result)
+    }
+
+    @Test
+    fun `terms match across path and keyword ignoring punctuation and width`() {
+        assertEquals(listOf(leaves.first()), index.search(" 消息显示， ＡＬＰＨＡ "))
+        assertTrue(index.search("，—！").isEmpty())
     }
 
     @Test
     fun `chinese and english keywords both work`() {
-        assertTrue(filteredSettingResults("时间", pages, leaves).isNotEmpty())
-        assertTrue(filteredSettingResults("time", pages, leaves).isNotEmpty())
+        assertTrue(index.search("时间").isNotEmpty())
+        assertTrue(index.search("time").isNotEmpty())
     }
 
     @Test
     fun `leaf result carries its owning page title`() {
-        val hit = filteredSettingResults("datetime", pages, leaves).single()
+        val hit = index.search("datetime").single()
         assertEquals("选项级结果的第二行是归属页，用户要知道它在哪一页", "消息显示", hit.supportingLine())
     }
 
     @Test
     fun `page result keeps its own description`() {
-        val hit = filteredSettingResults("notification", pages, leaves).single()
+        val hit = index.search("notification").single()
         assertEquals("更新提醒、消息通知", hit.supportingLine())
     }
 
     @Test
     fun `unknown query returns nothing`() {
-        assertTrue(filteredSettingResults("zzzz-not-a-setting", pages, leaves).isEmpty())
+        assertTrue(index.search("zzzz-not-a-setting").isEmpty())
     }
 }

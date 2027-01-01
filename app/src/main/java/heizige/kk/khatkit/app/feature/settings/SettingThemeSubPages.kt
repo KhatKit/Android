@@ -1,6 +1,7 @@
 package heizige.kk.khatkit.app.feature.settings
 
 import ui.feice.mochi.effect.overscroll.MochiScrollDefaults
+import heizige.kk.khatkit.app.core.ui.components.ui.LocalSettingFocusKey
 import heizige.kk.khatkit.app.core.ui.components.ui.settingAnchor
 import android.os.Build
 import androidx.compose.foundation.layout.Arrangement
@@ -165,6 +166,7 @@ fun SettingThemeColorsPage(vm: SettingViewModel = hiltViewModel()) {
         scrollEdgeProgress = MochiScrollEdgeDefaults.progress(scroll),
         scrollUnderTopBar = true,
     ) { innerPadding ->
+        ScrollToSettingGroup(scroll, 1, R.string.setting_mochi_tonal, R.string.setting_display_page_amoled_dark_mode_title)
         ThemeColorList(scroll, innerPadding, vm)
     }
 }
@@ -226,7 +228,7 @@ internal fun ThemeColorList(
                             behavior = ThemeToggleBehavior,
                         )
                     },
-                    anchor = settingAnchor(R.string.setting_display_page_button_style_title),
+                    anchor = settingAnchor(R.string.setting_theme_mode),
                 )
                 item(
                     visible = useSeedPalette,
@@ -337,6 +339,11 @@ fun SettingThemeMaterialsPage(vm: SettingViewModel = hiltViewModel()) {
         scrollEdgeProgress = MochiScrollEdgeDefaults.progress(scroll),
         scrollUnderTopBar = true,
     ) { innerPadding ->
+        ScrollToSettingGroup(
+            scroll, if (Build.VERSION.SDK_INT >= 29) 2 else 1,
+            R.string.setting_display_page_effects_title, R.string.setting_theme_glass_style,
+            R.string.setting_display_page_button_style_title,
+        )
         LazyColumn(
             state = scroll,
             modifier = Modifier.fillMaxSize(),
@@ -364,6 +371,10 @@ fun SettingThemeMaterialsPage(vm: SettingViewModel = hiltViewModel()) {
             }
         }
         item(key = "materials") {
+            val focus = LocalSettingFocusKey.current
+            val glassStyleAnchor = settingAnchor(R.string.setting_theme_glass_style)
+            val buttonStyleAnchor = settingAnchor(R.string.setting_display_page_button_style_title)
+            val focusSwitch = !profile.glass && (focus == glassStyleAnchor || focus == buttonStyleAnchor)
             val glassStyleTitle = stringResource(R.string.setting_theme_glass_style)
             val localizedGlassOptions = glassOptions.map { (value, label) -> value to stringResource(label) }
             CardGroup(
@@ -384,13 +395,14 @@ fun SettingThemeMaterialsPage(vm: SettingViewModel = hiltViewModel()) {
                             },
                         )
                     },
-                    anchor = settingAnchor(R.string.setting_display_page_effects_title),
+                    anchor = if (focusSwitch) focus else settingAnchor(R.string.setting_display_page_effects_title),
                 )
                 mochiThemePicker(
                     title = glassStyleTitle,
                     options = localizedGlassOptions,
                     selected = profile.glassStyle,
                     visible = profile.glass,
+                    anchor = glassStyleAnchor,
                 ) { style ->
                     themeReveal.crossfadeOrChange {
                         vm.updateSettings { it.editLook { copy(glassStyle = style) } }
@@ -399,6 +411,7 @@ fun SettingThemeMaterialsPage(vm: SettingViewModel = hiltViewModel()) {
                 // 按钮样式只在总开关开着时有意义：visible 走行级展开/收起动画，卡片高度跟着一起收放
                 item(
                     visible = profile.glass,
+                    anchor = buttonStyleAnchor,
                     headlineContent = { Text(stringResource(R.string.setting_display_page_button_style_title)) },
                     supportingContent = { Text(stringResource(R.string.setting_display_page_button_style_desc)) },
                     trailingContent = {
@@ -440,6 +453,10 @@ fun SettingThemeListCardsPage(vm: SettingViewModel = hiltViewModel()) {
         title = stringResource(R.string.setting_theme_list_cards),
         scrollEdgeProgress = MochiScrollEdgeDefaults.progress(barListState),
     ) { innerPadding ->
+        ScrollToSettingGroup(
+            barListState, 1, R.string.setting_display_page_card_corner_large,
+            R.string.setting_display_page_card_corner_small, R.string.setting_display_page_card_gap,
+        )
         LazyColumn(
             state = barListState,
             modifier = Modifier.fillMaxSize(),
@@ -550,6 +567,8 @@ fun SettingThemeNavBarPage(vm: SettingViewModel = hiltViewModel()) {
         title = stringResource(R.string.setting_preferences_navigation_title),
         scrollEdgeProgress = MochiScrollEdgeDefaults.progress(barListState),
     ) { innerPadding ->
+        ScrollToSettingGroup(barListState, 1, R.string.setting_theme_navbar_style, R.string.setting_theme_navbar_collapse)
+        ScrollToSettingGroup(barListState, 2, R.string.setting_theme_sidebar_style)
         LazyColumn(
             state = barListState,
             modifier = Modifier.fillMaxSize(),
@@ -583,6 +602,7 @@ fun SettingThemeNavBarPage(vm: SettingViewModel = hiltViewModel()) {
             ) {
                 // 三档标签较长，放行尾会把标题列挤成竖排；改成标题 + 全宽分段控件
                 item(
+                    anchor = settingAnchor(R.string.setting_theme_navbar_style),
                     headlineContent = { Text(stringResource(R.string.setting_theme_navbar_style)) },
                     supportingContent = {
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -610,6 +630,7 @@ fun SettingThemeNavBarPage(vm: SettingViewModel = hiltViewModel()) {
                     },
                 )
                 item(
+                    anchor = settingAnchor(R.string.setting_theme_navbar_collapse),
                     headlineContent = { Text(stringResource(R.string.setting_theme_navbar_collapse)) },
                     supportingContent = { Text(stringResource(R.string.setting_theme_navbar_collapse_desc)) },
                     onClick = {

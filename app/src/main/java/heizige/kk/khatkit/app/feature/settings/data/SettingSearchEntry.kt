@@ -1,45 +1,45 @@
 package heizige.kk.khatkit.app.feature.settings.data
 
-import heizige.kk.khatkit.app.feature.settings.pageTitle
-import heizige.kk.khatkit.app.feature.settings.leafIcon
-import heizige.kk.khatkit.app.feature.settings.settingSearchPath
+import android.content.res.Resources
 import androidx.annotation.StringRes
-import androidx.compose.runtime.Composable
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.res.stringResource
 import heizige.kk.khatkit.app.R
 import heizige.kk.khatkit.app.Screen
 import heizige.kk.khatkit.app.core.ui.components.ui.settingAnchor
-import heizige.kk.khatkit.app.core.ui.icons.ai.autoAwesome
-import heizige.kk.khatkit.app.core.ui.icons.settings.barChart
-import heizige.kk.khatkit.app.core.ui.icons.automation.bolt
-import heizige.kk.khatkit.app.core.ui.icons.utility.campaign
-import heizige.kk.khatkit.app.core.ui.icons.utility.celebration
-import heizige.kk.khatkit.app.core.ui.icons.settings.database
-import heizige.kk.khatkit.app.core.ui.icons.utility.dns
-import heizige.kk.khatkit.app.core.ui.icons.settings.favorite
-import heizige.kk.khatkit.app.core.ui.icons.files.inventory2
-import heizige.kk.khatkit.app.core.ui.icons.settings.language
-import heizige.kk.khatkit.app.core.ui.icons.settings.memory
-import heizige.kk.khatkit.app.core.ui.icons.settings.notifications
-import heizige.kk.khatkit.app.core.ui.icons.settings.palette
-import heizige.kk.khatkit.app.core.ui.icons.utility.search
-import heizige.kk.khatkit.app.core.ui.icons.settings.settings
-import heizige.kk.khatkit.app.core.ui.icons.files.shelves
-import heizige.kk.khatkit.app.core.ui.icons.utility.travelExplore
-import heizige.kk.khatkit.app.core.ui.icons.utility.verifiedUser
 
 internal data class SettingSearchEntry(
     val title: String,
     val description: String,
     val keywords: String,
-    val icon: ImageVector,
+    val icon: String,
     val destination: Screen,
     /** 选项级结果的行锚点；页面级结果为 null。 */
     val anchor: String? = null,
-    /** 选项级结果所属页面的标题（页面级结果留空，标题就是 title 本身）。 */
+    /** 直接入口的分组名，或子页、选项的完整父级路径。 */
     val pageTitle: String = "",
+    val englishTitle: String = "",
 )
+
+internal fun settingSearchEntries(resources: Resources, english: Resources): List<SettingSearchEntry> {
+    val pages = linkedMapOf<Screen, SettingSearchEntry>()
+    fun register(page: SettingDestination, parent: String) {
+        val title = resources.getString(page.title)
+        pages[page.screen] = SettingSearchEntry(
+            title = title,
+            description = page.description?.let(resources::getString).orEmpty(),
+            keywords = page.keywords?.let(resources::getString).orEmpty(),
+            englishTitle = english.getString(page.title),
+            icon = page.icon,
+            destination = page.screen,
+            pageTitle = parent,
+        )
+        settingSubpages[page.screen].orEmpty().forEach { register(it, "$parent → $title") }
+    }
+    settingNavigationGroups.forEach { group ->
+        group.entries.forEach { register(it, resources.getString(group.title)) }
+    }
+    return pages.values + SettingLeafEntries.entries(resources, english, pages)
+}
+
 /**
  * 选项级设置项登记表：设置页里每一个最小选项一行。
  *
@@ -116,25 +116,29 @@ internal object SettingLeafEntries {
         Leaf(R.string.setting_page_web_server_jwt_enable, null, R.string.setting_page_web_server_jwt_enable_keywords, Screen.SettingWeb),
         Leaf(R.string.setting_page_web_server_password, null, R.string.setting_page_web_server_password_keywords, Screen.SettingWeb),
         // ── 主题 ────────────────────────────────────────────────────
-        Leaf(R.string.setting_theme_theme, null, R.string.setting_mochi_material, Screen.SettingPreferencesTheme),
+        Leaf(R.string.setting_theme_theme, null, R.string.setting_search_appearance_keywords, Screen.SettingPreferencesTheme),
         Leaf(R.string.setting_mochi_lists, null, R.string.setting_mochi_separate, Screen.SettingPreferencesTheme),
         Leaf(R.string.setting_mochi_controls, null, R.string.setting_mochi_material, Screen.SettingPreferencesTheme),
         Leaf(R.string.setting_mochi_layout, null, R.string.setting_mochi_tablet, Screen.SettingPreferencesTheme),
         Leaf(R.string.setting_mochi_width, null, R.string.setting_mochi_display, Screen.SettingPreferencesTheme),
+        Leaf(R.string.setting_theme_mode, R.string.setting_theme_mode_desc, R.string.setting_search_mode_keywords, Screen.SettingThemeColors),
         Leaf(R.string.setting_mochi_tonal, R.string.setting_mochi_tonal_desc, R.string.setting_theme_colors, Screen.SettingThemeColors),
         Leaf(R.string.setting_display_page_amoled_dark_mode_title, R.string.setting_display_page_amoled_dark_mode_desc, R.string.setting_theme_colors, Screen.SettingThemeColors),
         Leaf(R.string.greeting_settings_dynamic_color, null, R.string.greeting_settings_dynamic_color_keywords, Screen.SettingThemeColors),
         Leaf(R.string.setting_display_page_effects_title, null, R.string.setting_display_page_effects_title_keywords, Screen.SettingThemeMaterials),
+        Leaf(R.string.setting_theme_glass_style, null, R.string.setting_search_glass_keywords, Screen.SettingThemeMaterials),
         Leaf(R.string.setting_display_page_button_style_title, null, R.string.setting_display_page_button_style_title_keywords, Screen.SettingThemeMaterials),
         Leaf(R.string.setting_display_page_card_corner_large, null, R.string.setting_display_page_card_corner_large_keywords, Screen.SettingThemeListCards),
         Leaf(R.string.setting_display_page_card_corner_small, null, R.string.setting_display_page_card_corner_small_keywords, Screen.SettingThemeListCards),
         Leaf(R.string.setting_display_page_card_gap, null, R.string.setting_display_page_card_gap_keywords, Screen.SettingThemeListCards),
-        Leaf(R.string.setting_theme_sidebar_style, R.string.setting_theme_sidebar_style_desc, R.string.setting_theme_sidebar_floating, Screen.SettingThemeNavBar),
+        Leaf(R.string.setting_theme_navbar_style, R.string.setting_theme_navbar_desc, R.string.setting_theme_navbar, Screen.SettingThemeNavBar),
+        Leaf(R.string.setting_theme_navbar_collapse, R.string.setting_theme_navbar_collapse_desc, R.string.setting_theme_navbar, Screen.SettingThemeNavBar),
+        Leaf(R.string.setting_theme_sidebar_style, R.string.setting_theme_sidebar_style_desc, R.string.setting_search_sidebar_keywords, Screen.SettingThemeNavBar),
         // ── Mochi 顶栏、反馈与内置浏览器 ──────────────────────────────
         Leaf(R.string.setting_mochi_language_select, null, R.string.setting_mochi_language, Screen.SettingPreferencesTheme),
         Leaf(R.string.setting_mochi_onboarding_reopen, null, R.string.setting_mochi_onboarding, Screen.SettingPreferencesTheme),
         Leaf(R.string.setting_mochi_onboarding_replay, null, R.string.setting_mochi_onboarding, Screen.SettingPreferencesTheme),
-        Leaf(R.string.setting_mochi_topbar_style, null, R.string.setting_mochi_toolbar, Screen.SettingThemeMaterials),
+        Leaf(R.string.setting_mochi_topbar_style, null, R.string.setting_search_topbar_keywords, Screen.SettingThemeMaterials),
         Leaf(R.string.setting_mochi_blur, R.string.setting_mochi_blur_desc, R.string.setting_mochi_toolbar, Screen.SettingThemeMaterials),
         Leaf(R.string.setting_mochi_haptic_profile, null, R.string.setting_mochi_haptics, Screen.SettingPreferencesTheme),
         Leaf(R.string.setting_mochi_browser_enabled, null, R.string.setting_mochi_browser, Screen.SettingPreferencesNetwork),
@@ -144,20 +148,22 @@ internal object SettingLeafEntries {
         Leaf(R.string.setting_mochi_browser_collapse, null, R.string.setting_mochi_browser, Screen.SettingPreferencesNetwork),
     )
 
-    /** 全部选项级条目（中文标题/说明在组合期解析成字符串）。 */
-    @Composable
-    fun entries(): List<SettingSearchEntry> = leaves.map { leaf ->
+    fun entries(
+        resources: Resources,
+        english: Resources,
+        pages: Map<Screen, SettingSearchEntry>,
+    ): List<SettingSearchEntry> = leaves.map { leaf ->
+        val page = pages.getValue(leaf.page)
         SettingSearchEntry(
-            title = stringResource(leaf.title),
-            description = leaf.description?.let { stringResource(it) } ?: "",
-            keywords = stringResource(leaf.keywords),
-            icon = leaf.page.leafIcon(),
+            title = resources.getString(leaf.title),
+            description = leaf.description?.let(resources::getString).orEmpty(),
+            keywords = resources.getString(leaf.keywords),
+            englishTitle = english.getString(leaf.title),
+            icon = page.icon,
             destination = leaf.page,
             anchor = settingAnchor(leaf.title),
-            pageTitle = leaf.page.settingSearchPath(),
+            pageTitle = "${page.pageTitle} → ${page.title}",
         )
     }
 
-    /** 登记表规模：护栏测试与调试用。 */
-    internal val size: Int get() = leaves.size
 }

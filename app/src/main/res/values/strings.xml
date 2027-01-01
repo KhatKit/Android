@@ -969,6 +969,14 @@
   <string name="search_page_title">Search Messages</string>
   <string name="search_page_untitled">Untitled</string>
   <string name="search_picker_title">Search Settings</string>
+  <string name="setting_search_examples">Try searching for</string>
+  <string name="setting_search_empty">No settings found for “%1$s”</string>
+  <string name="setting_search_empty_hint">Try a shorter name or a different keyword.</string>
+  <string name="setting_search_appearance_keywords">appearance theme preset Mochi Material M3 iOS Nothing</string>
+  <string name="setting_search_mode_keywords">dark mode light mode system night theme</string>
+  <string name="setting_search_sidebar_keywords">sidebar side bar drawer floating panel push</string>
+  <string name="setting_search_topbar_keywords">top bar topbar toolbar appbar frosted gradient blur solid translucent fade</string>
+  <string name="setting_search_glass_keywords">glass frosted refraction thick regular</string>
   <string name="search_picker_local_title">Local Search</string>
   <string name="search_picker_local_description">Connect to various third-party search providers</string>
   <string name="search_picker_model_title">Model Search</string>

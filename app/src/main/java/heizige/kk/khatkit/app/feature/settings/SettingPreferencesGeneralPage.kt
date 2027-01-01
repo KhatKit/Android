@@ -65,6 +65,12 @@ fun SettingPreferencesGeneralPage(vm: SettingViewModel = hiltViewModel()) {
         scrollEdgeProgress = MochiScrollEdgeDefaults.progress(barListState),
         title = stringResource(R.string.setting_page_preferences_general),
     ) { contentPadding ->
+        ScrollToSettingGroup(
+            barListState, 1, R.string.setting_tts_page_default_playback_speed,
+            R.string.setting_display_page_tts_only_read_quoted_title,
+            R.string.setting_display_page_tts_read_outside_brackets_title,
+            R.string.setting_display_page_auto_play_tts_title,
+        )
         LazyColumn(
             state = barListState,
             modifier = Modifier.fillMaxSize(),

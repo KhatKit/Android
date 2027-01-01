@@ -113,6 +113,10 @@ fun SettingPreferencesUIFontPage(vm: SettingViewModel = hiltViewModel()) {
         title = stringResource(R.string.setting_page_preferences_ui_font),
         scrollUnderTopBar = true,
     ) { contentPadding ->
+        ScrollToSettingGroup(
+            scroll, 1, R.string.setting_display_page_chat_font_family_title,
+            R.string.setting_display_page_custom_font_title, R.string.setting_display_page_font_size_title,
+        )
         LazyColumn(
             state = scroll,
             modifier = Modifier.fillMaxSize(),
