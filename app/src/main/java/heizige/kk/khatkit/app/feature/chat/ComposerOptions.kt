@@ -20,6 +20,8 @@ import heizige.kk.khatkit.app.Screen
 import heizige.kk.khatkit.app.core.data.ai.tools.local.LocalToolOption
 import heizige.kk.khatkit.app.core.data.datastore.Settings
 import heizige.kk.khatkit.app.core.data.model.Assistant
+import heizige.kk.khatkit.app.core.ui.components.ai.ReasoningStepSlider
+import heizige.kk.khatkit.app.core.ui.components.ai.label
 import heizige.kk.khatkit.app.core.ui.context.LocalNavController
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
@@ -99,17 +101,19 @@ internal fun AgentOptionChips(
         choices.any { it.model.id == (agent.chatModelId ?: settings.chatModelId) && ModelAbility.REASONING in it.model.abilities }
     }
     val level = capable.map { it.reasoningLevel }.distinct().singleOrNull()
-    val levels = listOf(
-        ReasoningLevel.OFF to R.string.reasoning_off, ReasoningLevel.AUTO to R.string.reasoning_auto,
-        ReasoningLevel.LOW to R.string.reasoning_light, ReasoningLevel.MEDIUM to R.string.reasoning_medium,
-        ReasoningLevel.HIGH to R.string.reasoning_heavy, ReasoningLevel.XHIGH to R.string.reasoning_xhigh,
-        ReasoningLevel.MAX to R.string.reasoning_max,
-    )
-    ComposerMenuChip(stringResource(R.string.thinking_level), levels.map { (value, title) ->
-        MochiItem(stringResource(title), checked = value == level, onClick = {
-            update(capable.mapTo(mutableSetOf()) { it.id }) { it.copy(reasoningLevel = value) }
-        })
-    }, enabled && capable.isNotEmpty())
+    val levels = ReasoningLevel.entries
+    val capableIds = capable.mapTo(mutableSetOf()) { it.id }
+    key(capableIds) {
+        ReasoningSliderChip(
+            label = stringResource(R.string.thinking_level),
+            labels = levels.map { it.label() },
+            selectedIndex = level?.ordinal ?: -1,
+            initialIndex = level?.ordinal ?: ReasoningLevel.AUTO.ordinal,
+            enabled = enabled && capableIds.isNotEmpty(),
+        ) { index ->
+            update(capableIds) { it.copy(reasoningLevel = levels[index]) }
+        }
+    }
 
     val ids = targets.mapTo(mutableSetOf()) { it.id }
     var confirm by remember(ids, enabled) { mutableStateOf(false) }
@@ -168,7 +172,6 @@ internal fun ComposerMenuChip(
     modifier: Modifier = Modifier,
     onOpen: () -> Unit = {},
 ) {
-    val chip = MochiChipDefaults.colors()
     val selected = options.indexOfFirst { it.checked }
     MochiDropdown(
         expanded = expanded.value && enabled,
@@ -183,17 +186,77 @@ internal fun ComposerMenuChip(
         modifier = modifier.semantics(mergeDescendants = true) {
             if (selected >= 0) stateDescription = options[selected].label
         },
-        colors = MochiDropdownDefaults.dropdownColors(
-            buttonColor = chip.container,
-            buttonContentColor = chip.content,
-        ),
+        colors = composerChipColors(),
         buttonMinHeight = MochiChipDefaults.Height,
         buttonPadding = MochiChipDefaults.ContentPadding,
         menuWidth = 280.dp,
-    ) {
-        Text(label, modifier = Modifier.widthIn(max = 160.dp), style = MochiTheme.textStyles.subhead,
-            maxLines = 1, overflow = TextOverflow.Ellipsis)
-        Spacer(Modifier.width(4.dp))
-        MochiLucideIcon("chevron-down", size = 16.dp)
-    }
+    ) { ComposerChipLabel(label) }
+}
+
+@Composable
+internal fun ReasoningSliderChip(
+    label: String,
+    labels: List<String>,
+    selectedIndex: Int,
+    enabled: Boolean,
+    initialIndex: Int = selectedIndex.coerceAtLeast(0),
+    onOpen: () -> Unit = {},
+    onSelect: (Int) -> Unit,
+) {
+    if (labels.isEmpty()) return
+    var expanded by remember(labels, selectedIndex, enabled) { mutableStateOf(false) }
+    var draft by remember(labels, selectedIndex) { mutableIntStateOf(initialIndex) }
+    val title = stringResource(R.string.reasoning_picker_title)
+    MochiPopoverButton(
+        expanded = expanded,
+        onExpandedChange = {
+            if (it) {
+                draft = initialIndex
+                onOpen()
+            }
+            expanded = it
+        },
+        enabled = enabled,
+        modifier = Modifier.semantics(mergeDescendants = true) {
+            contentDescription = title
+            labels.getOrNull(selectedIndex)?.let { stateDescription = it }
+        },
+        colors = composerChipColors(),
+        buttonMinHeight = MochiChipDefaults.Height,
+        buttonPadding = MochiChipDefaults.ContentPadding,
+        popover = {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text(labels[draft], modifier = Modifier.weight(1f), style = MochiTheme.textStyles.navTitle)
+                // Dragging previews steps locally. In particular, never send intermediate CLI commands.
+                MochiButton(
+                    style = MochiButtonStyle.Text,
+                    onClick = {
+                        if (expanded && enabled && draft != selectedIndex) onSelect(draft)
+                        expanded = false
+                    },
+                ) { Text(stringResource(R.string.confirm)) }
+            }
+            if (labels.size > 1) {
+                ReasoningStepSlider(draft, labels[draft], labels.size) { draft = it }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Text(labels.first(), style = MochiTheme.textStyles.footnote)
+                    Text(labels.last(), style = MochiTheme.textStyles.footnote)
+                }
+            }
+        },
+    ) { ComposerChipLabel(label) }
+}
+
+@Composable
+private fun composerChipColors(): MochiDropdownColors {
+    val chip = MochiChipDefaults.colors()
+    return MochiDropdownDefaults.dropdownColors(buttonColor = chip.container, buttonContentColor = chip.content)
+}
+
+@Composable
+private fun ComposerChipLabel(label: String) {
+    Text(label, modifier = Modifier.widthIn(max = 160.dp), style = MochiTheme.textStyles.subhead,
+        maxLines = 1, overflow = TextOverflow.Ellipsis)
+    Spacer(Modifier.width(4.dp))
+    MochiLucideIcon("chevron-down", size = 16.dp)
 }

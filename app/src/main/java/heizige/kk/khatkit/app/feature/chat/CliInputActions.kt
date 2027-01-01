@@ -308,14 +308,12 @@ private fun StructuredCliControls(
                     })
                 },
             )
-            if (efforts.isNotEmpty()) ComposerMenuChip(
+            if (efforts.isNotEmpty()) ReasoningSliderChip(
                 label = live.effort ?: effortTitle, enabled = live.chat.canControl, onOpen = dismissInput,
-                options = efforts.map { choice ->
-                    MochiItem(choice, checked = live.effort == choice, onClick = {
-                        if (selected()) session.effort(choice)
-                    })
-                },
-            )
+                labels = efforts, selectedIndex = efforts.indexOf(live.effort),
+            ) { index ->
+                if (selected()) session.effort(efforts[index])
+            }
             if (live.skills.isNotEmpty()) ComposerMenuChip(
                 label = live.skill?.string("name") ?: skillTitle, enabled = live.chat.canControl, onOpen = dismissInput,
                 options = live.skills.map { choice ->

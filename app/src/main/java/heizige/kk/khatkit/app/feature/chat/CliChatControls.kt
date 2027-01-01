@@ -138,15 +138,14 @@ internal fun CliChatControls(
         )
         if (active != null && active.efforts.isNotEmpty()) {
             val efforts = if (cli == OrcaCli.OpenCode) (listOf("default") + active.efforts).distinct() else active.efforts
-            ComposerMenuChip(
+            ReasoningSliderChip(
                 label = state.effort ?: effort, enabled = state.canControl,
-                modifier = Modifier.semantics { contentDescription = effort },
+                labels = efforts,
+                selectedIndex = efforts.indexOfFirst { it.equals(state.effort ?: "default", true) },
                 onOpen = dismissInput,
-                options = efforts.map { option ->
-                    MochiItem(option, checked = option.equals(state.effort ?: "default", true),
-                        onClick = { scope.launch { chat.chooseModel(active, option, selected) } })
-                },
-            )
+            ) { index ->
+                scope.launch { chat.chooseModel(active, efforts[index], selected) }
+            }
         }
         if (cli.control(CliControl.Compact) != null) MochiChip(
             label = stringResource(R.string.chat_page_compress_context), selected = false, enabled = state.canControl,

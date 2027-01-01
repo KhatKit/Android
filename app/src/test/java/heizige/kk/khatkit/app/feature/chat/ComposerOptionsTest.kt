@@ -4,9 +4,11 @@ import android.app.Application
 import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.unit.dp
+import heizige.kk.khatkit.ai.core.ReasoningLevel
 import heizige.kk.khatkit.ai.provider.*
 import heizige.kk.khatkit.app.core.data.datastore.Settings
 import heizige.kk.khatkit.app.core.data.model.Assistant
@@ -76,6 +78,40 @@ class ComposerOptionsTest {
         compose.onNodeWithText("全部内置工具（可写入）").performClick()
         compose.onNodeWithText("确认").performClick()
         compose.runOnIdle { assertEquals(LocalAccess.All.tools, agent.localTools) }
+    }
+
+    @Test fun `reasoning slider previews steps and confirms only for capable agents`() {
+        var capable by mutableStateOf(initial.copy(id = Uuid.random(), chatModelId = other.id))
+        val settings = Settings(assistants = listOf(initial, capable))
+        val updates = mutableListOf<Set<Uuid>>()
+        compose.setContent {
+            MochiTheme(colors = lightColorScheme(), systemBarAppearance = false) {
+                CompositionLocalProvider(LocalNavController provides Navigator(mutableListOf())) {
+                    Box(Modifier.width(320.dp).height(550.dp), contentAlignment = androidx.compose.ui.Alignment.BottomStart) {
+                        ComposerChipRow {
+                            AgentOptionChips(listOf(initial, capable), settings, choices) { ids, change ->
+                                updates += ids
+                                capable = change(capable)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        val chip = compose.onNodeWithText("思考程度")
+        chip.assert(hasStateDescription("自动")).performClick()
+        val slider = compose.onNode(SemanticsMatcher.keyIsDefined(SemanticsActions.SetProgress))
+        slider.assertIsDisplayed().performSemanticsAction(SemanticsActions.SetProgress) { it(2f) }
+        slider.assert(hasStateDescription("低")).performSemanticsAction(SemanticsActions.SetProgress) { it(3f) }
+        slider.assert(hasStateDescription("中等"))
+        compose.runOnIdle { assertTrue(updates.isEmpty()) }
+        compose.onNodeWithText("确认").performClick()
+        compose.runOnIdle {
+            assertEquals(listOf(setOf(capable.id)), updates)
+            assertEquals(ReasoningLevel.MEDIUM, capable.reasoningLevel)
+        }
+        slider.assertDoesNotExist()
+        chip.assert(hasStateDescription("中等"))
     }
 
     @Test fun `narrow agent card expands completed result and adopts it once`() {

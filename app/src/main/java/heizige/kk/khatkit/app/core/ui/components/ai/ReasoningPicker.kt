@@ -130,7 +130,6 @@ fun ReasoningPicker(
     var selectedIndex by rememberSaveable { mutableIntStateOf(levels.indexOf(reasoningLevel).coerceAtLeast(0)) }
     LaunchedEffect(reasoningLevel, visible) { selectedIndex = levels.indexOf(reasoningLevel).coerceAtLeast(0) }
     LaunchedEffect(visible) { if (visible) state.show() else state.hide() }
-    val reduceMotion = rememberKkReduceMotion()
 
     MochiSheet(state = state, onDismiss = onDismissRequest) {
         KkSheetScaffold(
@@ -145,7 +144,6 @@ fun ReasoningPicker(
             onDismiss = { state.hide() },
         ) {
             val selectedLevel = levels[selectedIndex]
-            val title = stringResource(R.string.reasoning_picker_title)
             val selectedLabel = selectedLevel.label()
             MochiListSection(
                 footer = stringResource(R.string.reasoning_picker_hint),
@@ -159,8 +157,9 @@ fun ReasoningPicker(
                         style = MochiTheme.textStyles.titleLarge.emphasized(),
                         color = MochiTheme.colorScheme.primary,
                     )
-                    MochiStepSlider(
+                    ReasoningStepSlider(
                         value = selectedIndex,
+                        label = selectedLabel,
                         onValueChange = { index ->
                             if (selectedIndex != index) {
                                 selectedIndex = index
@@ -168,13 +167,6 @@ fun ReasoningPicker(
                             }
                         },
                         count = levels.size,
-                        highValueEffects = true,
-                        reduceMotion = reduceMotion,
-                        modifier =
-                            Modifier.semantics {
-                                contentDescription = title
-                                stateDescription = selectedLabel
-                            },
                     )
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                         Text(
@@ -199,6 +191,22 @@ fun ReasoningPicker(
     }
 }
 
+@Composable
+internal fun ReasoningStepSlider(value: Int, label: String, count: Int, onValueChange: (Int) -> Unit) {
+    val title = stringResource(R.string.reasoning_picker_title)
+    MochiStepSlider(
+        value = value,
+        onValueChange = onValueChange,
+        count = count,
+        highValueEffects = true,
+        reduceMotion = rememberKkReduceMotion(),
+        modifier = Modifier.semantics {
+            contentDescription = title
+            stateDescription = label
+        },
+    )
+}
+
 private fun ReasoningLevel.iconName(): String = when (this) {
     ReasoningLevel.OFF -> "bulb-outline"
     ReasoningLevel.AUTO -> "options-outline"
@@ -206,7 +214,7 @@ private fun ReasoningLevel.iconName(): String = when (this) {
 }
 
 @Composable
-private fun ReasoningLevel.label(): String = stringResource(
+internal fun ReasoningLevel.label(): String = stringResource(
     when (this) {
         ReasoningLevel.OFF -> R.string.reasoning_off
         ReasoningLevel.AUTO -> R.string.reasoning_auto
