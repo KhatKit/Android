@@ -6,6 +6,8 @@ import ui.feice.mochi.shape.MochiRoundedRectangle
 import heizige.kk.khatkit.uikit.mochi.KkSurface
 import ui.feice.mochi.basic.MochiIconButton
 import ui.feice.mochi.basic.MochiButtonStyle
+import ui.feice.mochi.basic.MochiChipDefaults
+import ui.feice.mochi.basic.Text
 import ui.feice.mochi.theme.MochiTheme
 import androidx.compose.ui.res.stringResource
 import heizige.kk.khatkit.app.R
@@ -21,8 +23,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -80,7 +80,7 @@ internal fun MediaFileInputRow(
                     AttachmentChip(
                         title = attachmentNameFromUrl(
                             url = part.url,
-                            fallback = "image",
+                            fallback = stringResource(R.string.chat_input_photo),
                             displayNameByRelativePath = displayNameByRelativePath,
                             displayNameByFileName = displayNameByFileName
                         ),
@@ -88,7 +88,7 @@ internal fun MediaFileInputRow(
                             KkSurface(
                                 modifier = Modifier.size(34.dp),
                                 shape = MochiRoundedRectangle(10.dp),
-                                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                color = MochiChipDefaults.colors().container,
                             ) {
                                 AsyncImage(
                                     model = part.url,
@@ -106,7 +106,7 @@ internal fun MediaFileInputRow(
                     AttachmentChip(
                         title = attachmentNameFromUrl(
                             url = part.url,
-                            fallback = "video",
+                            fallback = stringResource(R.string.video),
                             displayNameByRelativePath = displayNameByRelativePath,
                             displayNameByFileName = displayNameByFileName
                         ),
@@ -119,7 +119,7 @@ internal fun MediaFileInputRow(
                     AttachmentChip(
                         title = attachmentNameFromUrl(
                             url = part.url,
-                            fallback = "audio",
+                            fallback = stringResource(R.string.audio),
                             displayNameByRelativePath = displayNameByRelativePath,
                             displayNameByFileName = displayNameByFileName
                         ),
@@ -153,9 +153,10 @@ private fun AttachmentChip(
     leading: @Composable () -> Unit,
     onRemove: () -> Unit,
 ) {
+    val chip = MochiChipDefaults.colors()
     KkSurface(
         shape = MochiTheme.shapes.large,
-        color = MochiTheme.colorScheme.surfaceContainer,
+        color = chip.container,
     ) {
         Row(
             modifier = Modifier
@@ -169,7 +170,8 @@ private fun AttachmentChip(
                 text = title,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                style = MaterialTheme.typography.bodyMedium,
+                style = MochiTheme.textStyles.subhead,
+                color = chip.content,
                 modifier = Modifier.widthIn(min = 40.dp, max = 180.dp),
             )
             MochiIconButton(
@@ -180,7 +182,7 @@ private fun AttachmentChip(
                 Icon(
                     imageVector = close,
                     contentDescription = stringResource(R.string.a11y_remove_attachment, title),
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    tint = chip.content,
                     modifier = Modifier.size(16.dp)
                 )
             }
@@ -192,21 +194,8 @@ private fun AttachmentChip(
 private fun AttachmentLeadingIcon(
     icon: ImageVector,
 ) {
-    KkSurface(
-        modifier = Modifier.size(34.dp),
-        shape = MochiRoundedRectangle(10.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerHigh,
-    ) {
-        Box(
-            modifier = Modifier.fillMaxSize(),
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
+    Box(Modifier.size(MochiChipDefaults.Height), contentAlignment = Alignment.Center) {
+        Icon(imageVector = icon, contentDescription = null, tint = MochiChipDefaults.colors().content)
     }
 }
 

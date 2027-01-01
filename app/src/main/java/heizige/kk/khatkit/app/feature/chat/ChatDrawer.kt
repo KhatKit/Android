@@ -6,6 +6,7 @@ import heizige.kk.khatkit.uikit.mochi.rememberKkReduceMotion
 import ui.feice.mochi.shape.MochiRoundedRectangle
 import ui.feice.mochi.navigation.MochiSidebarHeader
 import ui.feice.mochi.navigation.MochiSidebarHeaderButton
+import ui.feice.mochi.navigation.MochiSidebarItem
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import heizige.kk.khatkit.app.LocalKkNavController
@@ -313,13 +314,13 @@ private fun WorkspaceDrawerList(
             Column {
                 if (showUpdateCard && vm != null) UpdateCard(vm)
                 BackupReminderCard(settings = settings, onClick = onBackupReminder)
-                MochiDrawerItem(
+                MochiSidebarItem(
                     title = stringResource(R.string.card_runs_title),
                     onClick = onOpenCardRuns,
                     leading = { MochiLucideIcon("blocks", size = 20.dp, tint = MochiTheme.colorScheme.onSurfaceVariant) },
                     modifier = Modifier.testTag("drawer_card_runs"),
                 )
-                MochiDrawerItem(
+                MochiSidebarItem(
                     title = stringResource(R.string.history_page_title),
                     onClick = onOpenHistory,
                     leading = { MochiLucideIcon("rotate-ccw-clock", size = 20.dp, tint = MochiTheme.colorScheme.onSurfaceVariant) },

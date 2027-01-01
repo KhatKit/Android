@@ -1,15 +1,11 @@
 package heizige.kk.khatkit.app.feature.chat
 
-import androidx.compose.animation.core.snap
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.style.TextOverflow
@@ -25,8 +21,8 @@ import heizige.kk.khatkit.app.core.data.ai.tools.local.LocalToolOption
 import heizige.kk.khatkit.app.core.data.datastore.Settings
 import heizige.kk.khatkit.app.core.data.model.Assistant
 import heizige.kk.khatkit.app.core.ui.context.LocalNavController
-import heizige.kk.khatkit.uikit.mochi.rememberKkReduceMotion
 import kotlinx.collections.immutable.persistentListOf
+import kotlinx.collections.immutable.toImmutableList
 import ui.feice.mochi.basic.*
 import ui.feice.mochi.effect.mask.mochiScrollFadeMask
 import ui.feice.mochi.effect.overscroll.MochiScrollDefaults
@@ -35,9 +31,6 @@ import ui.feice.mochi.list.MochiListDefaults
 import ui.feice.mochi.theme.MochiTheme
 import java.net.URI
 import kotlin.uuid.Uuid
-
-private val OptionHeight = 44.dp
-private val menuTiming = tween<Float>(durationMillis = 120)
 
 internal enum class ModelLocation(val title: Int) {
     Cloud(R.string.models_cloud), Local(R.string.models_local), Downloaded(R.string.models_downloaded),
@@ -69,15 +62,21 @@ internal fun ModelMenuChip(
     onSelect: (Uuid) -> Unit,
 ) {
     val nav = LocalNavController.current
-    val options = choices.mapIndexed { index, choice ->
-        val heading = if (choices.getOrNull(index - 1)?.location != choice.location)
-            stringResource(choice.location.title) else null
-        ChipOption(choice.model.displayName, choice.model.id == selectedId, heading, choice.provider) {
-            if (choice.model.id != selectedId) onSelect(choice.model.id)
+    val options = mutableListOf<MochiItem>()
+    choices.forEachIndexed { index, choice ->
+        val previous = choices.getOrNull(index - 1)
+        if (previous?.location != choice.location || previous.provider != choice.provider) {
+            val location = stringResource(choice.location.title)
+            val source = if (choice.provider.isBlank()) location
+                else stringResource(R.string.chat_menu_source, choice.provider, location)
+            options += MochiItem(source, enabled = false, divider = index > 0)
         }
+        options += MochiItem(choice.model.displayName, checked = choice.model.id == selectedId, onClick = {
+            if (choice.model.id != selectedId) onSelect(choice.model.id)
+        })
     }
     ComposerMenuChip(stringResource(R.string.select_model), options.ifEmpty {
-        listOf(ChipOption(stringResource(R.string.chat_welcome_connect_model)) { nav.navigate(Screen.SettingProvider) })
+        listOf(MochiItem(stringResource(R.string.chat_welcome_connect_model), onClick = { nav.navigate(Screen.SettingProvider) }))
     }, enabled, expanded)
 }
 
@@ -107,9 +106,9 @@ internal fun AgentOptionChips(
         ReasoningLevel.MAX to R.string.reasoning_max,
     )
     ComposerMenuChip(stringResource(R.string.thinking_level), levels.map { (value, title) ->
-        ChipOption(stringResource(title), value == level) {
+        MochiItem(stringResource(title), checked = value == level, onClick = {
             update(capable.mapTo(mutableSetOf()) { it.id }) { it.copy(reasoningLevel = value) }
-        }
+        })
     }, enabled && capable.isNotEmpty())
 
     val ids = targets.mapTo(mutableSetOf()) { it.id }
@@ -118,16 +117,19 @@ internal fun AgentOptionChips(
     fun apply(access: LocalAccess) = update(ids) { it.copy(localTools = access.tools) }
     val choicesByAccess = LocalAccess.entries.map { access ->
         val checked = targets.isNotEmpty() && targets.all { it.localTools.toSet() == access.tools.toSet() }
-        ChipOption(stringResource(access.label), checked, if (access == LocalAccess.Off) scope else null) {
+        MochiItem(stringResource(access.label), checked = checked, onClick = {
             if (!checked) {
                 if (access == LocalAccess.All) confirm = true else apply(access)
             }
-        }
+        })
     }
-    ComposerMenuChip(stringResource(R.string.permission), choicesByAccess +
-        ChipOption(stringResource(R.string.setting_page_permissions), heading = stringResource(R.string.app_name)) {
-            nav.navigate(Screen.SettingPermissions)
-        }, enabled && targets.isNotEmpty())
+    ComposerMenuChip(
+        stringResource(R.string.permission),
+        listOf(MochiItem(scope, enabled = false)) + choicesByAccess +
+            MochiItem(stringResource(R.string.setting_page_permissions), divider = true,
+                onClick = { nav.navigate(Screen.SettingPermissions) }),
+        enabled && targets.isNotEmpty(),
+    )
     MochiDialog(
         visible = confirm,
         title = stringResource(R.string.tools_confirm),
@@ -148,92 +150,49 @@ internal fun ComposerChipRow(revealFirst: Boolean = false, content: @Composable 
     val scroll = rememberScrollState()
     LaunchedEffect(revealFirst) { if (revealFirst) scroll.scrollTo(0) }
     Row(
-        Modifier.fillMaxWidth().heightIn(min = OptionHeight)
+        Modifier.fillMaxWidth().heightIn(min = 44.dp)
             .mochiScrollFadeMask(scroll, vertical = false)
             .horizontalScroll(scroll, flingBehavior = MochiScrollDefaults.flingBehavior())
             .padding(horizontal = MochiListDefaults.RowPadding),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalArrangement = Arrangement.spacedBy(MochiChipDefaults.Spacing),
         verticalAlignment = Alignment.CenterVertically, content = content,
     )
 }
 
-internal data class ChipOption(
-    val label: String,
-    val checked: Boolean = false,
-    val heading: String? = null,
-    val detail: String? = null,
-    val select: () -> Unit,
-)
-
 @Composable
 internal fun ComposerMenuChip(
     label: String,
-    options: List<ChipOption>,
+    options: List<MochiItem>,
     enabled: Boolean = true,
     expanded: MutableState<Boolean> = remember { mutableStateOf(false) },
+    modifier: Modifier = Modifier,
+    onOpen: () -> Unit = {},
 ) {
-    val scheme = MochiTheme.colorScheme
-    val current = options.singleOrNull { it.checked }?.label
-    val active = current != null || expanded.value
-    val motion = MochiTheme.motionScheme.menu
-    val reduce = rememberKkReduceMotion()
-    val timing = if (reduce) snap<Float>() else menuTiming
-    MochiPopoverButton(
+    val chip = MochiChipDefaults.colors()
+    val selected = options.indexOfFirst { it.checked }
+    MochiDropdown(
         expanded = expanded.value && enabled,
-        onExpandedChange = { expanded.value = it },
+        onExpandedChange = {
+            if (it) onOpen()
+            expanded.value = it
+        },
+        items = options.toImmutableList(),
+        selectedIndex = selected,
+        onItemClick = {}, // Each MochiItem owns its action, including grouped model choices.
         enabled = enabled,
-        modifier = Modifier.semantics(mergeDescendants = true) {
-            if (current != null) stateDescription = current
-            if (!enabled) disabled()
+        modifier = modifier.semantics(mergeDescendants = true) {
+            if (selected >= 0) stateDescription = options[selected].label
         },
         colors = MochiDropdownDefaults.dropdownColors(
-            buttonColor = if (active) scheme.primaryContainer else scheme.surfaceContainerHigh,
-            buttonContentColor = if (active) scheme.onPrimaryContainer else scheme.onSurface,
+            buttonColor = chip.container,
+            buttonContentColor = chip.content,
         ),
-        behavior = MochiDropdownDefaults.behavior(align = MochiAlign.Start, liquidCover = false),
-        motion = motion.copy(openSpatial = timing, closeSpatial = timing, openEffects = timing, closeEffects = timing),
-        buttonMinHeight = 32.dp, buttonPadding = PaddingValues(horizontal = 12.dp),
-        width = 272.dp, contentPadding = PaddingValues(0.dp),
-        popover = {
-            LazyColumn(
-                modifier = Modifier.fillMaxWidth().heightIn(max = OptionHeight * 6.5f),
-                flingBehavior = MochiScrollDefaults.flingBehavior(),
-            ) {
-                options.forEachIndexed { index, item ->
-                    item.heading?.let { heading ->
-                        item("heading-$index") {
-                            Text(heading, style = MochiTheme.textStyles.footnote, color = scheme.onSurfaceVariant,
-                                modifier = Modifier.padding(horizontal = MochiListDefaults.RowPadding, vertical = 8.dp))
-                        }
-                    }
-                    item("option-$index") {
-                        MochiSurface(
-                            onClick = {
-                                if (expanded.value) {
-                                    expanded.value = false
-                                    item.select()
-                                }
-                            },
-                            modifier = Modifier.semantics { selected = item.checked },
-                            color = Color.Transparent, shape = MochiTheme.shapes.small,
-                        ) {
-                            Row(Modifier.fillMaxWidth().heightIn(min = OptionHeight).padding(horizontal = MochiListDefaults.RowPadding),
-                                verticalAlignment = Alignment.CenterVertically) {
-                                Column(Modifier.weight(1f)) {
-                                    Text(item.label, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                                        style = MochiTheme.textStyles.subhead)
-                                    item.detail?.let { Text(it, style = MochiTheme.textStyles.labelMedium,
-                                        color = scheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis) }
-                                }
-                                if (item.checked) MochiLucideIcon("check", tint = scheme.primary, size = 20.dp)
-                            }
-                        }
-                    }
-                }
-            }
-        },
+        buttonMinHeight = MochiChipDefaults.Height,
+        buttonPadding = MochiChipDefaults.ContentPadding,
+        menuWidth = 280.dp,
     ) {
-        Text(label, style = MochiTheme.textStyles.footnote, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(label, modifier = Modifier.widthIn(max = 160.dp), style = MochiTheme.textStyles.subhead,
+            maxLines = 1, overflow = TextOverflow.Ellipsis)
         Spacer(Modifier.width(4.dp))
         MochiLucideIcon("chevron-down", size = 16.dp)
     }

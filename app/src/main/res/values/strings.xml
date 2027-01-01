@@ -3483,6 +3483,7 @@
   <string name="thinking_level">Thinking level</string>
   <string name="permission">Permissions</string>
   <string name="models_cloud">Cloud</string>
+  <string name="chat_menu_source">%1$s (%2$s)</string>
   <string name="models_local">Local</string>
   <string name="models_downloaded">Downloaded</string>
   <string name="tools_scope">Built-in tools only. Excludes workspace, cards and MCP.</string>

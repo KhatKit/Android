@@ -3470,6 +3470,7 @@
   <string name="thinking_level">思考程度</string>
   <string name="permission">权限</string>
   <string name="models_cloud">云端</string>
+  <string name="chat_menu_source">%1$s（%2$s）</string>
   <string name="models_local">本地</string>
   <string name="models_downloaded">已下载</string>
   <string name="tools_scope">仅限内置工具，不含工作区、卡片或 MCP</string>

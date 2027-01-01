@@ -48,12 +48,10 @@ import ui.feice.mochi.basic.MochiDialog
 import ui.feice.mochi.basic.MochiDialogAction
 import ui.feice.mochi.basic.MochiDialogActionRole
 import ui.feice.mochi.basic.MochiIconButton
-import ui.feice.mochi.basic.rememberMochiSheetState
+import ui.feice.mochi.basic.MochiItem
 import ui.feice.mochi.icons.MochiLucideIcon
 import ui.feice.mochi.list.MochiListRow
 import ui.feice.mochi.list.MochiListSection
-import ui.feice.mochi.list.mochiListSection
-import ui.feice.mochi.list.rows
 import ui.feice.mochi.theme.MochiDefaults
 
 /** Only the controls and delivery policy differ; the page, list and input bar belong to ChatPage. */
@@ -297,47 +295,38 @@ private fun StructuredCliControls(
         )
     } else if (live.models.isNotEmpty() || live.skills.isNotEmpty()) {
         val title = stringResource(R.string.model_list_select_model)
-        val sheet = rememberMochiSheetState()
         val effortTitle = stringResource(R.string.reasoning_picker_title)
         val skillTitle = stringResource(R.string.extension_selector_tab_skills)
         val efforts = live.efforts[live.chat.model].orEmpty()
         MochiChipGroup(modifier = Modifier.fillMaxWidth()) {
-            MochiChip(
-                label = listOfNotNull(live.chat.model ?: title, live.effort, live.skill?.string("name")).joinToString(" · "),
-                selected = false, enabled = live.chat.canControl,
-                modifier = Modifier.widthIn(max = 240.dp),
-                leadingIcon = { MochiLucideIcon("cpu", size = 16.dp) },
-                onClick = { dismissInput(); sheet.show() },
-            )
-        }
-        CliChoiceSheet(state = sheet, title = title) {
-            if (efforts.isNotEmpty()) mochiListSection(key = "efforts", header = effortTitle) {
-                rows(efforts, key = { "effort:$it" }) { choice ->
-                    MochiListRow(title = choice, checked = live.effort == choice,
-                        onClick = { if (selected()) session.effort(choice); sheet.hide() })
-                }
-            }
-            if (live.skills.isNotEmpty()) mochiListSection(key = "skills", header = skillTitle) {
-                rows(live.skills, key = { "skill:${it.string("path")}" }) { choice ->
-                    MochiListRow(title = choice.string("name").orEmpty(), subtitle = choice.string("path"),
-                        checked = live.skill == choice, onClick = {
-                            if (selected()) session.skill(choice.takeUnless { it == live.skill })
-                            sheet.hide()
-                        })
-                }
-            }
-            mochiListSection(key = "models") {
-                rows(live.models.distinct(), key = { it }) { model ->
+            if (live.models.isNotEmpty()) ComposerMenuChip(
+                label = live.chat.model ?: title, enabled = live.chat.canControl, onOpen = dismissInput,
+                options = live.models.distinct().map { model ->
                     val current = model == live.chat.model
-                    MochiListRow(
-                        title = model, selected = current, checked = current, enabled = live.chat.canControl,
-                        onClick = {
-                            sheet.hide()
-                            if (!current && selected()) session.model(model)
-                        },
-                    )
-                }
-            }
+                    MochiItem(model, checked = current, onClick = {
+                        if (!current && selected()) session.model(model)
+                    })
+                },
+            )
+            if (efforts.isNotEmpty()) ComposerMenuChip(
+                label = live.effort ?: effortTitle, enabled = live.chat.canControl, onOpen = dismissInput,
+                options = efforts.map { choice ->
+                    MochiItem(choice, checked = live.effort == choice, onClick = {
+                        if (selected()) session.effort(choice)
+                    })
+                },
+            )
+            if (live.skills.isNotEmpty()) ComposerMenuChip(
+                label = live.skill?.string("name") ?: skillTitle, enabled = live.chat.canControl, onOpen = dismissInput,
+                options = live.skills.map { choice ->
+                    val name = choice.string("name").orEmpty()
+                    val path = choice.string("path")
+                    val label = if (path.isNullOrBlank()) name else stringResource(R.string.chat_menu_source, name, path)
+                    MochiItem(label, checked = live.skill == choice, onClick = {
+                        if (selected()) session.skill(choice.takeUnless { it == live.skill })
+                    })
+                },
+            )
         }
     }
 }

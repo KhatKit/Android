@@ -34,15 +34,9 @@ import ui.feice.mochi.basic.MochiDialog
 import ui.feice.mochi.basic.MochiDialogAction
 import ui.feice.mochi.basic.MochiDialogActionRole
 import ui.feice.mochi.basic.MochiSheetState
-import ui.feice.mochi.basic.rememberMochiSheetState
+import ui.feice.mochi.basic.MochiItem
 import ui.feice.mochi.effect.overscroll.MochiScrollDefaults
 import ui.feice.mochi.icons.MochiLucideIcon
-import ui.feice.mochi.list.MochiListRow
-import ui.feice.mochi.list.MochiListSection
-import ui.feice.mochi.list.mochiListSection
-import ui.feice.mochi.list.rows
-
-private enum class Panel { Models, Modes, Efforts }
 
 @Composable
 internal fun CliChoiceSheet(state: MochiSheetState, title: String, choices: LazyListScope.() -> Unit) {
@@ -57,7 +51,7 @@ internal fun CliChoiceSheet(state: MochiSheetState, title: String, choices: Lazy
     }
 }
 
-/** Only structured catalog data enters this sheet, never text scraped from an overlaid TUI. */
+/** Only structured catalog data enters these menus, never text scraped from an overlaid TUI. */
 @Composable
 internal fun CliChatControls(
     chat: TerminalChatSession,
@@ -71,8 +65,6 @@ internal fun CliChatControls(
     val mode = stringResource(R.string.agent_switch_mode)
     val model = stringResource(R.string.model_list_select_model)
     val effort = stringResource(R.string.reasoning_picker_title)
-    val sheet = rememberMochiSheetState()
-    var panel by remember(chat) { mutableStateOf(Panel.Models) }
     var confirm by remember(chat) { mutableStateOf<CliControl?>(null) }
     var catalog by remember(chat) { mutableStateOf(chat.models) }
     var loading by remember(chat) { mutableStateOf(false) }
@@ -91,12 +83,6 @@ internal fun CliChatControls(
     val active = remember(state.model, state.modelId, catalog) {
         catalog.singleOrNull { it.id == state.modelId } ?: catalog.singleOrNull { it.label == state.model || it.id == state.model }
     }
-    fun show(target: Panel) {
-        dismissInput()
-        panel = target
-        if (target == Panel.Models && catalog.isEmpty()) reload()
-        sheet.show()
-    }
     fun apply(action: CliControl, value: String? = null) {
         dismissInput()
         scope.launch { chat.control(action, value, selected) }
@@ -107,87 +93,65 @@ internal fun CliChatControls(
             leadingIcon = { MochiLucideIcon("square", size = 16.dp) },
             onClick = { apply(CliControl.Stop) }, enabled = !state.sending,
         )
-        MochiChip(
+        if (cli == OrcaCli.Aider) {
+            ComposerMenuChip(
+                label = state.mode ?: mode, enabled = state.canControl,
+                modifier = Modifier.semantics { contentDescription = mode },
+                onOpen = dismissInput,
+                options = aiderModes.map { option ->
+                    MochiItem(option, checked = option.equals(state.mode, true),
+                        onClick = { apply(CliControl.Mode, option) })
+                },
+            )
+        } else MochiChip(
             label = state.mode ?: mode, selected = false, enabled = state.canControl,
             modifier = Modifier.semantics { contentDescription = mode },
             leadingIcon = { MochiLucideIcon("repeat", size = 16.dp) },
             onClick = {
                 when (cli) {
                     OrcaCli.OpenCode, OrcaCli.Codex -> apply(CliControl.Mode)
-                    OrcaCli.Aider -> show(Panel.Modes)
                     else -> confirm = CliControl.Mode
                 }
             },
         )
-        MochiChip(
-            label = active?.label ?: state.model ?: model, selected = false, enabled = state.canControl,
+        val models = mutableListOf<MochiItem>()
+        if (groups.isEmpty()) {
+            models += MochiItem(
+                stringResource(if (loading) R.string.workspace_detail_loading else R.string.agent_catalog_retry),
+                enabled = !loading, onClick = ::reload,
+            )
+        }
+        for ((provider, entries) in groups) {
+            if (groups.size > 1 && provider.isNotBlank()) {
+                models += MochiItem(provider, enabled = false, divider = models.isNotEmpty())
+            }
+            entries.forEach { choice ->
+                models += MochiItem(choice.label, checked = active == choice, onClick = {
+                    if (active != choice) scope.launch { chat.chooseModel(choice, selected = selected) }
+                })
+            }
+        }
+        ComposerMenuChip(
+            label = active?.label ?: state.model ?: model, enabled = state.canControl,
             modifier = Modifier.widthIn(max = 136.dp).semantics { contentDescription = model },
-            leadingIcon = { MochiLucideIcon("cpu", size = 16.dp) },
-            onClick = { show(Panel.Models) },
+            options = models, onOpen = dismissInput,
         )
-        if (!active?.efforts.isNullOrEmpty()) MochiChip(
-            label = state.effort ?: effort,
-            leadingIcon = if (state.effort != null) ({ MochiLucideIcon("brain", size = 16.dp) }) else null,
-            modifier = Modifier.semantics { contentDescription = effort },
-            selected = false, enabled = state.canControl, onClick = { show(Panel.Efforts) },
-        )
+        if (active != null && active.efforts.isNotEmpty()) {
+            val efforts = if (cli == OrcaCli.OpenCode) (listOf("default") + active.efforts).distinct() else active.efforts
+            ComposerMenuChip(
+                label = state.effort ?: effort, enabled = state.canControl,
+                modifier = Modifier.semantics { contentDescription = effort },
+                onOpen = dismissInput,
+                options = efforts.map { option ->
+                    MochiItem(option, checked = option.equals(state.effort ?: "default", true),
+                        onClick = { scope.launch { chat.chooseModel(active, option, selected) } })
+                },
+            )
+        }
         if (cli.control(CliControl.Compact) != null) MochiChip(
             label = stringResource(R.string.chat_page_compress_context), selected = false, enabled = state.canControl,
             onClick = { confirm = CliControl.Compact },
         )
-    }
-    CliChoiceSheet(
-        state = sheet,
-        title = when (panel) { Panel.Models -> model; Panel.Modes -> mode; Panel.Efforts -> effort },
-    ) {
-        when (panel) {
-            Panel.Models -> {
-                if (groups.isEmpty()) item {
-                    MochiListSection {
-                        MochiListRow(
-                            title = stringResource(if (loading) R.string.workspace_detail_loading else R.string.agent_catalog_retry),
-                            enabled = !loading, loading = loading, onClick = ::reload,
-                        )
-                    }
-                }
-                for ((provider, entries) in groups) {
-                    mochiListSection(key = "models:$provider", header = provider.takeIf { it.isNotBlank() && groups.size > 1 }) {
-                        rows(entries, key = { it.id }) { choice ->
-                            MochiListRow(
-                                title = choice.label, enabled = state.canControl,
-                                selected = active == choice, checked = active == choice,
-                                onClick = {
-                                    sheet.hide()
-                                    if (active != choice) scope.launch { chat.chooseModel(choice, selected = selected) }
-                                },
-                            )
-                        }
-                    }
-                }
-            }
-            Panel.Modes, Panel.Efforts -> item {
-                val modes = panel == Panel.Modes
-                val options = when {
-                    modes -> aiderModes
-                    cli == OrcaCli.OpenCode -> (listOf("default") + active?.efforts.orEmpty()).distinct()
-                    else -> active?.efforts.orEmpty()
-                }
-                MochiListSection {
-                    for (option in options) {
-                        val current = if (modes) state.mode else state.effort ?: "default"
-                        MochiListRow(
-                            title = option, enabled = state.canControl,
-                            selected = option.equals(current, true), checked = option.equals(current, true),
-                            onClick = {
-                                sheet.hide()
-                                if (modes) apply(CliControl.Mode, option)
-                                else if (active != null) scope.launch { chat.chooseModel(active, option, selected) }
-                            },
-                        )
-                    }
-                }
-            }
-        }
     }
     val action = confirm
     MochiDialog(

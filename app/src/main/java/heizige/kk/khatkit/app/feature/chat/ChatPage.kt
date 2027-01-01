@@ -51,7 +51,6 @@ import ui.feice.mochi.navigation.rememberMochiSidebarState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.adaptive.currentWindowDpSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -69,8 +68,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalContext
@@ -341,7 +338,6 @@ fun ChatPage(
 /** ChatPage, live CLI and CLI history use the same edge effects and measured, floating composer.
  * The caller supplies only the actions that its backend actually supports. */
 @Composable
-@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 internal fun ChatPageLayout(
     settings: Settings,
     scrollState: LazyListState,
@@ -352,14 +348,6 @@ internal fun ChatPageLayout(
 ) {
     var heightPx by remember { mutableIntStateOf(0) }
     val height = with(LocalDensity.current) { heightPx.toDp() }
-    val bar = androidx.compose.material3.TopAppBarDefaults.enterAlwaysScrollBehavior(
-        canScroll = { scrollState.canScrollBackward || scrollState.canScrollForward },
-    )
-    val limit = with(LocalDensity.current) { -ChatBarHeight.toPx() }
-    LaunchedEffect(limit, scrollState) {
-        bar.state.heightOffsetLimit = limit
-        bar.state.heightOffset = 0f
-    }
     // The top bar's blur source is cropped to a strip. Record the entire body separately
     // for the bottom controls, never including the composer or errors in their own backdrop.
     val backdrop = rememberMochiBackdrop(background = CustomColors.pageContainerColor)
@@ -368,9 +356,7 @@ internal fun ChatPageLayout(
         modifier = Modifier.clipToBounds(),
         scrollUnderTopBar = true,
         scrollEdgeProgress = MochiScrollEdgeDefaults.progress(scrollState),
-        topBar = {
-            Box(Modifier.graphicsLayer { translationY = bar.state.heightOffset }) { topBar() }
-        },
+        topBar = topBar,
         floatingActionButton = {
             Box(Modifier.fillMaxWidth().onSizeChanged { heightPx = it.height }) {
                 CompositionLocalProvider(LocalMochiBackdrop provides backdrop, content = composer)
@@ -381,7 +367,7 @@ internal fun ChatPageLayout(
     ) { insets ->
         // The measured height already includes IME/navigation bar insets.
         val padding = PaddingValues(top = insets.calculateTopPadding(), bottom = height)
-        Box(Modifier.fillMaxSize().nestedScroll(bar.nestedScrollConnection).mochiBackdropSource(backdrop)) { content(padding) }
+        Box(Modifier.fillMaxSize().mochiBackdropSource(backdrop)) { content(padding) }
         if (overlay != null) {
             CompositionLocalProvider(LocalMochiBackdrop provides backdrop) {
                 Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.BottomCenter) {
@@ -913,7 +899,6 @@ private fun ChatFilesPickerSheet(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun TopBar(
     settings: Settings,

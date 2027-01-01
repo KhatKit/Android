@@ -4,7 +4,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.ui.unit.sp
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -22,7 +21,8 @@ import ui.feice.mochi.basic.MochiIconButton
 import ui.feice.mochi.effect.content.MochiCounterText
 import ui.feice.mochi.icons.MochiLucideIcon
 import ui.feice.mochi.navigation.MochiSidebarDefaults
-import ui.feice.mochi.basic.Text
+import ui.feice.mochi.navigation.MochiSidebarItem
+import ui.feice.mochi.navigation.MochiSidebarSectionHeader
 import ui.feice.mochi.theme.MochiTheme
 import kotlin.uuid.Uuid
 
@@ -46,16 +46,13 @@ internal fun LazyListScope.drawerProjects(
             modifier = Modifier.padding(end = MochiSidebarDefaults.ItemInset + MochiSidebarDefaults.ItemPadding),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(stringResource(R.string.chat_drawer_projects).uppercase(),
-                modifier = Modifier.weight(1f).padding(start = 24.dp),
-                style = MochiTheme.textStyles.labelSmall.copy(letterSpacing = 0.5.sp),
-                color = MochiTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f))
+            MochiSidebarSectionHeader(stringResource(R.string.chat_drawer_projects), Modifier.weight(1f))
             ProjectButton(stringResource(R.string.workspace_manage), onManage)
         }
     }
     if (projects.isEmpty()) {
         item("projects-empty") {
-            MochiDrawerItem(
+            MochiSidebarItem(
                 title = stringResource(R.string.workspace_page_create),
                 leading = { MochiLucideIcon("folder-plus") },
                 onClick = onManage,
@@ -71,7 +68,7 @@ internal fun LazyListScope.drawerProjects(
             runCatching { Uuid.parse(tab.id) }.getOrNull()?.let { it in runningConversationIds } == true
         }
         item("project-$id") {
-            MochiDrawerItem(
+            MochiSidebarItem(
                 title = project.name,
                 leading = { DisclosureArrow(expanded) },
                 onClick = { onExpand(id, !expanded) },
@@ -111,7 +108,7 @@ internal fun LazyListScope.drawerProjects(
                     if (agent == null) stringResource(R.string.chat_page_new_chat)
                     else stringResource(R.string.chat_drawer_tab_label, agent, index + 1)
                 }
-                MochiDrawerItem(
+                MochiSidebarItem(
                     title = title,
                     selected = current.matches(tab),
                     modifier = Modifier.padding(start = 16.dp),
@@ -139,7 +136,7 @@ internal fun LazyListScope.drawerProjects(
         }
         item("external-cli-$id") {
             ExpandAgentContent(expanded) {
-                MochiDrawerItem(
+                MochiSidebarItem(
                     title = stringResource(R.string.agent_page_external_cli),
                     modifier = Modifier.padding(start = 16.dp),
                     onClick = { onCli(id) },
