@@ -38,6 +38,8 @@ import heizige.kk.khatkit.app.feature.chat.data.VerificationCheck
 import heizige.kk.khatkit.app.feature.chat.data.VerificationKind
 import heizige.kk.khatkit.app.feature.chat.data.VerificationTarget
 import heizige.kk.khatkit.app.feature.chat.helper.hasActivePendingTools
+import heizige.kk.khatkit.app.feature.chat.helper.AgentStatus
+import heizige.kk.khatkit.app.feature.chat.helper.showProgress
 import heizige.kk.khatkit.app.feature.chat.helper.selectsCodingTask
 import heizige.kk.khatkit.workspace.WorkspaceCommandRead
 import heizige.kk.khatkit.workspace.WorkspaceCommandSession
@@ -90,6 +92,8 @@ fun CodingRunPanel(vm: ChatViewModel, generating: Boolean, modifier: Modifier = 
     val selected = run?.takeIf { conversation.selectsCodingTask(it.binding) }
     val task by vm.agentTask.collectAsStateWithLifecycle()
     val active = task?.takeIf { it.state == "running" && generating && conversation.groupConfig == null &&
+        (selected?.id != null && selected.id == it.codingRun ||
+            it.codingRun == null && it.showProgress(AgentStatus.RUNNING)) &&
         conversation.currentMessages.lastOrNull { m -> m.role == heizige.kk.khatkit.ai.core.MessageRole.USER }
             ?.id.toString() == it.branch }
     if (active != null && vm.inputState.messageContent.isEmpty() && vm.inputState.editingMessage == null) {

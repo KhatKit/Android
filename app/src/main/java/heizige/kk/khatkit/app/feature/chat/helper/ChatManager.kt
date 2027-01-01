@@ -65,6 +65,7 @@ import heizige.kk.khatkit.app.core.data.ai.GenerationChunk
 import heizige.kk.khatkit.app.core.data.ai.ModelTaskType
 import heizige.kk.khatkit.app.core.data.ai.TaskRoutes
 import heizige.kk.khatkit.app.core.data.ai.GenerationLoop
+import heizige.kk.khatkit.app.core.data.ai.CodingActivation
 import heizige.kk.khatkit.app.core.data.ai.cancelDeniedBatch
 import heizige.kk.khatkit.app.core.data.ai.hasPartialCodingBatch
 import heizige.kk.khatkit.app.core.data.ai.TranslationHandler
@@ -927,7 +928,7 @@ class ChatManager(
         runCatching {
             if (resumeTask != null) {
                 require(initialConversation.groupConfig == null && !initialConversation.hasActivePendingTools() &&
-                    initialConversation.assistantId == assistant.id && assistant.workspaceId == null &&
+                    initialConversation.assistantId == assistant.id &&
                     initialConversation.currentMessages.lastOrNull { it.role == MessageRole.USER }?.id.toString() == resumeTask.branch &&
                     resumeTask.project == "${assistant.workspaceId}:${initialConversation.workspaceCwd}" &&
                     resumeTask.canResume
@@ -1015,33 +1016,31 @@ class ChatManager(
                     it.getTools().isEmpty() || conversation.ownsTools(it, branch)
                 }) { "Tool history belongs to another user variant" }
             }
-            if (groupConfig == null && codingRunManager != null) {
-                val branch = generationMessages.lastOrNull { it.role == MessageRole.USER }?.id?.toString()
-                val previous = branch?.let {
-                    codingRunManager.repository.latestForBranch(conversationId.toString(), it)
-                }
-                if (previous != null) {
-                    require(previous.binding.assistantId == assistant.id.toString() &&
-                        previous.binding.workspaceId == assistant.workspaceId?.toString() &&
-                        previous.binding.cwd == CodingRunManager.cwd(conversation.workspaceCwd)) {
-                        "Coding task belongs to a different assistant, workspace or project directory"
-                    }
-                }
-            }
             val userMessage = generationMessages.lastOrNull { it.role == MessageRole.USER }
-            if (groupConfig == null && assistant.workspaceId != null && codingRunManager != null) {
-                if (userMessage != null) {
-                    codingRun = codingRunManager.prepare(
-                        CodingRunBinding(
-                            conversationId = conversationId.toString(),
-                            branchId = userMessage.id.toString(),
-                            assistantId = assistant.id.toString(),
-                            workspaceId = assistant.workspaceId.toString(),
-                            cwd = CodingRunManager.cwd(conversation.workspaceCwd),
-                        ),
-                        goal = userMessage.toText().ifBlank { "Continue the user's attached coding request" },
-                    )
-                }
+            val previous = if (groupConfig == null && userMessage != null) {
+                codingRunManager?.repository?.latestForBranch(conversationId.toString(), userMessage.id.toString())
+            } else null
+            val binding = if (groupConfig == null && assistant.workspaceId != null && userMessage != null) {
+                CodingRunBinding(
+                    conversationId = conversationId.toString(),
+                    branchId = userMessage.id.toString(),
+                    assistantId = assistant.id.toString(),
+                    workspaceId = assistant.workspaceId.toString(),
+                    cwd = CodingRunManager.cwd(conversation.workspaceCwd),
+                )
+            } else null
+            suspend fun prepareProject(): CodingRun {
+                val project = checkNotNull(codingRunManager).prepare(
+                    checkNotNull(binding),
+                    checkNotNull(userMessage).toText().ifBlank { "Continue the user's attached coding request" },
+                )
+                return checkNotNull(project) { "Coding task workspace is not ready" }.also { codingRun = it }
+            }
+            // Only a continuation already owns a run. For a new branch wait for a project tool,
+            // before any approval, claim or execution, not merely a configured workspace.
+            if (previous != null) {
+                previous.requireMatchingBinding(requireNotNull(binding))
+                prepareProject()
             }
             val run = codingRun
             val task = userMessage?.takeIf { groupConfig == null }?.let { user ->
@@ -1076,21 +1075,29 @@ class ChatManager(
                     .filter { it.role == MessageRole.USER }
                     .joinToString("\n") { it.toText() }
                     .takeLast(4_000)
+            suspend fun toolsFor(runId: String?): List<Tool> {
+                val tools = chatToolFactory.createTools(
+                    settings = settings,
+                    assistant = assistant,
+                    model = model,
+                    workspaceCwd = conversation.workspaceCwd,
+                    conversationId = conversationId,
+                    groupMemory = step?.let { GroupMemoryScope(conversationId.toString(), it.role.id) },
+                    codingRunId = runId,
+                )
+                if (task == null) return tools
+                if (runId == null || codingRunManager == null) return tools + task.planTool
+                // A checklist and the first file operation can arrive in one batch, even across
+                // an approval pause. Accept that checklist but advertise only coding_update_plan.
+                return tools + task.planTool.copy(execute = { input ->
+                    val result = task.planTool.execute(input)
+                    codingRunManager.repository.updatePlan(runId, task.codingSteps())
+                    result
+                })
+            }
             val toolsAndMemories = coroutineScope {
                 val toolsDeferred = async(Dispatchers.IO) {
-                    runCatching {
-                        chatToolFactory.createTools(
-                            settings = settings,
-                            assistant = assistant,
-                            model = model,
-                            workspaceCwd = conversation.workspaceCwd,
-                            conversationId = conversationId,
-                            // C1-M：群聊时记忆工具绑定本轮发言角色的群空间
-                            // `group:<conv>:role:<role>`，不回退到助手/全局空间。
-                            groupMemory = step?.let { GroupMemoryScope(conversationId.toString(), it.role.id) },
-                            codingRunId = run?.id,
-                        )
-                    }
+                    runCatching { toolsFor(run?.id) }
                 }
                 val memoriesDeferred = async(Dispatchers.IO) {
                     if (roleMemoryRepository != null) emptyList()
@@ -1179,13 +1186,25 @@ class ChatManager(
                     }
                 },
                 outputTransformers = outputTransformers,
-                tools = if (task != null && run == null) createdTools + task.planTool else createdTools,
+                tools = createdTools,
                 codingTask = run != null,
+                activateCoding = if (run == null && binding != null && codingRunManager != null && task != null) {
+                    suspend {
+                        val project = prepareProject()
+                        withContext(Dispatchers.IO) {
+                            task.bindCodingRun(project.id)
+                            val steps = task.codingSteps()
+                            if (steps.isNotEmpty()) codingRunManager.repository.updatePlan(project.id, steps)
+                            CodingActivation(toolsFor(project.id), codingRunManager.transformer(project.id))
+                        }
+                    }
+                } else null,
                 repairStopped = {
-                    run != null && requireNotNull(codingRunManager).repairStopped(run.id, it)
+                    val active = codingRun
+                    active != null && requireNotNull(codingRunManager).repairStopped(active.id, it)
                 },
-                chargeRequest = if (run != null && codingRunManager != null) {
-                    { tokens, complete -> codingRunManager.repository.chargeRequest(run.id, tokens, complete) }
+                chargeRequest = if (binding != null && codingRunManager != null) {
+                    { tokens, complete -> codingRunManager.repository.chargeRequest(checkNotNull(codingRun).id, tokens, complete) }
                 } else null,
                 // Compression and title generation issue separate, unmetered requests.
                 onAutoCompress = if (step == null && run?.verification?.repair?.budgeted != true) {
@@ -1196,6 +1215,7 @@ class ChatManager(
                     null
                 },
                 onToolStarting = { tool ->
+                    val run = codingRun
                     if (task?.claim(tool) == false) false
                     else if (run != null && codingRunManager != null) codingRunManager.claim(run.id, tool) else true
                 },
@@ -1209,6 +1229,7 @@ class ChatManager(
                 },
                 hasNewGoal = { task?.hasNewGoal() == true },
                 onCheckpoint = { snapshot ->
+                    val run = codingRun
                     val elapsed = lastTurnCheckpoint.elapsedNow().inWholeSeconds >= 30
                     val calls = snapshot.lastOrNull()?.getTools().orEmpty()
                     if (calls.isNotEmpty()) task?.checkpoint(calls.any { it.isPending })
@@ -1237,10 +1258,12 @@ class ChatManager(
                     }
                 },
                 onToolFinished = { tool ->
+                    val run = codingRun
                     if (run != null && codingRunManager != null) codingRunManager.record(run.id, tool)
                 },
                 onResultIndexed = { task?.finish(it) },
                 onStopped = { reason ->
+                    val run = codingRun
                     val taskState = task?.stop(when (reason) {
                         GenerationStopReason.FINISHED -> "finished"
                         GenerationStopReason.WAITING_APPROVAL -> "waiting"
@@ -1261,8 +1284,9 @@ class ChatManager(
                         }
                     }
                 },
-                onContextOverflow = if (run != null && !run.verification.repair.budgeted && settings.enableAutoCompress) {
-                    { currentMessages ->
+                onContextOverflow = if (binding != null && run?.verification?.repair?.budgeted != true && settings.enableAutoCompress) {
+                    compress@{ currentMessages ->
+                        if (codingRun == null) return@compress currentMessages
                         val candidate = getConversationFlow(conversationId).value.updateCurrentMessages(currentMessages)
                         session.processingStatus.value = context.getString(R.string.chat_page_compressing)
                         try {

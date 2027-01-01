@@ -108,6 +108,9 @@ sealed interface GenerationChunk {
 
 enum class GenerationStopReason { FINISHED, WAITING_APPROVAL, STEP_LIMIT, APPROVAL_DENIED, REPAIR_PAUSED }
 
+/** A workspace is a capability, not a task. Bind the run before reviewing its first tool batch. */
+data class CodingActivation(val tools: List<Tool>, val transformer: InputMessageTransformer)
+
 internal fun UIMessage.cancelDeniedBatch(): UIMessage {
     require(getTools().any { !it.isExecuted && it.approvalState is ToolApprovalState.Denied })
     return copy(parts = parts.map { part ->
@@ -161,6 +164,7 @@ class GenerationLoop(
         onStopped: suspend (GenerationStopReason) -> Unit = {},
         onContextOverflow: (suspend (List<UIMessage>) -> List<UIMessage>)? = null,
         codingTask: Boolean = false,
+        activateCoding: (suspend () -> CodingActivation)? = null,
         repairStopped: suspend (UIMessagePart.Tool?) -> Boolean = { false },
         chargeRequest: (suspend (tokens: Long?, complete: Boolean) -> Boolean)? = null,
         onStepStarted: () -> Unit = {},
@@ -173,8 +177,9 @@ class GenerationLoop(
         var messages: List<UIMessage> = messages
         val outputs = AgentContextManager(File(context.filesDir,
             "agent-results/${assistant.id}/${conversationId ?: Uuid.random()}"))
-        val registry = AgentToolRegistry(if (tools.isEmpty()) emptyList() else tools + outputs.reader)
-        val tools = registry.all
+        var registry = AgentToolRegistry(if (tools.isEmpty()) emptyList() else tools + outputs.reader)
+        var codingTask = codingTask
+        var transformers = inputTransformers
         var autoCompressedAssistantId: Uuid? = null
         var overflowCompressed = false
 
@@ -242,7 +247,7 @@ class GenerationLoop(
                                     )
                                 )
                             },
-                            transformers = inputTransformers,
+                            transformers = transformers,
                             model = candidateModel,
                             providerImpl = if (candidateProvider.id == provider.id) {
                                 providerImpl
@@ -345,6 +350,13 @@ class GenerationLoop(
             // Approval pauses the entire batch. Recheck Auto calls against today's policy
             // and keep reads on the correct side of each write, including after a restart.
             val lastMessage = messages.last()
+            if (!codingTask && activateCoding != null && registry.needsProject(lastMessage.getTools())) {
+                val activation = activateCoding()
+                registry = registry.rebind(activation.tools + outputs.reader)
+                transformers = transformers + activation.transformer
+                codingTask = true
+            }
+            val tools = registry.all
             val updatedParts = lastMessage.parts.map { part ->
                 if (part !is UIMessagePart.Tool || part.isExecuted || part.approvalState !is ToolApprovalState.Auto) {
                     return@map part

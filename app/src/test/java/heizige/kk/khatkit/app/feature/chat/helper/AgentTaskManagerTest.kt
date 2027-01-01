@@ -2,6 +2,11 @@ package heizige.kk.khatkit.app.feature.chat.helper
 
 import heizige.kk.khatkit.ai.ui.UIMessagePart
 import heizige.kk.khatkit.app.feature.chat.data.AgentExecutionJournal
+import heizige.kk.khatkit.app.feature.chat.data.CodingRun
+import heizige.kk.khatkit.app.feature.chat.data.CodingRunBinding
+import heizige.kk.khatkit.app.feature.chat.data.CodingRunStatus
+import heizige.kk.khatkit.app.feature.chat.data.CodingStepStatus
+import heizige.kk.khatkit.app.feature.chat.data.CodingToolEvidence
 import java.util.UUID
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -29,6 +34,40 @@ class AgentTaskManagerTest {
         assertEquals("waiting", journal.read(branch)?.state)
         task.stop("paused")
         assertEquals("paused", journal.read(branch)?.state)
+    }
+
+    @Test fun routineLookupsAreNotProgressAndOldEmptyCodingRowsStayHidden() {
+        val task = manager()
+        for (name in listOf("tool_search", "web_search", "memory_search")) {
+            task.claim(call(name).copy(toolName = name))
+            task.finish(done(name).copy(toolName = name))
+        }
+        val snapshot = journal.read(branch)!!
+        assertFalse(snapshot.showProgress(AgentStatus.RUNNING))
+        assertFalse(snapshot.showProgress(AgentStatus.FINISHED))
+        assertFalse(snapshot.copy(plan = listOf("[x] lookup")).showProgress(AgentStatus.COMPLETED))
+        val old = CodingRun("id", CodingRunBinding("chat", branch, "assistant", "ws"), "hello",
+            CodingRunStatus.COMPLETED, createdAt = 0, updatedAt = 0)
+        assertFalse(old.hasProjectProgress)
+        assertFalse(old.copy(tools = listOf(CodingToolEvidence("a", "web_search"))).hasProjectProgress)
+        assertTrue(old.copy(tools = listOf(CodingToolEvidence("b", "workspace_edit_file"))).hasProjectProgress)
+        assertTrue(old.copy(status = CodingRunStatus.WAITING_APPROVAL).hasProjectProgress)
+    }
+
+    @Test fun projectActivationKeepsChecklistReceiptsAndBranchOwnership() = runBlocking {
+        val task = manager()
+        task.claim(call("a"))
+        task.finish(done("a"))
+        task.planTool.execute(Json.parseToJsonElement("""{"steps":["[x] research","[ ] edit"]}"""))
+        val first = journal.read(branch)!!
+        task.bindCodingRun("run")
+        assertEquals(first.copy(codingRun = "run"), journal.read(branch))
+        val restored = AgentTaskManager(journal, branch, "goal", "p", "run")
+        assertEquals(done("a"), restored.result(call("a")))
+        assertEquals(listOf(CodingStepStatus.COMPLETED, CodingStepStatus.PENDING),
+            restored.codingSteps().map { it.status })
+        assertTrue(runCatching { restored.bindCodingRun("other") }.isFailure)
+        assertTrue(runCatching { manager() }.isFailure)
     }
 
     @Test fun amendmentStaysOnItsBranchAndSurvivesAPauseWithoutLosingResults() {
@@ -174,6 +213,7 @@ class AgentTaskManagerTest {
         assertTrue(failed.calls.single().failed)
         assertEquals(AgentStatus.FAILED, failed.status(false, emptyList()))
         assertTrue(failed.canResume)
-        assertTrue(failed.showProgress(AgentStatus.FINISHED))
+        assertTrue(failed.showProgress(AgentStatus.FAILED))
+        assertFalse(failed.showProgress(AgentStatus.FINISHED))
     }
 }

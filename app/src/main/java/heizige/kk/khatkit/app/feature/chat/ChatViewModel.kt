@@ -72,6 +72,7 @@ import heizige.kk.khatkit.app.feature.chat.data.CodingRunRepository
 import heizige.kk.khatkit.app.feature.chat.helper.rechecked
 import heizige.kk.khatkit.app.feature.chat.helper.refreshVerification
 import heizige.kk.khatkit.app.feature.chat.helper.selectsCodingTask
+import heizige.kk.khatkit.app.feature.chat.helper.hasProjectProgress
 import heizige.kk.khatkit.app.feature.chat.data.CodingChangeRepository
 import heizige.kk.khatkit.app.feature.chat.data.CodingFileChange
 import heizige.kk.khatkit.app.feature.chat.components.ui.CodingRunDetails
@@ -140,7 +141,7 @@ class ChatViewModel @AssistedInject constructor(
     }.distinctUntilChanged().flatMapLatest { branchId ->
         if (branchId == null) flowOf(null)
         else codingRunRepository.observeForBranch(_conversationId.toString(), branchId).map { run ->
-            run?.let { workspaceRepository.rechecked(codingRunRepository, it) }
+            run?.takeIf { it.hasProjectProgress }?.let { workspaceRepository.rechecked(codingRunRepository, it) }
         }.onStart { emit(null) }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000, replayExpirationMillis = 0), null)
 

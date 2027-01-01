@@ -4,6 +4,7 @@ import heizige.kk.khatkit.ai.core.InputSchema
 import heizige.kk.khatkit.ai.core.Tool
 import heizige.kk.khatkit.ai.ui.ToolApprovalState
 import heizige.kk.khatkit.ai.ui.UIMessagePart
+import heizige.kk.khatkit.app.core.data.ai.tools.isProjectTool
 import kotlinx.serialization.json.*
 
 internal object AgentToolPolicy {
@@ -59,6 +60,21 @@ internal class AgentToolRegistry(tools: List<Tool>) {
     }
     val all = if (catalogue.isEmpty()) emptyList() else listOf(search) + catalogue.values
 
-    fun visible(): List<Tool> = all.filter { it.name in core } +
+    fun needsProject(calls: List<UIMessagePart.Tool>): Boolean = calls.any {
+        if (it.isExecuted || it.toolName !in catalogue || !it.toolName.isProjectTool()) return@any false
+        // The same read tool also opens chat attachments and skill instructions outside the project.
+        if (it.toolName != "workspace_read_file") return@any true
+        val path = runCatching { it.inputAsJson().jsonObject["path"]?.jsonPrimitive?.contentOrNull }.getOrNull()
+        path == null || ".." in path.split('/') ||
+            !(path.startsWith("/upload/") || path.startsWith("/skills/") || path.startsWith("/builtin_skills/"))
+    }
+
+    fun rebind(tools: List<Tool>): AgentToolRegistry = AgentToolRegistry(tools).also { next ->
+        next.loaded.addAll(loaded.filter { it in next.catalogue })
+    }
+
+    fun visible(): List<Tool> = all.filter {
+        it.name in core && !(it.name == "agent_update_plan" && "coding_update_plan" in catalogue)
+    } +
         loaded.toList().asReversed().filterNot { it in core }.take(12).mapNotNull(catalogue::get)
 }

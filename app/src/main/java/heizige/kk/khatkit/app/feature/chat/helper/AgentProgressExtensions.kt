@@ -1,6 +1,9 @@
 package heizige.kk.khatkit.app.feature.chat.helper
 
+import heizige.kk.khatkit.app.core.data.ai.tools.isProjectTool
 import heizige.kk.khatkit.app.feature.chat.data.AgentTask
+import heizige.kk.khatkit.app.feature.chat.data.CodingRun
+import heizige.kk.khatkit.app.feature.chat.data.CodingRunStatus
 
 internal data class AgentStep(val title: String, val done: Boolean)
 
@@ -38,6 +41,16 @@ internal fun AgentTask.status(generating: Boolean, pendingTools: List<String>): 
     else -> AgentStatus.PAUSED
 }
 
+// Tool lookup, memory retrieval, web search and their retries are not themselves user tasks.
+// Approval/answer prompts already have controls on the message. Keep recovery controls for
+// interrupted work and uncertain results even if the model never wrote a plan.
 internal fun AgentTask.showProgress(status: AgentStatus): Boolean =
-    plan.isNotEmpty() || amendments.isNotEmpty() || calls.size >= 2 || calls.any { it.failed } ||
-        status !in setOf(AgentStatus.RUNNING, AgentStatus.FINISHED)
+    plan.size >= 2 || amendments.isNotEmpty() ||
+        status == AgentStatus.UNKNOWN || status == AgentStatus.LIMIT ||
+        (calls.isNotEmpty() && (status == AgentStatus.PAUSED || status == AgentStatus.INTERRUPTED ||
+            status == AgentStatus.FAILED))
+
+// Older versions created a run for every message sent to a workspace-bound assistant.
+internal val CodingRun.hasProjectProgress: Boolean
+    get() = status.isInFlight || plan.isNotEmpty() || tools.any { it.name.isProjectTool() } ||
+        hasUncertainExecution || (status != CodingRunStatus.COMPLETED && tools.isNotEmpty())

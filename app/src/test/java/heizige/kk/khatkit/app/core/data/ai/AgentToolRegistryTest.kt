@@ -13,6 +13,25 @@ import org.junit.rules.TemporaryFolder
 class AgentToolRegistryTest {
     @get:Rule val temporary = TemporaryFolder()
 
+    @Test fun onlyRegisteredUnexecutedProjectOperationsActivateCoding() = runBlocking {
+        val tools = listOf("agent_update_plan", "workspace_read_file", "khatkit__vibe_apply_patch", "mcp__git__status")
+            .map { name -> Tool(name, "fixture", parameters = { InputSchema.Obj(buildJsonObject {}, emptyList()) },
+                execute = { emptyList() }) }
+        val registry = AgentToolRegistry(tools)
+        fun read(path: String) = UIMessagePart.Tool("id", "workspace_read_file", """{"path":"$path"}""")
+        assertFalse(registry.needsProject(listOf(read("/upload/notes.txt"), read("/skills/help/SKILL.md"))))
+        assertFalse(registry.needsProject(listOf(read("/workspace/src").copy(output = listOf(UIMessagePart.Text("ok"))))))
+        assertFalse(registry.needsProject(listOf(UIMessagePart.Tool("x", "workspace_missing", "{}"))))
+        assertTrue(registry.needsProject(listOf(read("/workspace/file"))))
+        assertTrue(registry.needsProject(listOf(read("/upload/../workspace/file"))))
+        assertTrue(registry.needsProject(listOf(UIMessagePart.Tool("x", "khatkit__vibe_apply_patch", "{}"))))
+        registry.visible().first().execute(buildJsonObject { put("query", "mcp__git__status") })
+        val rebound = registry.rebind(tools + tools.first().copy(name = "coding_update_plan"))
+        assertTrue(rebound.visible().any { it.name == "mcp__git__status" })
+        assertTrue(rebound.visible().any { it.name == "coding_update_plan" })
+        assertFalse(rebound.visible().any { it.name == "agent_update_plan" })
+    }
+
     @Test fun lateCardAndMcpAreDiscoveredWithOriginalSchemaAndImplementation() = runBlocking {
         val cards = (1..40).map { "khatkit__card_$it" }
         val registry = AgentToolRegistry((cards + listOf("mcp__git__status", "workspace_read_file", "khatkit__vibe_file_read"))
