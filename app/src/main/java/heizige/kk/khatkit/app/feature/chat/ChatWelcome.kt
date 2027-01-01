@@ -36,7 +36,6 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
-import heizige.kk.khatkit.ai.provider.Modality
 import heizige.kk.khatkit.ai.provider.Model
 import heizige.kk.khatkit.app.LocalKkNavController
 import heizige.kk.khatkit.app.R
@@ -57,8 +56,7 @@ import heizige.kk.khatkit.uikit.mochi.rememberKkReduceMotion
 import kotlinx.coroutines.awaitCancellation
 import ui.feice.mochi.basic.MochiBarIconButton
 import ui.feice.mochi.basic.MochiButtonDefaults
-import ui.feice.mochi.basic.MochiChip
-import ui.feice.mochi.basic.MochiChipGroup
+import ui.feice.mochi.basic.MochiButton
 import ui.feice.mochi.basic.MochiEmptyState
 import ui.feice.mochi.basic.MochiLazySheetScaffold
 import ui.feice.mochi.basic.MochiSheet
@@ -95,9 +93,6 @@ internal fun ChatWelcomeHost(
     topInset: Dp,
     listState: LazyListState,
     onConnectModel: () -> Unit,
-    onDraft: (String) -> Unit,
-    onPickDocument: () -> Unit,
-    onPickImage: () -> Unit,
     modifier: Modifier = Modifier,
     welcome: (() -> ChatWelcomeManager)? = null,
 ) {
@@ -154,8 +149,8 @@ internal fun ChatWelcomeHost(
                         ) {
                             Column(
                                 Modifier.fillMaxWidth()
-                                    .heightIn(min = (viewport - MochiButtonDefaults.Height -
-                                        MochiListDefaults.SectionSpacing).coerceAtLeast(0.dp))
+                                    .heightIn(min = if (model != null) viewport else
+                                        (viewport - MochiButtonDefaults.Height - MochiListDefaults.SectionSpacing).coerceAtLeast(0.dp))
                                     .padding(MochiListDefaults.RowPadding),
                                 verticalArrangement = Arrangement.spacedBy(MochiListDefaults.HeaderGap, Alignment.CenterVertically),
                                 horizontalAlignment = Alignment.CenterHorizontally,
@@ -176,7 +171,7 @@ internal fun ChatWelcomeHost(
                                     contentAlignment = Alignment.Center,
                                 )
                             }
-                            WelcomeActions(model, onConnectModel, onDraft, onPickDocument, onPickImage)
+                            if (model == null) ConnectModel(onConnectModel)
                         }
                     }
                     return@LazyColumn
@@ -191,7 +186,7 @@ internal fun ChatWelcomeHost(
                             minFontScale = 0.75f,
                             overflow = TextOverflow.Ellipsis,
                         )
-                        WelcomeActions(model, onConnectModel, onDraft, onPickDocument, onPickImage)
+                        if (model == null) ConnectModel(onConnectModel)
                     }
                 }
                 item("widgets") {
@@ -344,54 +339,9 @@ private fun WelcomeRecommendations(state: ChatWelcomeState, locales: List<String
 }
 
 @Composable
-private fun WelcomeActions(
-    model: Model?,
-    onConnectModel: () -> Unit,
-    onDraft: (String) -> Unit,
-    onPickDocument: () -> Unit,
-    onPickImage: () -> Unit,
-) {
-    val documentDraft = stringResource(R.string.chat_welcome_document_draft)
-    val imageDraft = stringResource(R.string.chat_welcome_image_draft)
-    val writingDraft = stringResource(R.string.chat_welcome_writing_draft)
-    val acceptsImages = model != null && Modality.IMAGE in model.inputModalities
-    MochiChipGroup {
-        if (model == null) {
-            MochiChip(
-                label = stringResource(R.string.chat_welcome_connect_model),
-                selected = false,
-                onClick = onConnectModel,
-                modifier = Modifier.heightIn(min = MochiButtonDefaults.BarItemSize),
-                leadingIcon = { MochiLucideIcon("sliders-horizontal", size = 17.dp) },
-            )
-        }
-        MochiChip(
-            label = stringResource(R.string.chat_welcome_document),
-            selected = false,
-            onClick = { onDraft(documentDraft); onPickDocument() },
-            modifier = Modifier.heightIn(min = MochiButtonDefaults.BarItemSize),
-            leadingIcon = { MochiLucideIcon("file-text", size = 17.dp) },
-        )
-        MochiChip(
-            label = stringResource(
-                if (acceptsImages) R.string.chat_welcome_image
-                else R.string.chat_welcome_image_configure
-            ),
-            selected = false,
-            onClick = {
-                if (acceptsImages) { onDraft(imageDraft); onPickImage() }
-                else onConnectModel()
-            },
-            modifier = Modifier.heightIn(min = MochiButtonDefaults.BarItemSize),
-            leadingIcon = { MochiLucideIcon("image", size = 17.dp) },
-        )
-        MochiChip(
-            label = stringResource(R.string.chat_welcome_writing),
-            selected = false,
-            onClick = { onDraft(writingDraft) },
-            modifier = Modifier.heightIn(min = MochiButtonDefaults.BarItemSize),
-            leadingIcon = { MochiLucideIcon("pencil", size = 17.dp) },
-        )
+private fun ConnectModel(onClick: () -> Unit) {
+    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+        MochiButton(onClick = onClick) { ui.feice.mochi.basic.Text(stringResource(R.string.chat_welcome_connect_model)) }
     }
 }
 

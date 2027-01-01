@@ -5,28 +5,14 @@ import androidx.activity.compose.LocalActivity
 import heizige.kk.khatkit.app.LocalKkNavController
 import heizige.kk.khatkit.app.feature.chat.data.ChatTab
 import androidx.compose.ui.platform.LocalResources
-import ui.feice.mochi.navigation.MochiTitleBar
-import heizige.kk.khatkit.uikit.mochi.LocalMochiScrollEdgeProgress
-import ui.feice.mochi.effect.content.mochiBlurReveal
 import androidx.compose.ui.draw.clipToBounds
-import ui.feice.mochi.navigation.MochiTitleBarDefaults
 import ui.feice.mochi.navigation.MochiScrollEdgeDefaults
-import ui.feice.mochi.basic.MochiBarGroup
-import ui.feice.mochi.basic.MochiBarGroupItem
-import ui.feice.mochi.basic.MochiBarIconButton
-import ui.feice.mochi.basic.MochiButtonDefaults
-import ui.feice.mochi.effect.content.MochiBlurCrossfade
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.runtime.mutableIntStateOf
-import heizige.kk.khatkit.uikit.mochi.MochiIconButton
 import heizige.kk.khatkit.uikit.mochi.KkSurface
-import ui.feice.mochi.shape.MochiCapsule
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
-import ui.feice.mochi.theme.MochiTheme
 import ui.feice.mochi.basic.MochiSheetState
 import ui.feice.mochi.basic.rememberMochiSheetState
 import ui.feice.mochi.effect.glass.LocalMochiBackdrop
@@ -35,21 +21,12 @@ import ui.feice.mochi.effect.glass.rememberMochiBackdrop
 import heizige.kk.khatkit.app.Screen
 import heizige.kk.khatkit.app.CliChatTarget
 import heizige.kk.khatkit.app.core.ui.context.LocalSettings
-import heizige.kk.khatkit.app.core.ui.icons.utility.terminal
-import heizige.kk.khatkit.app.core.ui.icons.utility.search
 import heizige.kk.khatkit.app.core.ui.theme.CustomColors
-import heizige.kk.khatkit.app.core.ui.shell.LocalKkBarBackdrop
-import heizige.kk.khatkit.uikit.mochi.KkBarIconScope
-import heizige.kk.khatkit.uikit.mochi.kkBarButtonColors
 import android.net.Uri
 import androidx.compose.foundation.background
-import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
-import heizige.kk.khatkit.app.core.ui.components.ui.UIAvatar
-import heizige.kk.khatkit.app.core.ui.components.ui.RoleAvatar
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -58,7 +35,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.navigationBarsIgnoringVisibility
@@ -69,16 +45,11 @@ import ui.feice.mochi.navigation.MochiSidebarLayout
 import ui.feice.mochi.navigation.MochiSidebarState
 import ui.feice.mochi.navigation.MochiSidebarStyle
 import ui.feice.mochi.navigation.rememberMochiSidebarState
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButtonDefaults
-import androidx.compose.material3.LocalContentColor
-import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.adaptive.currentWindowDpSize
-import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import heizige.kk.khatkit.app.feature.genui.LocalGenerativeUiAction
@@ -94,18 +65,13 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.Job
@@ -115,30 +81,23 @@ import heizige.kk.khatkit.uikit.mochi.Toast
 import heizige.kk.khatkit.ai.provider.BuiltInTools
 import heizige.kk.khatkit.ai.provider.Model
 import heizige.kk.khatkit.ai.core.MessageRole
-import heizige.kk.khatkit.ai.ui.UIMessage
-import heizige.kk.khatkit.ai.ui.UIMessagePart
 import heizige.kk.khatkit.app.R
 import heizige.kk.khatkit.app.core.data.datastore.Settings
-import heizige.kk.khatkit.app.core.data.datastore.findProvider
 import heizige.kk.khatkit.app.core.data.datastore.getCurrentAssistant
 import heizige.kk.khatkit.app.core.data.datastore.getCurrentChatModel
 import heizige.kk.khatkit.app.core.data.datastore.getSelectedASRProvider
 import heizige.kk.khatkit.app.core.data.model.Assistant
 import heizige.kk.khatkit.app.core.data.model.Conversation
 import heizige.kk.khatkit.app.core.data.model.GroupChat
-import heizige.kk.khatkit.app.core.data.repository.WorkspaceRepository
 import heizige.kk.khatkit.app.feature.chat.data.ChatError
 import heizige.kk.khatkit.app.feature.chat.components.ui.ErrorCardsDisplay
 import heizige.kk.khatkit.app.feature.chat.components.ai.ChatAttachmentPickerActions
 import heizige.kk.khatkit.app.feature.chat.components.ai.ChatInput
 import heizige.kk.khatkit.app.core.ui.components.ai.AssistantPickerSheet
-import heizige.kk.khatkit.app.feature.orca.OrcaCliPicker
-import heizige.kk.khatkit.app.feature.orca.cliDisplayName
+import heizige.kk.khatkit.app.feature.orca.ExternalCliPicker
 import heizige.kk.khatkit.app.core.data.datastore.getAssistantById
-import heizige.kk.khatkit.app.core.data.datastore.findModelProviderName
 import heizige.kk.khatkit.app.feature.chat.components.ai.FilesPicker
 import heizige.kk.khatkit.app.feature.chat.components.ai.SearchMode
-import heizige.kk.khatkit.app.feature.chat.components.ai.completion.ChatCompletionProvider
 import heizige.kk.khatkit.app.feature.chat.components.ai.completion.WorkspaceCompletionProvider
 import heizige.kk.khatkit.app.feature.chat.components.ai.completion.ChatInputCommand
 import heizige.kk.khatkit.app.feature.chat.components.ai.CompressContextDialog
@@ -153,14 +112,11 @@ import heizige.kk.khatkit.app.core.data.datastore.ChatSidebarStyle
 import heizige.kk.khatkit.app.core.util.navigateToChatPage
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import heizige.kk.khatkit.app.core.di.rememberAppEntryPoint
-import kotlin.time.Duration.Companion.milliseconds
 import kotlin.uuid.Uuid
 import heizige.kk.khatkit.app.core.ui.icons.utility.add
-import heizige.kk.khatkit.app.core.ui.icons.navigation.arrowBack
 import heizige.kk.khatkit.app.core.ui.icons.navigation.close
 import heizige.kk.khatkit.app.core.ui.components.ui.PrimaryBottomSheet
 import ui.feice.mochi.basic.mochiSheetBackdrop
-import heizige.kk.khatkit.app.core.ui.icons.navigation.menu
 import heizige.kk.khatkit.app.core.ui.shell.MochiPageScaffold
 import heizige.kk.khatkit.app.feature.chat.data.isArchivedGroupConversation
 import heizige.kk.khatkit.app.feature.chat.data.VoicePhase
@@ -268,6 +224,15 @@ fun ChatPage(
 
     val startVoiceMode: () -> Unit = if (vm != null) rememberVoiceModeStarter(vm, setting) else ({})
     val inputState = if (cli != null) rememberCliEditor(cli) else requireNotNull(vm).inputState
+    val adopted by drawerVm.adoptedAnswer.collectAsStateWithLifecycle()
+    LaunchedEffect(foreground, adopted, id) {
+        val answer = adopted ?: return@LaunchedEffect
+        if (vm != null && foreground && answer.first == id.toString() &&
+            drawerVm.adoptedAnswer.compareAndSet(answer, null)) {
+            sidebarState.close()
+            inputState.appendText(answer.second)
+        }
+    }
 
     // 初始化输入状态（处理传入的 files 和 text 参数）
     LaunchedEffect(files, text) {
@@ -373,6 +338,7 @@ fun ChatPage(
 /** ChatPage, live CLI and CLI history use the same edge effects and measured, floating composer.
  * The caller supplies only the actions that its backend actually supports. */
 @Composable
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 internal fun ChatPageLayout(
     settings: Settings,
     scrollState: LazyListState,
@@ -383,6 +349,14 @@ internal fun ChatPageLayout(
 ) {
     var heightPx by remember { mutableIntStateOf(0) }
     val height = with(LocalDensity.current) { heightPx.toDp() }
+    val bar = androidx.compose.material3.TopAppBarDefaults.enterAlwaysScrollBehavior(
+        canScroll = { scrollState.canScrollBackward || scrollState.canScrollForward },
+    )
+    val limit = with(LocalDensity.current) { -ChatBarHeight.toPx() }
+    LaunchedEffect(limit, scrollState) {
+        bar.state.heightOffsetLimit = limit
+        bar.state.heightOffset = 0f
+    }
     // The top bar's blur source is cropped to a strip. Record the entire body separately
     // for the bottom controls, never including the composer or errors in their own backdrop.
     val backdrop = rememberMochiBackdrop(background = CustomColors.pageContainerColor)
@@ -391,7 +365,9 @@ internal fun ChatPageLayout(
         modifier = Modifier.clipToBounds(),
         scrollUnderTopBar = true,
         scrollEdgeProgress = MochiScrollEdgeDefaults.progress(scrollState),
-        topBar = topBar,
+        topBar = {
+            Box(Modifier.graphicsLayer { translationY = bar.state.heightOffset }) { topBar() }
+        },
         floatingActionButton = {
             Box(Modifier.fillMaxWidth().onSizeChanged { heightPx = it.height }) {
                 CompositionLocalProvider(LocalMochiBackdrop provides backdrop, content = composer)
@@ -402,7 +378,7 @@ internal fun ChatPageLayout(
     ) { insets ->
         // The measured height already includes IME/navigation bar insets.
         val padding = PaddingValues(top = insets.calculateTopPadding(), bottom = height)
-        Box(Modifier.fillMaxSize().mochiBackdropSource(backdrop)) { content(padding) }
+        Box(Modifier.fillMaxSize().nestedScroll(bar.nestedScrollConnection).mochiBackdropSource(backdrop)) { content(padding) }
         if (overlay != null) {
             CompositionLocalProvider(LocalMochiBackdrop provides backdrop) {
                 Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.BottomCenter) {
@@ -457,6 +433,8 @@ internal fun ChatScaffold(
     val chatScrollAnchor = rememberChatScrollAnchor(conversation, setting)
     LaunchedEffect(previewMode, sidebarState.isOpen) { messageSelection.hide() }
     var showRolePicker by remember { mutableStateOf(false) }
+    val modelPopup = remember(assistant.id) { mutableStateOf(false) }
+    val models = remember(setting.providers) { chatChoices(setting.providers) }
     var showFilesSheet by remember { mutableStateOf(false) }
     var showCompressDialog by remember { mutableStateOf(false) }
     // U7b-2d：附件选择面板宿主接收 sheetState（退出动画），打开/关闭仍由 showFilesSheet 驱动。
@@ -479,7 +457,7 @@ internal fun ChatScaffold(
                     }
                 },
                 onDismiss = { showRolePicker = false },
-                externalCli = { OrcaCliPicker(onDismiss = { showRolePicker = false }) },
+                externalCli = { ExternalCliPicker(onDismiss = { showRolePicker = false }) },
             )
     }
     val attachmentPickerActions = if (vm == null && cli?.session?.images == null &&
@@ -545,20 +523,14 @@ internal fun ChatScaffold(
                 ChatSelectionBar(messageSelection, inputState)
                 CodingRunPanel(vm = vm, generating = loadingJob != null)
                 heizige.kk.khatkit.app.feature.chat.components.ui.ChatCardRunStatus(vm)
-                // 底部模型 chip 行：替代原来顶栏副标题，快速切换当前角色使用的模型
-                ChatModelChipRow(
-                    settings = setting,
-                    assistant = assistant,
-                    onSelectModel = { modelId ->
-                        vm.updateSettings(
-                            setting.copy(
-                                assistants = setting.assistants.map { a ->
-                                    if (a.id == assistant.id) a.copy(chatModelId = modelId) else a
-                                }
-                            )
-                        )
-                    },
-                )
+                androidx.compose.runtime.key(assistant.id) {
+                    ComposerChipRow(modelPopup.value) {
+                        ModelMenuChip(models, assistant.chatModelId ?: setting.chatModelId, modelPopup) { modelId ->
+                            vm.updateAgents(setOf(assistant.id)) { it.copy(chatModelId = modelId) }
+                        }
+                        AgentOptionChips(listOf(assistant), setting, models, update = vm::updateAgents)
+                    }
+                }
                 ChatInput(
                 onStartVoiceMode = onStartVoiceMode,
                 voiceState = voiceState,
@@ -646,19 +618,6 @@ internal fun ChatScaffold(
                 },
                 // 长按发送键但没配语音识别模型 → 弹「去配置」→ 跳到语音设置页
                 onConfigureVoice = { navController.navigate(Screen.SettingSpeech) },
-                onUpdateAssistant = {
-                    vm.updateSettings(
-                        setting.copy(
-                            assistants = setting.assistants.map { assistant ->
-                                if (assistant.id == it.id) {
-                                    it
-                                } else {
-                                    assistant
-                                }
-                            }
-                        )
-                    )
-                },
                 onUpdateSearchRepository = { index ->
                     vm.updateSettings(
                         setting.copy(
@@ -688,6 +647,9 @@ internal fun ChatScaffold(
             topBar = {
                 TopBar(
                     settings = setting,
+                    modelName = currentChatModel?.displayName,
+                    onModel = if (cli != null || archived) null else ({ modelPopup.value = true }),
+                    onNew = { navigateToChatPage(navController) },
                     cli = cli,
                     // 顶栏角色与正文背景**同一个对象**：:315 已经按
                     // getAssistantById(conversation.assistantId) ?: getCurrentAssistant()
@@ -707,7 +669,7 @@ internal fun ChatScaffold(
                     },
                     onRoleClick = {
                         if (cli == null) showRolePicker = true
-                        else navController.navigate(Screen.OrcaHistory(cli.workspaceId, cli.agent))
+                        else navController.navigate(Screen.CliHistory(cli.workspaceId, cli.agent))
                     },
                 )
             },
@@ -802,9 +764,6 @@ internal fun ChatScaffold(
                 model = currentChatModel,
                 greetingName = setting.displaySetting.userNickname.ifBlank { assistant.name },
                 onConnectModel = { navController.navigate(Screen.SettingProvider) },
-                onDraft = inputState::appendText,
-                onPickDocument = attachmentPickerActions.onPickFile,
-                onPickImage = attachmentPickerActions.onPickImage,
                 inputBarHeight = innerPadding.calculateBottomPadding(),
                 topInset = innerPadding.calculateTopPadding(),
                 listState = welcomeListState,
@@ -955,6 +914,9 @@ private fun ChatFilesPickerSheet(
 @Composable
 private fun TopBar(
     settings: Settings,
+    modelName: String?,
+    onModel: (() -> Unit)?,
+    onNew: () -> Unit,
     cli: CliChatBackend?,
     /**
      * 本会话的角色，由 [ChatScaffold] 用
@@ -987,179 +949,6 @@ private fun TopBar(
         }
     }
 
-    // 顶栏角色名：chip 显示用（副标题移到底部模型 chip 行，这里不再计算 roleModelName）。
-    val topBarRole = role
-    val roleName = cli?.let { cliDisplayName(it.agent) }
-        ?: if (settings.init) "" else topBarRole.name.ifBlank { stringResource(R.string.assistant_page_default_assistant) }
-
-    // 自定义助手背景透到顶栏。
-    val cs = MochiTheme.colorScheme
-    // 栏按钮配色照 Mochi 实例（demo 的聊天页/目录页）：白胶囊（浅色）/ 深胶囊（深色）+ 深色图标。
-    // 按设置里的按钮样式：玻璃或实心，见 uikit 的 kkBarButtonColors。
-    val barColors = kkBarButtonColors()
-
-    Box(Modifier.fillMaxWidth()) {
-        // 标题区的点击（切换角色）与搜索框，放在 MochiTitleBar **下面**画：
-        // 栏里的按钮（搜索 / 角色面板）在上面先吃触摸，标题区没有 pointerInput，
-        // 点标题才会落到这一层。以前这层画在栏上面，左右各让 64dp 仍压住搜索按钮左半边，
-        // 点搜索像没反应 —— 现在把层级换过来，两边都能点。
-        // 栏高 56、左右各让出 64 给按钮
-        Box(
-            Modifier
-                .align(Alignment.TopCenter)
-                .statusBarsPadding()
-                .fillMaxWidth()
-                .height(MochiTitleBarDefaults.Height)
-                .padding(horizontal = MochiButtonDefaults.BarHorizontalPadding + 64.dp),
-            contentAlignment = Alignment.Center,
-        ) {
-            if (!searchVisible) {
-                // 角色 chip：顶栏标题位换成显式胶囊（头像 + 角色名），点击切换角色；
-                // 模型名不再上顶栏（底部有模型 chip 行）。settings 未初始化时不可点。
-                if (!settings.init) {
-                    val roleChipDesc = stringResource(R.string.chat_topbar_role_chip, roleName)
-                    KkSurface(
-                        onClick = onRoleClick,
-                        shape = MochiCapsule,
-                        color = cs.onSurface.copy(alpha = 0.08f),
-                        modifier = Modifier.semantics { contentDescription = roleChipDesc },
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                        ) {
-                            RoleAvatar(
-                                name = roleName,
-                                value = role.avatar,
-                                avatarShape = role.avatarShape,
-                                defaultIconName = settings.findModelProviderName(
-                                    role.chatModelId ?: settings.chatModelId
-                                ),
-                                avatarColor = role.avatarColor,
-                                modifier = Modifier.size(20.dp),
-                            )
-                            Text(
-                                text = roleName,
-                                style = MochiTheme.textStyles.subhead,
-                                color = cs.onSurface,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.widthIn(max = 160.dp),
-                            )
-                        }
-                    }
-                }
-            } else {
-                val navTitle = MochiTheme.textStyles.navTitle
-                Box(
-                    Modifier
-                        .fillMaxWidth()
-                        .mochiBlurReveal({ searchProgress.value }, rise = 6.dp),
-                    contentAlignment = Alignment.CenterStart,
-                ) {
-                    if (searchQuery.isBlank()) {
-                        Text(
-                            stringResource(R.string.history_page_search),
-                            style = navTitle,
-                            color = cs.onSurfaceVariant.copy(alpha = 0.5f),
-                        )
-                    }
-                    BasicTextField(
-                        value = searchQuery,
-                        onValueChange = onSearchQueryChange,
-                        singleLine = true,
-                        textStyle = navTitle.copy(color = cs.onSurface),
-                        cursorBrush = SolidColor(cs.primary),
-                        modifier = Modifier.fillMaxWidth().focusRequester(searchFocus),
-                    )
-                }
-            }
-        }
-        // 顶栏以 MochiTitleBar 承担底栏（背景 / 渐变 / 玻璃）和按钮；
-        // 角色名已改为上方的胶囊 chip，模型名已移到底部模型 chip 行——标题与副标题留空。
-        MochiTitleBar(
-            title = "",
-            subtitle = null,
-            background = CustomColors.pageContainerColor,
-            // 搜索展开时标题模糊退场，让位给搜索框
-            titleProgress = { 1f - searchProgress.value },
-            backgroundProgress = LocalMochiScrollEdgeProgress.current,
-            // 页面骨架（MochiPageScaffold）统一录正文、下发来源；材质没开玻璃时它是 null
-            backdrop = LocalKkBarBackdrop.current,
-            navigationIcon = { KkBarIconScope {
-                // 侧边栏 ↔ 返回在同一个按钮里交叉淡化。大屏常驻侧边栏，只有搜索态才出返回键。
-                val p = searchProgress.value
-                if (!bigScreen || p > 0.001f) {
-                    MochiBarIconButton(
-                        onClick = { if (p >= 0.5f) onCollapseSearch() else sidebarState.open() },
-                        colors = barColors,
-                        modifier = if (bigScreen) Modifier.graphicsLayer { alpha = searchProgress.value } else Modifier,
-                        navId = "sidebar",
-                        contentKey = if (p >= 0.5f) "back" else "menu",
-                    ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            if (!bigScreen) {
-                                Icon(
-                                    imageVector = menu,
-                                    contentDescription = stringResource(R.string.chat_page_messages_menu),
-                                    tint = cs.onSurface,
-                                    modifier = Modifier.size(22.dp).graphicsLayer {
-                                        alpha = 1f - searchProgress.value
-                                        translationX = searchProgress.value * 12.dp.toPx()
-                                    },
-                                )
-                            }
-                            Icon(
-                                imageVector = arrowBack,
-                                contentDescription = null,
-                                tint = cs.onSurface,
-                                modifier = Modifier.size(22.dp).graphicsLayer {
-                                    alpha = searchProgress.value
-                                    translationX = (1f - searchProgress.value) * -12.dp.toPx()
-                                },
-                            )
-                        }
-                    }
-                } }
-            },
-            actions = {
-                KkBarIconScope {
-                    val searching = searchProgress.value >= 0.5f
-                    // Only PTY sessions can switch views without starting another process.
-                    val toTerminal = cli?.takeIf { it.session != null }?.terminal
-                    if (!searching && toTerminal != null) {
-                        val focus = LocalFocusManager.current
-                        val keyboard = LocalSoftwareKeyboardController.current
-                        MochiBarGroup(navId = "actions", colors = barColors) {
-                            MochiBarGroupItem(
-                                onClick = { focus.clearFocus(force = true); keyboard?.hide(); toTerminal() },
-                                navId = "cli-terminal", contentKey = "terminal",
-                            ) { Icon(terminal, stringResource(R.string.workspace_terminal_title)) }
-                            MochiBarGroupItem(navId = "search", contentKey = "search", onClick = onClickMenu) {
-                                Icon(search, stringResource(R.string.chat_page_search_messages))
-                            }
-                        }
-                        return@KkBarIconScope
-                    }
-                    MochiBarIconButton(
-                        onClick = if (searching) onCollapseSearch else onClickMenu,
-                        colors = barColors,
-                        navId = "search",
-                        contentKey = if (searching) "close" else "search",
-                    ) {
-                        // 搜索 ↔ 取消：Mochi 模糊交叉淡化保持按钮位置不变，取消时同时收起并清空搜索。
-                        MochiBlurCrossfade(
-                            if (searching) 1 else 0,
-                        ) { icon ->
-                            when (icon) {
-                                0 -> Icon(search, stringResource(R.string.chat_page_search_messages))
-                                else -> Icon(close, stringResource(R.string.chat_page_cancel_search))
-                            }
-                        }
-                    }
-                }
-            },
-        )
-    }
+    ChatTitleBar(settings, role, cli, modelName, onModel, onNew, onRoleClick, onClickMenu,
+        sidebarState, bigScreen, searchVisible, searchQuery, onSearchQueryChange, onCollapseSearch, searchFocus)
 }

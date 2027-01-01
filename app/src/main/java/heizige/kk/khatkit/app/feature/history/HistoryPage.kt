@@ -86,8 +86,8 @@ fun HistoryPage(vm: HistoryViewModel = hiltViewModel()) {
                 MochiBarGroup(navId = "actions") {
                     MochiBarGroupItem(
                         navId = "history.cli", contentKey = "terminal",
-                        onClick = { navController.navigate(Screen.OrcaHistory()) },
-                    ) { MochiLucideIcon("terminal", contentDescription = stringResource(R.string.orca_history_title)) }
+                        onClick = { navController.navigate(Screen.CliHistory()) },
+                    ) { MochiLucideIcon("terminal", contentDescription = stringResource(R.string.agent_history_title)) }
                     MochiBarGroupItem(
                         navId = "search",
                         contentKey = travelExplore.name,

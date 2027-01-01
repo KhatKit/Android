@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.ui.unit.sp
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -21,8 +22,7 @@ import ui.feice.mochi.basic.MochiIconButton
 import ui.feice.mochi.effect.content.MochiCounterText
 import ui.feice.mochi.icons.MochiLucideIcon
 import ui.feice.mochi.navigation.MochiSidebarDefaults
-import ui.feice.mochi.navigation.MochiSidebarItem
-import ui.feice.mochi.navigation.MochiSidebarSectionHeader
+import ui.feice.mochi.basic.Text
 import ui.feice.mochi.theme.MochiTheme
 import kotlin.uuid.Uuid
 
@@ -46,13 +46,16 @@ internal fun LazyListScope.drawerProjects(
             modifier = Modifier.padding(end = MochiSidebarDefaults.ItemInset + MochiSidebarDefaults.ItemPadding),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            MochiSidebarSectionHeader(stringResource(R.string.chat_drawer_projects), Modifier.weight(1f))
+            Text(stringResource(R.string.chat_drawer_projects).uppercase(),
+                modifier = Modifier.weight(1f).padding(start = 24.dp),
+                style = MochiTheme.textStyles.labelSmall.copy(letterSpacing = 0.5.sp),
+                color = MochiTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f))
             ProjectButton(stringResource(R.string.workspace_manage), onManage)
         }
     }
     if (projects.isEmpty()) {
         item("projects-empty") {
-            MochiSidebarItem(
+            MochiDrawerItem(
                 title = stringResource(R.string.workspace_page_create),
                 leading = { MochiLucideIcon("folder-plus") },
                 onClick = onManage,
@@ -68,9 +71,9 @@ internal fun LazyListScope.drawerProjects(
             runCatching { Uuid.parse(tab.id) }.getOrNull()?.let { it in runningConversationIds } == true
         }
         item("project-$id") {
-            MochiSidebarItem(
+            MochiDrawerItem(
                 title = project.name,
-                leading = { MochiLucideIcon(if (expanded) "chevron-down" else "chevron-right", size = 20.dp) },
+                leading = { DisclosureArrow(expanded) },
                 onClick = { onExpand(id, !expanded) },
                 modifier = Modifier.semantics {
                     if (expanded) collapse { onExpand(id, false); true }
@@ -100,46 +103,50 @@ internal fun LazyListScope.drawerProjects(
                 },
             )
         }
-        if (!expanded) return@forEach
         itemsIndexed(open, key = { _, tab -> "tab-$id:${tab.cli?.agent}:${tab.id}" }) { index, tab ->
-            val agent = tab.cli?.let { cliDisplayName(it.agent) }
-            val tabRunning = runCatching { Uuid.parse(tab.id) }.getOrNull()?.let { it in runningConversationIds } == true
-            val title = (if (agent == null) titles[tab.id].orEmpty() else "").ifBlank { tab.title }.ifBlank {
-                if (agent == null) stringResource(R.string.chat_page_new_chat)
-                else stringResource(R.string.chat_drawer_tab_label, agent, index + 1)
+            ExpandAgentContent(expanded) {
+                val agent = tab.cli?.let { cliDisplayName(it.agent) }
+                val tabRunning = runCatching { Uuid.parse(tab.id) }.getOrNull()?.let { it in runningConversationIds } == true
+                val title = (if (agent == null) titles[tab.id].orEmpty() else "").ifBlank { tab.title }.ifBlank {
+                    if (agent == null) stringResource(R.string.chat_page_new_chat)
+                    else stringResource(R.string.chat_drawer_tab_label, agent, index + 1)
+                }
+                MochiDrawerItem(
+                    title = title,
+                    selected = current.matches(tab),
+                    modifier = Modifier.padding(start = 16.dp),
+                    onClick = { onSelect(tab) },
+                    leading = {
+                        MochiLucideIcon(
+                            if (agent == null) "message-circle" else "terminal",
+                            size = 20.dp,
+                            contentDescription = agent,
+                            tint = if (tabRunning) MochiTheme.colorScheme.primary else MochiTheme.colorScheme.onSurfaceVariant,
+                        )
+                    },
+                    trailing = {
+                        MochiIconButton(
+                            onClick = { onClose(tab) },
+                            modifier = Modifier.semantics(mergeDescendants = true) {},
+                            style = MochiButtonStyle.Text,
+                            size = 44.dp,
+                        ) {
+                            MochiLucideIcon("x", contentDescription = stringResource(R.string.chat_drawer_close_tab, title))
+                        }
+                    },
+                )
             }
-            MochiSidebarItem(
-                title = title,
-                selected = current.matches(tab),
-                modifier = Modifier.padding(start = 16.dp),
-                onClick = { onSelect(tab) },
-                leading = {
-                    MochiLucideIcon(
-                        if (agent == null) "message-circle" else "terminal",
-                        contentDescription = agent,
-                        tint = if (tabRunning) MochiTheme.colorScheme.primary else MochiTheme.colorScheme.onSurfaceVariant,
-                    )
-                },
-                trailing = {
-                    MochiIconButton(
-                        onClick = { onClose(tab) },
-                        modifier = Modifier.semantics(mergeDescendants = true) {},
-                        style = MochiButtonStyle.Text,
-                        size = 44.dp,
-                    ) {
-                        MochiLucideIcon("x", contentDescription = stringResource(R.string.chat_drawer_close_tab, title))
-                    }
-                },
-            )
         }
         item("external-cli-$id") {
-            MochiSidebarItem(
-                title = stringResource(R.string.orca_page_external_cli),
-                modifier = Modifier.padding(start = 16.dp),
-                onClick = { onCli(id) },
-                leading = { MochiLucideIcon("terminal") },
-                trailing = { MochiLucideIcon("chevron-right") },
-            )
+            ExpandAgentContent(expanded) {
+                MochiDrawerItem(
+                    title = stringResource(R.string.agent_page_external_cli),
+                    modifier = Modifier.padding(start = 16.dp),
+                    onClick = { onCli(id) },
+                    leading = { MochiLucideIcon("terminal", size = 20.dp, tint = MochiTheme.colorScheme.onSurfaceVariant) },
+                    trailing = { MochiLucideIcon("chevron-right") },
+                )
+            }
         }
     }
 }

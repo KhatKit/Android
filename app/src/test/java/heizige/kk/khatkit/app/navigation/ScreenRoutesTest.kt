@@ -89,10 +89,9 @@ class ScreenRoutesTest {
         Screen.QuickMessages,
         Screen.Prompts,
         Screen.Skills,
-        Screen.Orca,
-        Screen.OrcaTask,
-        Screen.OrcaHistory("工作区", "opencode", "ses_demo"),
-        Screen.OrcaCli("w /?中文"),
+        Screen.MultiAgent,
+        Screen.CliHistory("工作区", "opencode", "ses_demo"),
+        Screen.CliWorkspace("w /?中文"),
         Screen.Workspaces,
         Screen.WorkspaceDetail(id = "w-1"),
         Screen.WorkspaceTerminal(id = "w-1"),
@@ -106,7 +105,7 @@ class ScreenRoutesTest {
 
     @Test
     fun everyScreenHasARouteAndRoundTrips() {
-        assertEquals("Screen 子类代表实例数量", 79, samples.size)
+        assertEquals("Screen 子类代表实例数量", 78, samples.size)
         for (screen in samples) {
             val route = ScreenRoutes.routeOf(screen)
             assertEquals("route 解析回原型: $route", screen, ScreenRoutes.screenOf(route))
@@ -119,7 +118,7 @@ class ScreenRoutesTest {
         val routes = samples.map { ScreenRoutes.routeOf(it) }
         assertEquals("route 两两不同", routes.size, routes.toSet().size)
         assertEquals("名字集合与 routeNames 一致", ScreenRoutes.routeNames, routes.map { it.substringBefore('?') }.toSet())
-        assertEquals("routeNames 条数", 79, ScreenRoutes.routeNames.size)
+        assertEquals("routeNames 条数", 78, ScreenRoutes.routeNames.size)
     }
 
     @Test
@@ -180,8 +179,8 @@ class ScreenRoutesTest {
         assertNull(ScreenRoutes.screenOf(""))
         assertNull(ScreenRoutes.screenOf("no-such-screen"))
         assertNull(ScreenRoutes.screenOf("chat"))
-        assertNull(ScreenRoutes.screenOf("orca-history?session=x"))
-        assertEquals(Screen.OrcaHistory(), ScreenRoutes.screenOf("orca-history"))
+        assertNull(ScreenRoutes.screenOf("cli-history?session=x"))
+        assertEquals(Screen.CliHistory(), ScreenRoutes.screenOf("cli-history"))
         assertNull(ScreenRoutes.screenOf("chat?id=%ZZ"))
         assertNull(ScreenRoutes.screenOf("web-view?url=x"))
         assertNull(ScreenRoutes.screenOf("chat?id=c-1&id=c-2"))

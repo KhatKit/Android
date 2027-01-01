@@ -166,7 +166,7 @@ fun AssistantPickerSheet(
         onDismiss()
         navController.navigate(
             when {
-                showingCli -> Screen.Orca
+                showingCli -> Screen.MultiAgent
                 conversationId != null -> Screen.RoleChatPanel(currentAssistant.id.toString(), conversationId.toString())
                 else -> Screen.Assistant
             }
@@ -174,7 +174,7 @@ fun AssistantPickerSheet(
     }
     PrimaryBottomSheet(
         state = sheetState,
-        title = stringResource(if (showingCli) R.string.orca_page_external_cli else R.string.assistant_page_title),
+        title = stringResource(if (showingCli) R.string.agent_page_external_cli else R.string.assistant_page_title),
         imageVector = groups,
         confirmText = stringResource(R.string.assistant_page_manage),
         onConfirm = manage,
@@ -187,8 +187,8 @@ fun AssistantPickerSheet(
                     selectedIndex = if (showingCli) 1 else 0,
                     onSelect = { showingCli = it == 1 },
                     items = persistentListOf(
-                        stringResource(R.string.orca_page_assistants),
-                        stringResource(R.string.orca_page_external_cli),
+                        stringResource(R.string.agent_page_assistants),
+                        stringResource(R.string.agent_page_external_cli),
                     ),
                     modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp),
                 )

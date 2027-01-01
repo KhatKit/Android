@@ -115,12 +115,6 @@ internal fun FilesPicker(
         }
         add(Attachment("document-attach", stringResource(R.string.tool_ui_file), onPickFile))
         onStartVoiceMode?.let { add(Attachment("mic", stringResource(R.string.chat_page_voice_title), it)) }
-        add(
-            Attachment("shield-checkmark", stringResource(R.string.setting_page_permissions)) {
-                onDismiss()
-                navController.navigate(Screen.SettingPermissions)
-            }
-        )
     }
 
     // Tools share one library group; selection sheets remain state driven.

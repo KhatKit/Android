@@ -11,7 +11,6 @@ import heizige.kk.khatkit.app.core.ui.icons.media.image
 import heizige.kk.khatkit.app.core.ui.icons.media.mic
 import heizige.kk.khatkit.app.core.ui.icons.media.photoCamera
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.content.MediaType
 import androidx.compose.foundation.content.ReceiveContentListener
@@ -65,9 +64,6 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextRange
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.font.FontStyle
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextOverflow
@@ -78,7 +74,6 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.debounce
 import heizige.kk.khatkit.uikit.mochi.Toast
-import heizige.kk.khatkit.ai.provider.ModelAbility
 import heizige.kk.khatkit.ai.ui.UIMessagePart
 import heizige.kk.khatkit.asr.ASRStatus
 import heizige.kk.khatkit.app.R
@@ -88,7 +83,6 @@ import heizige.kk.khatkit.app.core.data.datastore.getCurrentAssistant
 import heizige.kk.khatkit.app.core.data.datastore.getCurrentChatModel
 import heizige.kk.khatkit.app.core.data.datastore.getQuickMessagesOfAssistant
 import heizige.kk.khatkit.app.core.data.files.FilesManager
-import heizige.kk.khatkit.app.core.data.model.Assistant
 import heizige.kk.khatkit.app.core.data.model.QuickMessage
 import heizige.kk.khatkit.app.feature.chat.data.MessageQueueState
 import heizige.kk.khatkit.app.feature.chat.data.QueuedMessage
@@ -99,7 +93,6 @@ import heizige.kk.khatkit.app.feature.chat.components.ai.completion.ChatCompleti
 import heizige.kk.khatkit.app.feature.chat.components.ai.completion.ChatInputCommand
 import heizige.kk.khatkit.app.feature.chat.components.ai.completion.findCommand
 import heizige.kk.khatkit.app.feature.chat.components.ai.completion.suggestCommands
-import heizige.kk.khatkit.app.core.ui.components.permission.PermissionChecklist
 import heizige.kk.khatkit.app.feature.chat.components.ui.KeepScreenOn
 import heizige.kk.khatkit.app.core.ui.components.ui.permission.PermissionManager
 import heizige.kk.khatkit.app.core.ui.components.ui.permission.PermissionRecordAudio
@@ -112,7 +105,6 @@ import heizige.kk.khatkit.app.core.di.rememberAppEntryPoint
 import heizige.kk.khatkit.app.feature.chat.data.VoicePhase
 import heizige.kk.khatkit.app.feature.chat.data.VoiceSessionState
 import kotlin.uuid.Uuid
-import heizige.kk.khatkit.app.core.ui.icons.utility.verifiedUser
 import heizige.kk.khatkit.app.core.ui.icons.media.videocam
 import heizige.kk.khatkit.app.core.ui.icons.utility.add
 import heizige.kk.khatkit.app.core.ui.icons.navigation.moreVert
@@ -128,14 +120,11 @@ import ui.feice.mochi.basic.MochiDropdownDefaults
 import ui.feice.mochi.basic.MochiPopoverButton
 import ui.feice.mochi.effect.content.MochiBlurCrossfade
 import heizige.kk.khatkit.uikit.mochi.kkPressState
-import heizige.kk.khatkit.app.core.ui.components.ai.ReasoningButton
-import heizige.kk.khatkit.app.core.ui.components.ui.PrimaryBottomSheet
 import androidx.compose.foundation.clickable
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
-import heizige.kk.khatkit.app.core.ui.icons.ai.psychology
 import heizige.kk.khatkit.app.core.ui.icons.utility.search
 import ui.feice.mochi.shape.MochiRoundedRectangle
 import ui.feice.mochi.theme.MochiDefaults
@@ -154,7 +143,6 @@ fun ChatInput(
     modifier: Modifier = Modifier,
     completionProviders: List<ChatCompletionProvider> = emptyList(),
     commands: List<ChatInputCommand> = emptyList(),
-    onUpdateAssistant: (Assistant) -> Unit,
     onUpdateSearchRepository: (Int) -> Unit,
     onMoreClick: () -> Unit,
     attachmentActions: ChatAttachmentPickerActions? = null,
@@ -177,17 +165,15 @@ fun ChatInput(
     terminalSelected: () -> Boolean = { true },
 ) {
 
-    val assistant = settings.getCurrentAssistant()
     val terminal = terminalAgent != null
     val stillSelected by rememberUpdatedState(terminalSelected)
-    val placeholder = if (terminalAgent != null) stringResource(R.string.orca_page_message_cli, terminalAgent)
+    val placeholder = if (terminalAgent != null) stringResource(R.string.agent_page_message_cli, terminalAgent)
         else stringResource(R.string.chat_input_placeholder)
 
     val keyboardController = LocalSoftwareKeyboardController.current
     val focusManager = LocalFocusManager.current
 
     var trayExpanded by rememberSaveable { mutableStateOf(false) }
-    var permissionSheetVisible by remember { mutableStateOf(false) }
 
     fun runCommand(command: ChatInputCommand) {
         state.setMessageText("")
@@ -365,8 +351,7 @@ fun ChatInput(
             },
             attachmentTray = {
                 val model = settings.getCurrentChatModel()
-                val hasReasoning = model?.abilities?.contains(ModelAbility.REASONING) == true
-                val pickerCount = if (terminal) 0 else if (hasReasoning) 2 else 1
+                val pickerCount = if (terminal) 0 else 1
                 val tiles = buildList {
                     attachmentActions?.let { actions ->
                         add(PanelTile(image, stringResource(R.string.chat_input_photo), PanelTone.Primary) { trayExpanded = false; actions.onPickImage() })
@@ -378,7 +363,6 @@ fun ChatInput(
                         add(PanelTile(videocam, stringResource(R.string.chat_input_voice_mode), PanelTone.Primary) { trayExpanded = false; start() })
                     }
                     if (!terminal) add(PanelTile(moreVert, stringResource(R.string.more_options), PanelTone.Tertiary) { trayExpanded = false; onMoreClick() })
-                    if (!terminal) add(PanelTile(verifiedUser, stringResource(R.string.chat_input_permissions), PanelTone.Secondary) { permissionSheetVisible = true })
                     if (!terminal && !state.isEmpty()) {
                         add(PanelTile(arrowUpward, stringResource(R.string.chat_input_send_without_reply), PanelTone.Primary) { trayExpanded = false; sendMessageWithoutAnswer() })
                     }
@@ -395,17 +379,6 @@ fun ChatInput(
                             button = { buttonModifier, checked, onClick ->
                                 PanelAction(
                                     tile = PanelTile(search, stringResource(R.string.search_picker_search), PanelTone.Primary, onClick),
-                                    modifier = buttonModifier,
-                                    selected = checked,
-                                )
-                            },
-                        )
-                        else -> ReasoningButton(
-                            reasoningLevel = assistant.reasoningLevel,
-                            onUpdateReasoningLevel = { onUpdateAssistant(assistant.copy(reasoningLevel = it)) },
-                            button = { buttonModifier, checked, onClick ->
-                                PanelAction(
-                                    tile = PanelTile(psychology, stringResource(R.string.reasoning_picker_title), PanelTone.Tertiary, onClick),
                                     modifier = buttonModifier,
                                     selected = checked,
                                 )
@@ -435,16 +408,6 @@ fun ChatInput(
             Text(stringResource(R.string.setting_page_config))
         }
     }
-
-    PrimaryBottomSheet(
-            visible = permissionSheetVisible,
-            title = stringResource(R.string.greeting_title_permissions),
-            imageVector = verifiedUser,
-            onDismiss = { permissionSheetVisible = false },
-            scrollable = true,
-        ) { _ ->
-            PermissionChecklist(compact = true)
-        }
 
 }
 

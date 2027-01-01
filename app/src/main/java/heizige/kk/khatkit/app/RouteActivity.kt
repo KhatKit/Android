@@ -118,9 +118,9 @@ import heizige.kk.khatkit.app.feature.chat.CardWidgetPage
 import heizige.kk.khatkit.app.feature.tools.helper.ToolShortcutHelper
 import heizige.kk.khatkit.app.feature.chat.CardInteractionPage
 import heizige.kk.khatkit.app.feature.debug.DebugPage
-import heizige.kk.khatkit.app.feature.orca.OrcaPage
-import heizige.kk.khatkit.app.feature.orca.OrcaHistoryPage
-import heizige.kk.khatkit.app.feature.orca.OrcaTaskPage
+import heizige.kk.khatkit.app.feature.agents.MultiAgentPage
+import heizige.kk.khatkit.app.feature.orca.CliHistoryPage
+import heizige.kk.khatkit.app.feature.orca.CliWorkspacePage
 import heizige.kk.khatkit.app.feature.extensions.ExtensionsPage
 import heizige.kk.khatkit.app.feature.extensions.PromptPage
 import heizige.kk.khatkit.app.feature.extensions.QuickMessagesPage
@@ -577,10 +577,9 @@ class RouteActivity : ComponentActivity() {
                             is Screen.CreateWorkflow -> CreateWorkflowPage(screen.workflowId)
                             is Screen.Debug -> DebugPage()
                             is Screen.Log -> LogPage()
-                            Screen.Orca -> OrcaPage()
-                            is Screen.OrcaHistory -> OrcaHistoryPage(screen)
-                            Screen.OrcaTask -> OrcaTaskPage()
-                            is Screen.OrcaCli -> OrcaPage(initialWorkspaceId = screen.workspaceId)
+                            Screen.MultiAgent -> MultiAgentPage()
+                            is Screen.CliHistory -> CliHistoryPage(screen)
+                            is Screen.CliWorkspace -> CliWorkspacePage(initialWorkspaceId = screen.workspaceId)
                             is Screen.Extensions -> ExtensionsPage()
                             is Screen.Plugin -> PluginHostPage(screen.pluginId)
                             is Screen.QuickMessages -> QuickMessagesPage()
@@ -968,16 +967,13 @@ sealed interface Screen : NavKey {
     data object Log : Screen
 
     @Serializable
-    data object Orca : Screen
+    data object MultiAgent : Screen
 
     @Serializable
-    data object OrcaTask : Screen
+    data class CliWorkspace(val workspaceId: String) : Screen
 
     @Serializable
-    data class OrcaCli(val workspaceId: String) : Screen
-
-    @Serializable
-    data class OrcaHistory(
+    data class CliHistory(
         val workspaceId: String? = null, val cli: String? = null, val sessionId: String? = null,
     ) : Screen
 

@@ -24,7 +24,7 @@ internal fun CliTimelinePanel(nodes: List<MessageNode>) {
     }
     if (turns.isEmpty()) return
     val sheet = rememberMochiSheetState()
-    val title = stringResource(R.string.orca_cli_timeline)
+    val title = stringResource(R.string.agent_cli_timeline)
     val plan = stringResource(R.string.chat_coding_plan)
     val current = turns.first().second
     val step = current.plan.firstOrNull { it.string("status") == "inProgress" }

@@ -221,7 +221,7 @@ private fun WorkspaceTerminalContent(
                 val createLabel = stringResource(R.string.workspace_terminal_new_tab)
                 val canCreate = root != null && !state.isCreating
                 if (selectedTab?.chat != null) {
-                    val chat = stringResource(R.string.orca_page_chat_with, selectedTab.agent.orEmpty())
+                    val chat = stringResource(R.string.agent_page_chat_with, selectedTab.agent.orEmpty())
                     MochiBarGroup(navId = "actions") {
                         MochiBarGroupItem(
                             onClick = {

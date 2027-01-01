@@ -84,12 +84,12 @@ internal fun CliInputActions(
         CliTimelinePanel(cli.state.conversation.messageNodes)
         cli.inputNotice?.let { message ->
             val action = cli.resume ?: cli.terminal
-            val loading = message == R.string.orca_history_loading || message == R.string.workspace_terminal_loading ||
-                message == R.string.orca_page_wait_prompt
+            val loading = message == R.string.agent_history_loading || message == R.string.workspace_terminal_loading ||
+                message == R.string.agent_page_wait_prompt
             MochiListSection(modifier = Modifier.padding(horizontal = MochiDefaults.PageHorizontalPadding)) {
                 MochiListRow(
                     title = when {
-                        cli.structured != null && cli.terminal != null -> stringResource(R.string.orca_page_new_session, agentName)
+                        cli.structured != null && cli.terminal != null -> stringResource(R.string.agent_page_new_session, agentName)
                         cli.terminal != null -> stringResource(R.string.workspace_terminal_title)
                         else -> stringResource(message)
                     },
@@ -106,11 +106,11 @@ internal fun CliInputActions(
             cli.handoff?.let { transfer ->
                 var ask by remember(structured) { mutableStateOf(false) }
                 MochiChipGroup(modifier = Modifier.fillMaxWidth()) {
-                    MochiChip(label = stringResource(R.string.orca_transfer), selected = false,
+                    MochiChip(label = stringResource(R.string.agent_transfer), selected = false,
                         onClick = { if (selected()) { dismiss(); ask = true } })
                 }
-                MochiDialog(visible = ask, title = stringResource(R.string.orca_transfer),
-                    message = stringResource(R.string.orca_transfer_description),
+                MochiDialog(visible = ask, title = stringResource(R.string.agent_transfer),
+                    message = stringResource(R.string.agent_transfer_description),
                     onDismissRequest = { ask = false },
                     actions = persistentListOf(
                         MochiDialogAction(stringResource(R.string.cancel), role = MochiDialogActionRole.Cancel) { ask = false },
@@ -161,12 +161,12 @@ internal fun CliInputActions(
                             enabled = live.chat.canControl, onClick = { if (selected()) structured.resumeQueue() })
                     }
                     if (live.chat.busy) {
-                        MochiChip(label = stringResource(R.string.orca_cli_queue), selected = false,
+                        MochiChip(label = stringResource(R.string.agent_cli_queue), selected = false,
                             enabled = canQueue && !input.isEmpty(), onClick = {
                                 if (selected() && structured.enqueue(input.textContent.text.toString())) input.clearInput()
                             })
                         if ("steer" in structured.capabilities && live.turn != null) {
-                            MochiChip(label = stringResource(R.string.orca_cli_steer), selected = false,
+                            MochiChip(label = stringResource(R.string.agent_cli_steer), selected = false,
                                 enabled = live.steering == null && !input.isEmpty() && input.messageContent.isEmpty(),
                                 onClick = {
                                     if (selected() && structured.steer(input.textContent.text.toString())) input.clearInput()
@@ -174,7 +174,7 @@ internal fun CliInputActions(
                         }
                     }
                     live.queued.forEachIndexed { i, text ->
-                        MochiChip(label = stringResource(R.string.orca_cli_withdraw, text.take(32)), selected = false,
+                        MochiChip(label = stringResource(R.string.agent_cli_withdraw, text.take(32)), selected = false,
                             onClick = { if (selected()) structured.withdraw(i, text) })
                     }
                 }
@@ -197,11 +197,11 @@ internal fun CliInputActions(
                 ChatInput(state = input, loading = false, settings = settings,
                     terminalAgent = agentName, inputEnabled = live.chat.canControl || live.chat.busy, terminalSelected = selected,
                     attachmentActions = attachments, onSendClick = { submit() }, onConfigureVoice = configureVoice,
-                    enableSearch = false, onUpdateSearchMode = {}, onUpdateAssistant = {},
+                    enableSearch = false, onUpdateSearchMode = {},
                     onUpdateSearchRepository = {}, onMoreClick = {}, onCancelClick = {}, onLongSendClick = {})
             } else {
                 ChatInputBar(state = input, canSend = canSend && !obscured && !input.isEmpty(),
-                    enabled = live.chat.ready, placeholder = stringResource(R.string.orca_page_message_cli, agentName),
+                    enabled = live.chat.ready, placeholder = stringResource(R.string.agent_page_message_cli, agentName),
                     onSend = { submit() })
             }
         } else if (chat != null && cli.canCompose) {
@@ -217,13 +217,13 @@ internal fun CliInputActions(
                 val parts = input.messageContent
                 val images = parts.filterIsInstance<UIMessagePart.Image>()
                 if (parts.size != images.size || images.size > 4) {
-                    warning = R.string.orca_image_invalid
+                    warning = R.string.agent_image_invalid
                     return
                 }
                 if (images.isNotEmpty()) {
                     when (chat.imageSupport) {
-                        ImageSupport.Unsupported -> { warning = R.string.orca_image_unsupported; return }
-                        ImageSupport.Unknown -> if (!allowUnknown) { warning = R.string.orca_image_unknown; return }
+                        ImageSupport.Unsupported -> { warning = R.string.agent_image_unsupported; return }
+                        ImageSupport.Unknown -> if (!allowUnknown) { warning = R.string.agent_image_unknown; return }
                         ImageSupport.Supported -> Unit
                     }
                 }
@@ -238,7 +238,7 @@ internal fun CliInputActions(
                         anchor.anchorNextUserMessage(before)
                         if (input.messageContent == parts && input.textContent.text.toString() == text) input.clearInput()
                     } else if (images.isNotEmpty() && !chat.state.value.interrupted) {
-                        warning = R.string.orca_image_invalid
+                        warning = R.string.agent_image_invalid
                     }
                 }
             }
@@ -248,23 +248,23 @@ internal fun CliInputActions(
                     terminalAgent = agentName, inputEnabled = !cli.state.sending,
                     terminalSelected = selected, attachmentActions = attachments,
                     onSendClick = { submit() }, onConfigureVoice = configureVoice,
-                    enableSearch = false, onUpdateSearchMode = {}, onUpdateAssistant = {},
+                    enableSearch = false, onUpdateSearchMode = {},
                     onUpdateSearchRepository = {}, onMoreClick = {}, onCancelClick = {}, onLongSendClick = {},
                 )
             } else {
                 // A read-only or unavailable cache must not prevent text-only PTY transport.
                 ChatInputBar(
                     state = input, canSend = cli.state.canSend && !obscured, enabled = !cli.state.sending,
-                    placeholder = stringResource(R.string.orca_page_message_cli, agentName), onSend = { submit() },
+                    placeholder = stringResource(R.string.agent_page_message_cli, agentName), onSend = { submit() },
                 )
             }
-            val unknown = warning == R.string.orca_image_unknown
+            val unknown = warning == R.string.agent_image_unknown
             MochiDialog(
                 visible = warning != null, title = stringResource(R.string.chat_input_photo),
                 message = warning?.let { stringResource(it) }, onDismissRequest = { warning = null },
                 actions = if (unknown) persistentListOf(
                     MochiDialogAction(stringResource(R.string.common_cancel), role = MochiDialogActionRole.Cancel),
-                    MochiDialogAction(stringResource(R.string.orca_image_send_path), role = MochiDialogActionRole.Primary) {
+                    MochiDialogAction(stringResource(R.string.agent_image_send_path), role = MochiDialogActionRole.Primary) {
                         warning = null
                         submit(allowUnknown = true)
                     },
@@ -370,7 +370,7 @@ internal fun CliRunStatus(
     val description = approval.getValue("description")
     // Mochi also dismisses after an action. Only explicit decisions answer the CLI.
     MochiDialog(
-        visible = reviewing, title = stringResource(R.string.orca_cli_approval, name),
+        visible = reviewing, title = stringResource(R.string.agent_cli_approval, name),
         message = (description as? JsonPrimitive)?.content ?: description.toString(),
         onDismissRequest = { reviewing = false },
         actions = persistentListOf(

@@ -299,7 +299,8 @@ class PrimaryBottomSheetIconSourceGuardTest {
             // 2026-12-31：侧栏移除角色列表，ChatDrawer.kt 里不可达的「移动到助手」弹层随之删除，44 → 43。
             // core/ui/components/message/ChatMessageNerdLine.kt：用量明细显式传入 bolt，43 → 44。
             // feature/orca/CliCardAccess.kt：授权、确认、改动列表和撤回显式传入 Mochi Lucide，44 → 48。
-            48,
+            // 聊天权限改为输入栏菜单，系统权限仍从菜单进入设置页。
+            47,
             sites.size,
         )
         assertTrue("群配置面板已移除", sites.none { it.file.endsWith("feature/chat/GroupChatPage.kt") })

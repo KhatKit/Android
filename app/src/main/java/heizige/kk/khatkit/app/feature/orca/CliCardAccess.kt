@@ -31,21 +31,21 @@ internal fun CliCardAccess(
     }
     PrimaryBottomSheet(
         imageVector = rememberMochiLucideIcon("shield"),
-        visible = true, title = stringResource(R.string.orca_workspace_agent, workspace, cliDisplayName(agent)),
-        confirmText = stringResource(R.string.orca_page_start), onDismiss = dismiss,
+        visible = true, title = stringResource(R.string.agent_workspace_agent, workspace, cliDisplayName(agent)),
+        confirmText = stringResource(R.string.agent_page_start), onDismiss = dismiss,
         onConfirm = {
             start(if (enabled && (cloud || selected.isNotEmpty())) CliCardGrant(selected.toMap(), cloud) else null)
         },
     ) {
         MochiListSection {
-            MochiListRow(title = stringResource(R.string.orca_cards_allow),
-                subtitle = stringResource(R.string.orca_cards_scope), checked = enabled, selected = enabled,
+            MochiListRow(title = stringResource(R.string.agent_cards_allow),
+                subtitle = stringResource(R.string.agent_cards_scope), checked = enabled, selected = enabled,
                 onClick = { enabled = !enabled })
-            if (enabled) MochiListRow(title = stringResource(R.string.orca_cards_cloud), checked = cloud,
+            if (enabled) MochiListRow(title = stringResource(R.string.agent_cards_cloud), checked = cloud,
                 selected = cloud, onClick = { cloud = !cloud })
         }
         if (enabled) MochiListSection {
-            if (choices == null) MochiListRow(title = stringResource(R.string.orca_page_scanning), loading = true)
+            if (choices == null) MochiListRow(title = stringResource(R.string.agent_page_scanning), loading = true)
             for (choice in choices.orEmpty()) {
                 val name = choice.spec.name
                 val checked = selected[name] == choice.pin
@@ -96,7 +96,7 @@ internal fun CliCardControls(session: CliChatSession, selected: () -> Boolean) {
     PrimaryBottomSheet(visible = list, title = title, imageVector = rememberMochiLucideIcon("files"),
         onDismiss = { list = false }) {
         MochiListSection {
-            if (conflict) MochiListRow(title = stringResource(R.string.orca_cards_revert_failed))
+            if (conflict) MochiListRow(title = stringResource(R.string.agent_cards_revert_failed))
             changes.forEach { change ->
                 MochiListRow(title = change.path, value = change.state.name,
                     enabled = change.state == CodingChangeState.APPLIED,

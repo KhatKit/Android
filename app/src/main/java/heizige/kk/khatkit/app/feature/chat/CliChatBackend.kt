@@ -62,13 +62,13 @@ internal class CliChatBackend(
     val canCompose get() = (session != null || structured != null) && notice == null && !state.needsTerminal
 
     val inputNotice get() = notice ?: when {
-        state.interrupted -> R.string.orca_page_check_input
-        state.needsTerminal -> R.string.orca_page_terminal_required
-        state.controlFailed -> R.string.orca_control_failed
+        state.interrupted -> R.string.agent_page_check_input
+        state.needsTerminal -> R.string.agent_page_terminal_required
+        state.controlFailed -> R.string.agent_control_failed
         state.busy -> null
-        state.pendingInput -> R.string.orca_page_pending_input
-        !state.ready -> R.string.orca_page_wait_prompt
-        state.invalidInput -> R.string.orca_page_input_limit
+        state.pendingInput -> R.string.agent_page_pending_input
+        !state.ready -> R.string.agent_page_wait_prompt
+        state.invalidInput -> R.string.agent_page_input_limit
         else -> null
     }
 }
@@ -87,7 +87,7 @@ internal fun rememberCliBackend(id: Uuid, original: CliChatTarget, vm: OrcaHisto
     val delivery = androidx.compose.runtime.rememberCoroutineScope()
     var transferFailed by remember(id) { mutableStateOf(false) }
     if (transferFailed) {
-        ui.feice.mochi.basic.MochiDialog(visible = true, title = androidx.compose.ui.res.stringResource(R.string.orca_transfer_failed),
+        ui.feice.mochi.basic.MochiDialog(visible = true, title = androidx.compose.ui.res.stringResource(R.string.agent_transfer_failed),
             onDismissRequest = { transferFailed = false },
             actions = kotlinx.collections.immutable.persistentListOf(ui.feice.mochi.basic.MochiDialogAction(
                 androidx.compose.ui.res.stringResource(R.string.confirm)) { transferFailed = false }))
@@ -120,7 +120,7 @@ internal fun rememberCliBackend(id: Uuid, original: CliChatTarget, vm: OrcaHisto
                     }
                 }
             }) else null,
-            notice = if (state.exited) R.string.orca_cli_disconnected else null,
+            notice = if (state.exited) R.string.agent_cli_disconnected else null,
             terminal = if (state.exited) ({
                 scope.launch {
                     val release = structured.release
@@ -179,13 +179,13 @@ internal fun rememberCliBackend(id: Uuid, original: CliChatTarget, vm: OrcaHisto
             tool != null && release != null && !saved?.messageNodes.isNullOrEmpty()
         val notice = when {
             spaces == null || opening || tabs?.isCreating == true -> R.string.workspace_terminal_loading
-            space == null || tool == null -> R.string.orca_history_missing
+            space == null || tool == null -> R.string.agent_history_missing
             failed || tabs?.readiness == WorkspaceTerminalReadiness.Failed && !history -> R.string.workspace_terminal_launch_failed
             !history -> R.string.workspace_terminal_exited
-            saved == null -> R.string.orca_history_loading
-            saved?.messageNodes.isNullOrEmpty() -> R.string.orca_history_missing
-            available -> R.string.orca_page_resume
-            else -> R.string.orca_history_read_only
+            saved == null -> R.string.agent_history_loading
+            saved?.messageNodes.isNullOrEmpty() -> R.string.agent_history_missing
+            available -> R.string.agent_page_resume
+            else -> R.string.agent_history_read_only
         }
         val scope = androidx.compose.runtime.rememberCoroutineScope()
         var authorize by remember(id) { mutableStateOf(false) }

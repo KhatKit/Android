@@ -53,16 +53,16 @@ import ui.feice.mochi.theme.MochiDefaults
 
 @Composable
 internal fun cliDisplayName(id: String): String = when (OrcaCli.entries.find { it.executable == id }) {
-    OrcaCli.Codex -> stringResource(R.string.orca_cli_codex)
-    OrcaCli.Claude -> stringResource(R.string.orca_cli_claude)
-    OrcaCli.OpenCode -> stringResource(R.string.orca_cli_opencode)
-    OrcaCli.Gemini -> stringResource(R.string.orca_cli_gemini)
-    OrcaCli.Aider -> stringResource(R.string.orca_cli_aider)
+    OrcaCli.Codex -> stringResource(R.string.agent_cli_codex)
+    OrcaCli.Claude -> stringResource(R.string.agent_cli_claude)
+    OrcaCli.OpenCode -> stringResource(R.string.agent_cli_opencode)
+    OrcaCli.Gemini -> stringResource(R.string.agent_cli_gemini)
+    OrcaCli.Aider -> stringResource(R.string.agent_cli_aider)
     null -> id
 }
 
 @Composable
-internal fun OrcaCliPicker(onDismiss: () -> Unit, vm: OrcaViewModel = hiltViewModel()) {
+internal fun ExternalCliPicker(onDismiss: () -> Unit, vm: CliWorkspaceViewModel = hiltViewModel()) {
     val spaces by vm.spaces.collectAsStateWithLifecycle()
     val terminals by vm.terminals.allSessions.collectAsStateWithLifecycle()
     var selectedId by rememberSaveable { mutableStateOf(vm.cli.lastWorkspaceId) }
@@ -73,7 +73,7 @@ internal fun OrcaCliPicker(onDismiss: () -> Unit, vm: OrcaViewModel = hiltViewMo
             vm.cli.lastWorkspaceId = space.id
         }
     }
-    val sections = orcaCliSections(
+    val sections = cliSectionsForWorkspace(
         spaces, space, terminals[space?.root], vm,
         onSelect = { selectedId = it }, dismissPicker = onDismiss,
     )
@@ -86,11 +86,11 @@ internal fun OrcaCliPicker(onDismiss: () -> Unit, vm: OrcaViewModel = hiltViewMo
 
 // Keep catalog refresh, launches and dialogs outside recycled list items.
 @Composable
-internal fun orcaCliSections(
+internal fun cliSectionsForWorkspace(
     spaces: List<WorkspaceEntity>,
     space: WorkspaceEntity?,
     tabs: WorkspaceTerminalTabsState?,
-    vm: OrcaViewModel,
+    vm: CliWorkspaceViewModel,
     onSelect: (String) -> Unit,
     dismissPicker: (() -> Unit)? = null,
     newProjectTab: Boolean = false,
@@ -157,9 +157,9 @@ internal fun orcaCliSections(
     }
     val programs: @Composable () -> Unit = {
         if (catalogFailed || releases?.isEmpty() == true) {
-            MochiListRow(title = stringResource(R.string.orca_cli_catalog_error), onClick = { reload++ })
+            MochiListRow(title = stringResource(R.string.agent_cli_catalog_error), onClick = { reload++ })
         } else if (releases == null) {
-            MochiListRow(title = stringResource(R.string.orca_page_scanning), loading = true)
+            MochiListRow(title = stringResource(R.string.agent_page_scanning), loading = true)
         } else {
             for (release in releases.orEmpty()) {
                 val cli = release.manifest
@@ -179,15 +179,15 @@ internal fun orcaCliSections(
                 MochiListRow(
                     title = sessionName(0),
                     subtitle = when {
-                        installing -> stringResource(R.string.orca_page_installing)
-                        failure == CliFailure.Verification -> stringResource(R.string.orca_cli_version, cli.install.version)
+                        installing -> stringResource(R.string.agent_page_installing)
+                        failure == CliFailure.Verification -> stringResource(R.string.agent_cli_version, cli.install.version)
                         failure != null -> stringResource(failure.message())
                         else -> cli.install.version
                     },
                     value = when {
-                        running != null || pty != null -> stringResource(R.string.orca_page_resume)
+                        running != null || pty != null -> stringResource(R.string.agent_page_resume)
                         installing || preparing == cli.id -> null
-                        available -> stringResource(R.string.orca_page_start)
+                        available -> stringResource(R.string.agent_page_start)
                         else -> stringResource(R.string.common_install)
                     },
                     loading = installing || preparing == cli.id,
@@ -217,7 +217,7 @@ internal fun orcaCliSections(
                     },
                     trailing = if (dismissPicker != null) null else if (running != null) ({
                         MochiIconButton(onClick = { stopping = running }, size = 44.dp, enabled = !busy) {
-                            MochiLucideIcon("square", contentDescription = stringResource(R.string.orca_page_stop_cli, sessionName(0)))
+                            MochiLucideIcon("square", contentDescription = stringResource(R.string.agent_page_stop_cli, sessionName(0)))
                         }
                     }) else if (available) ({
                         MochiIconButton(
@@ -226,21 +226,21 @@ internal fun orcaCliSections(
                                 open(terminal)
                             } }, size = 44.dp, enabled = !busy,
                         ) {
-                            MochiLucideIcon("terminal", contentDescription = stringResource(R.string.orca_page_open_terminal, name))
+                            MochiLucideIcon("terminal", contentDescription = stringResource(R.string.agent_page_open_terminal, name))
                         }
                     }) else null,
                 )
                 // Closing a drawer tab doesn't stop its process. Keep every parallel session
-                // reachable from Orca, including those no longer represented by a drawer tab.
+                // reachable from the workspace, including those no longer represented by a drawer tab.
                 for (index in 1 until sessions.size) {
                     val session = sessions[index]
                     val label = sessionName(index)
                     MochiListRow(
-                        title = label, value = stringResource(R.string.orca_page_resume), enabled = !busy,
+                        title = label, value = stringResource(R.string.agent_page_resume), enabled = !busy,
                         onClick = { open(Screen.Chat(session.id.toString(), cli = CliChatTarget(space.id, cli.id))) },
                         trailing = if (dismissPicker != null) null else ({
                             MochiIconButton(onClick = { stopping = session }, size = 44.dp, enabled = !busy) {
-                                MochiLucideIcon("square", contentDescription = stringResource(R.string.orca_page_stop_cli, label))
+                                MochiLucideIcon("square", contentDescription = stringResource(R.string.agent_page_stop_cli, label))
                             }
                         }),
                     )
@@ -252,7 +252,7 @@ internal fun orcaCliSections(
     val stopTarget = stopping
     MochiDialog(
         visible = stopTarget != null, title = stringResource(R.string.stop),
-        message = stringResource(R.string.orca_cli_stop, cliDisplayName(stopTarget?.agent.orEmpty())),
+        message = stringResource(R.string.agent_cli_stop, cliDisplayName(stopTarget?.agent.orEmpty())),
         onDismissRequest = { stopping = null },
         actions = persistentListOf(
             MochiDialogAction(stringResource(R.string.common_cancel), role = MochiDialogActionRole.Cancel),
@@ -264,9 +264,9 @@ internal fun orcaCliSections(
     )
     MochiDialog(
         visible = target != null,
-        title = stringResource(R.string.orca_page_install_title, cliDisplayName(target?.manifest?.id.orEmpty())),
+        title = stringResource(R.string.agent_page_install_title, cliDisplayName(target?.manifest?.id.orEmpty())),
         message = stringResource(
-            R.string.orca_cli_prepare, target?.manifest?.install?.`package`.orEmpty(),
+            R.string.agent_cli_prepare, target?.manifest?.install?.`package`.orEmpty(),
             target?.manifest?.install?.version.orEmpty(), space.name,
         ),
         onDismissRequest = { confirm = null },
@@ -280,12 +280,12 @@ internal fun orcaCliSections(
     )
     MochiDialog(
         visible = editing,
-        title = stringResource(R.string.orca_page_custom_cli),
+        title = stringResource(R.string.agent_page_custom_cli),
         onDismissRequest = { editing = false },
         actions = persistentListOf(
             MochiDialogAction(stringResource(R.string.common_cancel), role = MochiDialogActionRole.Cancel),
             MochiDialogAction(
-                label = stringResource(R.string.orca_page_start), role = MochiDialogActionRole.Primary,
+                label = stringResource(R.string.agent_page_start), role = MochiDialogActionRole.Primary,
                 enabled = isAgentExecutable(custom.trim()) && tabs?.isCreating != true,
                 onClick = { editing = false; launch(custom.trim()) },
             ),
@@ -293,7 +293,7 @@ internal fun orcaCliSections(
     ) {
         MochiTextField(
             value = custom, onValueChange = { custom = it }, modifier = Modifier.fillMaxWidth(),
-            placeholder = stringResource(R.string.orca_page_executable), singleLine = true,
+            placeholder = stringResource(R.string.agent_page_executable), singleLine = true,
         )
     }
     return {
@@ -303,7 +303,7 @@ internal fun orcaCliSections(
                     stringResource(R.string.workspace_terminal_launch_failed) else null,
             ) {
                 if (!newProjectTab) MochiListPickerRow(
-                    title = stringResource(R.string.orca_page_current_workspace),
+                    title = stringResource(R.string.agent_page_current_workspace),
                     options = spaces.map { it.name }.toImmutableList(),
                     selectedIndex = spaces.indexOf(space),
                     onSelect = { onSelect(spaces[it].id) },
@@ -335,8 +335,8 @@ internal fun orcaCliSections(
         if (ready || space.shellStatus == WorkspaceShellStatus.DISABLED.name || job?.running == true) {
             item(key = "cli") {
                 MochiListSection(
-                    header = if (dismissPicker == null || newProjectTab) stringResource(R.string.orca_page_external_cli) else null,
-                    footer = stringResource(R.string.orca_page_cli_notice),
+                    header = if (dismissPicker == null || newProjectTab) stringResource(R.string.agent_page_external_cli) else null,
+                    footer = stringResource(R.string.agent_page_cli_notice),
                 ) { programs() }
             }
         }
@@ -348,12 +348,12 @@ internal fun orcaCliSections(
                         expanded = advanced, onExpandedChange = { advanced = it },
                     ) {
                         MochiListRow(
-                            title = stringResource(R.string.orca_page_scan),
+                            title = stringResource(R.string.agent_page_scan),
                             enabled = !refreshing && !busy, loading = refreshing, onClick = { reload++ },
                         )
                         if (ready) MochiListRow(
-                            title = stringResource(R.string.orca_page_custom_cli),
-                            subtitle = stringResource(R.string.orca_page_custom_hint),
+                            title = stringResource(R.string.agent_page_custom_cli),
+                            subtitle = stringResource(R.string.agent_page_custom_hint),
                             enabled = !busy, onClick = { editing = true },
                         )
                     }
@@ -364,16 +364,16 @@ internal fun orcaCliSections(
 }
 
 private fun CliFailure.message() = when (this) {
-    CliFailure.Busy -> R.string.orca_page_busy
-    CliFailure.Probe -> R.string.orca_page_probe_failed
-    CliFailure.Dependencies -> R.string.orca_page_dependencies_failed
-    CliFailure.AptIndex -> R.string.orca_page_apt_index_failed
-    CliFailure.AptFetch -> R.string.orca_page_apt_fetch_failed
-    CliFailure.AptInstall -> R.string.orca_page_apt_install_failed
-    CliFailure.Dns -> R.string.orca_page_dns_failed
-    CliFailure.Storage -> R.string.orca_page_storage_failed
-    CliFailure.Signature -> R.string.orca_page_signature_failed
-    CliFailure.Download -> R.string.orca_page_download_failed
-    CliFailure.Timeout -> R.string.orca_page_timeout
-    CliFailure.Verification -> R.string.orca_page_verify_failed
+    CliFailure.Busy -> R.string.agent_page_busy
+    CliFailure.Probe -> R.string.agent_page_probe_failed
+    CliFailure.Dependencies -> R.string.agent_page_dependencies_failed
+    CliFailure.AptIndex -> R.string.agent_page_apt_index_failed
+    CliFailure.AptFetch -> R.string.agent_page_apt_fetch_failed
+    CliFailure.AptInstall -> R.string.agent_page_apt_install_failed
+    CliFailure.Dns -> R.string.agent_page_dns_failed
+    CliFailure.Storage -> R.string.agent_page_storage_failed
+    CliFailure.Signature -> R.string.agent_page_signature_failed
+    CliFailure.Download -> R.string.agent_page_download_failed
+    CliFailure.Timeout -> R.string.agent_page_timeout
+    CliFailure.Verification -> R.string.agent_page_verify_failed
 }

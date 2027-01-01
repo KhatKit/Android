@@ -1,6 +1,5 @@
 package heizige.kk.khatkit.app.feature.orca
 
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -20,29 +19,25 @@ import heizige.kk.khatkit.ai.ui.UIMessagePart
 import heizige.kk.khatkit.app.feature.chat.helper.hasActivePendingTools
 import heizige.kk.khatkit.app.feature.chat.cliChatRoute
 import heizige.kk.khatkit.app.Screen
-import heizige.kk.khatkit.app.core.data.datastore.findModelById
 import heizige.kk.khatkit.app.core.data.datastore.getAssistantById
 import heizige.kk.khatkit.app.core.ui.context.LocalNavController
 import heizige.kk.khatkit.app.feature.orca.data.selectedWorkspace
 import kotlinx.collections.immutable.persistentListOf
-import ui.feice.mochi.basic.MochiBarButton
 import ui.feice.mochi.basic.MochiBarGroup
 import ui.feice.mochi.basic.MochiBarGroupItem
 import ui.feice.mochi.basic.MochiDialog
 import ui.feice.mochi.basic.MochiDialogAction
 import ui.feice.mochi.basic.MochiDialogActionRole
 import ui.feice.mochi.basic.MochiIconButton
-import ui.feice.mochi.basic.MochiTextField
 import ui.feice.mochi.icons.MochiLucideIcon
 import ui.feice.mochi.list.MochiListRow
-import ui.feice.mochi.list.MochiListSection
 import ui.feice.mochi.list.mochiListSection
 import ui.feice.mochi.list.rows
 import ui.feice.mochi.navigation.MochiBackButton
 import ui.feice.mochi.navigation.MochiLazyCompactTitleScaffold
 
 @Composable
-fun OrcaPage(initialWorkspaceId: String? = null, vm: OrcaViewModel = hiltViewModel()) {
+fun CliWorkspacePage(initialWorkspaceId: String? = null, vm: CliWorkspaceViewModel = hiltViewModel()) {
     val nav = LocalNavController.current
     val settings by vm.settings.collectAsStateWithLifecycle()
     val sessions by vm.sessions.collectAsStateWithLifecycle()
@@ -56,23 +51,23 @@ fun OrcaPage(initialWorkspaceId: String? = null, vm: OrcaViewModel = hiltViewMod
             vm.cli.lastWorkspaceId = space.id
         }
     }
-    val recent = stringResource(R.string.orca_page_chats)
+    val recent = stringResource(R.string.agent_page_chats)
     var closing by remember { mutableStateOf<Pair<String, Long>?>(null) }
     val stop = stringResource(R.string.stop)
-    val cliSections = orcaCliSections(spaces, space, terminals[space?.root], vm, onSelect = { selectedId = it })
+    val cliSections = cliSectionsForWorkspace(spaces, space, terminals[space?.root], vm, onSelect = { selectedId = it })
     MochiLazyCompactTitleScaffold(
-        title = stringResource(R.string.orca_page_title),
+        title = stringResource(R.string.agent_page_external_cli),
         navigationIcon = { MochiBackButton(onClick = { nav.popBackStack() }) },
         actions = {
             MochiBarGroup(navId = "actions") {
                 MochiBarGroupItem(
-                    navId = "orca-history", contentKey = "history",
-                    onClick = { nav.navigate(Screen.OrcaHistory(space?.id)) },
-                ) { MochiLucideIcon("history", contentDescription = stringResource(R.string.orca_history_title)) }
+                    navId = "cli-history", contentKey = "rotate-ccw-clock",
+                    onClick = { nav.navigate(Screen.CliHistory(space?.id)) },
+                ) { MochiLucideIcon("rotate-ccw-clock", contentDescription = stringResource(R.string.agent_history_title)) }
                 MochiBarGroupItem(
-                    navId = "orca-task", contentKey = "plus",
-                    onClick = { nav.navigate(Screen.OrcaTask) },
-                ) { MochiLucideIcon("plus", contentDescription = stringResource(R.string.orca_page_new_task)) }
+                    navId = "agents", contentKey = "workflow",
+                    onClick = { nav.navigate(Screen.MultiAgent) },
+                ) { MochiLucideIcon("workflow", contentDescription = stringResource(R.string.multi_agent)) }
             }
         },
     ) {
@@ -86,7 +81,7 @@ fun OrcaPage(initialWorkspaceId: String? = null, vm: OrcaViewModel = hiltViewMod
                         MochiListRow(
                             title = tab.agent?.let { cliDisplayName(it) } ?: tab.title ?: label,
                             subtitle = if (tab.finished) {
-                                stringResource(R.string.orca_page_exited, tab.session.exitStatus)
+                                stringResource(R.string.agent_page_exited, tab.session.exitStatus)
                             } else if (tab.agent != null) tab.title?.takeUnless { it == tab.agent } ?: label else null,
                             value = if (!tab.finished) stringResource(R.string.card_runs_status_running) else null,
                             leading = { MochiLucideIcon("terminal") },
@@ -154,65 +149,4 @@ fun OrcaPage(initialWorkspaceId: String? = null, vm: OrcaViewModel = hiltViewMod
             },
         ),
     )
-}
-
-@Composable
-fun OrcaTaskPage(vm: OrcaViewModel = hiltViewModel()) {
-    val nav = LocalNavController.current
-    val settings by vm.settings.collectAsStateWithLifecycle()
-    val spaces by vm.spaces.collectAsStateWithLifecycle()
-    val sending by vm.sending.collectAsStateWithLifecycle()
-    val failed by vm.dispatchFailed.collectAsStateWithLifecycle()
-    var task by rememberSaveable { mutableStateOf("") }
-    var selected by rememberSaveable { mutableStateOf(listOf<String>()) }
-    val recipients = settings.assistants.filter { it.id.toString() in selected }.map { it.id }.toSet()
-    val header = stringResource(R.string.assistant_page_title)
-    MochiLazyCompactTitleScaffold(
-        title = stringResource(R.string.orca_page_new_task),
-        navigationIcon = { MochiBackButton(onClick = { nav.popBackStack() }) },
-        actions = {
-            MochiBarButton(
-                text = stringResource(R.string.send), navId = "send",
-                enabled = !sending && task.isNotBlank() && recipients.isNotEmpty(),
-                onClick = {
-                    vm.dispatch(recipients, task) { sent ->
-                        selected = (recipients - sent).map { it.toString() }
-                        if (selected.isEmpty()) nav.popBackStack()
-                    }
-                },
-            )
-        },
-    ) {
-        item(key = "prompt") {
-            MochiTextField(
-                value = task, onValueChange = { task = it }, modifier = Modifier.fillMaxWidth(),
-                placeholder = stringResource(R.string.orca_page_task_hint), singleLine = false, enabled = !sending,
-                supportingText = stringResource(R.string.orca_page_task_notice),
-                error = if (failed) stringResource(R.string.error_title_send_message) else null,
-            )
-        }
-        mochiListSection(key = "assistants", header = header) {
-            rows(settings.assistants, key = { it.id.toString() }) { assistant ->
-                val id = assistant.id.toString()
-                val model = settings.findModelById(assistant.chatModelId ?: settings.chatModelId)
-                val workspace = spaces.firstOrNull { it.id == assistant.workspaceId?.toString() }
-                MochiListRow(
-                    title = assistant.name.ifBlank { stringResource(R.string.assistant_page_default_assistant) },
-                    subtitle = model?.displayName ?: stringResource(R.string.chat_role_panel_no_model),
-                    value = workspace?.name,
-                    checked = id in selected,
-                    enabled = !sending && model != null,
-                    onClick = { selected = if (id in selected) selected - id else selected + id },
-                )
-            }
-        }
-        item(key = "manage") {
-            MochiListSection {
-                MochiListRow(
-                    title = stringResource(R.string.orca_page_manage_assistants), chevron = true,
-                    onClick = { nav.navigate(Screen.Assistant) },
-                )
-            }
-        }
-    }
 }

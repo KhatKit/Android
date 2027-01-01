@@ -68,7 +68,7 @@ internal fun CliChatControls(
 ) {
     val cli = chat.cli ?: return
     val scope = rememberCoroutineScope()
-    val mode = stringResource(R.string.orca_switch_mode)
+    val mode = stringResource(R.string.agent_switch_mode)
     val model = stringResource(R.string.model_list_select_model)
     val effort = stringResource(R.string.reasoning_picker_title)
     val sheet = rememberMochiSheetState()
@@ -145,7 +145,7 @@ internal fun CliChatControls(
                 if (groups.isEmpty()) item {
                     MochiListSection {
                         MochiListRow(
-                            title = stringResource(if (loading) R.string.workspace_detail_loading else R.string.orca_catalog_retry),
+                            title = stringResource(if (loading) R.string.workspace_detail_loading else R.string.agent_catalog_retry),
                             enabled = !loading, loading = loading, onClick = ::reload,
                         )
                     }
@@ -193,7 +193,7 @@ internal fun CliChatControls(
     MochiDialog(
         visible = action != null,
         title = if (action == CliControl.Mode) mode else stringResource(R.string.chat_page_compress_context),
-        message = stringResource(if (action == CliControl.Mode) R.string.orca_mode_hint else R.string.orca_compact_hint),
+        message = stringResource(if (action == CliControl.Mode) R.string.agent_mode_hint else R.string.agent_compact_hint),
         onDismissRequest = { confirm = null },
         actions = persistentListOf(
             MochiDialogAction(stringResource(R.string.common_cancel), role = MochiDialogActionRole.Cancel),

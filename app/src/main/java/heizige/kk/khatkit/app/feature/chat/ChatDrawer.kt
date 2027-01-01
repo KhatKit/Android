@@ -9,11 +9,9 @@ import ui.feice.mochi.navigation.MochiSidebarHeaderButton
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import heizige.kk.khatkit.app.LocalKkNavController
-import ui.feice.mochi.navigation.mochiNavSource
 import ui.feice.mochi.basic.MochiIconButton
 import ui.feice.mochi.icons.MochiLucideIcon
 import ui.feice.mochi.shape.MochiCapsule
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
@@ -62,7 +60,6 @@ import heizige.kk.khatkit.app.core.data.model.Conversation
 import heizige.kk.khatkit.app.feature.chat.components.ui.BackupReminderCard
 import heizige.kk.khatkit.app.feature.chat.components.ui.UpdateCard
 import heizige.kk.khatkit.uikit.mochi.KkSurface
-import ui.feice.mochi.navigation.MochiSidebarItem
 import ui.feice.mochi.navigation.MochiSidebarProfileRow
 import ui.feice.mochi.navigation.MochiSidebarState
 import ui.feice.mochi.theme.MochiTheme
@@ -79,7 +76,6 @@ import java.time.format.DateTimeFormatter
 import kotlin.uuid.Uuid
 import heizige.kk.khatkit.app.core.ui.icons.chat.chat
 import heizige.kk.khatkit.app.core.ui.icons.utility.edit
-import heizige.kk.khatkit.app.core.ui.icons.utility.extension
 import heizige.kk.khatkit.app.core.ui.icons.settings.settings as settingsIcon
 
 /**
@@ -230,7 +226,7 @@ internal fun ChatDrawerContent(
                     },
                     onOpenCli = { id ->
                         sidebarState?.close()
-                        navController.navigate(Screen.OrcaCli(id))
+                        navController.navigate(Screen.CliWorkspace(id))
                     },
                     onManageWorkspaces = {
                         sidebarState?.close()
@@ -240,7 +236,7 @@ internal fun ChatDrawerContent(
                 )
             }
         }
-        // 底部：设置 + Orca 入口
+        // 与多 Agent 页面共用侧推栈，不叠加来源卡片变形。
         MochiSidebarProfileRow(
             name = stringResource(R.string.app_name),
             subtitle = stringResource(R.string.settings),
@@ -259,18 +255,15 @@ internal fun ChatDrawerContent(
                 }
             },
             trailing = {
-                val title = stringResource(R.string.orca_page_title)
+                val title = stringResource(R.string.multi_agent)
                 val nav = LocalKkNavController.current
                 MochiIconButton(
-                    modifier = Modifier.testTag("drawer_orca")
-                        .semantics { contentDescription = title }
-                        .mochiNavSource("drawer-orca", 22.dp, MochiTheme.colorScheme.primaryContainer),
+                    modifier = Modifier.testTag("drawer_multi_agent").semantics { contentDescription = title },
                     size = 44.dp,
                     onClick = {
-                        sidebarState?.close()
-                        nav?.navigate(Screen.Orca, source = "drawer-orca") ?: navController.navigate(Screen.Orca)
+                        navController.navigate(Screen.MultiAgent)
                     },
-                ) { MochiLucideIcon("panels-top-left") }
+                ) { WorkflowGlyph(nav?.current == Screen.MultiAgent) }
             },
             modifier = Modifier.testTag("drawer_profile_row"),
         )
@@ -320,16 +313,16 @@ private fun WorkspaceDrawerList(
             Column {
                 if (showUpdateCard && vm != null) UpdateCard(vm)
                 BackupReminderCard(settings = settings, onClick = onBackupReminder)
-                MochiSidebarItem(
+                MochiDrawerItem(
                     title = stringResource(R.string.card_runs_title),
                     onClick = onOpenCardRuns,
-                    leading = { DrawerRowIcon(extension) },
+                    leading = { MochiLucideIcon("blocks", size = 20.dp, tint = MochiTheme.colorScheme.onSurfaceVariant) },
                     modifier = Modifier.testTag("drawer_card_runs"),
                 )
-                MochiSidebarItem(
+                MochiDrawerItem(
                     title = stringResource(R.string.history_page_title),
                     onClick = onOpenHistory,
-                    leading = { DrawerRowIcon(chat) },
+                    leading = { MochiLucideIcon("rotate-ccw-clock", size = 20.dp, tint = MochiTheme.colorScheme.onSurfaceVariant) },
                     modifier = Modifier.testTag("drawer_history"),
                 )
             }
@@ -349,17 +342,6 @@ private fun WorkspaceDrawerList(
             onManage = onManageWorkspaces,
         )
     }
-}
-
-/** 侧栏功能行的前导图标：与 Mochi 示例同一尺寸（20dp），次要文字色 */
-@Composable
-private fun DrawerRowIcon(icon: ImageVector) {
-    Icon(
-        imageVector = icon,
-        contentDescription = null,
-        tint = MochiTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.size(20.dp),
-    )
 }
 
 // 侧栏列表的留白：上下缘有渐隐遮罩，底部照 Mochi 示例留 12dp

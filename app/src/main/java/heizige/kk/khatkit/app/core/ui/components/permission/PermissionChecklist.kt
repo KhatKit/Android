@@ -46,6 +46,10 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import heizige.kk.khatkit.app.R
 import heizige.kk.khatkit.app.core.data.automation.ApprovalCategory
 import heizige.kk.khatkit.app.core.data.automation.ApprovalPolicy
+import kotlinx.collections.immutable.persistentListOf
+import ui.feice.mochi.basic.MochiDialog
+import ui.feice.mochi.basic.MochiDialogAction
+import ui.feice.mochi.basic.MochiDialogActionRole
 import heizige.kk.khatkit.app.feature.automation.helper.AutomationManager
 import heizige.kk.khatkit.app.core.data.ai.tools.KhatKitToolProvider
 import heizige.kk.khatkit.app.feature.automation.KhatKitAccessibilityService
@@ -534,7 +538,7 @@ fun PermissionChecklist(
     )
 }
 
-/** 自动化审批策略面板：按 [ApprovalCategory] 列出，每项用 Mochi 分段控件三选一 （每次询问 / 允许 / 拒绝），选择即持久化并立即生效；放手模式仍覆盖一切为允许。 */
+/** 放宽审批到「允许」须确认；收紧不需要等待。 */
 @Composable
 private fun ApprovalPolicySheet(sheetState: MochiSheetState, onDismiss: () -> Unit) {
     // U7b-6：直连 MochiSheet（state 由调用方持有）。
@@ -548,6 +552,15 @@ private fun ApprovalPolicySheet(sheetState: MochiSheetState, onDismiss: () -> Un
             MochiListSection(footer = stringResource(R.string.approval_sheet_desc)) {
                 ApprovalCategory.entries.forEach { category ->
                     var policy by remember(category) { mutableStateOf(AutomationManager.policyOf(category)) }
+                    var confirming by remember(category) { mutableStateOf(false) }
+                    fun change(next: ApprovalPolicy) {
+                        policy = next
+                        AutomationManager.setPolicy(category, next)
+                    }
+                    ConfirmAccess(confirming, stringResource(category.labelRes),
+                        stringResource(R.string.approval_allow_confirm), { confirming = false }) {
+                        change(ApprovalPolicy.ALLOW)
+                    }
                     val options = ApprovalPolicy.entries
                     Column(
                         modifier = Modifier.fillMaxWidth().padding(horizontal = MochiListDefaults.RowPadding, vertical = 12.dp),
@@ -562,8 +575,8 @@ private fun ApprovalPolicySheet(sheetState: MochiSheetState, onDismiss: () -> Un
                             selectedIndex = options.indexOf(policy).coerceAtLeast(0),
                             onSelect = { index ->
                                 val next = options.getOrNull(index) ?: return@MochiSegmentedControl
-                                policy = next
-                                AutomationManager.setPolicy(category, next)
+                                if (next != policy && next == ApprovalPolicy.ALLOW) confirming = true
+                                else change(next)
                             },
                             items = options.map { stringResource(it.labelRes) }.toImmutableList(),
                             modifier = Modifier.fillMaxWidth(),
@@ -604,14 +617,29 @@ private fun PermissionDangerRow(
     onClick: () -> Unit,
     enabled: Boolean = true,
 ) {
+    var confirming by remember(selected, enabled) { mutableStateOf(false) }
+    ConfirmAccess(confirming, title, subtitle, { confirming = false }, onClick)
     MochiListRow(
         title = title,
         subtitle = subtitle,
         checked = selected,
         enabled = enabled,
         destructive = true,
-        onClick = onClick,
+        onClick = { if (selected) onClick() else confirming = true },
     )
+}
+
+@Composable
+private fun ConfirmAccess(
+    visible: Boolean, title: String, message: String, dismiss: () -> Unit, grant: () -> Unit,
+) {
+    MochiDialog(visible = visible, title = title, message = message, onDismissRequest = dismiss,
+        actions = persistentListOf(
+            MochiDialogAction(stringResource(R.string.cancel), role = MochiDialogActionRole.Cancel),
+            MochiDialogAction(stringResource(R.string.confirm), role = MochiDialogActionRole.Destructive) {
+                if (visible) grant()
+            },
+        ))
 }
 
 private fun hasPermission(context: Context, permission: String): Boolean =

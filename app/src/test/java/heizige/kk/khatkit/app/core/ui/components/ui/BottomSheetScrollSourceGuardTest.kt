@@ -341,7 +341,8 @@ class BottomSheetScrollSourceGuardTest {
             // 2026-12-31：侧栏移除角色列表，ChatDrawer.kt 里不可达的「移动到助手」弹层随之删除，44 → 43。
             // core/ui/components/message/ChatMessageNerdLine.kt：用量明细由面板托管滚动，43 → 44。
             // feature/orca/CliCardAccess.kt：授权、单次确认、改动列表和撤回均由面板托管滚动，44 → 48。
-            48,
+            // 聊天权限改为输入栏菜单，移除内置滚动的权限面板。
+            47,
             sites.size,
         )
         val selfScrolling = sites.filter { it.selfScrolls }

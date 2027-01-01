@@ -487,6 +487,14 @@ class ChatViewModel @AssistedInject constructor(
     val mcpManager = chatService.mcpManager
 
     // 更新设置
+    fun updateAgents(ids: Set<Uuid>, edit: (Assistant) -> Assistant) {
+        viewModelScope.launch {
+            settingsStore.update { current ->
+                current.copy(assistants = current.assistants.map { if (it.id in ids) edit(it) else it })
+            }
+        }
+    }
+
     fun updateSettings(newSettings: Settings): Job {
         return viewModelScope.launch {
             val oldSettings = settings.value

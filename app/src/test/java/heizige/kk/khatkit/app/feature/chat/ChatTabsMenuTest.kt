@@ -111,7 +111,7 @@ class ChatTabsMenuTest {
             compose.waitForIdle()
             assertEquals(i + 1, closed.size)
         }
-        compose.onNodeWithText(app.getString(R.string.orca_page_external_cli)).performClick()
+        compose.onNodeWithText(app.getString(R.string.agent_page_external_cli)).performClick()
         assertEquals(listOf(cli, chat), selected)
         assertEquals(listOf(cli, chat), closed)
         assertEquals(listOf(project.id), actions)

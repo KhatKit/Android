@@ -11,8 +11,6 @@ import heizige.kk.khatkit.app.core.data.repository.WorkspaceRepository
 import heizige.kk.khatkit.app.feature.chat.helper.ChatManager
 import heizige.kk.khatkit.app.feature.orca.helper.OrcaCliManager
 import heizige.kk.khatkit.app.feature.workspace.helper.WorkspaceTerminalSessionManager
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
@@ -21,7 +19,7 @@ import javax.inject.Inject
 import kotlin.uuid.Uuid
 
 @HiltViewModel
-class OrcaViewModel @Inject constructor(
+class CliWorkspaceViewModel @Inject constructor(
     settingsRepository: SettingsRepository,
     workspaces: WorkspaceRepository,
     conversations: ConversationRepository,
@@ -33,8 +31,6 @@ class OrcaViewModel @Inject constructor(
 ) : ViewModel() {
     val settings = settingsRepository.settingsFlow
     val spaces = workspaces.listFlow().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
-    val sending = MutableStateFlow(false)
-    val dispatchFailed = MutableStateFlow(false)
     internal val sessions = combine(
         conversations.getRoleConversationSummaries(), chat.getConversationJobs(), chat.errors,
     ) { summaries, jobs, errors ->
@@ -45,30 +41,6 @@ class OrcaViewModel @Inject constructor(
     internal fun activeConversation(id: Uuid) = chat.activeConversation(id)
 
     fun stop(id: Uuid) = viewModelScope.launch { chat.stopGeneration(id) }
-
-    fun dispatch(ids: Set<Uuid>, task: String, onDispatched: (Set<Uuid>) -> Unit) {
-        if (task.isBlank() || ids.isEmpty() || !sending.compareAndSet(false, true)) return
-        dispatchFailed.value = false
-        viewModelScope.launch {
-            val sent = mutableSetOf<Uuid>()
-            try {
-                // Enqueue only. Each provider runs in its own app-scoped conversation job.
-                for (id in ids) {
-                    try {
-                        chat.startAgentTask(id, task.trim())
-                        sent += id
-                    } catch (cancelled: CancellationException) {
-                        throw cancelled
-                    } catch (_: Exception) {
-                        dispatchFailed.value = true
-                    }
-                }
-                onDispatched(sent)
-            } finally {
-                sending.value = false
-            }
-        }
-    }
 }
 
 internal data class PanelConversation(val conversation: Conversation, val running: Boolean, val failed: Boolean)

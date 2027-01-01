@@ -16,8 +16,8 @@ import heizige.kk.khatkit.app.core.ui.components.ai.AssistantChoiceRow
 import heizige.kk.khatkit.app.core.ui.components.ui.PrimaryBottomSheet
 import heizige.kk.khatkit.app.core.ui.context.LocalNavController
 import heizige.kk.khatkit.app.core.ui.icons.chat.groups
-import heizige.kk.khatkit.app.feature.orca.OrcaViewModel
-import heizige.kk.khatkit.app.feature.orca.orcaCliSections
+import heizige.kk.khatkit.app.feature.orca.CliWorkspaceViewModel
+import heizige.kk.khatkit.app.feature.orca.cliSectionsForWorkspace
 import ui.feice.mochi.effect.overscroll.MochiScrollDefaults
 import ui.feice.mochi.list.MochiListRow
 import ui.feice.mochi.list.MochiListSection
@@ -46,9 +46,9 @@ internal fun ProjectTabSheet(
         onDismiss = onDismiss,
     ) {
         if (project == null) return@PrimaryBottomSheet
-        val vm: OrcaViewModel = hiltViewModel()
+        val vm: CliWorkspaceViewModel = hiltViewModel()
         val terminals by vm.terminals.allSessions.collectAsStateWithLifecycle()
-        val cli = orcaCliSections(
+        val cli = cliSectionsForWorkspace(
             spaces = listOf(project), space = project, tabs = terminals[project.root],
             vm = vm, onSelect = {}, dismissPicker = onOpen, newProjectTab = true,
         )

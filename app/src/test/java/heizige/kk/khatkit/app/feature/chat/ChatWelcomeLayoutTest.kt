@@ -26,7 +26,7 @@ class ChatWelcomeLayoutTest {
     @get:Rule val compose = createComposeRule()
 
     @Test
-    fun `empty chat defaults to centered greeting with actions above the input`() {
+    fun `empty chat shows centered greeting and model setup without suggestions`() {
         assertFalse(DisplaySetting().showChatWidgetBoard)
         var connections = 0
         compose.setContent {
@@ -39,15 +39,13 @@ class ChatWelcomeLayoutTest {
                     topInset = 56.dp,
                     listState = rememberLazyListState(),
                     onConnectModel = { connections++ },
-                    onDraft = {},
-                    onPickDocument = {},
-                    onPickImage = {},
                 )
             }
         }
         val greeting = compose.onNodeWithText("Hi，Kitty").assertIsDisplayed()
         compose.onNodeWithText("聊问题、读文件，也帮你整理文字。").assertIsDisplayed()
         val action = compose.onNodeWithText("连接模型").assertIsDisplayed()
+        listOf("整理一段文字", "总结一份文档", "解释一张图片").forEach { compose.onNodeWithText(it).assertDoesNotExist() }
         val height = compose.density.run { 800.dp.toPx() }
         val center = greeting.fetchSemanticsNode().boundsInRoot.center.y
         val bottom = action.fetchSemanticsNode().boundsInRoot.bottom

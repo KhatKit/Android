@@ -53,6 +53,8 @@ class ChatDrawerViewModel @Inject constructor(
     private val savedState: SavedStateHandle,
 ) : ViewModel() {
     private var savedTabs by savedState.saved { emptyList<ChatTab>() }
+    // Deliver only to the originating foreground conversation; never serialize answers into a URL.
+    internal val adoptedAnswer = MutableStateFlow<Pair<String, String>?>(null)
     private val openTabs = MutableStateFlow(savedTabs)
     internal val tabs = openTabs.asStateFlow()
     internal val collapsedProjects = savedState.getStateFlow("collapsedProjects", arrayListOf<String>())

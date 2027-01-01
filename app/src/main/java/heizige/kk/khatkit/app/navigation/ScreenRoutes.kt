@@ -39,7 +39,7 @@ object ScreenRoutes {
         "setting-speech", "setting-mcp", "explore-market", "explore-cards", "explore-local", "explore-card-detail", "card-widget", "card-interaction",
         "tool-catalogue", "tool-migration", "lan-share", "tool-api-health", "card-runs", "setting-donate", "setting-files", "setting-memory", "setting-web",
         "setting-triggers", "create-workflow", "debug", "log", "extensions",
-        "plugin", "orca", "orca-task", "orca-cli", "orca-history",
+        "plugin", "multi-agent", "cli-workspace", "cli-history",
         "quick-messages", "prompts", "skills", "workspaces", "workspace-detail",
         "workspace-terminal", "workspace-file-editor", "skill-detail", "message-search",
         "download-center", "stats", "history",
@@ -127,14 +127,13 @@ object ScreenRoutes {
         is Screen.CreateWorkflow -> Route("create-workflow").str("workflowId", screen.workflowId).build()
         Screen.Debug -> "debug"
         Screen.Log -> "log"
-        Screen.Orca -> "orca"
-        is Screen.OrcaHistory -> Route("orca-history").apply {
+        Screen.MultiAgent -> "multi-agent"
+        is Screen.CliHistory -> Route("cli-history").apply {
             str("id", screen.workspaceId)
             str("cli", screen.cli)
             str("session", screen.sessionId)
         }.build()
-        Screen.OrcaTask -> "orca-task"
-        is Screen.OrcaCli -> Route("orca-cli").str("id", screen.workspaceId).build()
+        is Screen.CliWorkspace -> Route("cli-workspace").str("id", screen.workspaceId).build()
         Screen.Extensions -> "extensions"
         is Screen.Plugin -> Route("plugin").str("id", screen.pluginId).build()
         Screen.QuickMessages -> "quick-messages"
@@ -243,16 +242,15 @@ object ScreenRoutes {
             "create-workflow" -> Screen.CreateWorkflow(workflowId = params.str("workflowId"))
             "debug" -> Screen.Debug
             "log" -> Screen.Log
-            "orca" -> Screen.Orca
-            "orca-history" -> {
+            "multi-agent" -> Screen.MultiAgent
+            "cli-history" -> {
                 val workspace = params.str("id")
                 val cli = params.str("cli")
                 val session = params.str("session")
                 if (session != null && (workspace == null || cli == null)) return null
-                Screen.OrcaHistory(workspace, cli, session)
+                Screen.CliHistory(workspace, cli, session)
             }
-            "orca-task" -> Screen.OrcaTask
-            "orca-cli" -> Screen.OrcaCli(params.str("id") ?: return null)
+            "cli-workspace" -> Screen.CliWorkspace(params.str("id") ?: return null)
             "extensions" -> Screen.Extensions
             "plugin" -> Screen.Plugin(params.str("id") ?: return null)
             "quick-messages" -> Screen.QuickMessages

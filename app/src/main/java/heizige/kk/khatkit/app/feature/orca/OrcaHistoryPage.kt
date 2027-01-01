@@ -60,7 +60,7 @@ private data class HistoryRow(val space: WorkspaceEntity, val entry: CliHistoryE
 /** CLI history is local to a workspace, not to the currently selected KhatKit assistant.
  * Routes contain IDs only. Opening an old transcript never starts a process by itself. */
 @Composable
-internal fun OrcaHistoryPage(route: Screen.OrcaHistory, vm: OrcaHistoryViewModel = hiltViewModel()) {
+internal fun CliHistoryPage(route: Screen.CliHistory, vm: OrcaHistoryViewModel = hiltViewModel()) {
     val nav = LocalNavController.current
     // Old saved history-detail routes also land in the single ChatPage.
     if (route.sessionId != null && route.workspaceId != null && route.cli != null) {
@@ -116,13 +116,13 @@ internal fun OrcaHistoryPage(route: Screen.OrcaHistory, vm: OrcaHistoryViewModel
     }
     val time = remember { DateFormat.getTimeInstance(DateFormat.SHORT) }
     MochiLazyCompactTitleScaffold(
-        title = stringResource(R.string.orca_history_title),
+        title = stringResource(R.string.agent_history_title),
         navigationIcon = { MochiBackButton(onClick = { nav.popBackStack() }) },
     ) {
         item(key = "search") {
             heizige.kk.khatkit.app.core.ui.components.ui.KkSearchBar(
                 query = query, onQueryChange = { query = it.take(128) },
-                placeholder = stringResource(R.string.orca_history_search), modifier = Modifier.fillMaxWidth(),
+                placeholder = stringResource(R.string.agent_history_search), modifier = Modifier.fillMaxWidth(),
             )
         }
         if (route.cli == null && !results.isNullOrEmpty()) {
@@ -144,14 +144,14 @@ internal fun OrcaHistoryPage(route: Screen.OrcaHistory, vm: OrcaHistoryViewModel
         if (results == null) {
             item(key = "loading") {
                 MochiListSection {
-                    MochiListRow(title = stringResource(R.string.orca_history_loading), loading = true)
+                    MochiListRow(title = stringResource(R.string.agent_history_loading), loading = true)
                 }
             }
         } else if (days.isEmpty()) {
             item(key = "empty") {
                 MochiEmptyState(
-                    title = filter?.let { stringResource(R.string.orca_history_filtered_empty, cliDisplayName(it)) }
-                        ?: stringResource(R.string.orca_history_empty),
+                    title = filter?.let { stringResource(R.string.agent_history_filtered_empty, cliDisplayName(it)) }
+                        ?: stringResource(R.string.agent_history_empty),
                     message = selected?.singleOrNull()?.name,
                 )
             }
@@ -165,7 +165,7 @@ internal fun OrcaHistoryPage(route: Screen.OrcaHistory, vm: OrcaHistoryViewModel
                     MochiListRow(
                         title = entry.title.ifBlank { name },
                         subtitle = if (row.interrupted) stringResource(R.string.chat_coding_outcome_unknown)
-                            else if (entry.title.isBlank()) space.name else stringResource(R.string.orca_history_source, name, space.name),
+                            else if (entry.title.isBlank()) space.name else stringResource(R.string.agent_history_source, name, space.name),
                         value = time.format(Date(entry.updatedAt)),
                         chevron = true,
                         onClick = {
