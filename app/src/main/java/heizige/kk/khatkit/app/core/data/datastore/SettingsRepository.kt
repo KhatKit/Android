@@ -16,6 +16,7 @@ import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import io.pebbletemplates.pebble.PebbleEngine
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
@@ -24,6 +25,7 @@ import kotlinx.coroutines.flow.retryWhen
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.Transient
@@ -39,6 +41,8 @@ import heizige.kk.khatkit.app.core.data.ai.prompts.DEFAULT_TITLE_PROMPT
 import heizige.kk.khatkit.app.core.data.ai.prompts.DEFAULT_TRANSLATION_PROMPT
 import heizige.kk.khatkit.app.core.data.ai.prompts.LEARNING_MODE_PROMPT
 import heizige.kk.khatkit.asr.ASRProviderSetting
+import heizige.kk.khatkit.asr.sherpa.SherpaModelManager
+import heizige.kk.khatkit.asr.sherpa.SherpaModels
 import heizige.kk.khatkit.app.core.data.datastore.migration.PreferenceStoreV1Migration
 import heizige.kk.khatkit.app.core.data.datastore.migration.PreferenceStoreV2Migration
 import heizige.kk.khatkit.app.core.data.datastore.migration.PreferenceStoreV3Migration
@@ -500,6 +504,16 @@ class SettingsRepository @Inject constructor(
                 lorebooks = settings.lorebooks.distinctBy { it.id },
                 quickMessages = settings.quickMessages.distinctBy { it.id },
             )
+        }
+        .map { settings ->
+            val selected = settings.getSelectedASRProvider()
+            if (selected is ASRProviderSetting.SherpaLocal && selected.modelId.isBlank()) {
+                // A download can outlive the editor that held the unsaved model selection.
+                withContext(Dispatchers.IO) {
+                    val recovered = selected.recoverLocalModel(SherpaModelManager(context)::isDownloaded)
+                    if (selected == recovered) settings else settings.withSavedASRProvider(recovered)
+                }
+            } else settings
         }
         .map { it.withRoleModels() }
         .onEach {
@@ -1005,6 +1019,28 @@ fun Settings.getSelectedASRProvider(): ASRProviderSetting? {
     return selectedASRProviderId?.let { id ->
         asrProviders.find { it.id == id }
     } ?: asrProviders.firstOrNull()
+}
+
+/** Select a newly configured local model at save time, never silently switch services at recording time. */
+internal fun Settings.withSavedASRProvider(provider: ASRProviderSetting): Settings {
+    val existing = asrProviders.indexOfFirst { it.id == provider.id }
+    val providers = if (existing < 0) listOf(provider) + asrProviders
+    else asrProviders.toMutableList().apply { set(existing, provider) }
+    val selected = getSelectedASRProvider()
+    val useLocal = provider is ASRProviderSetting.SherpaLocal &&
+        provider.modelId.isNotBlank() && selected.dictationIssue() != null
+    return copy(
+        asrProviders = providers,
+        selectedASRProviderId = if (useLocal) provider.id else selected?.id ?: provider.id,
+    )
+}
+
+internal fun ASRProviderSetting.SherpaLocal.recoverLocalModel(
+    isDownloaded: (String) -> Boolean,
+): ASRProviderSetting.SherpaLocal {
+    if (modelId.isNotBlank()) return this
+    val model = SherpaModels.PRESETS.singleOrNull { isDownloaded(it.id) } ?: return this
+    return copy(modelId = model.id, modelType = model.type)
 }
 
 enum class AsrSetupIssue { SERVICE, API_KEY, LOCAL_MODEL }

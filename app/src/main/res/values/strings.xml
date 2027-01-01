@@ -1040,6 +1040,7 @@
   <string name="setting_asr_configure_step_hotwords_desc">Comma-separated words to recognize more accurately</string>
   <string name="setting_asr_page_add_provider">Add Speech Recognition Provider</string>
   <string name="setting_asr_page_default_name">ASR</string>
+  <string name="setting_asr_no_local_model">No local model selected</string>
   <string name="setting_asr_page_edit_provider">Edit Speech Recognition Provider</string>
   <string name="setting_display_page_amoled_dark_mode_desc">Pure black background in dark theme</string>
   <string name="setting_display_page_amoled_dark_mode_title">Pure Black Dark Mode</string>
@@ -3340,8 +3341,7 @@
   <string name="automation_background_status_label">Separate display session status</string>
   <string name="automation_background_package_required">Missing parameter: package_name</string>
   <string name="setting_theme_sidebar_style">Sidebar style</string>
-  <string name="setting_provider_page_reorder">Reorder provider</string>
-  <string name="setting_provider_page_reorder_hint">Touch and hold a handle to reorder. Filtered providers keep their positions among hidden providers.</string>
+  <string name="setting_provider_page_reorder_hint">Touch and hold a provider to reorder it. Hidden providers stay in place when you reorder search results.</string>
   <string name="setting_theme_sidebar_push">Push</string>
   <string name="setting_theme_sidebar_floating">Floating panel</string>
   <string name="setting_theme_sidebar_style_desc">Push moves the conversation aside. Floating opens a panel over the conversation, including on large screens.</string>

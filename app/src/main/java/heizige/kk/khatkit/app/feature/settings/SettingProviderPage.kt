@@ -1,6 +1,5 @@
 package heizige.kk.khatkit.app.feature.settings
 
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
@@ -19,13 +18,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.CustomAccessibilityAction
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.customActions
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -42,15 +36,11 @@ import heizige.kk.khatkit.app.core.ui.icons.utility.add
 import heizige.kk.khatkit.app.core.ui.theme.PageMetrics
 import heizige.kk.khatkit.app.feature.settings.components.ProviderConfigure
 import heizige.kk.khatkit.app.feature.settings.helper.moveVisibleItem
-import heizige.kk.khatkit.app.feature.settings.provider.LocalProviderDragHandle
-import heizige.kk.khatkit.app.feature.settings.provider.ProviderReorderListScope
-import heizige.kk.khatkit.app.feature.settings.provider.ProviderSectionKey
-import heizige.kk.khatkit.app.feature.settings.provider.providerLazyKey
+import heizige.kk.khatkit.app.feature.settings.provider.providerSection
 import heizige.kk.khatkit.app.core.ui.components.ui.KkSearchBar
 import heizige.kk.khatkit.app.core.ui.components.ui.KkSearchHost
 import heizige.kk.khatkit.app.core.ui.components.ui.rememberKkSearchBarState
 import heizige.kk.khatkit.uikit.mochi.KkLoadingSkeleton
-import sh.calvin.reorderable.rememberReorderableLazyListState
 import ui.feice.mochi.basic.MochiBarIconButton
 import ui.feice.mochi.basic.MochiEmptyState
 import ui.feice.mochi.icons.MochiIonicon
@@ -59,7 +49,6 @@ import ui.feice.mochi.list.MochiListLeadingStyle
 import ui.feice.mochi.list.MochiListRow
 import ui.feice.mochi.list.MochiListStatusChip
 import ui.feice.mochi.list.MochiListSectionFooter
-import ui.feice.mochi.list.mochiListSection
 import ui.feice.mochi.effect.overscroll.MochiScrollDefaults
 import ui.feice.mochi.theme.MochiTheme
 
@@ -75,31 +64,49 @@ fun SettingProviderPage(vm: SettingViewModel = hiltViewModel()) {
         settings.providers.filter { searchQuery.isBlank() || it.name.contains(searchQuery, ignoreCase = true) }
     }
 
-    fun moveProvider(fromKey: Any, toKey: Any) {
-        val visibleKeys: List<Any> = filteredProviders.map { providerLazyKey(it.id) }
-        if (fromKey !in visibleKeys || toKey !in visibleKeys) return
-        vm.updateSettings { current ->
-            current.copy(
-                providers = current.providers.moveVisibleItem(visibleKeys, fromKey, toKey) { providerLazyKey(it.id) },
-            )
-        }
-    }
-
-    val reorder = rememberReorderableLazyListState(listState) { from, to ->
-        moveProvider(from.key, to.key)
-    }
-    val searchReorder = rememberReorderableLazyListState(searchListState) { _, _ -> }
     val dragEnabled = filteredProviders.size > 1
-    val moveUpLabel = stringResource(R.string.assistant_page_move_up)
-    val moveDownLabel = stringResource(R.string.assistant_page_move_down)
-    val reorderDescription = stringResource(R.string.setting_provider_page_reorder)
     val reorderHint = stringResource(R.string.setting_provider_page_reorder_hint)
 
     val providerList: @Composable (Modifier, PaddingValues, Boolean) -> Unit =
         { modifier, innerPadding, searching ->
+        val activeList = if (searching) searchListState else listState
+        val section = providerSection(
+            listState = activeList,
+            providers = filteredProviders,
+            id = { it.id },
+            onMove = { visible, from, to ->
+                vm.updateSettings { current ->
+                    current.copy(providers = current.providers.moveVisibleItem(visible, from, to) { it.id })
+                }
+            },
+        ) { provider, rowModifier ->
+            MochiListRow(
+                title = provider.name,
+                subtitle = stringResource(R.string.setting_provider_page_model_count, provider.models.size),
+                modifier = rowModifier,
+                onClick = { navController.navigate(Screen.SettingProviderDetail(provider.id.toString())) },
+                leading = {
+                    AutoAIIcon(provider.name, modifier = Modifier.size(MochiListDefaults.LeadingSize))
+                },
+                leadingStyle = MochiListLeadingStyle.Tile,
+                status = {
+                    MochiListStatusChip(
+                        text = stringResource(
+                            if (provider.enabled) R.string.setting_provider_page_enabled
+                            else R.string.setting_provider_page_disabled,
+                        ),
+                        containerColor = if (provider.enabled) MochiTheme.colorScheme.secondaryContainer
+                        else MochiTheme.colorScheme.errorContainer,
+                        contentColor = if (provider.enabled) MochiTheme.colorScheme.onSecondaryContainer
+                        else MochiTheme.colorScheme.onErrorContainer,
+                    )
+                },
+                chevron = true,
+            )
+        }
         LazyColumn(
             modifier = modifier.fillMaxSize().imePadding(),
-            state = if (searching) searchListState else listState,
+            state = activeList,
             flingBehavior = MochiScrollDefaults.flingBehavior(),
             contentPadding = PaddingValues(
                 start = 16.dp,
@@ -122,65 +129,8 @@ fun SettingProviderPage(vm: SettingViewModel = hiltViewModel()) {
                         icon = { MochiIonicon(if (searchQuery.isBlank()) "server" else "search", size = 36.dp) },
                     )
                 }
-            } else ProviderReorderListScope(this, if (searching) searchReorder else reorder, dragEnabled && !searching).mochiListSection(
-                key = ProviderSectionKey,
-            ) {
-                rows(count = filteredProviders.size, key = { filteredProviders[it].id }) { index ->
-                    val provider = filteredProviders[index]
-                    val rowKey = providerLazyKey(provider.id)
-                    val actions = buildList {
-                        if (index > 0) {
-                            add(CustomAccessibilityAction(moveUpLabel) {
-                                moveProvider(rowKey, providerLazyKey(filteredProviders[index - 1].id))
-                                true
-                            })
-                        }
-                        if (index < filteredProviders.lastIndex) {
-                            add(CustomAccessibilityAction(moveDownLabel) {
-                                moveProvider(rowKey, providerLazyKey(filteredProviders[index + 1].id))
-                                true
-                            })
-                        }
-                    }
-                    MochiListRow(
-                        title = provider.name,
-                        subtitle = stringResource(R.string.setting_provider_page_model_count, provider.models.size),
-                        modifier = Modifier.semantics { customActions = actions },
-                        onClick = { navController.navigate(Screen.SettingProviderDetail(provider.id.toString())) },
-                        leading = {
-                            AutoAIIcon(provider.name, modifier = Modifier.size(MochiListDefaults.LeadingSize))
-                        },
-                        leadingStyle = MochiListLeadingStyle.Tile,
-                        status = {
-                            MochiListStatusChip(
-                                text = stringResource(
-                                    if (provider.enabled) R.string.setting_provider_page_enabled
-                                    else R.string.setting_provider_page_disabled,
-                                ),
-                                containerColor = if (provider.enabled) MochiTheme.colorScheme.secondaryContainer
-                                else MochiTheme.colorScheme.errorContainer,
-                                contentColor = if (provider.enabled) MochiTheme.colorScheme.onSecondaryContainer
-                                else MochiTheme.colorScheme.onErrorContainer,
-                            )
-                        },
-                        trailing = if (dragEnabled && !searching) {
-                            {
-                                Box(
-                                    modifier = LocalProviderDragHandle.current
-                                        .size(44.dp)
-                                        .semantics {
-                                            contentDescription = reorderDescription
-                                            customActions = actions
-                                        },
-                                    contentAlignment = Alignment.Center,
-                                ) {
-                                    MochiIonicon("reorder-three-outline", modifier = Modifier.size(24.dp))
-                                }
-                            }
-                        } else null,
-                        chevron = true,
-                    )
-                }
+            } else {
+                section()
             }
             // Keep the instructional footer outside the last draggable segment.
             if (dragEnabled && !searching) {

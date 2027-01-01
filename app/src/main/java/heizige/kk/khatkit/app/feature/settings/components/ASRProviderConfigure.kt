@@ -16,10 +16,12 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -30,6 +32,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import heizige.kk.khatkit.app.R
+import heizige.kk.khatkit.app.core.data.datastore.recoverLocalModel
 import heizige.kk.khatkit.app.core.di.rememberAppEntryPoint
 import heizige.kk.khatkit.app.core.ui.icons.navigation.keyboardArrowDown
 import heizige.kk.khatkit.app.core.ui.icons.utility.visibility
@@ -676,6 +679,11 @@ private fun SherpaLocalASRConfiguration(
             SherpaModels.PRESETS.filter { store.isDownloaded(it.id) }.map { it.id }.toSet()
         )
     }
+    val latestSetting by rememberUpdatedState(setting)
+    LaunchedEffect(setting.id, downloadedIds, setting.modelId) {
+        val recovered = setting.recoverLocalModel(downloadedIds::contains)
+        if (recovered != setting) onValueChange(recovered)
+    }
     var downloadingId by remember { mutableStateOf<String?>(null) }
     var modelInstalling by remember { mutableStateOf(false) }
     var modelPreviousTaskIds by remember { mutableStateOf<Set<String>>(emptySet()) }
@@ -789,7 +797,7 @@ private fun SherpaLocalASRConfiguration(
     ) {
         SherpaModels.PRESETS.forEach { preset ->
             val isDownloaded = preset.id in downloadedIds
-            val isSelected = setting.modelId == preset.id
+            val isSelected = isDownloaded && setting.modelId == preset.id
             // 已下载的模型整行可点：选用该模型，选中项行尾显示对勾（原单选按钮「当前使用 / 使用该模型」）
             MochiListRow(
                 title = preset.localizedDisplayName(context),
@@ -848,7 +856,7 @@ private fun SherpaLocalASRConfiguration(
                                         store.installModelArchive(preset, archive).also { archive.delete() }
                                         downloadedIds = downloadedIds + preset.id
                                         onValueChange(
-                                            setting.copy(
+                                            latestSetting.copy(
                                                 modelId = preset.id,
                                                 modelType = preset.type,
                                             )
@@ -925,7 +933,7 @@ private fun SherpaActionButton(
         style = MochiButtonStyle.Text,
         colors = if (destructive) MochiButtonDefaults.destructiveColors(MochiButtonStyle.Text)
         else MochiButtonDefaults.colors(MochiButtonStyle.Text),
-        minHeight = 32.dp,
+        minHeight = 44.dp,
         contentPadding = PaddingValues(horizontal = 12.dp),
     ) {
         Text(text = text)

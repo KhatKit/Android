@@ -24,13 +24,11 @@ import heizige.kk.khatkit.app.core.ui.shell.MochiNavPageReselectHandler
 import heizige.kk.khatkit.app.core.ui.shell.rememberMochiNavPagesState
 import ui.feice.mochi.navigation.MochiScrollEdgeDefaults
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -43,9 +41,11 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import heizige.kk.khatkit.app.R
 import heizige.kk.khatkit.app.core.data.datastore.DEFAULT_SYSTEM_TTS_ID
 import heizige.kk.khatkit.app.core.data.datastore.Settings
+import heizige.kk.khatkit.app.core.data.datastore.getSelectedASRProvider
+import heizige.kk.khatkit.app.core.data.datastore.getSelectedTTSProvider
+import heizige.kk.khatkit.app.core.data.datastore.withSavedASRProvider
 import heizige.kk.khatkit.app.core.ui.components.ui.AutoAIIcon
-import heizige.kk.khatkit.app.core.ui.components.ui.PrimaryBottomSheet // 项目内转发，按风格分流：Miuix 走 MochiPrimaryBottomSheet
-import heizige.kk.khatkit.app.core.ui.components.ui.kkScrollEdgeFade
+import heizige.kk.khatkit.app.core.ui.components.ui.PrimaryBottomSheet
 import heizige.kk.khatkit.app.core.ui.components.ui.mochi.MochiSettingsPageScaffold
 import heizige.kk.khatkit.app.core.ui.shell.LocalKkPageContentPadding
 import heizige.kk.khatkit.app.core.ui.context.LocalTTSState
@@ -59,27 +59,26 @@ import heizige.kk.khatkit.app.core.ui.icons.media.stopCircle
 import heizige.kk.khatkit.app.core.ui.icons.media.volumeUp
 import heizige.kk.khatkit.app.feature.settings.components.ASRProviderConfigure
 import heizige.kk.khatkit.app.feature.settings.components.TTSProviderConfigure
+import heizige.kk.khatkit.app.feature.settings.helper.moveVisibleItem
+import heizige.kk.khatkit.app.feature.settings.provider.providerSection
 import heizige.kk.khatkit.app.core.ui.shell.MochiNavBottomBar
 import heizige.kk.khatkit.app.core.ui.shell.MochiNavTab
 import heizige.kk.khatkit.asr.ASRProviderSetting
+import heizige.kk.khatkit.asr.sherpa.SherpaModels
 import heizige.kk.khatkit.tts.provider.TTSProviderSetting
-import heizige.kk.khatkit.uikit.mochi.MochiIconButton as KkIconButton
 import ui.feice.mochi.basic.MochiButtonDefaults
 import ui.feice.mochi.basic.MochiButtonStyle
-import ui.feice.mochi.basic.MochiDropdown
 import ui.feice.mochi.basic.MochiIconButton
 import ui.feice.mochi.basic.MochiIconDropdown
 import ui.feice.mochi.basic.MochiItem
 import ui.feice.mochi.basic.rememberMochiSheetState
-import ui.feice.mochi.list.MochiListCard
+import ui.feice.mochi.icons.MochiLucideIcon
 import ui.feice.mochi.list.MochiListDefaults
+import ui.feice.mochi.list.MochiListLeadingStyle
 import ui.feice.mochi.list.MochiListRow
 import ui.feice.mochi.list.MochiListSectionFooter
-import ui.feice.mochi.list.mochiReorderable
-import ui.feice.mochi.list.rememberMochiReorderState
 import ui.feice.mochi.navigation.MochiTabScaffoldDefaults
 import ui.feice.mochi.theme.MochiTheme
-import heizige.kk.khatkit.app.core.ui.components.ui.PrimaryBottomSheet
 
 
 
@@ -108,13 +107,8 @@ fun SettingSpeechPage(vm: SettingViewModel = hiltViewModel(), openAsr: Boolean =
                     )
                 }
             } else {
-                AddASRProviderButton {
-                    vm.updateSettings(
-                        settings.copy(
-                            asrProviders = listOf(it) + settings.asrProviders,
-                            selectedASRProviderId = settings.selectedASRProviderId ?: it.id
-                        )
-                    )
+                AddASRProviderButton { added ->
+                    vm.updateSettings { it.withSavedASRProvider(added) }
                 }
             }
         },
@@ -229,10 +223,8 @@ fun SettingSpeechPage(vm: SettingViewModel = hiltViewModel(), openAsr: Boolean =
             imageVector = mic,
             confirmText = stringResource(R.string.chat_page_save),
             onConfirm = {
-                val newProviders = settings.asrProviders.map {
-                    if (it.id == provider.id) currentProvider else it
-                }
-                vm.updateSettings(settings.copy(asrProviders = newProviders))
+                val edited = currentProvider
+                vm.updateSettings { it.withSavedASRProvider(edited) }
                 editingASRProvider = null
             },
             onDismiss = {
@@ -261,117 +253,77 @@ fun SettingSpeechPage(vm: SettingViewModel = hiltViewModel(), openAsr: Boolean =
 @Composable
 internal fun TTSProviderList(
     settings: Settings,
-    onUpdateSettings: (Settings) -> Unit,
+    onUpdateSettings: ((Settings) -> Settings) -> Unit,
     onEdit: (TTSProviderSetting) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val lazyListState = rememberLazyListState()
-    val listColors = MochiListDefaults.colors()
-    // 长按整行拖动排序（Mochi 自带浮起、让位与震动），松手时才写回设置
-    val reorder = rememberMochiReorderState { from, to ->
-        val newProviders = settings.ttsProviders.toMutableList().apply {
-            add(to, removeAt(from))
-        }
-        onUpdateSettings(settings.copy(ttsProviders = newProviders))
-    }
-
-    SpeechProviderListColumn(lazyListState = lazyListState, modifier = modifier) {
-        if (settings.ttsProviders.isNotEmpty()) {
-            item("tts_providers") {
-                Column(Modifier.fillMaxWidth()) {
-                    // 拖动时隐藏分隔线，免得浮起的行和分隔线叠在一起
-                    MochiListCard(colors = listColors, showDividers = !reorder.isDragging) {
-                        settings.ttsProviders.forEachIndexed { index, provider ->
-                            key(provider.id) {
-                                TTSProviderItem(
-                                    modifier = Modifier.mochiReorderable(reorder, provider.id, index, listColors.container),
-                                    provider = provider,
-                                    isSelected = settings.selectedTTSProviderId == provider.id,
-                                    onSelect = {
-                                        onUpdateSettings(settings.copy(selectedTTSProviderId = provider.id))
-                                    },
-                                    onEdit = {
-                                        onEdit(provider)
-                                    },
-                                    onDelete = {
-                                        val newProviders = settings.ttsProviders - provider
-                                        val newSelectedId =
-                                            if (settings.selectedTTSProviderId == provider.id) DEFAULT_SYSTEM_TTS_ID else settings.selectedTTSProviderId
-                                        onUpdateSettings(
-                                            settings.copy(
-                                                ttsProviders = newProviders,
-                                                selectedTTSProviderId = newSelectedId
-                                            )
-                                        )
-                                    }
-                                )
-                            }
-                        }
-                    }
-                    MochiListSectionFooter(stringResource(R.string.setting_speech_provider_list_hint))
-                }
+    val selected = settings.getSelectedTTSProvider()?.id
+    val section = providerSection(
+        listState = lazyListState,
+        providers = settings.ttsProviders,
+        id = { it.id },
+        onMove = { visible, from, to ->
+            onUpdateSettings { current ->
+                current.copy(ttsProviders = current.ttsProviders.moveVisibleItem(visible, from, to) { it.id })
             }
-        }
+        },
+    ) { provider, rowModifier ->
+        TTSProviderItem(
+            modifier = rowModifier,
+            provider = provider,
+            isSelected = selected == provider.id,
+            onSelect = { onUpdateSettings { it.copy(selectedTTSProviderId = provider.id) } },
+            onEdit = { onEdit(provider) },
+            onDelete = {
+                onUpdateSettings { current ->
+                    current.copy(
+                        ttsProviders = current.ttsProviders.filterNot { it.id == provider.id },
+                        selectedTTSProviderId = current.selectedTTSProviderId.takeUnless { it == provider.id }
+                            ?: DEFAULT_SYSTEM_TTS_ID,
+                    )
+                }
+            },
+        )
     }
+    SpeechProviderListColumn(lazyListState, settings.ttsProviders.size, modifier, section)
 }
 
 @Composable
 internal fun ASRProviderList(
     settings: Settings,
-    onUpdateSettings: (Settings) -> Unit,
+    onUpdateSettings: ((Settings) -> Settings) -> Unit,
     onEdit: (ASRProviderSetting) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val lazyListState = rememberLazyListState()
-    val listColors = MochiListDefaults.colors()
-    val reorder = rememberMochiReorderState { from, to ->
-        val newProviders = settings.asrProviders.toMutableList().apply {
-            add(to, removeAt(from))
-        }
-        onUpdateSettings(settings.copy(asrProviders = newProviders))
-    }
-
-    SpeechProviderListColumn(lazyListState = lazyListState, modifier = modifier) {
-        if (settings.asrProviders.isNotEmpty()) {
-            item("asr_providers") {
-                Column(Modifier.fillMaxWidth()) {
-                    MochiListCard(colors = listColors, showDividers = !reorder.isDragging) {
-                        settings.asrProviders.forEachIndexed { index, provider ->
-                            key(provider.id) {
-                                ASRProviderItem(
-                                    modifier = Modifier.mochiReorderable(reorder, provider.id, index, listColors.container),
-                                    provider = provider,
-                                    isSelected = settings.selectedASRProviderId == provider.id,
-                                    onSelect = {
-                                        onUpdateSettings(settings.copy(selectedASRProviderId = provider.id))
-                                    },
-                                    onEdit = {
-                                        onEdit(provider)
-                                    },
-                                    onDelete = {
-                                        val newProviders = settings.asrProviders - provider
-                                        val newSelectedId =
-                                            if (settings.selectedASRProviderId == provider.id) {
-                                                newProviders.firstOrNull()?.id
-                                            } else {
-                                                settings.selectedASRProviderId
-                                            }
-                                        onUpdateSettings(
-                                            settings.copy(
-                                                asrProviders = newProviders,
-                                                selectedASRProviderId = newSelectedId
-                                            )
-                                        )
-                                    }
-                                )
-                            }
-                        }
-                    }
-                    MochiListSectionFooter(stringResource(R.string.setting_speech_provider_list_hint))
-                }
+    val selected = settings.getSelectedASRProvider()?.id
+    val section = providerSection(
+        listState = lazyListState,
+        providers = settings.asrProviders,
+        id = { it.id },
+        onMove = { visible, from, to ->
+            onUpdateSettings { current ->
+                current.copy(asrProviders = current.asrProviders.moveVisibleItem(visible, from, to) { it.id })
             }
-        }
+        },
+    ) { provider, rowModifier ->
+        ASRProviderItem(
+            modifier = rowModifier,
+            provider = provider,
+            isSelected = selected == provider.id,
+            onSelect = { onUpdateSettings { it.copy(selectedASRProviderId = provider.id) } },
+            onEdit = { onEdit(provider) },
+            onDelete = {
+                onUpdateSettings { current ->
+                    val remaining = current.asrProviders.filterNot { it.id == provider.id }
+                    val updated = current.copy(asrProviders = remaining)
+                    updated.copy(selectedASRProviderId = updated.getSelectedASRProvider()?.id)
+                }
+            },
+        )
     }
+    SpeechProviderListColumn(lazyListState, settings.asrProviders.size, modifier, section)
 }
 
 /**
@@ -381,6 +333,7 @@ internal fun ASRProviderList(
 @Composable
 private fun SpeechProviderListColumn(
     lazyListState: LazyListState,
+    count: Int,
     modifier: Modifier = Modifier,
     content: LazyListScope.() -> Unit,
 ) {
@@ -397,11 +350,16 @@ private fun SpeechProviderListColumn(
             end = 16.dp,
             bottom = MochiTabScaffoldDefaults.contentBottomPadding(),
         ),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
         state = lazyListState,
-        content = content,
         flingBehavior = MochiScrollDefaults.flingBehavior(),
-    )
+    ) {
+        content()
+        if (count > 1) {
+            item("speech-reorder-hint") {
+                MochiListSectionFooter(stringResource(R.string.setting_speech_provider_list_hint))
+            }
+        }
+    }
 }
 
 @Composable
@@ -417,7 +375,7 @@ internal fun AddTTSProviderButton(onAdd: (TTSProviderSetting) -> Unit) {
             showBottomSheet = true
         },
     ) {
-        Icon(add, stringResource(R.string.setting_tts_page_add_provider_content_description))
+        MochiLucideIcon("plus", contentDescription = stringResource(R.string.setting_tts_page_add_provider_content_description))
     }
 
     // U7b-2e：if 门控换 sheetState（内容只读 currentProvider，无解引用）。
@@ -486,7 +444,7 @@ internal fun AddASRProviderButton(onAdd: (ASRProviderSetting) -> Unit) {
                 showTypeMenu = false
                 showBottomSheet = true
             },
-            icon = { Icon(add, stringResource(R.string.setting_asr_page_add_provider)) },
+            icon = { MochiLucideIcon("plus", contentDescription = stringResource(R.string.setting_asr_page_add_provider)) },
         )
     }
 
@@ -554,7 +512,7 @@ private fun SpeechProviderMenu(
                 1 -> if (deleteEnabled) onDelete()
             }
         },
-        size = 32.dp,
+        size = 44.dp,
     ) {
         Icon(
             imageVector = moreVert,
@@ -577,7 +535,7 @@ private fun TTSProviderItem(
     val tts = LocalTTSState.current
     val isSpeaking by tts.isSpeaking.collectAsState()
     val isAvailable by tts.isAvailable.collectAsState()
-    val name = provider.localizedName(LocalContext.current).ifEmpty { stringResource(R.string.setting_tts_page_default_name) }
+    val name = provider.localizedName(LocalContext.current).ifBlank { stringResource(R.string.setting_tts_page_default_name) }
 
     // 整行点击 = 选用；选中项行尾显示对勾（原单选按钮 +「已选择」标签）
     MochiListRow(
@@ -597,7 +555,8 @@ private fun TTSProviderItem(
             is TTSProviderSetting.ElevenLabs -> stringResource(R.string.setting_speech_vendor_elevenlabs)
             is TTSProviderSetting.FishAudio -> stringResource(R.string.setting_speech_vendor_fish_audio)
             is TTSProviderSetting.Volcengine -> stringResource(R.string.setting_speech_vendor_volcengine)
-        },
+        }.takeUnless { it == name || provider is TTSProviderSetting.SystemTTS },
+        leadingStyle = MochiListLeadingStyle.Tile,
         leading = {
             if (provider is TTSProviderSetting.SystemTTS) {
                 Icon(volumeUp, contentDescription = null)
@@ -625,7 +584,7 @@ private fun TTSProviderItem(
                         style = MochiButtonStyle.Text,
                         colors = if (isSpeaking) MochiButtonDefaults.destructiveColors(MochiButtonStyle.Text)
                         else MochiButtonDefaults.colors(MochiButtonStyle.Text),
-                        size = 32.dp,
+                        size = 44.dp,
                     ) {
                         Icon(
                             imageVector = if (isSpeaking) stopCircle else playArrow,
@@ -654,7 +613,8 @@ private fun ASRProviderItem(
     onEdit: () -> Unit,
     onDelete: () -> Unit
 ) {
-    val name = provider.localizedName(LocalContext.current).ifEmpty { stringResource(R.string.setting_asr_page_default_name) }
+    val context = LocalContext.current
+    val name = provider.localizedName(context).ifBlank { stringResource(R.string.setting_asr_page_default_name) }
 
     MochiListRow(
         title = name,
@@ -668,10 +628,16 @@ private fun ASRProviderItem(
             is ASRProviderSetting.Step -> stringResource(heizige.kk.khatkit.speech.R.string.speech_provider_step)
             is ASRProviderSetting.OpenAITranscribe -> stringResource(heizige.kk.khatkit.speech.R.string.speech_provider_openai_transcribe)
             is ASRProviderSetting.GeminiTranscribe -> stringResource(heizige.kk.khatkit.speech.R.string.speech_provider_gemini_transcribe)
-            is ASRProviderSetting.SherpaLocal -> stringResource(heizige.kk.khatkit.speech.R.string.speech_provider_sherpa_local)
-        },
+            is ASRProviderSetting.SherpaLocal -> SherpaModels.find(provider.modelId)?.localizedDisplayName(context)
+                ?: provider.modelId.ifBlank { stringResource(R.string.setting_asr_no_local_model) }
+        }.takeUnless { it == name },
+        leadingStyle = MochiListLeadingStyle.Tile,
         leading = {
-            AutoAIIcon(name = name, modifier = Modifier.size(MochiListDefaults.LeadingSize))
+            if (provider is ASRProviderSetting.SherpaLocal) {
+                MochiLucideIcon("mic")
+            } else {
+                AutoAIIcon(name = name, modifier = Modifier.size(MochiListDefaults.LeadingSize))
+            }
         },
         checked = isSelected,
         trailing = {
