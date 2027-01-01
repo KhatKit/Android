@@ -20,6 +20,12 @@ class MochiPatchTest(unittest.TestCase):
         self.addCleanup(self.temp.cleanup)
         self.checkout = Path(self.temp.name)
         shutil.copytree(source / "mochi-compose/src", self.checkout / "mochi-compose/src")
+        for tree in ("commonMain/kotlin", "main/java"):
+            demo = f"example/src/{tree}/ui/feice/mochi/demo"
+            for folder in ("about", "common", "onboarding"):
+                directory = source / demo / folder
+                if directory.exists():
+                    shutil.copytree(directory, self.checkout / demo / folder)
         self.basic = self.checkout / "mochi-compose/src/commonMain/kotlin/ui/feice/mochi/basic"
 
     def snapshot(self):
@@ -82,15 +88,25 @@ class MochiPatchTest(unittest.TestCase):
         self.assertIn("expected 1, found 2", result.stderr)
         self.assertEqual(before, self.snapshot())
 
+    def test_missing_welcome_artwork_anchor_leaves_checkout_unchanged(self):
+        file = self.checkout / "example/src/commonMain/kotlin/ui/feice/mochi/demo/onboarding/HelloInk.kt"
+        text = file.read_text(encoding="utf-8")
+        file.write_text(text.replace("fun HandwrittenHello(", "fun OtherHello("), encoding="utf-8")
+        before = self.snapshot()
+        result = self.run_patch()
+        self.assertNotEqual(0, result.returncode)
+        self.assertIn("anchor mismatch in onboarding/HelloInk", result.stderr)
+        self.assertEqual(before, self.snapshot())
+
     def test_apply_succeeds_and_reapply_fails_without_partial_changes(self):
         before = self.snapshot()
         result = self.run_patch("--json")
         self.assertEqual(0, result.returncode, result.stderr)
         report = json.loads(result.stdout)
         after = self.snapshot()
-        changed = {path for path in before if before[path] != after[path]}
+        changed = {path for path in before.keys() | after.keys() if before.get(path) != after.get(path)}
         registered = {
-            anchor["file"]
+            anchor.get("output", anchor["file"])
             for group in report["components"].values() for anchor in group["anchors"]
         }
         self.assertEqual(registered, changed)

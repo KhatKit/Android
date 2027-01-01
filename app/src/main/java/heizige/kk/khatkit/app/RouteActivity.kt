@@ -497,7 +497,14 @@ class RouteActivity : ComponentActivity() {
                                     greetingHandled = true
                                     if (!kkNav.popBackStack()) finish()
                                 },
-                                onExit = { finish() },
+                                onExit = {
+                                    if (consentCompleted) {
+                                        greetingHandled = true
+                                        if (!kkNav.popBackStack()) finish()
+                                    } else {
+                                        finish()
+                                    }
+                                },
                             )
                             is Screen.Chat -> ChatPage(
                                     id = Uuid.parse(screen.id),

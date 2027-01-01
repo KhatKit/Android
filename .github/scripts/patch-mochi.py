@@ -1105,6 +1105,87 @@ patch(
         if (effective == MochiHapticProfile.Off || view == null) MochiHaptics.NoOp else MochiHaptics(view, effective)""",
 )
 
+component(
+    "welcome-artwork",
+    purpose="Expose the pinned demo's interactive glass dango and handwriting on Android without importing the demo app.",
+    callers=["app/feature/onboarding/GreetingPage.kt"],
+    verification="Run GreetingPageTest and check the glass toggle, writing loop, shader fallback and reduced motion.",
+    remove_when="Mochi publishes the welcome artwork as standalone composables.",
+)
+
+
+# Reuse the artwork from the same checkout as the library. Keep the demo's license
+# headers and isolate its internal helpers from the example application's package.
+def welcome_source(name, *edits, android=False):
+    tree = "main/java" if android else "commonMain/kotlin"
+    source = checkout / f"example/src/{tree}/ui/feice/mochi/demo/{name}.kt"
+    target = checkout / f"mochi-compose/src/androidMain/kotlin/ui/feice/mochi/welcome/{source.name}"
+    if target.exists():
+        raise SystemExit(f"unexpected existing welcome source: {target}")
+    text = source.read_text(encoding="utf-8")
+    package = f"package ui.feice.mochi.demo.{source.parent.name}"
+    for old, new in [(package, "package ui.feice.mochi.welcome"), *edits]:
+        if text.count(old) != 1:
+            raise SystemExit(f"anchor mismatch in {name}: expected 1, found {text.count(old)} for {old!r}")
+        text = text.replace(old, new)
+        groups[current_group]["anchors"].append(dict(
+            file=source.relative_to(checkout).as_posix(),
+            output=target.relative_to(checkout).as_posix(),
+            sha256=hashlib.sha256(old.encode("utf-8")).hexdigest(),
+        ))
+    pending[target] = text
+    return target
+
+
+welcome_source("about/DangoMark")
+welcome_source("common/DemoShader")
+welcome_source(
+    "common/DemoEffects.android",
+    ("import androidx.activity.compose.BackHandler\n", ""),
+    ("import androidx.compose.runtime.Composable\n", ""),
+    ("@Composable\ninternal fun DemoBackHandler(enabled: Boolean = true, onBack: () -> Unit) {\n"
+     "    BackHandler(enabled, onBack)\n}\n", ""),
+    android=True,
+)
+welcome_source("onboarding/GlassInk", ("import ui.feice.mochi.demo.common.createDemoShader\n", ""))
+welcome_source(
+    "onboarding/HelloInk",
+    ("internal fun HandwrittenHello(", "public fun MochiHandwrittenHello(animate: Boolean, "),
+    ("val clock = remember { Animatable(0f) }",
+     "val clock = remember(animate) { Animatable(if (animate) 0f else Nihao.end + 1500f) }"),
+    ("val fade = remember {", "val fade = remember(animate) {"),
+    ("var index by remember {", "var index by remember(animate) {"),
+    ("LaunchedEffect(Unit) {", "LaunchedEffect(animate) {\n        if (!animate) return@LaunchedEffect"),
+    # Decorative writing must not vibrate on every stroke.
+    ("    val haptics = rememberMochiHaptics()\n", ""),
+    ("                    if (word.lift || s == word.strokes.lastIndex) haptics.tick()\n", ""),
+)
+
+art = welcome_source(
+    "onboarding/Onboarding",
+    ("private fun GlassDango(", "public fun MochiGlassDango(animate: Boolean, "),
+    ("    val haptics = rememberMochiHaptics()\n    val scope = rememberCoroutineScope()",
+     "    if (!animate) {\n        DangoMark(modifier)\n        return\n    }\n"
+     "    val haptics = rememberMochiHaptics()\n    val scope = rememberCoroutineScope()"),
+)
+
+
+def welcome_section(start, end):
+    text = pending[art]
+    for marker in (start, end):
+        if text.count(marker) != 1:
+            raise SystemExit(f"welcome section anchor mismatch: {marker}")
+    return text[text.index(start):text.index(end)]
+
+
+# Exclude the demo's navigation, theme, settings pages and back handler.
+imports = welcome_section("// Copyright", "/** 首次引导层")
+pending[art] = (
+    "\n".join(line for line in imports.splitlines() if not line.startswith("import ui.feice.mochi.demo.")) + "\n"
+    + welcome_section("/** 演示自绘的模糊", "private const val PageCount")
+    + welcome_section("/** 欢迎页团子", "// ---------- 第 2 页")
+)
+
 # Consumers must be able to use the same G2 drawing primitive as library controls.
 component(
     "g2-shapes",
@@ -1170,6 +1251,7 @@ if any(not group["anchors"] for group in groups.values()):
     raise SystemExit("component registry contains a group without patches")
 if not args.check:
     for file, source in pending.items():
+        file.parent.mkdir(parents=True, exist_ok=True)
         file.write_text(source, encoding="utf-8")
 
 report = dict(
