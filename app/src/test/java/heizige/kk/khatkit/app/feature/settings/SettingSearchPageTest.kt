@@ -3,17 +3,24 @@ package heizige.kk.khatkit.app.feature.settings
 import android.app.Application
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.assertIsNotFocused
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.unit.dp
 import androidx.navigation3.runtime.NavKey
+import heizige.kk.khatkit.app.PageBackInterceptor
 import heizige.kk.khatkit.app.R
 import heizige.kk.khatkit.app.Screen
 import heizige.kk.khatkit.app.core.ui.components.ui.LocalSettingFocusKey
@@ -24,6 +31,7 @@ import heizige.kk.khatkit.app.core.ui.context.Navigator
 import heizige.kk.khatkit.app.navigation.ScreenRoutes
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -42,6 +50,31 @@ class SettingSearchPageTest {
     private lateinit var state: SettingSearchState
 
     @After fun clearFocus() = SettingFocusController.clear()
+
+    @Test fun `enter and back keep one search field in place while only the content changes`() {
+        compose.setContent {
+            MochiTheme(colors = lightColorScheme(), systemBarAppearance = false) {
+                CompositionLocalProvider(LocalNavController provides Navigator(stack)) {
+                    SettingsSearchScaffold(rememberLazyGridState()) {
+                        BasicText("settings grid", Modifier.padding(it))
+                    }
+                }
+            }
+        }
+        val field = compose.onNode(hasSetTextAction())
+        val before = field.fetchSemanticsNode()
+        val top = before.boundsInRoot.top
+        field.performClick()
+        compose.onNodeWithText("试试搜索").assertIsDisplayed()
+        field.assertIsFocused().performTextInput("侧边栏")
+        compose.onNodeWithText("侧边栏样式").assertIsDisplayed()
+        assertEquals(before.id, field.fetchSemanticsNode().id)
+        assertEquals(top, field.fetchSemanticsNode().boundsInRoot.top, 1f)
+        compose.runOnIdle { assertTrue(PageBackInterceptor.intercept()) }
+        compose.onNodeWithText("settings grid").assertIsDisplayed()
+        field.assertIsNotFocused()
+        assertEquals(before.id, field.fetchSemanticsNode().id)
+    }
 
     @Test fun `target group is composed even when it starts below the viewport`() {
         compose.setContent {

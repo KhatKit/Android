@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
@@ -30,6 +31,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import heizige.kk.khatkit.app.R
 import heizige.kk.khatkit.app.Screen
 import heizige.kk.khatkit.app.core.data.datastore.getCurrentChatModel
+import heizige.kk.khatkit.app.core.ui.components.nav.BackButton
 import heizige.kk.khatkit.app.core.ui.components.ui.KkSearchHost
 import heizige.kk.khatkit.app.core.ui.components.ui.PrimaryBottomSheet
 import heizige.kk.khatkit.app.core.ui.components.ui.mochi.MochiSettingsPageScaffold
@@ -46,76 +48,96 @@ import heizige.kk.khatkit.uikit.mochi.Toast
 import ui.feice.mochi.basic.MochiSearchBar
 import ui.feice.mochi.basic.MochiSheetState
 import ui.feice.mochi.basic.rememberMochiSheetState
+import ui.feice.mochi.effect.content.MochiBlurCrossfade
+import ui.feice.mochi.effect.content.MochiBlurTransitions
 import ui.feice.mochi.effect.overscroll.MochiScrollDefaults
 import ui.feice.mochi.icons.MochiLucideIcon
 import ui.feice.mochi.list.MochiListRow
 import ui.feice.mochi.list.MochiListSection
 import ui.feice.mochi.navigation.MochiScrollEdgeDefaults
+import ui.feice.mochi.theme.MochiDefaults
+
+@Composable
+internal fun SettingsSearchScaffold(
+    gridState: LazyGridState,
+    content: @Composable (PaddingValues) -> Unit,
+) {
+    val search = rememberSettingSearchState()
+    val gridEdge = MochiScrollEdgeDefaults.progress(gridState)
+    val resultsEdge = MochiScrollEdgeDefaults.progress(search.list)
+    KkSearchHost(search.query, search::change) { openSearch, searching, dismissSearch ->
+        MochiSettingsPageScaffold(
+            title = stringResource(R.string.settings),
+            navigationIcon = { BackButton(onClick = if (searching) dismissSearch else null) },
+            scrollEdgeProgress = if (searching) resultsEdge else gridEdge,
+            searchBar = {
+                MochiSearchBar(
+                    query = search.query,
+                    onQueryChange = search::change,
+                    onFocusChange = { if (it.isFocused) openSearch() },
+                    onCancel = dismissSearch,
+                    placeholder = stringResource(R.string.search_picker_title),
+                    modifier = Modifier.padding(horizontal = MochiDefaults.PageHorizontalPadding, vertical = 8.dp),
+                )
+            },
+        ) { padding ->
+            // 搜索框留在标题栏，只有正文切换；输入时不重复播放入场。
+            MochiBlurCrossfade(searching, Modifier.fillMaxSize(), transition = MochiBlurTransitions.Subtle) { results ->
+                if (results) {
+                    SettingSearchResults(
+                        search, Modifier.imePadding(),
+                        padding + PaddingValues(horizontal = MochiDefaults.PageHorizontalPadding),
+                    )
+                } else {
+                    content(padding)
+                }
+            }
+        }
+    }
+}
 
 @Composable
 fun SettingPage(vm: SettingViewModel = hiltViewModel()) {
     val settings by vm.settings.collectAsStateWithLifecycle()
     val gridState = rememberLazyGridState()
     val nav = LocalNavController.current
-    val search = rememberSettingSearchState()
     val community = rememberMochiSheetState()
 
-    KkSearchHost(
-        query = search.query,
-        onQueryChange = search::change,
-        placeholder = stringResource(R.string.search_picker_title),
-        searchResults = { SettingSearchResults(search, Modifier.weight(1f)) },
-    ) { openSearch, searching ->
-        MochiSettingsPageScaffold(
-            title = stringResource(R.string.settings),
-            scrollEdgeProgress = MochiScrollEdgeDefaults.progress(gridState),
-            searchBar = {
-                // Only the overlay owns back handling while searching.
-                MochiSearchBar(
-                    query = search.query,
-                    onQueryChange = search::change,
-                    enabled = !searching,
-                    onFocusChange = { if (it.isFocused) openSearch() },
-                    placeholder = stringResource(R.string.search_picker_title),
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                )
-            },
-        ) { padding ->
-            SettingsGroupGrid(padding, gridState) {
-                if (settings.getCurrentChatModel() == null) {
-                    item("connectModel", span = { GridItemSpan(maxLineSpan) }) {
-                        MochiListSection(
-                            modifier = Modifier.padding(horizontal = 8.dp),
-                            footer = stringResource(R.string.chat_welcome_model_required),
-                        ) {
-                            MochiListRow(
-                                title = stringResource(R.string.chat_welcome_connect_model),
-                                onClick = { nav.navigate(Screen.SettingProvider) },
-                                chevron = true,
-                            )
-                        }
+    SettingsSearchScaffold(gridState) { padding ->
+        SettingsGroupGrid(padding, gridState) {
+            if (settings.getCurrentChatModel() == null) {
+                item("connectModel", span = { GridItemSpan(maxLineSpan) }) {
+                    MochiListSection(
+                        modifier = Modifier.padding(horizontal = 8.dp),
+                        footer = stringResource(R.string.chat_welcome_model_required),
+                    ) {
+                        MochiListRow(
+                            title = stringResource(R.string.chat_welcome_connect_model),
+                            onClick = { nav.navigate(Screen.SettingProvider) },
+                            chevron = true,
+                        )
                     }
                 }
-                settingNavigationGroups.forEach { group ->
-                    item(group.title) {
-                        MochiListSection(
-                            modifier = Modifier.padding(horizontal = 8.dp),
-                            header = stringResource(group.title),
-                        ) {
-                            group.entries.forEach { entry ->
-                                MochiListRow(
-                                    title = stringResource(entry.title),
-                                    subtitle = entry.description?.let { stringResource(it) },
-                                    leading = { MochiLucideIcon(entry.icon) },
-                                    chevron = true,
-                                    onClick = { nav.navigate(entry.screen) },
-                                    trailing = if (entry.screen == Screen.SettingAbout) ({
-                                        MochiIconButton(onClick = { community.show() }) {
-                                            Icon(TencentQQIcon, stringResource(R.string.setting_qq_a11y))
-                                        }
-                                    }) else null,
-                                )
-                            }
+            }
+            settingNavigationGroups.forEach { group ->
+                item(group.title) {
+                    MochiListSection(
+                        modifier = Modifier.padding(horizontal = 8.dp),
+                        header = stringResource(group.title),
+                    ) {
+                        group.entries.forEach { entry ->
+                            MochiListRow(
+                                title = stringResource(entry.title),
+                                subtitle = entry.description?.let { stringResource(it) },
+                                leading = { MochiLucideIcon(entry.icon) },
+                                chevron = true,
+                                onClick = { nav.navigate(entry.screen) },
+                                trailing = if (entry.screen == Screen.SettingAbout) ({
+                                    MochiIconButton(onClick = { community.show() }) {
+                                        Icon(TencentQQIcon, stringResource(R.string.setting_qq_a11y))
+                                    }
+                                }) else null,
+                            )
                         }
                     }
                 }
