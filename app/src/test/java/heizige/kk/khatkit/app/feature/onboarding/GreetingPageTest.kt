@@ -41,7 +41,7 @@ class GreetingPageTest {
             }
         }
         compose.mainClock.advanceTimeBy(1800)
-        compose.onNodeWithContentDescription("切换团子的玻璃效果").assertIsDisplayed().performClick()
+        compose.onNodeWithContentDescription("切换 KhatKit 图标的玻璃效果").assertIsDisplayed().performClick()
         compose.mainClock.advanceTimeBy(1000)
         compose.onNodeWithText("欢迎使用", substring = true).assertIsDisplayed()
         compose.onNodeWithContentDescription("关闭引导").performClick()
@@ -49,6 +49,7 @@ class GreetingPageTest {
     }
 
     @Test
+    @Config(qualifiers = "+night")
     fun `reading does not give consent and back returns to welcome before exiting`() {
         var exits = 0
         compose.setContent {

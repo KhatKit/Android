@@ -22,7 +22,7 @@ class MochiPatchTest(unittest.TestCase):
         shutil.copytree(source / "mochi-compose/src", self.checkout / "mochi-compose/src")
         for tree in ("commonMain/kotlin", "main/java"):
             demo = f"example/src/{tree}/ui/feice/mochi/demo"
-            for folder in ("about", "common", "onboarding"):
+            for folder in ("common", "onboarding"):
                 directory = source / demo / folder
                 if directory.exists():
                     shutil.copytree(directory, self.checkout / demo / folder)

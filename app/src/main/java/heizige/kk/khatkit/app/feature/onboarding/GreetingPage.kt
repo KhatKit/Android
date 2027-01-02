@@ -4,6 +4,7 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -16,6 +17,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.widthIn
@@ -36,7 +38,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -73,11 +77,12 @@ import ui.feice.mochi.list.MochiListRow
 import ui.feice.mochi.list.MochiListSection
 import ui.feice.mochi.navigation.MochiBackButton
 import ui.feice.mochi.navigation.MochiTitleBarDefaults
+import ui.feice.mochi.shape.MochiRoundedRectangle
 import ui.feice.mochi.theme.LocalMochiContentMaxWidth
 import ui.feice.mochi.theme.MochiDefaults
 import ui.feice.mochi.theme.MochiTheme
 import ui.feice.mochi.theme.emphasized
-import ui.feice.mochi.welcome.MochiGlassDango
+import ui.feice.mochi.welcome.MochiGlassWelcomeIcon
 import ui.feice.mochi.welcome.MochiHandwrittenHello
 
 internal enum class GreetingStep {
@@ -210,7 +215,7 @@ private fun Welcome(animate: Boolean, firstWelcome: Boolean) {
     }, blur = 10.dp, rise = 22.dp)
 
     val scroll = rememberScrollState()
-    val dangoLabel = stringResource(R.string.greeting_dango_toggle)
+    val iconLabel = stringResource(R.string.greeting_icon_toggle, stringResource(R.string.app_name))
     BoxWithConstraints(Modifier.fillMaxSize()) {
         Column(
             Modifier.fillMaxSize()
@@ -220,11 +225,19 @@ private fun Welcome(animate: Boolean, firstWelcome: Boolean) {
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
         ) {
-            MochiGlassDango(
+            MochiGlassWelcomeIcon(
                 animate = animate,
-                modifier = Modifier.size(168.dp).semantics { if (animate) contentDescription = dangoLabel },
+                modifier = Modifier.size(168.dp).semantics { if (animate) contentDescription = iconLabel },
                 startDelay = lead,
-            )
+            ) {
+                val size = 112.dp
+                Box(Modifier.size(size).clip(MochiRoundedRectangle(size * 0.2237f))) {
+                    // Use the launcher's 72dp safe area inside both 108dp adaptive icon layers.
+                    val layer = Modifier.requiredSize(size * (108f / 72f))
+                    Image(painterResource(R.drawable.ic_launcher_background), null, layer)
+                    Image(painterResource(R.drawable.ic_launcher_foreground), null, layer)
+                }
+            }
             Spacer(Modifier.height(20.dp))
             MochiHandwrittenHello(
                 animate = animate,

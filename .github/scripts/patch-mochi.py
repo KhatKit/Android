@@ -1107,7 +1107,7 @@ patch(
 
 component(
     "welcome-artwork",
-    purpose="Expose the pinned demo's interactive glass dango and handwriting on Android without importing the demo app.",
+    purpose="Apply the pinned demo's glass effect to the host app icon and expose its handwriting on Android.",
     callers=["app/feature/onboarding/GreetingPage.kt"],
     verification="Run GreetingPageTest and check the glass toggle, writing loop, shader fallback and reduced motion.",
     remove_when="Mochi publishes the welcome artwork as standalone composables.",
@@ -1137,7 +1137,6 @@ def welcome_source(name, *edits, android=False):
     return target
 
 
-welcome_source("about/DangoMark")
 welcome_source("common/DemoShader")
 welcome_source(
     "common/DemoEffects.android",
@@ -1163,10 +1162,24 @@ welcome_source(
 
 art = welcome_source(
     "onboarding/Onboarding",
-    ("private fun GlassDango(", "public fun MochiGlassDango(animate: Boolean, "),
+    ("private fun GlassDango(modifier: Modifier = Modifier, startDelay: Long = 0L) {",
+     """public fun MochiGlassWelcomeIcon(
+    animate: Boolean,
+    modifier: Modifier = Modifier,
+    startDelay: Long = 0L,
+    icon: @Composable () -> Unit,
+) {"""),
     ("    val haptics = rememberMochiHaptics()\n    val scope = rememberCoroutineScope()",
-     "    if (!animate) {\n        DangoMark(modifier)\n        return\n    }\n"
+     "    if (!animate) {\n        Box(modifier, contentAlignment = Alignment.Center) { icon() }\n        return\n    }\n"
      "    val haptics = rememberMochiHaptics()\n    val scope = rememberCoroutineScope()"),
+    ("        DangoMark(Modifier.fillMaxSize(), poke = { poke.value })",
+     """        Box(
+            Modifier.fillMaxSize().graphicsLayer {
+                scaleX = 1f + 0.04f * poke.value
+                scaleY = 1f - 0.06f * poke.value
+            },
+            contentAlignment = Alignment.Center,
+        ) { icon() }"""),
 )
 
 
@@ -1183,7 +1196,7 @@ imports = welcome_section("// Copyright", "/** 首次引导层")
 pending[art] = (
     "\n".join(line for line in imports.splitlines() if not line.startswith("import ui.feice.mochi.demo.")) + "\n"
     + welcome_section("/** 演示自绘的模糊", "private const val PageCount")
-    + welcome_section("/** 欢迎页团子", "// ---------- 第 2 页")
+    + welcome_section("/** 欢迎页团子", "// ---------- 第 2 页").replace("欢迎页团子", "欢迎页应用图标")
 )
 
 # Consumers must be able to use the same G2 drawing primitive as library controls.

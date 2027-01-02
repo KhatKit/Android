@@ -1867,7 +1867,7 @@
   <string name="chat_task_restore">Task progress</string>
   <string name="greeting_welcome_desc">AI chat and tool cards.\nFirst, read the user agreement.</string>
   <string name="greeting_close">Close introduction</string>
-  <string name="greeting_dango_toggle">Toggle the glass effect on the dango</string>
+  <string name="greeting_icon_toggle">Toggle the glass effect on the %1$s icon</string>
   <string name="greeting_agreement_subtitle">Read it through, then accept to continue</string>
   <string name="greeting_title_agreement">User Agreement</string>
   <string name="greeting_title_settings">Appearance</string>

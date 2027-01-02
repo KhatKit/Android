@@ -1833,7 +1833,7 @@
   <string name="chat_task_restore">任务进度</string>
   <string name="greeting_welcome_desc">AI 对话与工具卡片。\n先阅读用户协议。</string>
   <string name="greeting_close">关闭引导</string>
-  <string name="greeting_dango_toggle">切换团子的玻璃效果</string>
+  <string name="greeting_icon_toggle">切换 %1$s 图标的玻璃效果</string>
   <string name="greeting_agreement_subtitle">读完并同意后继续</string>
   <string name="greeting_title_agreement">用户协议</string>
   <string name="greeting_title_settings">外观</string>
