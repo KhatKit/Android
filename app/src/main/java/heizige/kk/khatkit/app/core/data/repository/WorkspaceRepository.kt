@@ -88,28 +88,26 @@ class WorkspaceRepository(
     }
 
     suspend fun checkIntegrity() = withContext(Dispatchers.IO) {
-        val workspaces = dao.getAll()
-        for (workspace in workspaces) {
-            bindWorkspaceDirectory(workspace)
-            val dir = manager.workspaceDir(workspace.root)
-            val filesDir = manager.filesDir(workspace.root)
-            if (!dir.exists() || !filesDir.exists()) {
-                // 目录缺失时不删除记录(例如恢复备份后工作区文件未随数据库一起恢复),
-                // 仅标记为 BROKEN 以保留记录与助手绑定, 避免误删用户工作区
-                Log.w(TAG, "Workspace directory missing, marking as broken: id=${workspace.id}, root=${workspace.root}, files=${filesDir.absolutePath}")
-                if (workspace.shellStatus != WorkspaceShellStatus.BROKEN.name) {
-                    updateShellState(workspace.id, WorkspaceShellStatus.BROKEN.name)
-                }
-                continue
-            }
-            val statusName = workspace.shellStatus
-            if ((statusName == WorkspaceShellStatus.READY.name || statusName == WorkspaceShellStatus.INSTALLING.name)
-                && !manager.hasRootfs(workspace.root)
-            ) {
-                Log.w(TAG, "Rootfs missing, resetting shell status: id=${workspace.id}")
-                updateShellState(workspace.id, WorkspaceShellStatus.DISABLED.name)
+        for (entry in dao.getAll()) {
+            mutationLocks.getOrPut(entry.id) { Mutex() }.withLock {
+                getById(entry.id)?.let { checkShellState(it) }
             }
         }
+    }
+
+    private suspend fun checkShellState(workspace: WorkspaceEntity) {
+        val status = workspace.shellStatus
+        val next = when {
+            // Keep restored records and assistant bindings even when the files were not backed up.
+            !manager.workspaceDir(workspace.root).isDirectory || !manager.filesDir(workspace.root).isDirectory ->
+                WorkspaceShellStatus.BROKEN
+            status != WorkspaceShellStatus.READY.name && status != WorkspaceShellStatus.INSTALLING.name -> return
+            !manager.hasRootfs(workspace.root) -> WorkspaceShellStatus.DISABLED
+            // Process death after extraction: require an explicit probe before exposing the shell.
+            status == WorkspaceShellStatus.INSTALLING.name -> WorkspaceShellStatus.BROKEN
+            else -> return
+        }
+        if (status != next.name) updateShellState(workspace, next.name)
     }
 
     suspend fun getById(id: String): WorkspaceEntity? =
@@ -176,7 +174,7 @@ class WorkspaceRepository(
         return dao.getAll().any { it.id != excludeId && it.name.trim() == target }
     }
 
-    suspend fun setShellCompatibilityMode(id: String, enabled: Boolean) {
+    suspend fun setShellCompatibilityMode(id: String, enabled: Boolean) = mutationLocks.getOrPut(id) { Mutex() }.withLock {
         dao.setShellCompatibilityMode(id, enabled, System.currentTimeMillis())
     }
 
@@ -192,19 +190,46 @@ class WorkspaceRepository(
         return true
     }
 
-    internal suspend fun prepareCliLinux(id: String) = withProjectMutation(id) {
+    internal suspend fun prepareCliLinux(id: String) {
         val space = checkNotNull(getById(id))
-        if (space.shellStatus == WorkspaceShellStatus.DISABLED.name) {
-            check(manager.linuxDir(space.root).list()?.isEmpty() == true)
-            val (arch, sha) = when (android.os.Build.SUPPORTED_ABIS.first()) {
-                "arm64-v8a" -> "arm64" to "7b2dced6dd56ad5e4a813fa25c8de307b655fdabc6ea9213175a92c48dabb048"
-                "x86_64" -> "amd64" to "6bc2cde3930ad088b3bb46fa45279e96d25bc3810f209850ecbe4722711874f9"
-                else -> error("Unsupported ABI")
-            }
-            val url = "https://cdimage.ubuntu.com/ubuntu-base/releases/24.04/release/ubuntu-base-24.04.3-base-$arch.tar.gz"
-            check(installRootfs(id, url, freshSha256 = sha))
-        }
+        if (space.shellStatus == WorkspaceShellStatus.DISABLED.name) initializeLinux(space)
         requireCodingEnvironment(id, "/workspace")
+    }
+
+    /** Fresh installs only. A failed download may be retried, but never replace an existing Linux tree. */
+    internal suspend fun initializeLinux(
+        target: WorkspaceEntity,
+        onProgress: (RootfsInstallProgress) -> Unit = {},
+    ) = withContext(Dispatchers.IO) {
+        val image = checkNotNull(LinuxImage.forAbi(android.os.Build.SUPPORTED_ABIS.firstOrNull())) { "UNSUPPORTED_ABI" }
+        withProjectMutation(target.id) {
+            val current = getById(target.id)
+            check(current == target && target.shellStatus in setOf(
+                WorkspaceShellStatus.DISABLED.name, WorkspaceShellStatus.BROKEN.name,
+            )) { "WORKSPACE_CHANGED" }
+            check(manager.linuxDir(target.root).list()?.isEmpty() == true) { "ROOTFS_NOT_EMPTY" }
+            check(manager.filesDir(target.root).isDirectory) { "PROJECT_MISSING" }
+            installLocked(target, image.url, image.sha256, onProgress)
+        }
+    }
+
+    /** Explicit recovery after a failed probe or process death. Never re-download or replace files. */
+    internal suspend fun recheckLinux(target: WorkspaceEntity) = withContext(Dispatchers.IO) {
+        withProjectMutation(target.id) {
+            check(getById(target.id) == target && target.shellStatus in setOf(
+                WorkspaceShellStatus.BROKEN.name, WorkspaceShellStatus.DISABLED.name,
+            )) { "WORKSPACE_CHANGED" }
+            runInterruptible { probeLinux(target) }
+            check(getById(target.id) == target) { "WORKSPACE_CHANGED" }
+            updateShellState(target, WorkspaceShellStatus.READY.name)
+        }
+    }
+
+    private fun probeLinux(workspace: WorkspaceEntity) {
+        check(manager.hasRootfs(workspace.root) && manager.executeCommand(
+            workspace.root, LINUX_SETUP_PROBE, timeoutMillis = 15_000,
+            shellCompatibilityMode = workspace.shellCompatibilityMode,
+        ).passedLinuxProbe()) { "LINUX_PROBE_FAILED" }
     }
 
     internal suspend fun openCli(id: String, executable: String, args: List<String>, images: File?,
@@ -218,18 +243,27 @@ class WorkspaceRepository(
     suspend fun installRootfs(
         id: String,
         url: String,
-        freshSha256: String? = null,
         onProgress: (RootfsInstallProgress) -> Unit = {},
-    ): Boolean {
-        val workspace = dao.getById(id) ?: return false
+    ): Boolean = withProjectMutation(id) {
+        val workspace = getById(id) ?: return@withProjectMutation false
+        installLocked(workspace, url, null, onProgress)
+        true
+    }
+
+    private suspend fun installLocked(
+        workspace: WorkspaceEntity,
+        url: String,
+        freshSha256: String?,
+        onProgress: (RootfsInstallProgress) -> Unit,
+    ) {
         updateShellState(workspace, WorkspaceShellStatus.INSTALLING.name)
         try {
             // runInterruptible 让协程取消转成线程中断, 打断 install 内阻塞的下载/解压循环
             runInterruptible(Dispatchers.IO) {
                 rootfsInstaller.install(workspace.root, url, onProgress, freshSha256)
+                if (freshSha256 != null) probeLinux(workspace)
             }
             updateShellState(workspace, WorkspaceShellStatus.READY.name)
-            return true
         } catch (e: CancellationException) {
             withContext(NonCancellable) {
                 restoreShellState(workspace)
@@ -514,7 +548,7 @@ class WorkspaceRepository(
         }
     }
 
-    suspend fun delete(id: String): Boolean {
+    suspend fun delete(id: String): Boolean = mutationLocks.getOrPut(id) { Mutex() }.withLock {
         val workspace = dao.getById(id) ?: return false
         dao.deleteById(id)
         withContext(Dispatchers.IO) {
@@ -522,7 +556,7 @@ class WorkspaceRepository(
         }
         manager.unbindWorkspaceDirectory(workspace.root)
         cleanupAssistantReferences(id)
-        return true
+        true
     }
 
     private fun bindWorkspaceDirectory(workspace: WorkspaceEntity) {

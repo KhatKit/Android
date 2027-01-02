@@ -314,24 +314,39 @@ class WorkspaceDetailViewModel @AssistedInject constructor(
         }
     }
 
-    fun installRootfs(url: String) {
-        viewModelScope.launch {
+    private var setupJob: kotlinx.coroutines.Job? = null
+
+    fun cancelSetup() = setupJob?.cancel()
+
+    fun installRootfs(url: String? = null, recheck: Boolean = false) {
+        if (setupJob?.isCompleted == false) return
+        setupJob = viewModelScope.launch {
             _installError.value = null
             val workspace = state.value.workspace ?: return@launch
-            _installProgress.value = RootfsInstallProgress(stage = RootfsInstallStage.DOWNLOADING)
+            _installProgress.value = RootfsInstallProgress(
+                stage = if (recheck) RootfsInstallStage.INSTALLED else RootfsInstallStage.DOWNLOADING)
             try {
-                terminalSessionManager.closeWorkspace(workspace.root)
-                repository.installRootfs(workspace.id, url) { progress ->
-                    _installProgress.value = progress
+                when {
+                    recheck -> repository.recheckLinux(workspace)
+                    url == null -> repository.initializeLinux(workspace) { _installProgress.value = it }
+                    else -> {
+                        terminalSessionManager.closeWorkspace(workspace.root)
+                        repository.installRootfs(workspace.id, url) { _installProgress.value = it }
+                    }
                 }
-                loadWorkspace()
                 refresh()
             } catch (e: CancellationException) {
                 throw e
             } catch (error: Throwable) {
-                _installError.value = error.message ?: context.getString(R.string.workspace_rootfs_install_failed)
+                _installError.value = when {
+                    recheck || error.message == "LINUX_PROBE_FAILED" -> context.getString(R.string.agent_linux_probe_failed)
+                    error.message == "UNSUPPORTED_ABI" -> context.getString(R.string.agent_linux_unsupported)
+                    error.message in setOf("ROOTFS_NOT_EMPTY", "PROJECT_MISSING") -> context.getString(R.string.agent_linux_existing)
+                    else -> error.message ?: context.getString(R.string.workspace_rootfs_install_failed)
+                }
             } finally {
                 _installProgress.value = null
+                loadWorkspace()
             }
         }
     }

@@ -144,6 +144,7 @@ fun WorkspaceDetailPage(id: String) {
     val navPages = rememberMochiNavPagesState(2)
     var deleteTarget by remember { mutableStateOf<WorkspaceFileEntry?>(null) }
     var showInstallDialog by remember { mutableStateOf(false) }
+    var quickSetup by remember(state.workspace) { mutableStateOf(false) }
     var previewImageUri by remember { mutableStateOf<String?>(null) }
     val context = LocalContext.current
     var creatingFolder by rememberSaveable(id) { mutableStateOf(false) }
@@ -233,6 +234,8 @@ fun WorkspaceDetailPage(id: String) {
                     onRefresh = { vm.loadWorkspace().join() },
                     installProgress = installProgress,
                     onInstallRootfs = { showInstallDialog = true },
+                    onQuickSetup = { quickSetup = true },
+                    onCancelSetup = { vm.cancelSetup() },
                     onToolApprovalChange = vm::setToolApproval,
                     onShellCompatibilityModeChange = vm::setShellCompatibilityMode,
                 )
@@ -344,6 +347,23 @@ fun WorkspaceDetailPage(id: String) {
     }
 
     state.workspace?.let { workspace ->
+        MochiDialog(
+            visible = quickSetup,
+            onDismissRequest = { quickSetup = false },
+            title = stringResource(R.string.agent_linux_setup),
+            message = stringResource(R.string.agent_linux_install, workspace.name),
+            actions = persistentListOf(
+                MochiDialogAction(stringResource(R.string.common_cancel), role = MochiDialogActionRole.Cancel) { quickSetup = false },
+                MochiDialogAction(stringResource(R.string.agent_linux_recheck)) {
+                    quickSetup = false
+                    vm.installRootfs(recheck = true)
+                },
+                MochiDialogAction(stringResource(R.string.common_install)) {
+                    quickSetup = false
+                    vm.installRootfs()
+                },
+            ),
+        )
         if (showInstallDialog) {
             InstallRootfsDialog(
                 workspace = workspace,
@@ -444,6 +464,8 @@ private fun WorkspaceBasicPage(
     onRefresh: suspend () -> Unit,
     installProgress: RootfsInstallProgress?,
     onInstallRootfs: () -> Unit,
+    onQuickSetup: () -> Unit,
+    onCancelSetup: () -> Unit,
     onToolApprovalChange: (String, Boolean) -> Unit,
     onShellCompatibilityModeChange: (Boolean) -> Unit,
 ) {
@@ -491,6 +513,11 @@ private fun WorkspaceBasicPage(
                             modifier = Modifier.padding(top = 8.dp),
                             verticalArrangement = Arrangement.spacedBy(12.dp),
                         ) {
+                            if (!rootfsReady && !installing) {
+                                MochiButton(onClick = onQuickSetup, enabled = workspace != null, modifier = Modifier.fillMaxWidth()) {
+                                    Text(stringResource(R.string.agent_linux_setup))
+                                }
+                            }
                             MochiButton(
                                 onClick = onInstallRootfs,
                                 enabled = workspace != null && !installing,
@@ -503,7 +530,10 @@ private fun WorkspaceBasicPage(
                                     modifier = Modifier.padding(start = 8.dp),
                                 )
                             }
-                            installProgress?.let { RootfsProgress(it) }
+                            installProgress?.let {
+                                RootfsProgress(it)
+                                MochiTextButton(onClick = onCancelSetup) { Text(stringResource(R.string.agent_linux_cancel)) }
+                            }
                         }
                     },
                 )
@@ -529,7 +559,7 @@ private fun WorkspaceBasicPage(
                         KkSwitch(
                             checked = workspace?.shellCompatibilityMode ?: false,
                             onCheckedChange = onShellCompatibilityModeChange,
-                            enabled = workspace != null,
+                            enabled = workspace != null && !installing,
                         )
                     },
                 )
@@ -624,7 +654,7 @@ private fun RootfsProgress(progress: RootfsInstallProgress) {
                     stringResource(R.string.workspace_detail_extracting, progress.entriesExtracted, entry)
                 }
 
-                RootfsInstallStage.INSTALLED -> stringResource(R.string.workspace_detail_install_complete)
+                RootfsInstallStage.INSTALLED -> stringResource(R.string.agent_linux_check)
             },
             style = MochiTheme.textStyles.body,
             color = MochiTheme.colorScheme.onSurfaceVariant,

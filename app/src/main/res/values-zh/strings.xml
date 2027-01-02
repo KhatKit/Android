@@ -41,6 +41,15 @@
     <string name="agent_folder_move">移动、重命名或复制手机文件</string>
     <string name="agent_folder_delete">将手机文件改名为可恢复副本</string>
     <string name="agent_project_setup">管理工作区</string>
+    <string name="agent_linux_setup">一键配置 Linux 工作区</string>
+    <string name="agent_linux_create">为当前助手创建并绑定私有工作区，下载 Ubuntu Base 24.04，校验镜像并测试 Shell。取消下载会保留工作区，原任务需手动继续。</string>
+    <string name="agent_linux_install">为“%1$s”下载 Ubuntu Base 24.04，校验镜像并测试 Shell。不会覆盖已有 Linux 系统，也不会自动继续任务。</string>
+    <string name="agent_linux_cancel">取消配置 Linux</string>
+    <string name="agent_linux_check">正在检查 Shell 和项目目录</string>
+    <string name="agent_linux_recheck">仅检查已有 Shell</string>
+    <string name="agent_linux_existing">当前目录不能全新安装，请在管理工作区中检查。</string>
+    <string name="agent_linux_unsupported">此镜像仅支持 ARM64 和 x86_64 设备。</string>
+    <string name="agent_linux_probe_failed">Shell 检查失败，请在管理工作区中检查兼容模式。</string>
     <string name="agent_setup_requested">请求配置项目工作区</string>
     <string name="agent_setup_continue">继续项目任务</string>
     <string name="agent_setup_ready">“%1$s”已就绪，点击从上次暂停处继续。</string>

@@ -7,6 +7,8 @@ import heizige.kk.khatkit.app.core.data.ai.tools.REQUEST_PROJECT_SETUP
 import heizige.kk.khatkit.app.core.data.ai.tools.isProjectTool
 import heizige.kk.khatkit.app.core.data.ai.tools.projectSetupTool
 import heizige.kk.khatkit.app.core.data.model.Conversation
+import heizige.kk.khatkit.app.core.data.model.Assistant
+import heizige.kk.khatkit.app.core.data.db.entity.WorkspaceEntity
 import heizige.kk.khatkit.app.core.data.model.toMessageNode
 import heizige.kk.khatkit.app.feature.chat.data.AgentCall
 import heizige.kk.khatkit.app.feature.chat.data.AgentExecutionJournal
@@ -34,6 +36,25 @@ class ProjectSetupRecoveryTest {
         assertTrue(tool in AgentToolRegistry(listOf(tool)).visible())
         assertFalse(tool.name.isProjectTool())
         assertFalse(AgentToolRegistry(listOf(tool)).needsProject(listOf(request.copy(output = emptyList()))))
+    }
+
+    @Test fun quickSetupRequiresTheSameUnfinishedTaskAndDoesNotReplaceBindings() {
+        val assistant = Assistant(id = chat.assistantId)
+        val id = Uuid.random()
+        val space = WorkspaceEntity(id.toString(), "project", id.toString(), createdAt = 1, updatedAt = 1, lastAccessAt = null)
+        val bound = assistant.copy(workspaceId = id)
+        val waiting = AgentTask(branch = branch, goal = "build", project = "null:null",
+            codingRun = null, state = WAITING_WORKSPACE, calls = listOf(AgentCall("setup", REQUEST_PROJECT_SETUP, "{}", result = "record")))
+        assertTrue(waiting.canInitializeLinux(chat, assistant, null))
+        assertFalse(waiting.canInitializeLinux(chat, bound, null))
+        assertFalse(waiting.canInitializeLinux(chat, assistant.copy(id = Uuid.random()), null))
+        assertFalse(waiting.copy(branch = "other").canInitializeLinux(chat, assistant, null))
+        assertFalse(waiting.copy(project = "null:/workspace/sub").canInitializeLinux(
+            chat.copy(workspaceCwd = "/workspace/sub"), assistant, null))
+        assertTrue(waiting.canInitializeLinux(chat, bound, space))
+        assertFalse(waiting.canInitializeLinux(chat, bound, space.copy(shellStatus = "READY")))
+        assertFalse(waiting.canInitializeLinux(chat, bound, space.copy(shellStatus = "INSTALLING")))
+        assertFalse(waiting.copy(project = "another:null").canInitializeLinux(chat, bound, space))
     }
 
     @Test fun firstBindingPreservesTheJournalAndCannotReplayPriorEffects() {

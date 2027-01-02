@@ -41,6 +41,15 @@
     <string name="agent_folder_move">Move, rename or copy phone file</string>
     <string name="agent_folder_delete">Rename phone file for recovery</string>
     <string name="agent_project_setup">Manage workspaces</string>
+    <string name="agent_linux_setup">Set up Linux in one step</string>
+    <string name="agent_linux_create">Create and bind a private workspace for this assistant, download Ubuntu Base 24.04, verify the image and test the shell. Cancelling keeps the workspace. Resume the task manually.</string>
+    <string name="agent_linux_install">Download Ubuntu Base 24.04 for “%1$s”, verify the image and test the shell. This will not replace an existing Linux system or resume the task automatically.</string>
+    <string name="agent_linux_cancel">Cancel Linux setup</string>
+    <string name="agent_linux_check">Checking the shell and project directory</string>
+    <string name="agent_linux_recheck">Only check existing shell</string>
+    <string name="agent_linux_existing">Cannot start a fresh installation here. Check the directories in Manage workspaces.</string>
+    <string name="agent_linux_unsupported">This image requires ARM64 or x86_64.</string>
+    <string name="agent_linux_probe_failed">Shell check failed. Check compatibility mode in Manage workspaces.</string>
     <string name="agent_setup_requested">Project workspace setup requested</string>
     <string name="agent_setup_continue">Continue project task</string>
     <string name="agent_setup_ready">“%1$s” is ready. Tap to continue from the last pause.</string>

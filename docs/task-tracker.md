@@ -29,7 +29,7 @@
 | AG04 | M2 | `3bfebfc34` [中文检索、参数类型、重绑定和单聊配置入口](android-agent-capability-upgrade.md#ag04-配置提示与手测)、按语言授权下发脚本参数、区分安装/授权/服务状态 | 已完成 | AgentToolRegistryTest 9/9、AgentDeviceToolsTest 9/9 | 未验 | T05、T10、T17 |
 | AG05 | M3 | `a503ae5fa` 审批绑定、[本机来源与迁移](android-agent-capability-upgrade.md#ag05-本机来源与迁移手测)及 `89a82517b` [单应用启动例外](android-agent-capability-upgrade.md#ag05-长期例外手测)；`f8766ac09` 同 ID 恢复和目录授权隔离；[卡片内部单次审批](android-agent-capability-upgrade.md#ag05-卡片内部单次审批手测)及恢复时复核卡片、流程和后端，跨入口迁移真机矩阵待验 | 部分完成 | AgentDeviceToolsTest 15/15、ApprovalButtonsTest 8/8、AgentApprovalsTest 2/2、AgentLocalOwnerTest 5/5 | 未验 | T14、T15、T18、T19、T24 |
 | AG06 | M3 | `82ab9a32f` 按动作拆分设备工具依赖 | 已完成 | AgentDeviceToolsTest | 未验 | T07、T14 |
-| AG07 | M3 | `43648c22f` [项目自主执行](android-agent-capability-upgrade.md#项目自主执行与手测)、`8643950a0` [单聊配置工作区并继续任务](android-agent-capability-upgrade.md#从单聊配置工作区并继续任务) | 已完成 | ProjectAutonomyTest、ProjectSetupRecoveryTest | 未验 | T04、T10 |
+| AG07 | M3 | `43648c22f` [项目自主执行](android-agent-capability-upgrade.md#项目自主执行与手测)、[单聊配置工作区并继续任务](android-agent-capability-upgrade.md#从单聊配置工作区并继续任务)；一键创建绑定、校验 Ubuntu 镜像、Shell 探针、取消及中断后复查 | 已完成 | ProjectAutonomyTest、ProjectSetupRecoveryTest 4/4、LinuxSetupTest 2/2、RootfsInstallerTest 3/3 | 未验 | T04、T10 |
 | AG08 | M4 | `82ab9a32f` 设备动作与卡片授权复核；[应用目标与安装身份复核](android-agent-capability-upgrade.md#ag08-应用目标复核手测)，`cf48a56b2` 卡片及后端绑定，设备查询和即时脚本撤权后丢弃结果。JS、Lua 和新编译 WASM 仅支持声明的只读信息 | 部分完成 | AgentDeviceToolsTest 15/15、MoonBitToolsTest 3/3 | 未验 | T08、T14、T15、T19 |
 | AG09 | M5 | `ae2573023` 即时 JS 与纯计算兼容、结果分页 | 已完成 | RustEngineTest、NativeRuntimeSafetyTest、AgentToolRegistryTest | 未验 | T05、T20、T22 |
 | AG10 | M5 | `ae2573023` 即时 Lua、安装缓存校验、运行状态与结果分页 | 已完成 | LuaRuntimePackageTest、LuaPluginNativeIntegrationTest、NativeRuntimeSafetyTest | 未验 | T06、T20、T22 |
@@ -41,6 +41,8 @@
 | AG16 | M8 | `e2f35eb47` 分支调用索引、审批与验证证据；已关联流和子卡片运行记录，[任务面板区分本次断言、Root 检查与未验证结果](android-agent-capability-upgrade.md#ag15ag16-实施与验证)，Room 重开复核未开始及失败状态，待矩阵验收 | 部分完成 | AgentTaskManagerTest 22/22、CardCallHostTest 10/10、CodingApprovalTest 18/18 | 未验 | T01–T24 |
 
 2027-01-02 Root 历史结论（`7ebab06de`）、已选目录（`4e9d5ff6d`）和嵌套调用中止修复后，Linux JVM，使用本机 MoonBit、工具台 WASM 与 Rust JS/Lua 动态库，`:app:compileDebugKotlin` 及五模块测试退出码 0。当前工作区 app 1794 项跳过 4、khatkit 338 项跳过 5，workspace 51、ai 264、card-validator 94 无跳过，共 2541 项，2532 通过，零失败。未加载 Lua 的独立进程此前补跑 `OptionalLuaExecutionTest` 3/3，覆盖其中两个跳过项。另七项未执行：浏览器样例 3、内置卡片样例 1、daily_note WASM 夹具 2、需显式授权的在线模型对比 1。此前以五项[发布开关](android-agent-capability-upgrade.md#发布回退)全关编译通过，并核对全关和默认配置生成值。该结果不代替手机 T01–T24。
+
+2027-01-02 一键配置 Linux 后，五模块 JVM 回归及追加 `:workspace:testDebugUnitTest` 退出码 0。app 1797、workspace 52、其余模块数量不变，合计 2545 项、2536 通过、9 跳过、零失败。临时 HTTP 服务验证下载、摘要不符、成功解压和禁止覆盖；Room 与模拟 Shell 验证中断恢复，未在手机上安装 Ubuntu。
 
 ## 聊天、账号与代理
 

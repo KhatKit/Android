@@ -67,6 +67,11 @@ import heizige.kk.khatkit.app.feature.chat.data.selectRoleChat
 import heizige.kk.khatkit.app.feature.chat.helper.VoiceSessionManager
 import heizige.kk.khatkit.ai.core.MessageRole
 import heizige.kk.khatkit.app.core.data.repository.WorkspaceRepository
+import heizige.kk.khatkit.app.core.data.db.entity.WorkspaceEntity
+import heizige.kk.khatkit.app.feature.chat.data.AgentTask
+import heizige.kk.khatkit.app.feature.chat.helper.canInitializeLinux
+import heizige.kk.khatkit.workspace.RootfsInstallProgress
+import heizige.kk.khatkit.workspace.RootfsInstallStage
 import heizige.kk.khatkit.app.feature.chat.data.CodingRun
 import heizige.kk.khatkit.app.feature.chat.data.CodingRunRepository
 import heizige.kk.khatkit.app.feature.chat.helper.rechecked
@@ -116,6 +121,51 @@ class ChatViewModel @AssistedInject constructor(
     val conversation: StateFlow<Conversation> = chatService.getConversationFlow(_conversationId)
     internal val agentTask = chatService.observeTask(_conversationId)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000, replayExpirationMillis = 0), null)
+
+    internal data class LinuxSetup(val branch: String, val progress: RootfsInstallProgress? = null, val error: Int? = null)
+    private val _linuxSetup = MutableStateFlow<LinuxSetup?>(null)
+    internal val linuxSetup = _linuxSetup.asStateFlow()
+    private var linuxJob: Job? = null
+
+    internal fun cancelLinuxSetup() = linuxJob?.cancel()
+
+    /** User-confirmed only. Bind the new empty space first so failed downloads retry in the same space. */
+    internal fun initializeLinux(task: AgentTask, assistant: Assistant, target: WorkspaceEntity?) {
+        fun current() = agentTask.value == task && conversationJob.value?.isActive != true &&
+            task.canInitializeLinux(conversation.value, assistant, target)
+        if (linuxJob?.isCompleted == false || !current()) return
+        _linuxSetup.value = LinuxSetup(task.branch, RootfsInstallProgress(RootfsInstallStage.DOWNLOADING))
+        linuxJob = viewModelScope.launch {
+            try {
+                val space = target ?: withContext(Dispatchers.IO) {
+                    workspaceRepository.create("Linux ${Uuid.random().toString().take(8)}")
+                }
+                settingsStore.update { settings ->
+                    val active = settings.assistants.singleOrNull { it.id == assistant.id }
+                    check(current() && active == assistant) { "WORKSPACE_CHANGED" }
+                    if (target != null) settings else settings.copy(assistants = settings.assistants.map {
+                        if (it.id == assistant.id) it.copy(workspaceId = Uuid.parse(space.id)) else it
+                    })
+                }
+                workspaceRepository.initializeLinux(space) {
+                    _linuxSetup.value = LinuxSetup(task.branch, it)
+                }
+                _linuxSetup.value = null
+            } catch (cancelled: CancellationException) {
+                _linuxSetup.value = null
+                throw cancelled
+            } catch (error: Exception) {
+                val message = when (error.message) {
+                    "ROOTFS_NOT_EMPTY", "PROJECT_MISSING" -> R.string.agent_linux_existing
+                    "UNSUPPORTED_ABI" -> R.string.agent_linux_unsupported
+                    "LINUX_PROBE_FAILED" -> R.string.agent_linux_probe_failed
+                    "WORKSPACE_CHANGED" -> R.string.agent_setup_changed
+                    else -> R.string.workspace_rootfs_install_failed
+                }
+                _linuxSetup.value = LinuxSetup(task.branch, error = message)
+            }
+        }
+    }
 
     internal fun continueAfterSetup(task: heizige.kk.khatkit.app.feature.chat.data.AgentTask, identity: String) {
         if (agentTask.value != task || conversationJob.value?.isActive == true) return

@@ -1,18 +1,60 @@
 package heizige.kk.khatkit.workspace
 
+import com.sun.net.httpserver.HttpServer
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertThrows
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import java.io.File
 import java.io.OutputStream
+import java.net.InetSocketAddress
+import java.security.MessageDigest
 import java.util.zip.GZIPOutputStream
 
 class RootfsInstallerTest {
 
     @get:Rule
     val tmp = TemporaryFolder()
+
+    @Test fun pinnedDownloadRejectsMismatchAndNeverReplacesAnExistingLinuxTree() {
+        val archive = tmp.newFile("ubuntu.tar.gz")
+        GZIPOutputStream(archive.outputStream()).use {
+            it.writeTarEntry("bin/sh", '0', "sample".toByteArray())
+            it.write(ByteArray(TAR_BLOCK * 2))
+        }
+        val bytes = archive.readBytes()
+        val digest = MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
+        val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+        server.createContext("/ubuntu.tar.gz") { exchange ->
+            exchange.sendResponseHeaders(200, bytes.size.toLong())
+            exchange.responseBody.use { it.write(bytes) }
+        }
+        server.start()
+        try {
+            val url = "http://127.0.0.1:${server.address.port}/ubuntu.tar.gz"
+            val manager = WorkspaceManager(tmp.newFolder())
+            val installer = RootfsInstaller(manager)
+            val stages = mutableListOf<RootfsInstallStage>()
+            assertThrows(IllegalStateException::class.java) {
+                installer.install("test", url, { stages += it.stage }, "0".repeat(64))
+            }
+            assertFalse(manager.hasRootfs("test"))
+            assertFalse(RootfsInstallStage.EXTRACTING in stages)
+            installer.install("test", url, { stages += it.stage }, digest)
+            assertEquals(RootfsInstallStage.INSTALLED, stages.last())
+            val shell = manager.linuxDir("test").resolve("bin/sh")
+            assertEquals("sample", shell.readText())
+            shell.writeText("existing")
+            assertThrows(IllegalStateException::class.java) {
+                installer.install("test", url, freshSha256 = digest)
+            }
+            assertEquals("existing", shell.readText())
+        } finally {
+            server.stop(0)
+        }
+    }
 
     @Test
     fun `extract skips OTHER entry data exactly once`() {
