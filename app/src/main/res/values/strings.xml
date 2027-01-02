@@ -26,6 +26,12 @@
     <string name="assistant_ai_cards_desc">Switches apply to this assistant. Skills are managed in the Skills tab. Manual-only cards remain in extension management.</string>
     <string name="assistant_capabilities_authorization">Enabling a capability does not grant device privileges or approve an operation. Configuration and approval are checked during execution.</string>
     <string name="agent_devices">Device and execution capabilities</string>
+    <string name="agent_launch_exception">Android app launch exception</string>
+    <string name="agent_launch_package">Exact package name</string>
+    <string name="agent_launch_allow">Allow this assistant to launch without asking</string>
+    <string name="agent_launch_revoke">Revoke launch exception</string>
+    <string name="agent_launch_unavailable">Check the package name, visibility, launcher and app blocklist.</string>
+    <string name="agent_launch_note">Applies to one app on this device only when App management is set to Allow. Updates and reinstalls require renewed approval. Disabling app operations clears this exception.</string>
     <string name="agent_folder_pick">Choose a phone folder</string>
     <string name="agent_folder_revoke">Revoke folder access for this assistant</string>
     <string name="agent_folder_note">This assistant can search and organize folder:/ in direct chats. Each action requires confirmation. Paths and read results go to the model. Overwriting or deleting retains the original in its folder for recovery.</string>

@@ -26,6 +26,7 @@ class AgentDevicePolicy(context: Context, id: Uuid) {
     private val key = id.toString()
     private val store = context.getSharedPreferences("agent_device_policy", Context.MODE_PRIVATE)
     private val revisionKey = "revision:$key"
+    private val launchKey = "android_launch:$key"
     internal fun revision() = store.getString(revisionKey, null).orEmpty()
     private fun update() = store.edit().putString(revisionKey, java.util.UUID.randomUUID().toString())
     val configured get() = store.contains(key)
@@ -34,8 +35,19 @@ class AgentDevicePolicy(context: Context, id: Uuid) {
         return DeviceGrant.entries.filterTo(mutableSetOf()) { it.name in flags }
     }
     fun save(grants: Set<DeviceGrant>) {
-        update().putStringSet(key, grants.mapTo(mutableSetOf()) { it.name }).apply()
+        val editor = update().putStringSet(key, grants.mapTo(mutableSetOf()) { it.name })
+        if (DeviceGrant.APPS !in grants) editor.remove(launchKey)
+        editor.apply()
     }
+
+    internal fun launchException() = store.getString(launchKey, null)
+
+    internal fun allowLaunch(identity: String) {
+        require(DeviceGrant.APPS in read())
+        update().putString(launchKey, identity).apply()
+    }
+
+    internal fun revokeLaunch() = update().remove(launchKey).apply()
     fun initialize(personal: Boolean) {
         if (!configured) save(if (personal) PERSONAL_DEFAULTS else emptySet())
     }
@@ -57,6 +69,18 @@ class AgentDevicePolicy(context: Context, id: Uuid) {
     companion object {
         val PERSONAL_DEFAULTS = setOf(DeviceGrant.AWARENESS, DeviceGrant.INFO)
     }
+}
+
+/** Bind a single launcher package to its installed instance. Updates require a new explicit choice. */
+internal fun Context.launchIdentity(target: String): String? {
+    if (!target.matches(Regex("""[a-zA-Z][a-zA-Z0-9_]*(\.[a-zA-Z][a-zA-Z0-9_]*)+""")) || target.length > 255) return null
+    return runCatching {
+        @Suppress("DEPRECATION")
+        val info = packageManager.getPackageInfo(target, 0)
+        val component = packageManager.getLaunchIntentForPackage(target)?.component ?: return null
+        if (component.packageName != target || AppOperationBlocklistRepository(this).isBlocked(target)) return null
+        "$target:${info.firstInstallTime}:${info.lastUpdateTime}:${component.className}"
+    }.getOrNull()
 }
 
 internal val protectedBridges = setOf("root", "shizuku", "accessibility")

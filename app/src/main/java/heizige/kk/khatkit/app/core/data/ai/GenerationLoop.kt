@@ -517,6 +517,9 @@ class GenerationLoop(
                                     if (hookedArgs != args) {
                                         check(!toolDef.needsApproval(hookedArgs)) { "tool_arguments_require_new_approval" }
                                     }
+                                    if (tool.toolName == "device_apps" && tool.approvalState is ToolApprovalState.Auto) {
+                                        check(hookedArgs == args && !toolDef.needsApproval(args)) { "APPROVAL_EXPIRED" }
+                                    }
                                     if (personal && tool.toolName.requiresBoundApproval() &&
                                         tool.approvalState is ToolApprovalState.Approved &&
                                         scope(lastMessage)?.let { AgentApprovals.pending.consume(it, tool) } != true) {

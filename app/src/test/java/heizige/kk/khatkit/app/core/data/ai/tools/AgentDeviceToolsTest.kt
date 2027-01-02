@@ -2,6 +2,7 @@ package heizige.kk.khatkit.app.core.data.ai.tools
 
 import heizige.kk.khatkit.app.core.data.ai.AgentToolRegistry
 import heizige.kk.khatkit.app.core.data.automation.ApprovalCategory
+import heizige.kk.khatkit.app.core.data.automation.ApprovalPolicy
 import heizige.kk.khatkit.bridge.BridgeContext
 import heizige.kk.khatkit.bridge.impl.RootCheck
 import heizige.kk.khatkit.bridge.impl.RootStatus
@@ -12,6 +13,23 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class AgentDeviceToolsTest {
+    @Test fun onlyAnExplicitExactLauncherExceptionCanSkipReview() {
+        val launch = buildJsonObject { put("action", "launch"); put("target", "test.app") }
+        val identity = "test.app:1:2:test.app.Main"
+        fun matches(args: JsonObject = launch, current: String? = identity, enabled: Boolean = true,
+                    policy: ApprovalPolicy = ApprovalPolicy.ALLOW) =
+            launchExceptionMatches(args, identity, current, policy, enabled)
+        assertTrue(matches())
+        assertFalse(matches(current = null))
+        assertFalse(matches(current = "test.app:1:3:test.app.Main"))
+        assertFalse(matches(enabled = false))
+        assertFalse(matches(policy = ApprovalPolicy.ALWAYS_ASK))
+        assertFalse(matches(policy = ApprovalPolicy.DENY))
+        assertFalse(matches(JsonObject(launch + ("target" to JsonPrimitive("test.app.other")))))
+        assertFalse(matches(JsonObject(launch + ("action" to JsonPrimitive("find")))))
+        assertFalse(matches(JsonObject(launch + ("activity" to JsonPrimitive("other")))))
+    }
+
     @Test fun serviceStateDoesNotImplyAssistantPermission() {
         val ready = serviceReport(true, "granted", false)
         assertEquals("ready", ready.string("status"))

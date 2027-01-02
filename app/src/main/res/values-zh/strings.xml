@@ -26,6 +26,12 @@
     <string name="assistant_ai_cards_desc">开关只作用于当前助手；Skill 在技能标签中管理。仅支持手动使用的卡片仍保留在扩展管理中。</string>
     <string name="assistant_capabilities_authorization">启用能力不代表授予设备权限或批准操作，执行时仍需检查配置和审批。</string>
     <string name="agent_devices">设备与执行能力</string>
+    <string name="agent_launch_exception">Android 应用启动例外</string>
+    <string name="agent_launch_package">完整应用包名</string>
+    <string name="agent_launch_allow">允许当前助手免确认启动此应用</string>
+    <string name="agent_launch_revoke">撤销免确认启动</string>
+    <string name="agent_launch_unavailable">请检查包名、应用可见性、启动入口和操作黑名单。</string>
+    <string name="agent_launch_note">仅限本机指定应用，且“应用管理”策略为允许时生效。应用更新或重装后需重新授权。关闭应用操作会清除此例外。</string>
     <string name="agent_folder_pick">选择手机文件夹</string>
     <string name="agent_folder_revoke">撤销此助手的目录授权</string>
     <string name="agent_folder_note">仅当前助手可在单聊中用 folder:/ 搜索和整理此目录。每次操作都需确认，路径和读取结果会发给模型。覆盖或删除会在原目录保留可恢复的副本。</string>

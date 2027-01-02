@@ -11,10 +11,16 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import heizige.kk.khatkit.app.core.data.ai.tools.AgentDevicePolicy
 import heizige.kk.khatkit.app.core.data.ai.tools.DeviceGrant
+import heizige.kk.khatkit.app.core.data.ai.tools.launchIdentity
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import ui.feice.mochi.basic.MochiListTextFieldRow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.LifecycleResumeEffect
@@ -37,6 +43,10 @@ internal fun AssistantCapabilitiesTab(vm: AssistantDetailViewModel, id: String) 
     val context = LocalContext.current
     val policy = remember(assistant.id) { AgentDevicePolicy(context, assistant.id) }
     var grants by remember(policy) { mutableStateOf(policy.read()) }
+    var savedLaunch by remember(policy) { mutableStateOf(policy.launchException()) }
+    var launchPackage by remember(policy) { mutableStateOf("") }
+    var launchError by remember(policy) { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
     val folder = remember(assistant.id, context) { AgentFolder(context, assistant.id) }
     var selected by remember(folder) { mutableStateOf(folder.grant()) }
     var failed by remember(folder) { mutableStateOf(false) }
@@ -48,6 +58,7 @@ internal fun AssistantCapabilitiesTab(vm: AssistantDetailViewModel, id: String) 
     }
     LifecycleResumeEffect(vm) {
         grants = policy.read()
+        savedLaunch = policy.launchException()
         vm.refreshCapabilities()
         onPauseOrDispose { }
     }
@@ -113,7 +124,54 @@ internal fun AssistantCapabilitiesTab(vm: AssistantDetailViewModel, id: String) 
                             KkSwitch(checked = grant in grants, onCheckedChange = { enabled ->
                                 grants = if (enabled) grants + grant else grants - grant
                                 policy.save(grants)
+                                savedLaunch = policy.launchException()
                             })
+                        },
+                    )
+                }
+            }
+        }
+        if (DeviceGrant.APPS in grants && assistant.id.toString() == id) item("launch_exception") {
+            MochiListSection(
+                header = stringResource(R.string.agent_launch_exception),
+                footer = stringResource(if (launchError) R.string.agent_launch_unavailable else R.string.agent_launch_note),
+            ) {
+                val current = savedLaunch
+                if (current != null) {
+                    MochiListRow(
+                        title = stringResource(R.string.agent_launch_revoke),
+                        subtitle = current.substringBefore(':'),
+                        onClick = {
+                            policy.revokeLaunch()
+                            savedLaunch = null
+                            launchPackage = ""
+                            launchError = false
+                        },
+                    )
+                } else {
+                    MochiListTextFieldRow(
+                        label = stringResource(R.string.agent_launch_package),
+                        value = launchPackage,
+                        singleLine = true,
+                        onValueChange = { launchPackage = it.take(255); launchError = false },
+                    )
+                    MochiListRow(
+                        title = stringResource(R.string.agent_launch_allow),
+                        subtitle = launchPackage.trim().takeIf { it.isNotBlank() },
+                        onClick = {
+                            val target = launchPackage.trim()
+                            val revision = policy.revision()
+                            scope.launch {
+                                val checked = withContext(Dispatchers.IO) { context.launchIdentity(target) }
+                                if (assistant.id.toString() == id && launchPackage.trim() == target &&
+                                    revision == policy.revision() && DeviceGrant.APPS in policy.read()) {
+                                    launchError = checked == null
+                                    if (checked != null) {
+                                        policy.allowLaunch(checked)
+                                        savedLaunch = checked
+                                    }
+                                }
+                            }
                         },
                     )
                 }

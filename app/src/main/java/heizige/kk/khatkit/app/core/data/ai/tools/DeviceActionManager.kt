@@ -17,6 +17,12 @@ import kotlinx.serialization.json.*
 
 internal fun denied(category: ApprovalCategory) = AutomationManager.policyOf(category) == ApprovalPolicy.DENY
 
+internal fun launchExceptionMatches(
+    args: JsonObject, saved: String?, current: String?, policy: ApprovalPolicy, granted: Boolean,
+): Boolean = granted && policy == ApprovalPolicy.ALLOW && saved != null && saved == current &&
+    args.keys == setOf("action", "target") && args.string("action") == "launch" &&
+    args.string("target") == saved.substringBefore(':')
+
 internal fun agentTool(
     name: String,
     description: String,
@@ -84,6 +90,8 @@ internal class DeviceActionManager(private val context: Context, private val env
             }, listOf("field")) { args -> toElement(info(args.string("field").orEmpty())) })
         }
         if (DeviceGrant.APPS in grants) {
+            val launch = env.policy.launchException()
+            val revision = env.policy.revision()
             add(agentTool("device_apps", "查询或打开应用。Find visible launcher apps, check package visibility, or launch an exact package. No installation or settings changes.", buildJsonObject {
                 put("action", workspaceStringProperty("find, check or launch"))
                 put("target", workspaceStringProperty("Non-empty app label or package query; launch requires exact package name"))
@@ -116,7 +124,15 @@ internal class DeviceActionManager(private val context: Context, private val env
                     }
                     else -> deviceError("INVALID_ACTION")
                 }
-            })
+            }.copy(needsApproval = { input ->
+                val args = input as? JsonObject
+                val target = (args?.get("target") as? JsonPrimitive)?.content
+                launch == null || args == null || target != launch.substringBefore(':') ||
+                    env.policy.revision() != revision || !launchExceptionMatches(
+                        args, launch, context.launchIdentity(target), AutomationManager.policyOf(ApprovalCategory.APP_MANAGE),
+                        DeviceGrant.APPS in env.grants(),
+                    )
+            }))
         }
         val actions = buildList {
             if (DeviceGrant.INFO in grants) add("screen_state")
