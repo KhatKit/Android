@@ -3,6 +3,7 @@ package heizige.kk.khatkit.app.core.data.ai.tools
 import heizige.kk.khatkit.app.core.data.ai.AgentToolRegistry
 import heizige.kk.khatkit.app.core.data.automation.ApprovalCategory
 import heizige.kk.khatkit.app.core.data.automation.ApprovalPolicy
+import heizige.kk.khatkit.app.feature.automation.helper.approvalDecision
 import heizige.kk.khatkit.bridge.BridgeContext
 import heizige.kk.khatkit.bridge.impl.RootCheck
 import heizige.kk.khatkit.bridge.impl.RootStatus
@@ -13,6 +14,16 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class AgentDeviceToolsTest {
+    @Test fun isolatedApprovalsDoNotReadGlobalOrRememberedGrants() {
+        for (policy in ApprovalPolicy.entries) {
+            val answer = approvalDecision(policy, true) { error("must not read ambient approval") }
+            if (policy == ApprovalPolicy.DENY) assertEquals(false, answer) else assertNull(answer)
+        }
+        assertEquals(true, approvalDecision(ApprovalPolicy.ALWAYS_ASK, false) { true })
+        assertNull(approvalDecision(ApprovalPolicy.ALWAYS_ASK, false) { false })
+        assertEquals(false, approvalDecision(ApprovalPolicy.DENY, false) { true })
+    }
+
     @Test fun continuationNeverOverridesExplicitRefusalOrUncertainOutcome() {
         fun stop(code: String) = mustStopFlow(code)
         val wrapped = heizige.kk.khatkit.engine.EngineResult.Ok(mapOf("ok" to false, "code" to "USER_DENIED"))
@@ -21,6 +32,8 @@ class AgentDeviceToolsTest {
         for (code in listOf("CARD_DENIED", "APPROVAL_EXPIRED", "PERMISSION_REVOKED", "CARD_CALL_DISABLED",
             "EXECUTION_TIMEOUT", "USE_DIRECT_TOOL_FOR_APPROVAL", "CARD_CANCELLED")) assertTrue(code, stop(code))
         assertFalse(stop("INVALID_INPUT"))
+        assertFalse(mustStopCardTask("USE_DIRECT_TOOL_FOR_APPROVAL"))
+        assertTrue(mustStopCardTask("USER_DENIED"))
     }
 
     @Test fun onlyAnExplicitExactLauncherExceptionCanSkipReview() {

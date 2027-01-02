@@ -14,14 +14,25 @@ import kotlin.uuid.Uuid
 /** Propagated explicitly across engine threads. A script cannot set this via trigger or arguments. */
 class CardCallScope(
     val conversationId: Uuid?,
-    val allowsCard: (String) -> Boolean,
+    allowsCard: (String) -> Boolean,
     val recordRun: (String) -> Unit,
+    val approvedTool: String? = null,
+    private val refused: java.util.concurrent.atomic.AtomicBoolean = java.util.concurrent.atomic.AtomicBoolean(),
     val methodAllowed: ((String) -> Boolean)? = null,
 ) : AbstractCoroutineContextElement(Key) {
     companion object Key : CoroutineContext.Key<CardCallScope>
 
-    fun restrict(policy: ((String) -> Boolean)?) = CardCallScope(conversationId, allowsCard, recordRun) { method ->
-        methodAllowed?.invoke(method) != false && policy?.invoke(method) != false
+    val allowsCard: (String) -> Boolean = { name -> !refused.get() && allowsCard(name) }
+    val stopped get() = refused.get()
+
+    fun guard(name: String, gate: ApprovalGate) = ApprovalGate { title, detail, category ->
+        val approved = allowsCard(name) && gate.request(title, detail, category) && allowsCard(name)
+        if (!approved) refused.set(true)
+        approved
+    }
+
+    fun restrict(policy: ((String) -> Boolean)?) = CardCallScope(conversationId, allowsCard, recordRun, refused = refused) { method ->
+        !stopped && methodAllowed?.invoke(method) != false && policy?.invoke(method) != false
     }
 }
 

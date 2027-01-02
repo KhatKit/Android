@@ -813,8 +813,8 @@ class KhatKitToolProvider(
             // 定时任务和事件触发都已经是明确的本地触发，不再重复弹审批。
             if (trigger == "AI") {
                 val category = cardApprovalCategory(card)
-                if (!AutomationManager.requestApproval(
-                        "运行卡片：${card.manifest.name}", "触发来源：$trigger", category,
+                if (!requestTopLevelApproval(
+                        "khatkit__${manifest.name}", "运行卡片：${card.manifest.name}", "触发来源：$trigger", category,
                         grantSession = automation,
                     )) {
                     val denied = EngineResult.Err("CARD_DENIED", "用户拒绝授权，已取消运行卡片：${card.manifest.name}")
@@ -828,6 +828,10 @@ class KhatKitToolProvider(
             val scriptArgs = arguments.filterKeys { !it.startsWith("__khatkit_ui") } + mapOf("__khatkit_trigger" to trigger)
             val executionOptions = options.copy(
                 interactionId = runId,
+                scopedApproval = caller?.guard(manifest.name, BusApprovalHelper(oneShot = true)),
+                methodAllowed = if (caller == null) options.methodAllowed else { method ->
+                    caller.allowsCard(manifest.name) && options.methodAllowed?.invoke(method) != false
+                },
                 cardCallChain = options.cardCallChain ?: caller?.let {
                     heizige.kk.khatkit.bridge.CardCallChain.root(card.manifest.name, it.restrict(options.methodAllowed))
                 },
@@ -841,7 +845,9 @@ class KhatKitToolProvider(
                 if (caller?.allowsCard(loaded.manifest.name) == false) {
                     return@run EngineResult.Err("CARD_CALL_DISABLED", "Card authorization changed while queued")
                 }
-                executor().execute(loaded, input, executionOptions)
+                val value = executor().execute(loaded, input, executionOptions)
+                if (caller?.stopped == true) EngineResult.Err("CARD_DENIED", "Card approval refused or expired")
+                else value
             }
             val uiTimedOut = uiHost.hasPendingInteraction(runId)
             if (!uiTimedOut) pendingInteractions.remove(runId)
@@ -1220,9 +1226,9 @@ class KhatKitToolProvider(
                 // 任何异常都收敛成 error 文本，不能让卡片问题打断整轮生成。
                 val result = try {
                     val card = card
-                    if (card != null && device?.accepts(card.manifest) == false) return@execute flowErrorParts("CAPABILITY_DISABLED")
+                    if (card != null) device?.issue(card.manifest)?.let { return@execute flowErrorParts(it, it) }
                     val projectFs = if (card != null && card.manifest.usesCardWorkspace()) {
-                        if (workspace == null) return@execute flowErrorParts("WORKSPACE_REQUIRED")
+                        if (workspace == null) return@execute flowErrorParts("WORKSPACE_REQUIRED", "WORKSPACE_REQUIRED")
                         val prepared = workspace.prepare(card.manifest, args as JsonObject, requestedUi != UiMode.HEADLESS)
                         prepared.review?.let { return@execute listOf(it) }
                         prepared.fs
@@ -1355,7 +1361,7 @@ class KhatKitToolProvider(
                         when {
                             selected == null -> flowErrorParts("CARD_NOT_FOUND: $runName")
                             device != null && selected.card?.manifest?.needsDeviceReview() == true ->
-                                flowErrorParts("USE_DIRECT_TOOL_FOR_APPROVAL")
+                                flowErrorParts("USE_DIRECT_TOOL_FOR_APPROVAL", "USE_DIRECT_TOOL_FOR_APPROVAL")
                             else -> selected.toTool(conversationId, workspace, device).execute(runArgs)
                         }
                     }
@@ -1425,7 +1431,7 @@ class KhatKitToolProvider(
      * args 支持 `${steps[i].xxx}` 占位符引用前面步骤的输出（见 [resolveFlowArgs]）。
      * 整段流只请求一次授权（`运行流：N 步`，类别 card_run）；每一步仍走
      * [runCardWithStatus] 中央路径，自动化看板 / 套餐计量 / 取消 / 放手模式全部生效；
-     * 流授权通过后写入会话授权，后续每步的用户授权闸门自动放行（不会重复询问）。
+     * 单聊流的授权绑定本次完整步骤，不写入会话授权；卡片内部审批仍需单独确认。
      * 返回中文摘要 + 每步结果 JSON，结果里的本机图片路径会随聊天消息渲染缩略图。
      */
     private fun runFlowTool(
@@ -1434,7 +1440,8 @@ class KhatKitToolProvider(
         device: DeviceCardScope?,
     ): Tool = Tool(
         name = "khatkit__run_flow",
-        description = "把多个卡片/工具操作按顺序合成一个流（Flow），只需授权一次，适合「截图→OCR→抠图→水印」等多步任务。" +
+        needsApproval = { device != null },
+        description = "把多个卡片/工具操作按顺序合成一个流（Flow），卡片内部敏感操作仍需单独确认。" +
             "steps 是 JSON 数组字符串，每步形如 {\"card\":\"卡片名\",\"args\":{...},\"continue_on_error\":false}；" +
             "args 里可用占位符引用前面步骤的输出：\${steps[0].outputs[0].path}（第 0 步 outputs 第 0 项的 path）、" +
             "\${steps[0].result.path}（result 可省略，等价于 \${steps[0].path}）、\${steps[0].字段名}；" +
@@ -1480,8 +1487,8 @@ class KhatKitToolProvider(
             return flowErrorParts("步骤过多：${spec.steps.size} 步（上限 $FLOW_MAX_STEPS）")
         }
         val names = spec.steps.joinToString(" → ") { it.card }
-        if (!AutomationManager.requestApproval(
-                "运行流：${spec.steps.size} 步",
+        if (!requestTopLevelApproval(
+                "khatkit__run_flow", "运行流：${spec.steps.size} 步",
                 "步骤：$names",
                 ApprovalCategory.CARD_RUN,
             )
@@ -1660,7 +1667,7 @@ class KhatKitToolProvider(
                         "本工具还支持 background_start / background_stop / background_status。"
                 ))
             } else if (action !in actions || (device != null && action !in device.hostActions(AutomationManager.status.value != null))) {
-                flowErrorParts("CAPABILITY_DISABLED")
+                flowErrorParts("CAPABILITY_DISABLED", "CAPABILITY_DISABLED")
             } else {
                 listOf(UIMessagePart.Text(withContext(Dispatchers.IO) { deviceAct(params, device) }))
             }
@@ -1814,7 +1821,7 @@ class KhatKitToolProvider(
         // wake / unlock 走 tool / root / shizuku bridge，不依赖无障碍服务，但仍是设备动作走 ui_action 授权
         if (action == "wake" || action == "unlock") {
             AutomationManager.update(deviceActLabel(action, params))
-            if (!AutomationManager.requestApproval("操作手机屏幕", deviceActApprovalDetail(action, params), ApprovalCategory.UI_ACTION)) {
+            if (!requestTopLevelApproval("khatkit__device_act", "操作手机屏幕", deviceActApprovalDetail(action, params), ApprovalCategory.UI_ACTION)) {
                 return "用户拒绝授权，已取消操作：$action"
             }
             return if (action == "wake") wakeScreenAction() else unlockScreenAction(device)
@@ -1837,7 +1844,8 @@ class KhatKitToolProvider(
                 ?.takeIf { it.isNotEmpty() }
                 ?: return appContext.getString(R.string.automation_background_package_required)
             AutomationManager.update(deviceActLabel(action, params))
-            if (!AutomationManager.requestApproval(
+            if (!requestTopLevelApproval(
+                    "khatkit__device_act",
                     appContext.getString(R.string.automation_background_approval_title),
                     appContext.getString(R.string.automation_background_approval_detail, packageName),
                     ApprovalCategory.UI_ACTION,
@@ -1852,7 +1860,7 @@ class KhatKitToolProvider(
         } else {
             ApprovalCategory.UI_ACTION
         }
-        if (!AutomationManager.requestApproval("操作手机屏幕", deviceActApprovalDetail(action, params), category)) {
+        if (!requestTopLevelApproval("khatkit__device_act", "操作手机屏幕", deviceActApprovalDetail(action, params), category)) {
             // 会话中步骤：拒绝只取消本步，不结束整个自动化会话
             return "用户拒绝授权，已取消操作：$action"
         }
@@ -3104,6 +3112,18 @@ internal fun renderFlowValue(value: Any?): String = when (value) {
     null -> ""
     is String -> value
     else -> encode(value)
+}
+
+/** Only the exact top-level tool may reuse the chat review consumed by GenerationLoop. */
+private suspend fun requestTopLevelApproval(
+    tool: String, title: String, detail: String, category: ApprovalCategory, grantSession: Boolean = true,
+): Boolean {
+    val scope = kotlinx.coroutines.currentCoroutineContext()[heizige.kk.khatkit.bridge.CardCallScope]
+    if (scope != null) {
+        if (scope.stopped || denied(category)) return false
+        if (scope.approvedTool == tool) return true
+    }
+    return AutomationManager.requestApproval(title, detail, category, grantSession, oneShot = scope != null)
 }
 
 private fun encode(value: Any?): String =

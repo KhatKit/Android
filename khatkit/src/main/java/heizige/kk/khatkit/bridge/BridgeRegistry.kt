@@ -163,7 +163,10 @@ class BridgeRegistry(
             networkAllow = manifest.network.allow.ifEmpty {
                 manifest.capabilities.filter { it.startsWith("net:") }.map { it.substringAfter(':') }
             }.mapNotNull(::normalizeNetworkHost).toSet(),
-            permissions = manifest.permissions.methods,
+            permissions = if (cardCallChain?.scope == null) manifest.permissions.methods else
+                manifest.permissions.methods.filterNot { (key, value) ->
+                    value == "allow" && (key == "fs.delete" || key.startsWith("ai."))
+                },
             approvalGate = approvalGate,
             deadlineAt = deadlineAt,
             interactionId = interactionId ?: manifest.name,

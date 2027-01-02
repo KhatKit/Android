@@ -41,13 +41,14 @@ class ApprovalButtonsTest {
 
     private fun label(id: Int) = RuntimeEnvironment.getApplication().getString(id)
 
-    private fun showButtons(systemWindow: Boolean) {
+    private fun showButtons(systemWindow: Boolean, oneShot: Boolean = false) {
         compose.setContent {
             MochiTheme(colors = lightColorScheme(), systemBarAppearance = false) {
                 val id = request.value
                 key(id) {
                     ApprovalButtons(
                         systemWindow = systemWindow,
+                        oneShot = oneShot,
                         active = active.value,
                         onApprove = { answers += "allow $id" },
                         onDeny = { answers += "deny $id" },
@@ -139,6 +140,13 @@ class ApprovalButtonsTest {
 
     @Test fun externalTapAllowsOnce() = tapAllowsOnce(systemWindow = true)
     @Test fun inAppTapAllowsOnce() = tapAllowsOnce(systemWindow = false)
+
+    @Test fun isolatedRequestHasNoRememberMenu() {
+        showButtons(systemWindow = true, oneShot = true)
+        compose.onNodeWithContentDescription(label(R.string.approval_allow_once)).performClick()
+        compose.onNodeWithText(label(R.string.approval_allow_ten_minutes)).assertDoesNotExist()
+        compose.runOnIdle { assertEquals(listOf("allow 1"), answers) }
+    }
 
     private fun tapAllowsOnce(systemWindow: Boolean) {
         showButtons(systemWindow)

@@ -48,6 +48,7 @@ internal fun ApprovalButtons(
     onApprove: () -> Unit,
     onDeny: () -> Unit,
     onRemember: () -> Unit,
+    oneShot: Boolean = false,
 ) {
     var expanded by remember(active) { mutableStateOf(false) }
     var answered by remember { mutableStateOf(false) }
@@ -71,7 +72,13 @@ internal fun ApprovalButtons(
             modifier = Modifier.approvalKeys(enabled, { answer(onDeny) }).semantics { contentDescription = denyLabel },
         ) { MochiIonicon("close", size = 20.dp) }
 
-        Box(contentAlignment = Alignment.Center) {
+        if (oneShot) {
+            MochiIconButton(
+                onClick = { answer(onApprove) }, enabled = enabled, size = ButtonSize,
+                colors = MochiButtonDefaults.colors(MochiButtonStyle.Tonal).copy(container = scheme.primary, content = scheme.onPrimary),
+                modifier = Modifier.approvalKeys(enabled, { answer(onApprove) }).semantics { contentDescription = allowOnce },
+            ) { MochiIonicon("checkmark", size = 20.dp) }
+        } else Box(contentAlignment = Alignment.Center) {
             // 两个宿主共用触发按钮。系统窗口只包住胶囊，菜单需另开 Popup 才能超出窗口。
             MochiIconDropdown(
                 expanded = expanded && !systemWindow, onExpandedChange = { expanded = it && enabled },

@@ -52,4 +52,5 @@ data class ApprovalRequest(
     val category: ApprovalCategory,
     /** 请求创建时间，看板倒计时以它为起点，与 APPROVAL_TIMEOUT_MS 对齐。 */
     val requestedAt: Long = System.currentTimeMillis(),
+    val oneShot: Boolean = false,
 )

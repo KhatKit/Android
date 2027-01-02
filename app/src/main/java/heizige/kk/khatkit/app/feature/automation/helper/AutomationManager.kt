@@ -232,27 +232,22 @@ object AutomationManager {
         detail: String,
         category: ApprovalCategory,
         grantSession: Boolean = true,
+        oneShot: Boolean = false,
     ): Boolean {
-        when (policyOf(category)) {
-            ApprovalPolicy.ALLOW -> return true
-            ApprovalPolicy.DENY -> return false
-            ApprovalPolicy.ALWAYS_ASK -> Unit
+        fun decision() = approvalDecision(policyOf(category), oneShot) {
+            isHandsOff() || sessionApproved || isRemembered(category)
         }
-        if (isHandsOff() || sessionApproved || isRemembered(category)) return true
+        decision()?.let { return it }
         val context = appContext ?: return false
         return approvalMutex.withLock {
-            when (policyOf(category)) {
-                ApprovalPolicy.ALLOW -> return@withLock true
-                ApprovalPolicy.DENY -> return@withLock false
-                ApprovalPolicy.ALWAYS_ASK -> Unit
-            }
-            if (isHandsOff() || sessionApproved || isRemembered(category)) return@withLock true
+            decision()?.let { return@withLock it }
             val deferred = CompletableDeferred<ApprovalOutcome>()
             val request = ApprovalRequest(
                 id = UUID.randomUUID().toString(),
                 title = title,
                 detail = detail,
                 category = category,
+                oneShot = oneShot,
             )
             pendingDecision = PendingDecision(request.id, deferred)
             _pendingApproval.value = request
@@ -283,6 +278,8 @@ object AutomationManager {
                 _pendingApproval.value = null
                 cancelApprovalNotification()
             }
+            if (policyOf(category) == ApprovalPolicy.DENY) return@withLock false
+            if (oneShot) return@withLock outcome == ApprovalOutcome.APPROVED
             if (outcome == ApprovalOutcome.APPROVED && grantSession) sessionApproved = true
             if (outcome == ApprovalOutcome.REMEMBERED) {
                 rememberedUntil[category] = System.currentTimeMillis() + APPROVAL_REMEMBER_MS

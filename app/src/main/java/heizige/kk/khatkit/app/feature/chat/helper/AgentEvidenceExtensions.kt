@@ -3,7 +3,7 @@ package heizige.kk.khatkit.app.feature.chat.helper
 import heizige.kk.khatkit.ai.ui.ToolApprovalState
 import heizige.kk.khatkit.ai.ui.UIMessagePart
 import heizige.kk.khatkit.app.core.data.ai.isAgentOperation
-import heizige.kk.khatkit.app.core.data.ai.tools.mustStopFlow
+import heizige.kk.khatkit.app.core.data.ai.tools.mustStopCardTask
 import heizige.kk.khatkit.app.feature.chat.data.AgentCall
 import heizige.kk.khatkit.app.feature.chat.data.AgentEvidence
 import kotlinx.serialization.json.*
@@ -25,7 +25,7 @@ internal fun List<AgentCall>.blocksAgentRetry(next: UIMessagePart.Tool): Boolean
     // A rejected flow cannot be retried through a direct card or a different flow in the same task.
     if (next.toolName.startsWith("khatkit__") && any {
             it.evidence?.category == "card" &&
-                (it.evidence.outcome == "denied" || it.evidence.code?.let(::mustStopFlow) == true)
+                (it.evidence.outcome == "denied" || it.evidence.code?.let(::mustStopCardTask) == true)
         }) return true
     val targetKey = when {
         next.toolName == "device_apps" -> "target"

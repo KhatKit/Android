@@ -544,6 +544,7 @@ class GenerationLoop(
                                                     assistant.enabledCardNames?.contains(name) != false
                                             },
                                             recordRun = { id -> recordCardRun(tool.toolCallId, id) },
+                                            approvedTool = tool.toolName.takeIf { tool.approvalState is ToolApprovalState.Approved },
                                         )
                                         kotlinx.coroutines.withContext(scope) { toolDef.execute(effective) }
                                     } else toolDef.execute(effective)

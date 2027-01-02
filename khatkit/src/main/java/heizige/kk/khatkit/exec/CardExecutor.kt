@@ -53,6 +53,7 @@ data class CardExecutionOptions(
     val projectFs: FsBridge? = null,
     val methodAllowed: ((String) -> Boolean)? = null,
     val scopedCommand: CommandRunner? = null,
+    val scopedApproval: ApprovalGate? = null,
 )
 
 enum class CardApprovalMode {
@@ -191,7 +192,7 @@ class CardExecutor(
         } else EngineFactory.create(card.engineKind, card.dir)
         val runResources = mutableListOf<AutoCloseable>()
         return try {
-            val runApprovalGate = when (options.approvalMode) {
+            val runApprovalGate = options.scopedApproval ?: when (options.approvalMode) {
                 CardApprovalMode.DEFAULT -> approvalGate
                 CardApprovalMode.BYPASS -> ALLOW_ALL_APPROVAL_GATE
             }

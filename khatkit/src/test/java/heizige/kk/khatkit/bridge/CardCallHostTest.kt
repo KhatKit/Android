@@ -17,11 +17,28 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
 
 class CardCallHostTest {
+    @Test fun refusedNestedOperationStopsDescendantsAndCannotBeAskedAgain() {
+        var active = true
+        val parent = CardCallScope(null, { active }, {}, approvedTool = "khatkit__parent")
+        val child = parent.restrict(null)
+        assertEquals(null, child.approvedTool)
+        var asked = 0
+        val gate = child.guard("child") { _, _, _ -> asked++; active = false; true }
+        assertFalse(gate.request("title", "detail", "file_delete"))
+        active = true
+        assertFalse(gate.request("title", "detail", "file_delete"))
+        assertEquals(1, asked)
+        assertTrue(parent.stopped)
+        assertFalse(parent.allowsCard("parent"))
+        assertEquals(false, child.methodAllowed?.invoke("fs.delete"))
+    }
+
     @Test fun callerScopeCannotExpandAfterDispatchOrAcrossDescendants() = inRun {
         val chat = kotlin.uuid.Uuid.random()
         var permitted = false

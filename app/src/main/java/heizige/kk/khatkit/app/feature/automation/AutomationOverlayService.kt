@@ -729,6 +729,7 @@ internal fun AutomationToast(
                         val id = target.request.id
                         ApprovalButtons(
                             systemWindow = systemWindow != null,
+                            oneShot = target.request.oneShot,
                             active = boardVisible && id == approval?.id,
                             onApprove = { onApprove(id) },
                             onDeny = { onDeny(id) },
