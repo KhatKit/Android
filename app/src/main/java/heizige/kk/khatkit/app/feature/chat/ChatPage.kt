@@ -90,8 +90,6 @@ import heizige.kk.khatkit.app.feature.chat.data.ChatError
 import heizige.kk.khatkit.app.feature.chat.components.ui.ErrorCardsDisplay
 import heizige.kk.khatkit.app.feature.chat.components.ai.ChatAttachmentPickerActions
 import heizige.kk.khatkit.app.feature.chat.components.ai.ChatInput
-import heizige.kk.khatkit.app.core.ui.components.ai.AssistantPickerSheet
-import heizige.kk.khatkit.app.feature.orca.ExternalCliPicker
 import heizige.kk.khatkit.app.core.data.datastore.getAssistantById
 import heizige.kk.khatkit.app.feature.chat.components.ai.FilesPicker
 import heizige.kk.khatkit.app.feature.chat.components.ai.SearchMode
@@ -418,33 +416,15 @@ internal fun ChatScaffold(
     val messageSelection = remember(conversation.id) { ChatMessageSelectionManager() }
     val chatScrollAnchor = rememberChatScrollAnchor(conversation, setting)
     LaunchedEffect(previewMode, sidebarState.isOpen) { messageSelection.hide() }
-    var showRolePicker by remember { mutableStateOf(false) }
     val modelPopup = remember(assistant.id) { mutableStateOf(false) }
     val models = remember(setting.providers) { chatChoices(setting.providers) }
     var showFilesSheet by remember { mutableStateOf(false) }
     var showCompressDialog by remember { mutableStateOf(false) }
     // U7b-2d：附件选择面板宿主接收 sheetState（退出动画），打开/关闭仍由 showFilesSheet 驱动。
     val filesSheet = rememberMochiSheetState()
-    // U7b-6：state 由这里持有，去 if 门控。
-    val roleSheet = rememberMochiSheetState()
     val skillSheet = rememberMochiSheetState()
     if (vm != null) {
         androidx.compose.runtime.key(inputState) { ChatSkillSheet(skillSheet, inputState::appendText) }
-        LaunchedEffect(showRolePicker) { if (showRolePicker) roleSheet.show() else roleSheet.hide() }
-        AssistantPickerSheet(
-                sheetState = roleSheet,
-                settings = setting,
-                currentAssistant = assistant,
-                conversationId = conversation.id.takeIf { conversation.type == GroupChat.TYPE_DIRECT },
-                onAssistantSelected = {
-                    showRolePicker = false
-                    vm.switchRole(it.id) { target ->
-                        navigateToChatPage(navController, target)
-                    }
-                },
-                onDismiss = { showRolePicker = false },
-                externalCli = { ExternalCliPicker(onDismiss = { showRolePicker = false }) },
-            )
     }
     val attachmentPickerActions = if (vm == null && cli?.session?.images == null &&
         "images" !in cli?.structured?.release?.manifest?.capabilities.orEmpty()) null else rememberChatAttachmentPickerActions(
@@ -655,10 +635,11 @@ internal fun ChatScaffold(
             overlay = if (previewMode || vm == null) null else ({ ErrorCardsDisplay(errors, onDismissError, onClearAllErrors) }),
             topBar = {
                 TopBar(
-                    settings = setting,
+                    conversation = conversation,
                     modelName = currentChatModel?.displayName,
-                    onModel = if (cli != null || archived) null else ({ modelPopup.value = true }),
-                    onNew = { navigateToChatPage(navController) },
+                    onRename = if (vm != null && cli == null && !archived && !setting.init &&
+                        conversation.messageNodes.isNotEmpty()
+                    ) vm::renameConversation else null,
                     cli = cli,
                     // 顶栏角色与正文背景**同一个对象**：:315 已经按
                     // getAssistantById(conversation.assistantId) ?: getCurrentAssistant()
@@ -673,13 +654,7 @@ internal fun ChatScaffold(
                         previewMode = false
                         previewSearchQuery = ""
                     },
-                    onClickMenu = {
-                        previewMode = !previewMode
-                    },
-                    onRoleClick = {
-                        if (cli == null) showRolePicker = true
-                        else navController.navigate(Screen.CliHistory(cli.workspaceId, cli.agent))
-                    },
+                    onSearch = { previewMode = true },
                 )
             },
         ) { innerPadding ->
@@ -918,10 +893,9 @@ private fun ChatFilesPickerSheet(
 
 @Composable
 private fun TopBar(
-    settings: Settings,
+    conversation: Conversation,
     modelName: String?,
-    onModel: (() -> Unit)?,
-    onNew: () -> Unit,
+    onRename: ((String) -> Unit)?,
     cli: CliChatBackend?,
     /**
      * 本会话的角色，由 [ChatScaffold] 用
@@ -935,8 +909,7 @@ private fun TopBar(
     searchQuery: String,
     onSearchQueryChange: (String) -> Unit,
     onCollapseSearch: () -> Unit,
-    onClickMenu: () -> Unit,
-    onRoleClick: () -> Unit,
+    onSearch: () -> Unit,
 ) {
     // 搜索（预览）展开进度：预测返回手势跟手收起
     val searchExpand = rememberSearchExpandState(
@@ -954,6 +927,8 @@ private fun TopBar(
         }
     }
 
-    ChatTitleBar(settings, role, cli, modelName, onModel, onNew, onRoleClick, onClickMenu,
-        sidebarState, bigScreen, searchVisible, searchQuery, onSearchQueryChange, onCollapseSearch, searchFocus)
+    key(conversation.id) {
+        ChatTitleBar(conversation.title, role, cli, modelName, onRename, onSearch,
+            sidebarState, bigScreen, searchVisible, searchQuery, onSearchQueryChange, onCollapseSearch, searchFocus)
+    }
 }

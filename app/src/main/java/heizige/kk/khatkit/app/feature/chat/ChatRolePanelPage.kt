@@ -22,6 +22,7 @@ import heizige.kk.khatkit.app.core.data.datastore.findModelProviderName
 import heizige.kk.khatkit.app.core.data.datastore.getAssistantById
 import heizige.kk.khatkit.app.core.data.datastore.team
 import heizige.kk.khatkit.app.core.ui.context.LocalNavController
+import heizige.kk.khatkit.app.core.ui.hooks.EditState
 import heizige.kk.khatkit.app.core.ui.hooks.EditStateContent
 import heizige.kk.khatkit.app.core.ui.hooks.useEditState
 import heizige.kk.khatkit.app.core.util.navigateToChatPage
@@ -42,7 +43,7 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import kotlin.uuid.Uuid
 
-/** 聊天页顶栏打开的角色面板。权限与重命名作用于传入的会话。 */
+/** 角色面板。权限与重命名作用于传入的会话。 */
 @Composable
 fun ChatRolePanelPage(roleId: String, conversationId: String? = null) {
     // 同 ChatPage：key 要带 roleId，否则不同角色的面板复用同一个 ViewModel。
@@ -94,32 +95,7 @@ fun ChatRolePanelPage(roleId: String, conversationId: String? = null) {
             renameTarget = renameTarget?.copy(title = title.trim())
         }
     }
-    MochiDialog(
-        visible = renameState.isEditing,
-        onDismissRequest = renameState::dismiss,
-        title = stringResource(R.string.chat_page_edit_title),
-        actions = persistentListOf(
-            MochiDialogAction(
-                label = stringResource(R.string.chat_page_cancel),
-                role = MochiDialogActionRole.Cancel,
-            ),
-            MochiDialogAction(
-                label = stringResource(R.string.chat_page_save),
-                role = MochiDialogActionRole.Primary,
-                onClick = renameState::confirm,
-            ),
-        ),
-        dismissOnOutsideTap = true,
-    ) {
-        renameState.EditStateContent { value, onUpdate ->
-            MochiTextField(
-                value = value,
-                onValueChange = onUpdate,
-                modifier = Modifier.fillMaxWidth(),
-                singleLine = true,
-            )
-        }
-    }
+    ChatTitleEditDialog(renameState)
 
     // 「新建聊天」时角色已被删除（设置里没了）：不静默失败，落一条可见提示。
     var roleGoneHint by remember { mutableStateOf(false) }
@@ -221,6 +197,36 @@ fun ChatRolePanelPage(roleId: String, conversationId: String? = null) {
                     onClick = { renameState.open(renameTarget?.title.orEmpty()) },
                 )
             }
+        }
+    }
+}
+
+@Composable
+internal fun ChatTitleEditDialog(renameState: EditState<String>) {
+    MochiDialog(
+        visible = renameState.isEditing,
+        onDismissRequest = renameState::dismiss,
+        title = stringResource(R.string.chat_page_edit_title),
+        actions = persistentListOf(
+            MochiDialogAction(
+                label = stringResource(R.string.chat_page_cancel),
+                role = MochiDialogActionRole.Cancel,
+            ),
+            MochiDialogAction(
+                label = stringResource(R.string.chat_page_save),
+                role = MochiDialogActionRole.Primary,
+                onClick = renameState::confirm,
+            ),
+        ),
+        dismissOnOutsideTap = true,
+    ) {
+        renameState.EditStateContent { value, onUpdate ->
+            MochiTextField(
+                value = value,
+                onValueChange = onUpdate,
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = true,
+            )
         }
     }
 }

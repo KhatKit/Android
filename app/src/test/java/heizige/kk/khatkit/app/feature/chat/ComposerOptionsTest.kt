@@ -142,39 +142,39 @@ class ComposerOptionsTest {
         compose.onNodeWithText("采纳此结果").assertDoesNotExist()
     }
 
-    @Test fun `more opens search independently of the title and sidebar`() {
+    @Test fun `search opens directly and empty chat shows a non interactive role name`() {
         var searching by mutableStateOf(false)
         var query by mutableStateOf("")
-        val settings = Settings(assistants = listOf(initial))
         compose.setContent {
             MochiTheme(colors = lightColorScheme(), systemBarAppearance = false) {
                 val focus = remember { androidx.compose.ui.focus.FocusRequester() }
                 LaunchedEffect(searching) { if (searching) focus.requestFocus() }
-                ChatTitleBar(settings, initial, null, "Model", { fail("Model menu opened") }, {}, {},
+                ChatTitleBar("", initial, null, "Model", null,
                     { searching = true }, ui.feice.mochi.navigation.rememberMochiSidebarState(),
                     false, searching, query, { query = it }, { searching = false }, focus)
             }
         }
         compose.onNodeWithContentDescription("消息").assertHasClickAction()
-        compose.onNodeWithContentDescription("更多选项").assertHasClickAction().performTouchInput { click() }
-        compose.onNodeWithText("搜索消息").performClick()
+        compose.onNodeWithText("Agent").assertHasNoClickAction()
+        compose.onNodeWithContentDescription("更多选项").assertDoesNotExist()
+        compose.onNodeWithContentDescription("新聊天").assertDoesNotExist()
+        compose.onNodeWithContentDescription("搜索消息").performTouchInput { click() }
         compose.onNode(hasSetTextAction()).performTextInput("test")
         compose.runOnIdle { assertEquals("test", query) }
         compose.onNodeWithContentDescription("取消搜索").performClick()
         compose.onNodeWithText("Agent").assertIsDisplayed()
     }
 
-    @Test fun `title opens the same bounded menu and last model can be reached`() {
+    @Test fun `only the conversation title opens rename and the composer still selects models`() {
         val models = List(25) { ChatChoice(Model(displayName = "Model $it"), "Local", ModelLocation.Local) }
         var picked: Uuid? = null
-        var created = 0
+        var title by mutableStateOf("Chat")
         val expanded = mutableStateOf(false)
-        val settings = Settings(assistants = listOf(initial))
         compose.setContent {
             MochiTheme(colors = lightColorScheme(), systemBarAppearance = false) {
                 CompositionLocalProvider(LocalNavController provides Navigator(mutableListOf())) {
                     Column(Modifier.width(320.dp).height(560.dp), verticalArrangement = Arrangement.SpaceBetween) {
-                        ChatTitleBar(settings, initial, null, "Model 0", { expanded.value = true }, { created++ }, {}, {},
+                        ChatTitleBar(title, initial, null, "Model 0", { title = it }, {},
                             ui.feice.mochi.navigation.rememberMochiSidebarState(), false, false, "", {}, {},
                             remember { androidx.compose.ui.focus.FocusRequester() })
                         ComposerChipRow {
@@ -184,18 +184,27 @@ class ComposerOptionsTest {
                 }
             }
         }
-        compose.onNodeWithContentDescription("新聊天").performTouchInput { click() }
-        compose.runOnIdle {
-            assertEquals(1, created)
-            assertFalse(expanded.value)
-        }
-        compose.onNodeWithText("Agent").performTouchInput { click() }
+        val titleCenter = compose.onNodeWithText("Chat").fetchSemanticsNode().boundsInRoot.center
+        compose.onRoot().performTouchInput { click(titleCenter.copy(x = 80.dp.toPx())) }
+        compose.onNodeWithText("编辑标题").assertDoesNotExist()
+        compose.onNodeWithText("Model 0").assertHasNoClickAction().performTouchInput { click() }
+        compose.onNodeWithText("编辑标题").assertDoesNotExist()
+        compose.onNodeWithText("Chat").assertHasClickAction().performTouchInput { click() }
+        compose.onNodeWithText("编辑标题").assertIsDisplayed()
+        compose.onNode(hasSetTextAction()).assertTextEquals("Chat").performTextReplacement("Draft")
+        compose.onNodeWithText("取消").performClick()
+        compose.onNodeWithText("Chat").performClick()
+        compose.onNode(hasSetTextAction()).assertTextEquals("Chat").performTextReplacement("Updated")
+        compose.onNodeWithText("保存").performClick()
+        compose.onNodeWithText("Updated").assertIsDisplayed()
+        compose.runOnIdle { assertFalse(expanded.value) }
+        compose.onNodeWithText("选择模型").performClick()
         compose.onNodeWithText("Local（本地）").assertIsNotEnabled()
         compose.onNodeWithText("Model 24").assertDoesNotExist()
         // Mochi virtualizes its own menu rows; scroll via the same gesture as the user.
         val start = compose.onNodeWithText("Model 6").fetchSemanticsNode().boundsInRoot.center
         val end = compose.onNodeWithText("Model 1").fetchSemanticsNode().boundsInRoot.center
-        val overlay = compose.onNode(isRoot() and !hasAnyDescendant(hasText("Agent")))
+        val overlay = compose.onNode(isRoot() and !hasAnyDescendant(hasText("Updated")))
         repeat(5) {
             overlay.performTouchInput {
                 swipe(start, end)

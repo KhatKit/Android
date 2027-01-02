@@ -1008,6 +1008,58 @@ patch(
         }""",
 )
 
+component(
+    "title-bar-title-modifier",
+    purpose="Allow renaming a chat from the title text without making the whole bar interactive.",
+    callers=["app/feature/chat/ChatTitleBar.kt"],
+    verification="Run ComposerOptionsTest for rename, search and non-interactive toolbar space.",
+    remove_when="Upstream TitleBar exposes a modifier for the title text.",
+)
+patch(
+    "../navigation/MochiTitleBar.kt",
+    "    /** Optional search row",
+    "    titleModifier: Modifier = Modifier,\n    /** Optional search row",
+)
+patch(
+    "../navigation/MochiTitleBar.kt",
+    "backgroundProgress, bottomContent = bottomContent)",
+    "backgroundProgress, titleModifier = titleModifier, bottomContent = bottomContent)",
+)
+for controls in ("navigationIcon, actions", "null, null"):
+    row = f"TitleBarRow(title, subtitle, {controls}, barHeight, titleProgress, desktopVis, textColor, subColor"
+    patch("../navigation/MochiTitleBar.kt", row + ")", row + ", titleModifier)")
+patch(
+    "../navigation/MochiTitleBar.kt",
+    "    subColor: Color,\n) {",
+    "    subColor: Color,\n    titleModifier: Modifier,\n) {",
+)
+patch(
+    "../navigation/MochiTitleBar.kt",
+    """                        Modifier.mochiNavSharedElement(sharedKey, contentScale = ContentScale.Fit)
+                    } else {
+                        Modifier
+                    },""",
+    """                        titleModifier.mochiNavSharedElement(sharedKey, contentScale = ContentScale.Fit)
+                    } else {
+                        titleModifier
+                    },""",
+)
+
+patch(
+    "../navigation/MochiTitleBar.kt",
+    "import androidx.compose.ui.layout.ContentScale",
+    "import androidx.compose.ui.input.pointer.pointerInput\nimport androidx.compose.ui.layout.ContentScale",
+)
+patch(
+    "../navigation/MochiTitleBar.kt",
+    """                        subtitle,
+                        style = subtitleStyle,""",
+    """                        subtitle,
+                        // An exact hit on the subtitle wins over the title's expanded touch target.
+                        modifier = if (titleModifier == Modifier) Modifier else Modifier.pointerInput(Unit) {},
+                        style = subtitleStyle,""",
+)
+
 # The 0.8 catalog composes its search UI around the public search bar.
 component(
     "search-focus",

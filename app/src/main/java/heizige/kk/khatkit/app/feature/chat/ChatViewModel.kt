@@ -696,6 +696,12 @@ class ChatViewModel @AssistedInject constructor(
         chatService.translateMessage(_conversationId, message, targetLanguage)
     }
 
+    fun renameConversation(title: String) {
+        viewModelScope.launch {
+            renameConversationTitle(chatService, conversationRepo, _conversationId, title)
+        }
+    }
+
     fun generateTitle(conversation: Conversation, force: Boolean = false) {
         viewModelScope.launch {
             val conversationFull = conversationRepo.getConversationById(conversation.id) ?: return@launch
@@ -716,9 +722,7 @@ class ChatViewModel @AssistedInject constructor(
 }
 
 /**
- * 会话改名的**唯一**实现（原来这里是 `ChatViewModel.updateTitle(title)`，随「改名入口搬到
- * 角色聊天面板」把 conversationId 补成参数平移到文件级：面板侧
- * [ChatRolePanelViewModel] 调它，不要再抄第二份 rename）。
+ * 聊天顶栏与角色面板共用的会话改名逻辑。
  *
  * 底座必须是**活内存态**：`ChatManager.getConversationFlow()` 的 state 才是 @Singleton
  * 会话的真相，流式生成会持续往里写半截回复。拿 DB 快照 copy 再
