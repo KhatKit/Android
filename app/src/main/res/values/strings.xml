@@ -59,6 +59,13 @@
     <string name="agent_script_device">Read basic device information from scripts</string>
     <string name="agent_device_notice">Device awareness sends permission and runtime status to the model. Scripts also need basic information access. Actions require confirmation. These switches do not grant system permissions.</string>
     <string name="agent_root_verify">Check root access</string>
+    <string name="agent_root_app_off">Root is off in KhatKit. System access has not been checked.</string>
+    <string name="agent_phone_permissions">Check root access and manage device permissions</string>
+    <string name="agent_service_connected">Service connected</string>
+    <string name="agent_service_offline">Service disconnected</string>
+    <string name="agent_service_granted">Service connected. KhatKit is authorized.</string>
+    <string name="agent_service_not_granted">Service connected. KhatKit is not authorized.</string>
+    <string name="agent_service_unknown">Service connected. Authorization unknown.</string>
     <string name="agent_card_app_action">Allow %1$s to use an Android app?</string>
     <string name="agent_root_checked_at">Last checked: %1$s</string>
     <string name="agent_root_notice">Not verified. A system permission prompt may appear.</string>

@@ -33,7 +33,13 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import heizige.kk.khatkit.app.R
 import heizige.kk.khatkit.app.Screen
+import heizige.kk.khatkit.app.core.di.rememberAppEntryPoint
+import heizige.kk.khatkit.app.core.ui.components.permission.rootStatusDescription
 import heizige.kk.khatkit.app.core.ui.context.LocalNavController
+import heizige.kk.khatkit.bridge.impl.AccessibilityBridgeHolder
+import heizige.kk.khatkit.bridge.impl.RootBridgeImpl
+import heizige.kk.khatkit.bridge.impl.RootCheck
+import heizige.kk.khatkit.bridge.impl.ShizukuPermission
 import heizige.kk.khatkit.card.CardStrings
 import heizige.kk.khatkit.uikit.mochi.KkSwitch
 import ui.feice.mochi.effect.overscroll.MochiScrollDefaults
@@ -130,7 +136,8 @@ internal fun AssistantCapabilitiesTab(vm: AssistantDetailViewModel, id: String) 
                 )
             }
         }
-        item("device_grants") {
+        if (assistant.id.toString() == id) item("device_grants") {
+            val status = rememberPhoneStatus()
             MochiListSection(
                 header = stringResource(R.string.agent_devices),
                 footer = stringResource(R.string.agent_device_notice),
@@ -138,6 +145,13 @@ internal fun AssistantCapabilitiesTab(vm: AssistantDetailViewModel, id: String) 
                 DeviceGrant.entries.forEach { grant ->
                     MochiListRow(
                         title = stringResource(grant.title),
+                        subtitle = when (grant) {
+                            DeviceGrant.ROOT -> rootStatusDescription(status.root)
+                            DeviceGrant.ACCESSIBILITY -> stringResource(if (status.accessibility)
+                                R.string.agent_service_connected else R.string.agent_service_offline)
+                            DeviceGrant.SHIZUKU -> status.shizuku?.let { stringResource(it) }
+                            else -> null
+                        },
                         trailing = {
                             KkSwitch(checked = grant in grants, onCheckedChange = { enabled ->
                                 grants = if (enabled) grants + grant else grants - grant
@@ -147,6 +161,12 @@ internal fun AssistantCapabilitiesTab(vm: AssistantDetailViewModel, id: String) 
                         },
                     )
                 }
+                MochiListRow(
+                    title = stringResource(R.string.setting_page_permissions),
+                    subtitle = stringResource(R.string.agent_phone_permissions),
+                    onClick = { nav.navigate(Screen.SettingPermissions) },
+                    chevron = true,
+                )
             }
         }
         if (DeviceGrant.APPS in grants && assistant.id.toString() == id) item("launch_exception") {
@@ -278,6 +298,41 @@ internal fun AssistantCapabilitiesTab(vm: AssistantDetailViewModel, id: String) 
             }
         }
     }
+}
+
+private data class PhoneStatus(val root: RootCheck, val accessibility: Boolean, val shizuku: Int?)
+
+internal fun shizukuStatusResource(connected: Boolean, authorization: String) = when {
+    !connected -> R.string.agent_service_offline
+    authorization == "granted" -> R.string.agent_service_granted
+    authorization == "not_granted" -> R.string.agent_service_not_granted
+    else -> R.string.agent_service_unknown
+}
+
+/** Only poll while the settings section is visible. No permission prompts or su probes. */
+@Composable
+private fun rememberPhoneStatus(): PhoneStatus {
+    val provider = rememberAppEntryPoint().khatKitToolProvider()
+    val scope = rememberCoroutineScope()
+    var status by remember(provider) {
+        mutableStateOf(PhoneStatus(RootBridgeImpl.passive(provider.enableRoot),
+            AccessibilityBridgeHolder.current() != null, null))
+    }
+    LifecycleResumeEffect(provider) {
+        val job = scope.launch {
+            while (true) {
+                val shizuku = withContext(Dispatchers.IO) {
+                    val connected = ShizukuPermission.isAvailable()
+                    shizukuStatusResource(connected, if (connected) ShizukuPermission.authorization() else "unknown")
+                }
+                status = PhoneStatus(RootBridgeImpl.passive(provider.enableRoot),
+                    AccessibilityBridgeHolder.current() != null, shizuku)
+                kotlinx.coroutines.delay(3_000)
+            }
+        }
+        onPauseOrDispose { job.cancel() }
+    }
+    return status
 }
 
 @Composable

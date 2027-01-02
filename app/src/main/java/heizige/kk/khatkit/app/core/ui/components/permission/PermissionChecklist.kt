@@ -59,6 +59,7 @@ import heizige.kk.khatkit.app.core.util.hasUsageStatsPermission
 import heizige.kk.khatkit.bridge.impl.AllFilesAccess
 import heizige.kk.khatkit.bridge.impl.ClipboardAccess
 import heizige.kk.khatkit.bridge.impl.RootBridgeImpl
+import heizige.kk.khatkit.bridge.impl.RootCheck
 import heizige.kk.khatkit.bridge.impl.RootStatus
 import androidx.compose.runtime.rememberCoroutineScope
 import kotlinx.coroutines.launch
@@ -79,6 +80,27 @@ enum class PermissionChecklistSection {
     BASIC,
     SYSTEM,
     ADVANCED,
+}
+
+internal fun RootStatus.descriptionResource() = when (this) {
+    RootStatus.DISABLED -> R.string.agent_root_app_off
+    RootStatus.READY -> R.string.agent_root_ready
+    RootStatus.STALE -> R.string.agent_root_stale
+    RootStatus.UNKNOWN -> R.string.agent_root_notice
+    RootStatus.TIMEOUT -> R.string.agent_root_timeout
+    RootStatus.NOT_GRANTED -> R.string.agent_root_denied
+    RootStatus.UNAVAILABLE -> R.string.agent_root_unavailable
+    RootStatus.ERROR -> R.string.agent_root_failed
+}
+
+@Composable
+internal fun rootStatusDescription(check: RootCheck, checking: Boolean = false): String {
+    val checkedAt = check.checkedAt?.let { time ->
+        val display = java.text.DateFormat.getDateTimeInstance().format(java.util.Date(time))
+        stringResource(R.string.agent_root_checked_at, display)
+    }
+    val status = stringResource(if (checking) R.string.agent_root_checking else check.status.descriptionResource())
+    return listOfNotNull(status, checkedAt).joinToString("\n")
 }
 
 /**
@@ -104,7 +126,6 @@ fun PermissionChecklist(
     var rootEnabled by remember { mutableStateOf(provider.enableRoot) }
     val scope = rememberCoroutineScope()
     var rootCheck by remember { mutableStateOf(RootBridgeImpl.passive(rootEnabled)) }
-    val rootStatus = rootCheck.status
     var checkingRoot by remember { mutableStateOf(false) }
     var shizukuAvailable by remember { mutableStateOf(ShizukuPermission.isAvailable()) }
     var shizukuGranted by remember { mutableStateOf(ShizukuPermission.isGranted()) }
@@ -489,22 +510,9 @@ fun PermissionChecklist(
                         }
                         onPauseOrDispose { refreshCache.cancel() }
                     }
-                    val checkedAt = rootCheck.checkedAt?.let { time ->
-                        val display = remember(time) { java.text.DateFormat.getDateTimeInstance().format(java.util.Date(time)) }
-                        stringResource(R.string.agent_root_checked_at, display)
-                    }
                     MochiListRow(
                         title = stringResource(R.string.agent_root_verify),
-                        subtitle = stringResource(when {
-                            checkingRoot -> R.string.agent_root_checking
-                            rootStatus == RootStatus.READY -> R.string.agent_root_ready
-                            rootStatus == RootStatus.STALE -> R.string.agent_root_stale
-                            rootStatus == RootStatus.UNKNOWN -> R.string.agent_root_notice
-                            rootStatus == RootStatus.TIMEOUT -> R.string.agent_root_timeout
-                            rootStatus == RootStatus.NOT_GRANTED -> R.string.agent_root_denied
-                            rootStatus == RootStatus.UNAVAILABLE -> R.string.agent_root_unavailable
-                            else -> R.string.agent_root_failed
-                        }) + checkedAt?.let { "\n$it" }.orEmpty(),
+                        subtitle = rootStatusDescription(rootCheck, checkingRoot),
                         onClick = {
                             if (!checkingRoot) scope.launch {
                                 checkingRoot = true

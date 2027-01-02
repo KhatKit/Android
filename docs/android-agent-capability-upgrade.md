@@ -7,7 +7,7 @@
 **改动点**（源码相对 `app/src/main/java/heizige/kk/khatkit/app/`）
 
 - `feature/assistant/detail/AssistantCapabilitiesTab.kt:76`：按助手在本机保存八项开关，不随角色导出。`feature/chat/ChatPage.kt:414`：旧助手第一次单聊可选择开启最小感知或跳过。
-- `core/ui/components/permission/PermissionChecklist.kt:483`：Root 开关和手动检查分开。`core/ui/components/message/tools/ToolUI.kt:89`：标明复查可能触发授权、首次 Lua 可能下载运行库。
+- `core/ui/components/permission/PermissionChecklist.kt:515`：Root 开关和手动检查分开。`core/ui/components/message/tools/ToolUI.kt:89`：标明复查可能触发授权、首次 Lua 可能下载运行库。
 - `feature/chat/helper/ChatToolFactory.kt:246`：单聊按权限装配工具。动态摘要只用于模型请求；能力查询、Root 复查和卡片安装后刷新工具。敏感卡片请直接调用；不允许通过聊天 flow 或云端搜索的 run 间接执行。
 
 **复现路径**
@@ -176,13 +176,15 @@
 
 #### AG02、AG03 状态对照手测
 
-**改动点**：`PermissionChecklist.kt:483` 权限页前台显示上次检查时间并刷新缓存，不自动复查。聊天、权限页与卡片共用 `RootBridgeImpl.passive`。卡片 `host.health()` 保留原布尔字段，补充 `rootVerification`、Shizuku 连接与授权、悬浮窗和通知状态。受限卡片的 `root`、`shizuku`、`accessibility` 和 `host.capabilities()` 依据当前调用者过滤；应用实测与调用授权独立。
+**改动点**：`AssistantCapabilitiesTab.kt:139` 在助手开关下显示手机状态，`:166` 可进入权限清单。该分组在前台每三秒读取服务状态和 Root 缓存，暂停或离开后停止刷新。`PermissionChecklist.kt:97` 统一两页的状态和上次检查时间文案。聊天、权限页与卡片共用 `RootBridgeImpl.passive`。卡片 `host.health()` 保留原布尔字段，补充 `rootVerification`、Shizuku 连接与授权、悬浮窗和通知状态。受限卡片的 `root`、`shizuku`、`accessibility` 和 `host.capabilities()` 依据当前调用者过滤；应用实测与调用授权独立。
 
-**复现路径**：设置 → 权限 → 高级权限 → 开启 Root 开关，先不检查 → 个人助手单聊询问权限 → 手动确认复查 → 返回权限页等待五分钟，或切到后台再返回。使用只声明 `host` 的测试卡片核对，分别关闭助手 Root 和感知。
+**复现路径**：个人助手单聊 → `/capabilities` → 设备与执行能力 → 权限清单 → 高级权限 → 开启 Root 开关，先不检查 → 返回查看助手开关 → 单聊询问权限 → 手动确认复查 → 返回能力页等待五分钟，或切到后台再返回。分别断开 Shizuku 和无障碍服务。使用只声明 `host` 的测试卡片核对，分别关闭助手 Root 和感知。
 
 **预期结果**：
 
 - [ ] 打开开关不弹系统授权；确认复查后显示本次结果与检测时间。过期后显示需复查而非继续显示已获权。
+- [ ] 助手开关与手机状态互不替代。关闭助手 Root 不改变手机检查结果；仅开启助手 Root 不改变应用开关。
+- [ ] Shizuku 断开后不再显示之前的授权，重连后区分已授权、未授权和未知；无障碍服务连接状态随实际变化刷新。
 - [ ] 同批两次复查只出现一次确认，拒绝不调用 `su`；超时、拒绝或成功后，模型在同任务中换 ID 不再弹窗。
 - [ ] 有感知、无助手 Root 时即使应用验证通过，卡片 `rootVerification` 可为 `ready`，`root` 为 `false`，可用列表不含 Root。
 - [ ] 关闭感知后卡片不能通过这两个入口读取宿主状态。撤销通知、悬浮窗授权后不固定返回 `true`。
