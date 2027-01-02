@@ -3699,6 +3699,17 @@
     <string name="chat_agent_review_plan">目标已更新，等待调整计划。</string>
     <string name="chat_agent_limit">已达工具调用上限</string>
     <string name="chat_agent_recorded">已记录结果</string>
+    <string name="agent_receipt_denied">已拒绝</string>
+    <string name="agent_receipt_approved">已批准</string>
+    <string name="agent_receipt_missing">缺少环境</string>
+    <string name="agent_receipt_returned">已返回，未验证</string>
+    <string name="agent_receipt_assertion">本次断言通过</string>
+    <string name="agent_receipt_tests">测试通过</string>
+    <string name="agent_receipt_abi">ABI 校验通过</string>
+    <string name="agent_receipt_root_verified">检查时 UID 为 0</string>
+    <string name="agent_receipt_root_denied">检查时无 Root</string>
+    <string name="agent_receipt_root_unknown">Root 未确认</string>
+    <string name="agent_receipt_runs">卡片运行 %1$d 次</string>
     <string name="chat_agent_plan_update">更新计划</string>
     <string name="chat_agent_plan_done">计划已完成</string>
     <string name="chat_agent_plan_note">步骤由助手标记，实际调用见执行记录。</string>

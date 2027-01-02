@@ -27,6 +27,25 @@ class AgentTaskManagerTest {
     private fun call(id: String) = UIMessagePart.Tool(id, "read", "{}")
     private fun done(id: String) = call(id).copy(output = listOf(UIMessagePart.Text("result $id")))
 
+    @Test fun rootReceiptsDescribeOnlyTheObservedCheckAndIgnoreScriptClaims() {
+        val task = manager()
+        fun check(id: String, verification: String, tool: String = "verify_root_access"): AgentReceipt {
+            val request = call(id).copy(toolName = tool, approvalState = ToolApprovalState.Approved)
+            task.claim(request)
+            val result = """{"root":{"verification":"$verification"},"status":"assertion_passed"}"""
+            task.finish(request.copy(startedAt = kotlin.time.Clock.System.now(), output = listOf(UIMessagePart.Text(result))))
+            return journal.read(branch)!!.calls.last().receipt(false)
+        }
+        assertEquals(AgentReceipt.ROOT_VERIFIED, check("one", "ready"))
+        assertTrue(journal.read(branch)!!.showProgress(AgentStatus.FINISHED))
+        assertEquals(AgentReceipt.ROOT_NOT_GRANTED, check("two", "not_granted"))
+        assertEquals(AgentReceipt.ROOT_UNVERIFIED, check("three", "stale"))
+        assertEquals(AgentReceipt.RETURNED, check("four", "ready", "run_script"))
+        val old = journal.read(branch)!!.calls.first().copy(evidence = null)
+        assertEquals(AgentReceipt.RECORDED, old.receipt(false))
+        assertEquals(AgentReceipt.UNKNOWN, old.copy(result = null).receipt(false))
+    }
+
     @Test fun cardAncestryIsDurableBeforeAndAfterParentFinishes() {
         val task = manager()
         val request = call("flow").copy(toolName = "khatkit__run_flow")
@@ -50,6 +69,7 @@ class AgentTaskManagerTest {
         val record = journal.read(branch)!!.calls.single()
         assertTrue(record.failed)
         assertEquals("CARD_DENIED", record.evidence?.code)
+        assertEquals(AgentReceipt.DENIED, record.receipt(false))
         assertTrue(manager().blocksRetry(call("direct").copy(toolName = "khatkit__child")))
         assertFalse(manager().blocksRetry(call("info").copy(toolName = "device_info")))
         assertFalse(manager(UUID.randomUUID().toString()).blocksRetry(flow.copy(toolCallId = "new")))

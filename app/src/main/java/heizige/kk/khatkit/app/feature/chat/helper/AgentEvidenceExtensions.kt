@@ -65,6 +65,7 @@ internal fun UIMessagePart.Tool.evidence(payload: JsonObject? = null, failed: Bo
         toolName.startsWith("device_") -> "device"
         toolName.startsWith("moonbit_") || toolName.startsWith("workspace_") -> "project"
         toolName == "run_script" || toolName.startsWith("wasm_") -> "runtime"
+        toolName.startsWith("local__") || toolName in setOf("save_as_tool", "manage_local_tool") -> "private_tool"
         toolName.startsWith("khatkit__") -> "card"
         else -> "tool"
     }
@@ -75,6 +76,11 @@ internal fun UIMessagePart.Tool.evidence(payload: JsonObject? = null, failed: Bo
         payload?.get("not_started") == JsonPrimitive(true) && startedAt == null -> "not_started"
         !isExecuted -> "unknown"
         failed -> "failed"
+        toolName == "verify_root_access" -> when ((payload?.get("root") as? JsonObject).value("verification")) {
+            "ready" -> "root_verified"
+            "not_granted" -> "root_not_granted"
+            else -> "root_unverified"
+        }
         toolName == "wasm_run" && payload.value("status") == "assertion_passed" -> "assertion_passed"
         toolName == "wasm_validate" && payload.value("status") == "abi_validated_not_run" -> "abi_validated"
         toolName == "moonbit_test" && (payload.value("tests_passed")?.toIntOrNull() ?: 0) > 0 -> "tests_passed"
@@ -83,6 +89,7 @@ internal fun UIMessagePart.Tool.evidence(payload: JsonObject? = null, failed: Bo
     val backend = when {
         startedAt == null || outcome == "failed" -> null
         toolName == "run_script" -> args.value("language")?.takeIf { it == "javascript" || it == "lua" }
+        toolName == "verify_root_access" && outcome in setOf("root_verified", "root_not_granted") -> "su"
         toolName == "wasm_run" || toolName == "wasm_validate" -> "wasmi"
         toolName == "moonbit_project_create" -> "project_files"
         toolName.startsWith("moonbit_") || toolName == "workspace_shell" || toolName == "workspace_start_command" -> "proot"
@@ -95,4 +102,30 @@ internal fun UIMessagePart.Tool.evidence(payload: JsonObject? = null, failed: Bo
     return AgentEvidence(approval, category, backend, startedAt?.toEpochMilliseconds(), finishedAt?.toEpochMilliseconds(),
         outcome, code, snapshot?.takeIf(artifactId::matches),
         if (toolName.startsWith("moonbit_")) payload.value("source_sha256")?.takeIf(digest::matches) else null)
+}
+
+internal enum class AgentReceipt {
+    UNKNOWN, RUNNING, RECORDED, NOT_STARTED, DENIED, CANCELLED, MISSING, FAILED,
+    RETURNED, ASSERTION, TESTS, ABI, ROOT_VERIFIED, ROOT_NOT_GRANTED, ROOT_UNVERIFIED,
+}
+
+internal fun AgentCall.receipt(running: Boolean): AgentReceipt {
+    if (result == null) return if (running) AgentReceipt.RUNNING else AgentReceipt.UNKNOWN
+    if (evidence == null) return if (failed) AgentReceipt.FAILED else AgentReceipt.RECORDED
+    if (evidence.outcome == "denied" || evidence.code?.endsWith("_DENIED") == true) return AgentReceipt.DENIED
+    if (evidence.outcome == "not_started") return AgentReceipt.NOT_STARTED
+    if (evidence.code?.endsWith("_CANCELLED") == true) return AgentReceipt.CANCELLED
+    if (evidence.code in setOf("RUNTIME_MISSING", "TOOLCHAIN_MISSING", "WORKSPACE_REQUIRED", "LUA_NOT_INSTALLED",
+            "ROOT_CHECK_REQUIRED", "ACCESSIBILITY_DISCONNECTED", "SHIZUKU_UNAVAILABLE")) return AgentReceipt.MISSING
+    if (failed || evidence.outcome == "failed") return AgentReceipt.FAILED
+    return when (evidence.outcome) {
+        "assertion_passed" -> AgentReceipt.ASSERTION
+        "tests_passed" -> AgentReceipt.TESTS
+        "abi_validated" -> AgentReceipt.ABI
+        "root_verified" -> AgentReceipt.ROOT_VERIFIED
+        "root_not_granted" -> AgentReceipt.ROOT_NOT_GRANTED
+        "root_unverified" -> AgentReceipt.ROOT_UNVERIFIED
+        "returned_unverified" -> AgentReceipt.RETURNED
+        else -> AgentReceipt.UNKNOWN
+    }
 }

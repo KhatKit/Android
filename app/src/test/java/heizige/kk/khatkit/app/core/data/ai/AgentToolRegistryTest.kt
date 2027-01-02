@@ -14,6 +14,22 @@ import org.junit.rules.TemporaryFolder
 class AgentToolRegistryTest {
     @get:Rule val temporary = TemporaryFolder()
 
+    @Test fun pagingDoesNotEraseDenialOrTurnNullIntoAnError() {
+        val manager = AgentContextManager(temporary.newFolder())
+        val value = buildJsonObject {
+            put("steps", "文".repeat(40000))
+            put("ok", false)
+            put("code", "CARD_DENIED")
+            put("error", JsonNull)
+        }
+        val page = manager.bound(listOf(UIMessagePart.Text(value.toString()))).single() as UIMessagePart.Text
+        val receipt = Json.parseToJsonElement(page.text).jsonObject
+        assertEquals(JsonPrimitive(false), receipt["ok"])
+        assertEquals(JsonPrimitive("CARD_DENIED"), receipt["code"])
+        assertFalse("error" in receipt)
+        assertFalse("steps" in receipt)
+    }
+
     private suspend fun AgentToolRegistry.lookup(query: String): List<JsonObject> {
         val parts = visible().first().execute(buildJsonObject { put("query", query) })
         return Json.parseToJsonElement((parts.single() as UIMessagePart.Text).text).jsonArray.map { it.jsonObject }

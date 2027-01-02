@@ -13,6 +13,9 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import heizige.kk.khatkit.app.R
 import heizige.kk.khatkit.app.feature.chat.data.AgentTask
+import heizige.kk.khatkit.app.feature.chat.data.AgentCall
+import heizige.kk.khatkit.app.feature.chat.helper.AgentReceipt
+import heizige.kk.khatkit.app.feature.chat.helper.receipt
 import heizige.kk.khatkit.app.feature.chat.helper.AgentStatus
 import heizige.kk.khatkit.app.feature.chat.helper.agentStep
 import heizige.kk.khatkit.app.feature.chat.helper.canResume
@@ -166,20 +169,43 @@ internal fun AgentTaskPanel(
                         MochiListRow(
                             title = if (call.name == "agent_update_plan") stringResource(R.string.chat_agent_plan_update)
                                 else call.name,
-                            status = {
-                                MochiListStatusChip(text = stringResource(when {
-                                    call.failed -> R.string.chat_coding_failed
-                                    call.result != null -> R.string.chat_agent_recorded
-                                    status == AgentStatus.RUNNING -> R.string.chat_coding_running
-                                    else -> R.string.chat_coding_outcome_unknown
-                                }))
-                            },
+                            subtitle = call.receiptDetails(),
+                            status = { MochiListStatusChip(text = stringResource(call.receipt(status == AgentStatus.RUNNING).label())) },
                         )
                     }
                 }
             }
         }
     }
+}
+
+private fun AgentReceipt.label() = when (this) {
+    AgentReceipt.UNKNOWN -> R.string.chat_coding_outcome_unknown
+    AgentReceipt.RUNNING -> R.string.chat_coding_running
+    AgentReceipt.RECORDED -> R.string.chat_agent_recorded
+    AgentReceipt.NOT_STARTED -> R.string.chat_coding_not_started
+    AgentReceipt.DENIED -> R.string.agent_receipt_denied
+    AgentReceipt.CANCELLED -> R.string.chat_coding_cancelled
+    AgentReceipt.MISSING -> R.string.agent_receipt_missing
+    AgentReceipt.FAILED -> R.string.chat_coding_failed
+    AgentReceipt.RETURNED -> R.string.agent_receipt_returned
+    AgentReceipt.ASSERTION -> R.string.agent_receipt_assertion
+    AgentReceipt.TESTS -> R.string.agent_receipt_tests
+    AgentReceipt.ABI -> R.string.agent_receipt_abi
+    AgentReceipt.ROOT_VERIFIED -> R.string.agent_receipt_root_verified
+    AgentReceipt.ROOT_NOT_GRANTED -> R.string.agent_receipt_root_denied
+    AgentReceipt.ROOT_UNVERIFIED -> R.string.agent_receipt_root_unknown
+}
+
+@Composable
+private fun AgentCall.receiptDetails(): String? {
+    val approval = when (evidence?.approval) {
+        "approved" -> stringResource(R.string.agent_receipt_approved)
+        "denied" -> stringResource(R.string.agent_receipt_denied)
+        else -> null
+    }
+    val runs = if (cardRuns.isEmpty()) null else stringResource(R.string.agent_receipt_runs, cardRuns.size)
+    return listOfNotNull(evidence?.code, approval, evidence?.backend, runs).joinToString(" / ").ifEmpty { null }
 }
 
 // A standard row truncates its title to one line. Keep the full user text and step visible here.

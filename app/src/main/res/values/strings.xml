@@ -3699,6 +3699,17 @@
     <string name="chat_agent_review_plan">Goal updated. Waiting for a revised plan.</string>
     <string name="chat_agent_limit">Tool call limit reached</string>
     <string name="chat_agent_recorded">Result recorded</string>
+    <string name="agent_receipt_denied">Denied</string>
+    <string name="agent_receipt_approved">Approved</string>
+    <string name="agent_receipt_missing">Setup needed</string>
+    <string name="agent_receipt_returned">Unverified result</string>
+    <string name="agent_receipt_assertion">Assertion passed</string>
+    <string name="agent_receipt_tests">Tests passed</string>
+    <string name="agent_receipt_abi">ABI validated</string>
+    <string name="agent_receipt_root_verified">UID 0 at check</string>
+    <string name="agent_receipt_root_denied">No root at check</string>
+    <string name="agent_receipt_root_unknown">Root unverified</string>
+    <string name="agent_receipt_runs">Card runs: %1$d</string>
     <string name="chat_agent_plan_update">Update plan</string>
     <string name="chat_agent_plan_done">Plan completed</string>
     <string name="chat_agent_plan_note">The assistant marks these steps. See the execution records for actual calls.</string>

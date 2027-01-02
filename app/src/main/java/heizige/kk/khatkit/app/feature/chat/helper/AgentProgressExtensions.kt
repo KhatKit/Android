@@ -46,6 +46,8 @@ internal fun AgentTask.status(generating: Boolean, pendingTools: List<String>): 
 // interrupted work and uncertain results even if the model never wrote a plan.
 internal fun AgentTask.showProgress(status: AgentStatus): Boolean =
     plan.size >= 2 || amendments.isNotEmpty() ||
+        calls.any { it.evidence?.category in setOf("root_check", "private_tool", "runtime") ||
+            it.cardRuns.isNotEmpty() || it.evidence?.category in setOf("device", "files") && it.evidence?.approval == "approved" } ||
         status == AgentStatus.UNKNOWN || status == AgentStatus.LIMIT ||
         (calls.isNotEmpty() && (status == AgentStatus.PAUSED || status == AgentStatus.INTERRUPTED ||
             status == AgentStatus.FAILED))
