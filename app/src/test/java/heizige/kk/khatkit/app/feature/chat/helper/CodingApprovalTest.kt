@@ -20,6 +20,7 @@ import heizige.kk.khatkit.app.feature.chat.data.CodingRunBinding
 import heizige.kk.khatkit.app.feature.chat.data.CodingRepair
 import heizige.kk.khatkit.app.feature.chat.data.CodingRunRepository
 import heizige.kk.khatkit.app.feature.chat.data.CodingRunStatus
+import heizige.kk.khatkit.app.feature.chat.data.CodingToolState
 import heizige.kk.khatkit.app.feature.chat.data.CodingVerification
 import heizige.kk.khatkit.app.feature.chat.data.VerificationCheck
 import heizige.kk.khatkit.app.feature.chat.data.VerificationKind
@@ -57,6 +58,57 @@ class CodingApprovalTest {
     private val edit = UIMessagePart.Tool("change", "workspace_edit_file",
         """{"path":"cart.mbt","old_text":"amount = 1","new_text":"amount = 2"}""")
     private val read = UIMessagePart.Tool("read", "workspace_read_file", """{"path":"/workspace/cart.mbt"}""")
+
+    @Test fun skippedHostActionsStayUnstartedAndGuestOutputCannotEraseExecution() = runBlocking {
+        val context = RuntimeEnvironment.getApplication()
+        val name = "agent-receipts-${Uuid.random()}.db"
+        fun open() = Room.databaseBuilder(context, AppDatabase::class.java, name).build()
+        val db = open()
+        val scope = AppScope()
+        val runId = try {
+            val runs = CodingRunRepository(db)
+            val workspace = WorkspaceManager(temp.newFolder())
+            val settings = SettingsRepository(context, scope) { PebbleEngine.Builder().build() }
+            val repo = WorkspaceRepository(db.workspaceDao(), workspace, RootfsInstaller(workspace), settings)
+            val run = runs.start(CodingRunBinding("conversation", "branch", "assistant", "workspace"), "check")
+            val coordinator = CodingRunManager(scope, runs, repo)
+            fun skipped(code: String) = UIMessagePart.Tool(code, "device_apps", "{}", output = listOf(
+                UIMessagePart.Text("""{"error":"$code","code":"$code","not_started":true}""")))
+            kotlinx.coroutines.withTimeout(15_000) {
+                coordinator.reconcileSavedResults(run.id, listOf(skipped("MODEL_TOOL_UNSUPPORTED"), skipped("RETRY_PAUSED")))
+            }
+            runs.resume(run.id, run.binding)
+            coordinator.record(run.id, skipped("APPROVAL_EXPIRED"))
+            val guest = skipped("APPROVAL_EXPIRED").copy(toolCallId = "guest", toolName = "run_script",
+                startedAt = kotlin.time.Clock.System.now())
+            assertTrue(coordinator.claim(run.id, guest))
+            coordinator.record(run.id, guest)
+            coordinator.record(run.id, guest.copy(toolCallId = "failed",
+                output = listOf(UIMessagePart.Text("""{"ok":false}"""))))
+            coordinator.record(run.id, guest.copy(toolCallId = "returned",
+                output = listOf(UIMessagePart.Text("""{"ok":true,"error":null}"""))))
+            run.id
+        } finally {
+            scope.cancel()
+            db.close()
+        }
+        val reopened = open()
+        try {
+            val tools = requireNotNull(CodingRunRepository(reopened).get(runId)).tools.associateBy { it.toolCallId }
+            for (code in listOf("APPROVAL_EXPIRED", "MODEL_TOOL_UNSUPPORTED", "RETRY_PAUSED")) {
+                val entry = tools.getValue(code)
+                assertEquals(CodingToolState.NOT_STARTED, entry.state)
+                assertEquals(code, entry.errorCode)
+                assertTrue(entry.failed && entry.startedAt == null && entry.finishedAt != null)
+            }
+            assertEquals(CodingToolState.COMPLETED, tools.getValue("guest").state)
+            assertTrue(tools.getValue("failed").failed)
+            assertFalse(tools.getValue("returned").failed)
+        } finally {
+            reopened.close()
+            context.deleteDatabase(name)
+        }
+    }
 
     @Test fun deletingFailedMoonBitAssertionRequiresApproval() = runBlocking {
         val project = temp.newFolder()

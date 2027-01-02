@@ -22,10 +22,13 @@ import heizige.kk.khatkit.app.feature.chat.data.CodingToolState
 import heizige.kk.khatkit.workspace.WorkspaceShellStatus
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonPrimitive
 
@@ -36,7 +39,7 @@ class CodingRunManager @Inject constructor(
     val repository: CodingRunRepository,
     private val workspaces: WorkspaceRepository,
 ) {
-    private val recovery = scope.async { repository.recoverInterrupted() }
+    private val recovery = scope.async(Dispatchers.IO) { repository.recoverInterrupted() }
     private val admission = Mutex()
 
     suspend fun prepare(binding: CodingRunBinding, goal: String): CodingRun? = admission.withLock {
@@ -136,6 +139,7 @@ class CodingRunManager @Inject constructor(
     }
 
     suspend fun reconcileSavedResults(runId: String, tools: List<UIMessagePart.Tool>) {
+        recovery.await()
         val run = repository.get(runId) ?: return
         val uncertainIds = run.tools.filter {
             it.state == CodingToolState.STARTED || it.state == CodingToolState.UNKNOWN
@@ -143,26 +147,34 @@ class CodingRunManager @Inject constructor(
         val existing = run.tools.associateBy { it.toolCallId }
         for (tool in tools.filter { it.isExecuted }) {
             val previous = existing[tool.toolCallId]
-            if (tool.savedCancellation() != null) {
+            val skipped = tool.savedCancellation()
+            if (skipped != null) {
                 if (previous == null || previous.state == CodingToolState.NOT_STARTED && previous.finishedAt == null) {
-                    repository.recordToolResult(runId, requireNotNull(tool.savedCancellation()))
+                    repository.recordToolResult(runId, skipped)
                 }
             } else if (tool.toolCallId in uncertainIds) record(runId, tool)
         }
     }
 
     suspend fun record(runId: String, tool: UIMessagePart.Tool) {
+        tool.savedCancellation()?.let {
+            repository.recordToolResult(runId, it)
+            return
+        }
         val payloads = tool.output.filterIsInstance<UIMessagePart.Text>()
             .mapNotNull { runCatching { JsonInstant.parseToJsonElement(it.text) as? JsonObject }.getOrNull() }
-        if (payloads.any { it.value("execution_not_replayed") == "true" }) return
+        if (tool.startedAt == null && payloads.any { it.value("execution_not_replayed") == "true" }) return
         val payload = payloads.firstOrNull() ?: JsonObject(emptyMap())
         val session = payload["session"] as? JsonObject
         fun value(vararg names: String): String? =
             names.firstNotNullOfOrNull { session?.value(it) ?: payload.value(it) }
         val exitCode = value("exitCode", "exit_code")?.toIntOrNull()
         val denied = tool.approvalState is ToolApprovalState.Denied
-        val cancelled = payload.value("error") == "batch_cancelled" && payload.value("not_started") == "true"
-        val failed = payload.containsKey("error") || exitCode?.let { it != 0 } == true ||
+        val toolError = payload["error"]?.let { it !is JsonNull } == true ||
+            payload["ok"] == JsonPrimitive(false) || payload["success"] == JsonPrimitive(false) ||
+            payload["accepted"] == JsonPrimitive(false) || payload["launch_requested"] == JsonPrimitive(false) ||
+            payload["isError"] == JsonPrimitive(true)
+        val failed = toolError || exitCode?.let { it != 0 } == true ||
             value("timedOut", "timed_out") == "true" ||
             value("state") in setOf("failed", "timed_out", "cancelled", "interrupted", "start_failed")
         repository.recordToolResult(
@@ -170,7 +182,7 @@ class CodingRunManager @Inject constructor(
             CodingToolEvidence(
                 toolCallId = tool.toolCallId,
                 name = tool.toolName,
-                state = if (denied || cancelled) CodingToolState.NOT_STARTED else CodingToolState.COMPLETED,
+                state = if (denied) CodingToolState.NOT_STARTED else CodingToolState.COMPLETED,
                 sessionId = value("sessionId", "session_id", "id")?.takeIf {
                     session != null || tool.toolName.contains("command")
                 },
@@ -181,8 +193,7 @@ class CodingRunManager @Inject constructor(
                 failed = failed || denied,
                 errorCode = when {
                     denied -> "approval_denied"
-                    cancelled -> "batch_cancelled"
-                    payload.containsKey("error") -> "tool_error"
+                    toolError -> "tool_error"
                     failed -> "command_failed"
                     else -> null
                 },
@@ -315,10 +326,20 @@ internal fun UIMessage.deniedBatchEvidence(): List<CodingToolEvidence> =
     }
 
 internal fun UIMessagePart.Tool.savedCancellation(): CodingToolEvidence? {
+    // Guest output cannot undo a recorded start or turn an execution into a host cancellation.
+    if (startedAt != null || finishedAt != null) return null
     val text = (output.singleOrNull() as? UIMessagePart.Text)?.text ?: return null
     val result = runCatching { JsonInstant.parseToJsonElement(text) as? JsonObject }.getOrNull() ?: return null
-    val code = if (approvalState is ToolApprovalState.Denied) "approval_denied" else "batch_cancelled"
-    if (result.value("not_started") != "true" || result.value("error") != code) return null
+    if (result["not_started"] != JsonPrimitive(true)) return null
+    val code = when (val error = result.value("error")) {
+        "approval_denied" -> if (approvalState is ToolApprovalState.Denied) error else return null
+        "batch_cancelled" -> if (approvalState !is ToolApprovalState.Denied) error else return null
+        "APPROVAL_EXPIRED", "MODEL_TOOL_UNSUPPORTED", "RETRY_PAUSED" ->
+            if (result.value("code") == error) error else return null
+        null -> if (result.value("code") == "ROOT_CHECK_DUPLICATE" && toolName == "verify_root_access")
+            "ROOT_CHECK_DUPLICATE" else return null
+        else -> return null
+    }
     return CodingToolEvidence(toolCallId, toolName, CodingToolState.NOT_STARTED, failed = true, errorCode = code)
 }
 
