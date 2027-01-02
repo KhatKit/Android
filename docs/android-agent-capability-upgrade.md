@@ -176,6 +176,8 @@
 
 设备操作和卡片返回结构化撤权、策略拒绝或后端不可用时，在下一轮重建目录。卡片因 Shizuku 或无障碍断连、后端不可用而停止后，不能在本任务换卡重试。更新目录只重读状态，不隐式复查 Root。
 
+`runtime_status` 绑定建目录时的助手授权版本。运行库校验期间撤权再恢复，旧工具仍返回 `PERMISSION_REVOKED`，不发送旧结果；下一轮重建目录。Root 复查在启动和完成探测时检查同一授权版本，状态报告交回前再核对。此处版本只覆盖本机助手策略变化，不能替代外部 Root 管理器的实时通知。
+
 #### AG02、AG03 状态对照手测
 
 **改动点**：`AssistantCapabilitiesTab.kt:148` 在助手开关下显示手机状态，`:175` 可进入权限清单。该分组在前台每三秒读取服务状态和 Root 缓存，暂停或离开后停止刷新。`PermissionChecklist.kt:97` 统一两页的状态和上次检查时间文案。聊天、权限页与卡片共用 `RootBridgeImpl.passive`。卡片 `host.health()` 保留原布尔字段，补充 `rootVerification`、Shizuku 连接与授权、悬浮窗和通知状态。受限卡片的 `root`、`shizuku`、`accessibility` 和 `host.capabilities()` 依据当前调用者过滤；应用实测与调用授权独立。

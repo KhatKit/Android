@@ -118,10 +118,10 @@ internal class AgentEnvironment(
     }
 
     suspend fun snapshot(toolCalling: Boolean, field: String = "all"): JsonObject {
+        val revision = policy.revision()
         val allowed = grants()
         if (DeviceGrant.AWARENESS !in allowed) return deviceError("CAPABILITY_DISABLED")
         if (field != "all" && field !in capabilityFields) return deviceError("INVALID_FIELD")
-        val revision = policy.revision()
         fun include(name: String) = field == "all" || name in capabilityFields.getValue(field)
         val report = buildJsonObject {
             put("platform", "Android")

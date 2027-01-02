@@ -38,7 +38,7 @@ internal fun UIMessagePart.Tool.stopsAgentBatch(): Boolean {
 }
 
 internal fun UIMessagePart.Tool.needsCatalogueRefresh(): Boolean {
-    if (toolName in setOf("verify_root_access", "device_capabilities", "khatkit__install_card",
+    if (toolName in setOf("verify_root_access", "device_capabilities", "runtime_status", "khatkit__install_card",
             "save_as_tool", "manage_local_tool")) return true
     return deviceOrCardFailure() in
         setOf("PERMISSION_REVOKED", "PERMISSION_REQUIRED", "CAPABILITY_DISABLED", "POLICY_DENIED",

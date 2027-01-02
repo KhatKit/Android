@@ -103,6 +103,25 @@ internal class DeviceReadScope(private val revision: () -> String, private val a
         val result = block()
         return if (valid()) result else deviceError("PERMISSION_REVOKED")
     }
+
+    suspend fun report(block: suspend () -> JsonObject): JsonObject {
+        if (!valid()) return deviceError("PERMISSION_REVOKED")
+        val result = block()
+        return if (valid()) result else deviceError("PERMISSION_REVOKED")
+    }
+}
+
+/** Keep a previously issued tool from returning a report after a policy change. */
+internal fun runtimeStatusTool(
+    revision: () -> String,
+    allowed: () -> Boolean,
+    inspect: suspend () -> JsonObject,
+): Tool? {
+    val scope = DeviceReadScope(revision, allowed)
+    if (!scope.valid()) return null
+    return agentTool("runtime_status", "Check JS, Lua, WASM, MoonBit and Linux workspace terminal (终端) status without installing anything.") {
+        scope.report(inspect)
+    }
 }
 
 internal class DeviceActionManager(private val context: Context, private val env: AgentEnvironment) {
@@ -141,15 +160,19 @@ internal class DeviceActionManager(private val context: Context, private val env
             })
             if (BuildConfig.KHATKIT_AGENT_DEVICE && env.provider.enableRoot) add(agentTool("verify_root_access", "Recheck KhatKit Root UID after explicit confirmation. May prompt for system permission. Does not grant this assistant root actions.", confirm = true) {
                 if (denied(ApprovalCategory.SHELL_ROOT)) return@agentTool deviceError("POLICY_DENIED")
-                RootBridgeImpl.verify { env.provider.enableRoot && DeviceGrant.AWARENESS in env.grants() && !denied(ApprovalCategory.SHELL_ROOT) }
-                env.snapshot(true)
+                val access = DeviceReadScope(env.policy::revision) {
+                    env.provider.enableRoot && DeviceGrant.AWARENESS in env.grants() && !denied(ApprovalCategory.SHELL_ROOT)
+                }
+                access.report {
+                    RootBridgeImpl.verify(access::valid)
+                    if (access.valid()) env.snapshot(true) else deviceError("PERMISSION_REVOKED")
+                }
             })
         }
-        if (DeviceGrant.AWARENESS in grants || env.javascript || DeviceGrant.LUA in grants || env.assistant.workspaceId != null) {
-            add(agentTool("runtime_status", "Check JS, Lua, WASM, MoonBit and Linux workspace terminal (终端) status without installing anything.") {
-                if (!env.active()) deviceError("CAPABILITY_DISABLED") else env.runtime(verifyCache = true)
-            })
-        }
+        runtimeStatusTool(env.policy::revision, allowed = {
+            env.active() && (env.javascript || env.assistant.workspaceId != null ||
+                env.grants().any { it == DeviceGrant.AWARENESS || it == DeviceGrant.LUA })
+        }) { env.runtime(verifyCache = true) }?.let { add(it) }
         if (DeviceGrant.INFO in grants) {
             add(agentTool("device_info", "Query phone 电量/存储/网络/屏幕/系统版本; use one field.", buildJsonObject {
                 put("field", workspaceStringProperty(infoFields.joinToString()))

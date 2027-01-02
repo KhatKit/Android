@@ -1,6 +1,8 @@
 package heizige.kk.khatkit.app.core.data.ai.tools
 
 import heizige.kk.khatkit.app.core.data.ai.AgentToolRegistry
+import heizige.kk.khatkit.app.core.data.ai.needsCatalogueRefresh
+import heizige.kk.khatkit.ai.ui.UIMessagePart
 import heizige.kk.khatkit.app.core.data.automation.ApprovalCategory
 import heizige.kk.khatkit.app.core.data.automation.ApprovalPolicy
 import heizige.kk.khatkit.app.feature.automation.helper.approvalDecision
@@ -19,6 +21,31 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class AgentDeviceToolsTest {
+    @Test fun runtimeToolDiscardsStaleResultsAndRequiresFreshCatalogueAfterRegrant() = runBlocking {
+        var revision = "before"
+        var enabled = true
+        var inspections = 0
+        val report = buildJsonObject { put("linux_workspace", "ready") }
+        fun tool() = runtimeStatusTool({ revision }, { enabled }) {
+            inspections++
+            if (inspections == 1) revision = "regranted"
+            report
+        }
+        val old = requireNotNull(tool())
+        val revoked = listOf(UIMessagePart.Text(deviceError("PERMISSION_REVOKED").toString()))
+        val args = JsonObject(emptyMap())
+        assertEquals(revoked, old.execute(args))
+        assertEquals(revoked, old.execute(args))
+        assertEquals(1, inspections)
+        assertTrue(UIMessagePart.Tool("status", old.name, "{}", output = revoked).needsCatalogueRefresh())
+        val fresh = requireNotNull(tool())
+        assertEquals(listOf(UIMessagePart.Text(report.toString())), fresh.execute(args))
+        enabled = false
+        assertNull(tool())
+        assertEquals(revoked, fresh.execute(args))
+        assertEquals(2, inspections)
+    }
+
     @Test fun revocationDuringReadDiscardsResultEvenIfReenabledBeforeScriptReturns() {
         var revision = "one"
         var granted = true
