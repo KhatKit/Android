@@ -2,6 +2,8 @@ package heizige.kk.khatkit.app.core.data.ai
 
 import heizige.kk.khatkit.ai.core.InputSchema
 import heizige.kk.khatkit.ai.core.Tool
+import heizige.kk.khatkit.ai.ui.UIMessage
+import heizige.kk.khatkit.ai.ui.ToolApprovalState
 import heizige.kk.khatkit.ai.ui.UIMessagePart
 import heizige.kk.khatkit.app.core.data.ai.tools.*
 import kotlinx.coroutines.runBlocking
@@ -28,6 +30,35 @@ class AgentToolRegistryTest {
         assertEquals(JsonPrimitive("CARD_DENIED"), receipt["code"])
         assertFalse("error" in receipt)
         assertFalse("steps" in receipt)
+        assertTrue(UIMessagePart.Tool("flow", "khatkit__run_flow", "{}", output = listOf(page)).stopsAgentBatch())
+    }
+
+    @Test fun nestedDenialStopsDifferentApprovedEffectsButOrdinaryGuestResultsCannotStopTheBatch() {
+        val launch = UIMessagePart.Tool("launch", "device_apps", "{}", approvalState = ToolApprovalState.Approved)
+        val read = UIMessagePart.Tool("read", "device_info", "{}")
+        for (code in listOf("CARD_DENIED", "EXECUTION_TIMEOUT", "PERMISSION_REVOKED", "UI_CONTEXT_EXPIRED")) {
+            val payload = buildJsonObject {
+                put("ok", false)
+                put("steps", "x".repeat(16000))
+                put("code", code)
+            }
+            val result = UIMessagePart.Tool("flow", "khatkit__run_flow", "{}",
+                output = listOf(UIMessagePart.Text(payload.toString())))
+            assertTrue(result.stopsAgentBatch())
+            assertFalse(result.copy(toolName = "run_script").stopsAgentBatch())
+            assertFalse(result.copy(toolName = "local__stats").stopsAgentBatch())
+            val stopped = UIMessage.assistant("").copy(parts = listOf(result, launch, read)).cancelUnstartedCalls()
+            assertEquals(result, stopped.getTools().first())
+            for (tool in stopped.getTools().drop(1)) {
+                assertFalse(tool.canResumeExecution)
+                assertNull(tool.startedAt)
+                val skipped = Json.parseToJsonElement((tool.output.single() as UIMessagePart.Text).text).jsonObject
+                assertEquals(JsonPrimitive("BATCH_CANCELLED"), skipped["code"])
+                assertEquals(JsonPrimitive(true), skipped["not_started"])
+            }
+        }
+        val success = """{"ok":true,"result":{"ok":false,"code":"CARD_DENIED"}}"""
+        assertFalse(read.copy(toolName = "khatkit__run_flow", output = listOf(UIMessagePart.Text(success))).stopsAgentBatch())
     }
 
     private suspend fun AgentToolRegistry.lookup(query: String): List<JsonObject> {

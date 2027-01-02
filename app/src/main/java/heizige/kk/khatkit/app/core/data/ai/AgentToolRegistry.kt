@@ -13,20 +13,34 @@ import heizige.kk.khatkit.app.core.data.ai.tools.REQUEST_PROJECT_SETUP
 import heizige.kk.khatkit.app.core.data.ai.tools.isProjectTool
 import heizige.kk.khatkit.app.core.data.ai.tools.deviceError
 import heizige.kk.khatkit.app.core.data.ai.tools.moonBitToolNames
+import heizige.kk.khatkit.app.core.data.ai.tools.mustStopCardTask
 import kotlinx.serialization.json.*
 
 internal fun String.isAgentOperation() = startsWith("device_") || startsWith("local__") || startsWith("khatkit__") ||
     this == "save_as_tool" || this == "manage_local_tool" || this == "run_script" ||
     this == "verify_root_access" || this in moonBitToolNames
 
+private fun UIMessagePart.Tool.deviceOrCardFailure(): String? {
+    if (!toolName.startsWith("device_") && !toolName.startsWith("khatkit__")) return null
+    val text = output.filterIsInstance<UIMessagePart.Text>().singleOrNull()?.text ?: return null
+    if (text.length > 256 * 1024) return null
+    val error = runCatching { Json.parseToJsonElement(text).jsonObject }.getOrNull() ?: return null
+    if (error["ok"] != JsonPrimitive(false)) return null
+    return (error["code"] as? JsonPrimitive)?.content
+}
+
+/** Nested denials must close later calls even when the next tool has a different name. */
+internal fun UIMessagePart.Tool.stopsAgentBatch(): Boolean {
+    val code = deviceOrCardFailure() ?: return false
+    return if (toolName.startsWith("khatkit__")) mustStopCardTask(code)
+    else code in setOf("USER_DENIED", "POLICY_DENIED", "APPROVAL_EXPIRED", "EXECUTION_TIMEOUT",
+        "PERMISSION_REVOKED", "ACCESSIBILITY_DISCONNECTED")
+}
+
 internal fun UIMessagePart.Tool.needsCatalogueRefresh(): Boolean {
     if (toolName in setOf("verify_root_access", "device_capabilities", "khatkit__install_card",
             "save_as_tool", "manage_local_tool")) return true
-    if (!toolName.startsWith("device_") && !toolName.startsWith("khatkit__")) return false
-    val text = (output.singleOrNull() as? UIMessagePart.Text)?.text ?: return false
-    if (text.length > 8192) return false
-    val error = runCatching { Json.parseToJsonElement(text).jsonObject }.getOrNull() ?: return false
-    return error["ok"] == JsonPrimitive(false) && (error["code"] as? JsonPrimitive)?.content in
+    return deviceOrCardFailure() in
         setOf("PERMISSION_REVOKED", "PERMISSION_REQUIRED", "CAPABILITY_DISABLED", "POLICY_DENIED",
             "ACCESSIBILITY_DISCONNECTED", "ROOT_CHECK_REQUIRED", "SHIZUKU_UNAVAILABLE", "BACKEND_UNAVAILABLE")
 }

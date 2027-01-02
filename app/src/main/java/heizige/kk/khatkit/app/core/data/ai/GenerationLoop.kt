@@ -119,6 +119,10 @@ data class CodingActivation(val tools: List<Tool>, val transformer: InputMessage
 
 internal fun UIMessage.cancelDeniedBatch(): UIMessage {
     require(getTools().any { !it.isExecuted && it.approvalState is ToolApprovalState.Denied })
+    return cancelUnstartedCalls()
+}
+
+internal fun UIMessage.cancelUnstartedCalls(): UIMessage {
     return copy(parts = parts.map { part ->
         if (part !is UIMessagePart.Tool || part.isExecuted) return@map part
         val denied = part.approvalState as? ToolApprovalState.Denied
@@ -654,11 +658,23 @@ class GenerationLoop(
                 onCompleted = { batch ->
                     val completed = batch.filterNotNull()
                     val last = messages.last()
-                    messages = messages.dropLast(1) + last.copy(parts = last.parts.map { part ->
+                    val updated = last.copy(parts = last.parts.map { part ->
                         if (part is UIMessagePart.Tool) {
                             completed.find { it.toolCallId == part.toolCallId } ?: part
                         } else part
                     })
+                    val closed = if (personal && completed.any { it.stopsAgentBatch() }) {
+                        batchPaused = true
+                        conversationId?.let { AgentApprovals.pending.cancel(it.toString()) }
+                        val calls = updated.getTools()
+                        updated.cancelUnstartedCalls().also { stopped ->
+                            stopped.getTools().filterIndexed { index, _ -> !calls[index].isExecuted }.forEach {
+                                onToolFinished(it)
+                                onResultIndexed(it)
+                            }
+                        }
+                    } else updated
+                    messages = messages.dropLast(1) + closed
                     // The durable request remains available even if result persistence is interrupted.
                     onCheckpoint(messages)
                     emit(GenerationChunk.Messages(messages))
