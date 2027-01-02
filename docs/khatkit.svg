@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="86 86 340 340" width="340" height="340">
+  <title>KhatKit</title>
+  <!-- Default launcher colors and path from app/src/main/res/drawable/ic_launcher_{background,foreground}.xml -->
+  <rect x="86" y="86" width="340" height="340" rx="80" fill="#000"/>
+  <path fill="#fff" stroke="#fff" stroke-width="12.9705"
+        d="m310.47,310.47h-60.61v-8.03h60.61zM310.57,259.76 L249.78,234.28v-8.33l60.79,-28.81v13.93l-41.87,18.45 41.87,16.31zM193.43,193.43h13.41L206.84,310.57h-13.41z"/>
+</svg>

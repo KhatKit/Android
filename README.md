@@ -1,25 +1,26 @@
 <div align="center">
-  <img src="app/src/main/assets/icons/khatkit.svg" alt="KhatKit" width="100" />
+  <img src="docs/khatkit.svg" alt="KhatKit 应用图标" width="100" height="100" />
   <h1>KhatKit</h1>
-  <p>让 AI 对话连接模型、工具与 Android 设备</p>
+  <p>在 Android 上与多种模型对话，调用工具卡片，自动完成重复操作。</p>
 </div>
 
-KhatKit 是一款基于 [RikkaHub](https://github.com/rikkahub/rikkahub) 深度定制的原生 Android
-AI 助手。它把多模型聊天、可扩展工具、设备自动化和 Linux 工作区放进同一个 App：既可以用熟悉的对话方式
-处理问题，也能让 AI 在授权范围内调用工具完成实际任务。
+KhatKit 是一款基于 [RikkaHub](https://github.com/rikkahub/rikkahub) 深度定制的原生 Android AI 助手。
+你可以为不同任务配置独立的助手，分别选择模型、工具和可访问的文件夹。例如，让一个助手搜索资料、分析文档，
+让另一个助手在绑定的 Linux 工作区里修改代码、运行测试。
 
-## KhatKit 的优势
+## 主要功能
 
 ### 一个客户端，连接多种模型
 
 KhatKit 支持 OpenAI、Google、Anthropic 以及兼容这些接口的服务商。你可以按任务选择模型和服务商，
-配置自定义 API 地址、请求头与请求体，并用 Assistant 分开管理不同用途的提示词、工具和模型参数。
+配置自定义 API 地址、请求头与请求体，并为每个助手单独设置提示词、工具和模型参数。
 会话支持消息分支，重新生成或探索不同回答时可以保留原来的对话路径。
 
-### 让工具成为可扩展的能力
+### 工具卡片与助手私有工具
 
-AI 可以调用卡片完成计算、查询、内容处理和项目操作。卡片从 Hub 按需获取，不必把每项能力都塞进 App
-或等待客户端重新发版。卡片也可以提供自己的交互界面，用户能直接操作，AI 也能在对话中调用。
+你可以从 Hub 按需安装工具卡片，在卡片界面直接操作，或让助手在对话中调用卡片完成计算、查询和内容处理。
+对于经常重复的计算，还可以让助手在对话中编写工具。查看源码和试运行结果后，你可以将它保存为当前助手的私有工具。
+其他助手无法调用这个工具。
 
 默认卡片运行时使用 MoonBit 编译的 WebAssembly；现有卡片还兼容 Lua、JavaScript 和 command。
 宿主通过统一 bridge 提供网络、文件、存储、媒体、图像、AI 与系统能力，让不同运行时的卡片复用同一套
@@ -28,13 +29,14 @@ Android 集成。运行时和能力接口见[卡片运行时说明](docs/card-ru
 
 卡片源码与产物由独立的 [KhatKitCards](https://github.com/KhatKit/Crads) 仓库维护。
 
-### AI 能操作设备，也能交给你确认
+### 设备自动化与项目工作区
 
 无障碍自动化支持查找界面节点、点击、输入、滚动和手势。你可以录制操作生成卡片，也可以用触发器和工作流
 编排重复任务。Root、Shizuku 和无障碍等高权限能力按需启用；是否开放由设备上的授权状态决定。
 
-对于文件和命令任务，KhatKit 提供基于 proot 的 Linux 工作区，可供用户或 AI 工具读写文件、执行命令。
-写入类卡片可以在修改前展示预览并请求确认，适合逐步检查变更的场景。
+KhatKit 提供基于 PRoot 的 Linux 工作区。绑定项目目录并启用 Shell 后，助手可以在工作区内读写文件、
+执行命令。你可以按工作区设置工具审批，也可以为可信项目开启「项目自主执行」，让当前助手在单聊编程任务中
+连续运行前台命令。后台命令和明确设为需审批的工具仍需确认。
 
 ### 一套能力，多种入口
 
@@ -61,16 +63,15 @@ KhatKit 的客户端、卡片和 Hub 服务端分别维护，职责清晰，也�
 | [KodeHeapServer](https://github.com/KhatKit/KServer) | Hub 服务端：扩展市场、账户与工具授权、公告和应用更新 |
 | [Mochi Compose](https://github.com/feice11/mochi-compose) | 客户端 UI 组件库与设计系统 |
 
-KhatKit 是 [RikkaHub](https://github.com/rikkahub/rikkahub) 的深度定制 fork，应用包名为
-`heizige.kk.khatkit`。更多变化见[更新日志](CHANGELOG.md)。
+应用包名为 `heizige.kk.khatkit`。更多变化见[更新日志](CHANGELOG.md)。
 
 ## 开发与构建
 
-开发环境需要 JDK 21、Android SDK（compileSdk 37）和仓库自带的 Gradle wrapper。修改卡片 native 运行时
+开发环境需要 JDK 21、Android SDK（compileSdk 37.2）和仓库自带的 Gradle wrapper。修改卡片 native 运行时
 时还需要 NDK 28.2.13676358 与 Rust。Mochi 的本地补丁依赖可通过
 [构建脚本](.github/scripts/build-mochi.sh)准备。
 
-本地编译和 JVM 单元测试：
+本地编译和 JVM 单元测试如下。完整测试套件会调用 MoonBit 工具链，运行前请确认 `moon` 已加入 `PATH`。
 
 ```bash
 ./gradlew :app:compileDebugKotlin
