@@ -33,16 +33,35 @@ internal class LuaRuntimePackage(private val root: File) {
         val runtimeApi: Int,
     )
 
-    fun cached(supportedAbis: List<String>): Library? = runCatching {
-        if (!recordFile.isFile || recordFile.length() > 4096) return null
+    fun status(supportedAbis: List<String>, verify: Boolean): String {
+        if (supportedAbis.none { it in KNOWN_ABIS }) return "abi_unsupported"
+        if (!recordFile.isFile) return "not_installed"
+        return try {
+            inspect(supportedAbis, verify)
+            if (verify) "cached_verified" else "cached_unverified"
+        } catch (error: Exception) {
+            when (error.message) {
+                "LUA_RUNTIME_ABI_UNSUPPORTED" -> "abi_unsupported"
+                "LUA_RUNTIME_API_MISMATCH" -> "api_mismatch"
+                else -> "verification_failed"
+            }
+        }
+    }
+
+    fun cached(supportedAbis: List<String>): Library? =
+        runCatching { inspect(supportedAbis, true) }.getOrNull()
+
+    private fun inspect(supportedAbis: List<String>, verify: Boolean): Library {
+        require(recordFile.isFile && recordFile.length() in 1..4096)
         val record = json.decodeFromString<Record>(recordFile.readText())
-        require(record.runtimeApi == LuaRuntime.API_VERSION && record.abi in supportedAbis)
+        require(record.runtimeApi == LuaRuntime.API_VERSION) { "LUA_RUNTIME_API_MISMATCH" }
+        require(record.abi in supportedAbis) { "LUA_RUNTIME_ABI_UNSUPPORTED" }
         require(record.abi in KNOWN_ABIS && HASH.matches(record.packageSha256) && HASH.matches(record.librarySha256))
         val library = libraryFile(record.packageSha256, record.abi)
         require(library.isFile && library.length() in 1..LuaRuntime.MAX_LIBRARY_BYTES)
-        require(LuaRuntime.sha256(library) == record.librarySha256)
-        Library(library, record.librarySha256)
-    }.getOrNull()
+        if (verify) require(LuaRuntime.sha256(library) == record.librarySha256)
+        return Library(library, record.librarySha256)
+    }
 
     fun install(archive: File, expectedHash: String, supportedAbis: List<String>): Library {
         require(HASH.matches(expectedHash.lowercase())) { "LUA_RUNTIME_HASH_REQUIRED" }

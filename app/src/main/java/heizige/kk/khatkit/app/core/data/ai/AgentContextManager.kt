@@ -23,7 +23,13 @@ internal class AgentContextManager(private val directory: File) {
             put("message", "Use read_tool_result(ref, offset) to page through the complete output.")
             put("preview", text.take(4096))
         }.toString()
-        return listOf(UIMessagePart.Text(summary)) + output.filterNot { it is UIMessagePart.Text }
+        val safeSummary = if (summary.encodeToByteArray().size <= 256 * 1024) summary else buildJsonObject {
+            put("output_truncated", true)
+            put("full_output_path", id)
+            put("total_characters", text.length)
+            put("message", "Use read_tool_result(ref, offset) to page through the complete output.")
+        }.toString()
+        return listOf(UIMessagePart.Text(safeSummary)) + output.filterNot { it is UIMessagePart.Text }
     }
 
     val reader = Tool(

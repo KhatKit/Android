@@ -510,8 +510,9 @@ class GenerationLoop(
                         }
                         executed?.let {
                             // Keep exit codes and file/session references before presentation limits.
-                            onToolFinished(it)
-                            it.copy(output = outputs.bound(it.output)).also(onResultIndexed)
+                            val indexed = it.copy(output = outputs.bound(it.output))
+                            onToolFinished(if (it.toolName == "run_script") indexed else it)
+                            indexed.also(onResultIndexed)
                         }
                 },
                 onCompleted = { batch ->

@@ -40,12 +40,12 @@ internal class AgentEnvironment(
     fun grants() = if (stillActive()) policy.read() else emptySet()
     fun active() = stillActive()
 
-    suspend fun runtime(): JsonObject = withContext(Dispatchers.IO) {
+    suspend fun runtime(verifyCache: Boolean = false): JsonObject = withContext(Dispatchers.IO) {
         val workspace = assistant.workspaceId?.let { workspaces.getById(it.toString()) }
         val status = workspace?.shellStatus?.lowercase() ?: if (assistant.workspaceId == null) "unbound" else "missing"
         buildJsonObject {
             put("eval_javascript_enabled", javascript)
-            put("lua", lua.status())
+            put("lua", lua.status(verifyCache))
             put("lua_enabled", DeviceGrant.LUA in grants())
             put("wasm_engine", if (RustScriptEngine.isAvailable) "available" else "unavailable")
             put("moonbit_compiler", "unknown")

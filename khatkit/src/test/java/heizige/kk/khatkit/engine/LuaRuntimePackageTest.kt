@@ -42,10 +42,16 @@ class LuaRuntimePackageTest {
     @Test fun verifiedInstallWorksOfflineAndRejectsTamperedCache() {
         val archive = archive()
         val packages = LuaRuntimePackage(temporary.newFolder())
+        assertEquals("not_installed", packages.status(listOf("x86_64"), true))
+        assertEquals("abi_unsupported", packages.status(listOf("armeabi-v7a"), true))
         val library = packages.install(archive, LuaRuntime.sha256(archive), listOf("x86_64"))
+        assertEquals("cached_unverified", packages.status(listOf("x86_64"), false))
+        assertEquals("cached_verified", packages.status(listOf("x86_64"), true))
+        assertEquals("abi_unsupported", packages.status(listOf("arm64-v8a"), true))
         assertEquals(library, packages.cached(listOf("x86_64")))
         library.file.setWritable(true)
         library.file.appendBytes(byteArrayOf(9))
+        assertEquals("verification_failed", packages.status(listOf("x86_64"), true))
         assertNull(packages.cached(listOf("x86_64")))
         assertEquals(library.sha256, packages.install(archive, LuaRuntime.sha256(archive), listOf("x86_64")).sha256)
     }

@@ -18,10 +18,9 @@ class LuaRuntimeManager(
     private val context = context.applicationContext
     private val packages = LuaRuntimePackage(File(this.context.filesDir, "runtimes/lua"))
 
-    fun status(): String = when {
+    fun status(verifyCache: Boolean = false): String = when {
         LuaRuntime.isAvailable -> "ready"
-        !File(context.filesDir, "runtimes/lua/installed.json").isFile -> "not_installed"
-        else -> "cached_unverified"
+        else -> packages.status(Build.SUPPORTED_ABIS.toList(), verifyCache)
     }
 
     suspend fun ensure(): EngineResult.Err? = mutex.withLock {
@@ -63,7 +62,11 @@ class LuaRuntimeManager(
             throw error
         } catch (error: Throwable) {
             EngineResult.Err(
-                "LUA_RUNTIME_UNAVAILABLE",
+                when (error.message) {
+                    "LUA_RUNTIME_ABI_UNSUPPORTED", "LUA_RUNTIME_API_MISMATCH", "LUA_RUNTIME_HASH_MISMATCH",
+                    "LUA_RUNTIME_ELF_INVALID", "LUA_RUNTIME_CACHE_CORRUPT" -> error.message!!
+                    else -> "LUA_RUNTIME_UNAVAILABLE"
+                },
                 context.getString(R.string.khatkit_lua_runtime_failed, error.message ?: error.javaClass.simpleName),
             )
         }

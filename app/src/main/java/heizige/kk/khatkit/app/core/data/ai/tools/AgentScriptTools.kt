@@ -43,7 +43,7 @@ internal fun scriptTool(env: AgentEnvironment, info: (String) -> Any) = agentToo
     "run_script",
     "即时脚本 JS / Lua, no workspace. Use global args for input and return a JSON result. " +
         "Pure computation unless capabilities lists fields for device.info(field). No shell, file or network access. " +
-        "First Lua use may download the runtime after approval.",
+        "First Lua use may download the runtime after approval. Use read_tool_result for paged output.",
     buildJsonObject {
         put("language", workspaceStringProperty("javascript or lua"))
         put("code", workspaceStringProperty("Script body up to 64 KiB, e.g. return args.x + 1"))
@@ -80,9 +80,7 @@ internal fun scriptTool(env: AgentEnvironment, info: (String) -> Any) = agentToo
     } ?: return@agentTool deviceError("EXECUTION_TIMEOUT")
     when (result) {
         is EngineResult.Err -> buildJsonObject { put("error", result.code); put("message", result.message.take(2048)) }
-        is EngineResult.Ok -> {
-            val value = toElement(result.value)
-            if (value.toString().encodeToByteArray().size > 256 * 1024) deviceError("OUTPUT_LIMIT") else value
-        }
+        // GenerationLoop pages the original result before recording script receipts.
+        is EngineResult.Ok -> toElement(result.value)
     }
 }

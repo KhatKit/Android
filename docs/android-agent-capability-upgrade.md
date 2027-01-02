@@ -26,7 +26,7 @@
 
 **边界**：覆盖浅色/深色、三种外观、玻璃开关、减弱动效、系统大字号、窄宽屏与预测性返回；切换助手、离线 Lua 首装与缓存重用、后台撤权及服务断连。以上均待真机。JVM 已覆盖 `RootChecksTest`、`AgentDeviceToolsTest`；桌面原生库另跑 `RustEngineTest` 和 `NativeRuntimeSafetyTest`。
 
-**尚未交付**：设备长期授权例外、跨任务审批完整绑定、所有禁用工具的配置跳转、MoonBit 本机编译、生成卡片保存及统一审计。脚本只开放 `device.info` 指定字段，超过输出限制返回 `OUTPUT_LIMIT`，未生成超长结果引用。手机绝对路径仍为只读；写入仅限助手的 SAF 授权目录，Root 开关不会改变范围。
+**尚未交付**：设备长期授权例外、跨任务审批完整绑定、所有禁用工具的配置跳转、MoonBit 本机编译、生成卡片保存及统一审计。脚本只开放 `device.info` 指定字段。手机绝对路径仍为只读；写入仅限助手的 SAF 授权目录，Root 开关不会改变范围。
 
 ### 项目自主执行与手测
 
@@ -240,6 +240,12 @@ Lua 复用 `LuaRuntimeManager`。区分未安装、已缓存、可加载、架�
 | 计算时间 | 默认 10 秒，最多 120 秒；用户等待时间沿用现有运行期语义 |
 | 引擎内存 | JS、Lua 均不超过 64 MiB；旧工具更严格的限制不放宽 |
 | 并发与取消 | 复用 `CardRunManager` 名额和取消信号；停止后回收资源，不再发起新动作 |
+
+#### AG09、AG10 实施与验证
+
+单聊 `run_script` 结果超过 32768 个 UTF-16 单元时先存入助手和会话的私有结果目录，只向对话及任务记录返回摘要和 `full_output_path`。通过 `read_tool_result` 从 0 按 `next_offset` 续读，不把引用当成手机文件路径。被动摘要不下载、加载或哈希运行库；显式 `runtime_status` 校验本地缓存，校验通过不等同于已加载。
+
+2027-01-02，Linux 桌面 JVM + 本地 Rust JS/Lua 动态库：`NativeRuntimeSafetyTest`、`RustEngineTest`、`LuaRuntimePackageTest`、`AgentToolRegistryTest`、`AgentDeviceToolsTest` 合计 27 项，另跑 `LuaPluginNativeIntegrationTest` 1 项，退出码均为 0，无跳过。覆盖 300000 字节中文结果续读、真实引擎计算与受控字段、Lua 安装和缓存复用。手机 T05、T06、T20、T22 仍待验收，尤其首次下载拒绝与中途取消。
 
 ### AG11 · 授权文件工具
 

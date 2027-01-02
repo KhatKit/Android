@@ -10,6 +10,29 @@ import org.junit.Test
 import java.io.File
 
 class NativeRuntimeSafetyTest {
+    class DeviceProbe {
+        fun info(field: String): Int = if (field == "battery") 41 else -1
+    }
+
+    @Test fun transientJavascript() = transient(RustScriptEngine.KIND_JS)
+    @Test fun transientLua() = transient(RustScriptEngine.KIND_LUA)
+
+    private fun transient(kind: Int) = runBlocking {
+        val lua = kind == RustScriptEngine.KIND_LUA
+        assumeTrue(if (lua) RustEngineTest.NativeLib.luaAvailable else RustEngineTest.NativeLib.available)
+        val manager = CardRunManager(this) { _, _ -> error("not an installed card") }
+        val value = manager.runTransient {
+            val engine = RustScriptEngine.create(kind)
+            try {
+                engine.define("device", DeviceProbe())
+                val source = if (lua) """return { answer = device.info("battery") + args.x, isolated = root == nil and fs == nil }"""
+                    else """return { answer: device.info("battery") + args.x, isolated: typeof root === "undefined" && typeof fs === "undefined" };"""
+                engine.eval(source, mapOf("x" to 1))
+            } finally { engine.close() }
+        }.getOrThrow()
+        assertEquals(42L, (value["answer"] as Number).toLong())
+        assertEquals(true, value["isolated"])
+    }
     class Probe(private val entered: CompletableDeferred<Unit>) {
         fun started(): Boolean { entered.complete(Unit); return true }
     }

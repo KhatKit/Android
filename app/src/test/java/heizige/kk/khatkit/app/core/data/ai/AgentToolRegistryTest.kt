@@ -70,4 +70,23 @@ class AgentToolRegistryTest {
         executeToolsInOrder((1..10).toList(), { true }, { it }, { batches += it.size })
         assertEquals(listOf(4, 4, 2), batches)
     }
+
+    @Test fun oversizedScriptResultRoundTripsAsPrivateJsonPages() = runBlocking {
+        val outputs = AgentContextManager(temporary.newFolder())
+        val result = buildJsonObject { put("result", "汉字😀".repeat(30_000)) }.toString()
+        assertTrue(result.encodeToByteArray().size > 256 * 1024)
+        val bounded = (outputs.bound(listOf(UIMessagePart.Text(result))).single() as UIMessagePart.Text).text
+        assertTrue(bounded.encodeToByteArray().size <= 256 * 1024)
+        val preview = Json.parseToJsonElement(bounded).jsonObject
+        assertEquals(JsonPrimitive(true), preview["output_truncated"])
+        val ref = preview.getValue("full_output_path")
+        val content = StringBuilder()
+        do {
+            val args = buildJsonObject { put("ref", ref); put("offset", content.length) }
+            val page = (outputs.reader.execute(args).single() as UIMessagePart.Text).text
+            val value = Json.parseToJsonElement(page).jsonObject
+            content.append(value.getValue("text").jsonPrimitive.content)
+        } while ("next_offset" in value)
+        assertEquals(result, content.toString())
+    }
 }

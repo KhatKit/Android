@@ -76,7 +76,7 @@ internal class DeviceActionManager(private val context: Context, private val env
         }
         if (DeviceGrant.AWARENESS in grants || env.javascript || DeviceGrant.LUA in grants || env.assistant.workspaceId != null) {
             add(agentTool("runtime_status", "Check JS, Lua, WASM, MoonBit and Linux workspace terminal (终端) status without installing anything.") {
-                if (!env.active()) deviceError("CAPABILITY_DISABLED") else env.runtime()
+                if (!env.active()) deviceError("CAPABILITY_DISABLED") else env.runtime(verifyCache = true)
             })
         }
         if (DeviceGrant.INFO in grants) {
