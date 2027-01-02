@@ -542,6 +542,10 @@ internal fun ChatScaffold(
                 completionProviders = completionProviders,
                 commands = listOfNotNull(
                     if (conversation.groupConfig == null && assistant.id == conversation.assistantId)
+                        ChatInputCommand("folder", stringResource(R.string.agent_folder_pick)) {
+                            navController.navigate(Screen.AssistantInjections(assistant.id.toString()))
+                        } else null,
+                    if (conversation.groupConfig == null && assistant.id == conversation.assistantId)
                         ChatInputCommand("workspace", stringResource(R.string.agent_project_setup)) {
                             navController.navigate(Screen.AssistantBasic(assistant.id.toString()))
                         } else null,

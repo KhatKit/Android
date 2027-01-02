@@ -6,6 +6,8 @@ import heizige.kk.khatkit.app.core.data.ai.tools.DeviceActionManager
 import heizige.kk.khatkit.app.core.data.ai.tools.withProjectAutonomy
 import heizige.kk.khatkit.app.core.data.ai.tools.projectSetupTool
 import heizige.kk.khatkit.app.core.data.ai.tools.createDeviceFileTools
+import heizige.kk.khatkit.app.core.data.ai.tools.AgentFolder
+import heizige.kk.khatkit.app.core.data.ai.tools.createFolderTools
 import heizige.kk.khatkit.app.core.data.ai.tools.createWorkspaceTools
 import heizige.kk.khatkit.app.core.data.ai.tools.createCodingTaskTools
 import heizige.kk.khatkit.app.core.data.ai.tools.createCodingRecoveryTools
@@ -250,12 +252,18 @@ class ChatToolFactory(
             device?.let { addAll(DeviceActionManager(context, it).tools()) }
             @Suppress("DEPRECATION")
             val storage = Environment.getExternalStorageDirectory()
-            addAll(createDeviceFileTools(
+            val fileTools = createDeviceFileTools(
                 sharedStorage = storage,
                 privateDirectories = listOf(context.dataDir, context.createDeviceProtectedStorageContext().dataDir),
                 hasAllFilesAccess = AllFilesAccess::isGranted,
                 message = context::getString,
-            ))
+            )
+            if (device == null) addAll(fileTools) else {
+                val folder = AgentFolder(context, assistant.id)
+                val grant = folder.grant()
+                addAll(createFolderTools(fileTools, grant, folder::open,
+                    active = { device.active() && folder.grant() == grant }))
+            }
         }
         addAll(createPluginTools(context))
         if (assistant.enableRecentChatsReference && !(assistant.enableMemory && roleMemoryRepository != null)) {

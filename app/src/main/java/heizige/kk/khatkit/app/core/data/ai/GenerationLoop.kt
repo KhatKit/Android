@@ -366,7 +366,7 @@ class GenerationLoop(
                 }
                 val definition = tools.find { it.name == part.toolName } ?: return@map part
                 val input = part.inputAsJson()
-                val review = if (codingTask) definition.prepareReview?.invoke(input) else null
+                val review = definition.prepareReview?.invoke(input)
                 val reviewedInput = review?.input ?: input
                 val pending = review?.requiresApproval == true || definition.needsApproval(reviewedInput)
                 if (!pending) part else part.copy(

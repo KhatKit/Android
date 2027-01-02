@@ -33,7 +33,7 @@
 | AG08 | M4 | 设备动作与卡片授权复核；脚本仅支持声明的基础信息 | 部分完成 | AgentDeviceToolsTest | 未验 | T08、T14、T15、T19 |
 | AG09 | M5 | 即时 JS 与纯计算兼容；超长结果引用待补 | 部分完成 | RustEngineTest、NativeRuntimeSafetyTest | 未验 | T05、T20、T22 |
 | AG10 | M5 | 即时 Lua 复用安装缓存，细分状态和超长结果引用待补 | 部分完成 | RustEngineTest、NativeRuntimeSafetyTest | 未验 | T06、T20、T22 |
-| AG11 | M4 | [手机绝对路径只读工具](android-agent-capability-upgrade.md#ag11-只读实现与手测)：已支持列目录、读文件；搜索、写入及冲突检查待做 | 部分完成 | DeviceFileToolsTest 5/5 | 未验 | T09、T14 |
+| AG11 | M4 | [绝对路径只读](android-agent-capability-upgrade.md#ag11-只读实现与手测)和[授权目录](android-agent-capability-upgrade.md#ag11-授权目录与手测)搜索、写入、移动/复制、回收及版本复核；批量预览待补 | 部分完成 | DeviceFileToolsTest、FolderFileToolsTest | 未验 | T09、T14 |
 | AG12 | M4 | 电量等设备信息、可见应用查找/检查/启动、导航动作 | 已完成 | 编译；系统 API 待验 | 未验 | T07、T08 |
 | AG13 | M6 | MoonBit 本机工具链、构建与 WASM 宿主验证 | 待做 | 未跑 | 未验 | T11、T20、T21 |
 | AG14 | M7 | 可执行本地卡片的保存、更新与授权复用 | 待做 | 未跑 | 未验 | T12、T13、T21 |

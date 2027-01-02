@@ -78,6 +78,10 @@ internal class AgentToolRegistry(tools: List<Tool>) {
         "workspace_stop_command" to listOf("停止命令", "取消构建"),
         DEVICE_FILE_LIST to listOf("文件夹", "目录"),
         DEVICE_FILE_READ to listOf("读取文件", "文件内容"),
+        "device_file_search" to listOf("搜索文件", "查找文件", "整理文件"),
+        "device_file_write" to listOf("写入文件", "新建文件", "覆盖文件"),
+        "device_file_move" to listOf("整理文件", "复制文件", "移动文件", "重命名"),
+        "device_file_delete" to listOf("删除文件", "回收文件"),
     )
     private val catalogue: Map<String, Tool> = tools.mapTo(hashSetOf()) { it.name }.let { names ->
         tools.filter { AgentToolPolicy.available(it, names) && it.name != search.name }

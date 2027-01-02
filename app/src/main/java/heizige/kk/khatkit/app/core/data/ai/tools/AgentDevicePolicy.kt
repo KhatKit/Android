@@ -22,6 +22,7 @@ enum class DeviceGrant(val title: Int) {
 
 /** Device-local only. Never accept grants from serialized Assistant, model tools or imported roles. */
 class AgentDevicePolicy(context: Context, id: Uuid) {
+    private val folder = AgentFolder(context, id)
     private val key = id.toString()
     private val store = context.getSharedPreferences("agent_device_policy", Context.MODE_PRIVATE)
     val configured get() = store.contains(key)
@@ -45,6 +46,7 @@ class AgentDevicePolicy(context: Context, id: Uuid) {
     }
     fun revokeProject() = store.edit().remove(projectKey).apply()
     fun revoke() {
+        folder.revoke()
         revokeProject()
         save(emptySet())
     }

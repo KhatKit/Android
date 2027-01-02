@@ -1,5 +1,8 @@
 package heizige.kk.khatkit.app.feature.assistant.detail
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import heizige.kk.khatkit.app.core.data.ai.tools.AgentFolder
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
@@ -34,6 +37,15 @@ internal fun AssistantCapabilitiesTab(vm: AssistantDetailViewModel, id: String) 
     val context = LocalContext.current
     val policy = remember(assistant.id) { AgentDevicePolicy(context, assistant.id) }
     var grants by remember(policy) { mutableStateOf(policy.read()) }
+    val folder = remember(assistant.id, context) { AgentFolder(context, assistant.id) }
+    var selected by remember(folder) { mutableStateOf(folder.grant()) }
+    var failed by remember(folder) { mutableStateOf(false) }
+    val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+        if (uri != null && assistant.id.toString() == id) {
+            failed = runCatching { folder.select(uri) }.isFailure
+            selected = folder.grant()
+        }
+    }
     LifecycleResumeEffect(vm) {
         grants = policy.read()
         vm.refreshCapabilities()
@@ -67,6 +79,24 @@ internal fun AssistantCapabilitiesTab(vm: AssistantDetailViewModel, id: String) 
                             checked = assistant.enableCloudCardDiscovery,
                             onCheckedChange = { vm.update(assistant.copy(enableCloudCardDiscovery = it)) },
                         )
+                    },
+                )
+            }
+        }
+        item("phone_folder") {
+            MochiListSection(footer = stringResource(if (failed) R.string.agent_folder_failed else R.string.agent_folder_note)) {
+                MochiListRow(
+                    title = stringResource(R.string.agent_folder_pick),
+                    subtitle = selected?.label,
+                    chevron = true,
+                    onClick = { pick.launch(null) },
+                )
+                if (selected != null) MochiListRow(
+                    title = stringResource(R.string.agent_folder_revoke),
+                    onClick = {
+                        folder.revoke()
+                        selected = null
+                        failed = false
                     },
                 )
             }

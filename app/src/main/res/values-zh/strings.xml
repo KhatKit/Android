@@ -26,6 +26,14 @@
     <string name="assistant_ai_cards_desc">开关只作用于当前助手；Skill 在技能标签中管理。仅支持手动使用的卡片仍保留在扩展管理中。</string>
     <string name="assistant_capabilities_authorization">启用能力不代表授予设备权限或批准操作，执行时仍需检查配置和审批。</string>
     <string name="agent_devices">设备与执行能力</string>
+    <string name="agent_folder_pick">选择手机文件夹</string>
+    <string name="agent_folder_revoke">撤销此助手的目录授权</string>
+    <string name="agent_folder_note">仅当前助手可在单聊中用 folder:/ 搜索和整理此目录。每次操作都需确认，路径和读取结果会发给模型。覆盖或删除会在原目录保留可恢复的副本。</string>
+    <string name="agent_folder_failed">无法授权。请选择本机存储中的可写子目录，不支持根目录、Android 目录或云盘。</string>
+    <string name="agent_folder_search">搜索授权目录并发送文件名</string>
+    <string name="agent_folder_write">写入手机文件（覆盖前保留原件）</string>
+    <string name="agent_folder_move">移动、重命名或复制手机文件</string>
+    <string name="agent_folder_delete">将手机文件改名为可恢复副本</string>
     <string name="agent_project_setup">管理工作区</string>
     <string name="agent_setup_requested">请求配置项目工作区</string>
     <string name="agent_setup_continue">继续项目任务</string>
