@@ -27,7 +27,7 @@
 | AG02 | M1 | 只读状态、服务授权与连接、剪贴板条件、目录权限和扩展统计；设置与卡片状态对照待验 | 部分完成 | AgentDeviceToolsTest 6/6 | 未验 | T01、T03、T04 |
 | AG03 | M1 | Root 确认复查、后台过期和动态 Bridge、撤权后刷新目录；外部撤权即时感知待补 | 部分完成 | RootChecksTest 4/4 | 未验 | T01、T02、T14、T23 |
 | AG04 | M2 | [中文检索、参数类型、重绑定和单聊配置入口](android-agent-capability-upgrade.md#ag04-配置提示与手测)、保存为工具；待补禁用原因细分 | 部分完成 | AgentToolRegistryTest 6/6 | 未验 | T05、T10、T17 |
-| AG05 | M3 | 助手本机授权、旧角色提示、逐次审批；长期例外及跨任务绑定待补 | 部分完成 | AgentDeviceToolsTest | 未验 | T14、T15、T18、T19、T24 |
+| AG05 | M3 | 助手本机授权、旧角色提示、逐次审批及跨任务绑定；长期例外待补 | 部分完成 | AgentDeviceToolsTest、AgentApprovalsTest | 未验 | T14、T15、T18、T19、T24 |
 | AG06 | M3 | 按动作拆分设备工具依赖 | 已完成 | AgentDeviceToolsTest | 未验 | T07、T14 |
 | AG07 | M3 | [项目自主执行](android-agent-capability-upgrade.md#项目自主执行与手测)、[单聊配置工作区并继续任务](android-agent-capability-upgrade.md#从单聊配置工作区并继续任务) | 已完成 | ProjectAutonomyTest、ProjectSetupRecoveryTest | 未验 | T04、T10 |
 | AG08 | M4 | 设备动作与卡片授权复核；脚本仅支持声明的基础信息 | 部分完成 | AgentDeviceToolsTest | 未验 | T08、T14、T15、T19 |

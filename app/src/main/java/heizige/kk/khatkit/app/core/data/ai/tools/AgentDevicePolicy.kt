@@ -25,13 +25,16 @@ class AgentDevicePolicy(context: Context, id: Uuid) {
     private val folder = AgentFolder(context, id)
     private val key = id.toString()
     private val store = context.getSharedPreferences("agent_device_policy", Context.MODE_PRIVATE)
+    private val revisionKey = "revision:$key"
+    internal fun revision() = store.getString(revisionKey, null).orEmpty()
+    private fun update() = store.edit().putString(revisionKey, java.util.UUID.randomUUID().toString())
     val configured get() = store.contains(key)
     fun read(): Set<DeviceGrant> {
         val flags = store.getStringSet(key, emptySet()).orEmpty()
         return DeviceGrant.entries.filterTo(mutableSetOf()) { it.name in flags }
     }
     fun save(grants: Set<DeviceGrant>) {
-        store.edit().putStringSet(key, grants.mapTo(mutableSetOf()) { it.name }).apply()
+        update().putStringSet(key, grants.mapTo(mutableSetOf()) { it.name }).apply()
     }
     fun initialize(personal: Boolean) {
         if (!configured) save(if (personal) PERSONAL_DEFAULTS else emptySet())
@@ -42,9 +45,9 @@ class AgentDevicePolicy(context: Context, id: Uuid) {
         store.getString(projectKey, null) == workspace.projectIdentity()
 
     fun authorizeProject(workspace: WorkspaceEntity) {
-        store.edit().putString(projectKey, workspace.projectIdentity()).apply()
+        update().putString(projectKey, workspace.projectIdentity()).apply()
     }
-    fun revokeProject() = store.edit().remove(projectKey).apply()
+    fun revokeProject() = update().remove(projectKey).apply()
     fun revoke() {
         folder.revoke()
         revokeProject()

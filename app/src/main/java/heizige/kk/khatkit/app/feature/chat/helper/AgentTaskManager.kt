@@ -83,6 +83,8 @@ internal class AgentTaskManager(
 
     fun blocksRetry(call: UIMessagePart.Tool) = current.calls.blocksAgentRetry(call)
 
+    fun approvalIdentity() = current.let { it.branch to Json.encodeToString(listOf(it.id, it.codingRun.orEmpty(), it.project)) }
+
     /** Only host receipts on the active message path can supply executable code. */
     fun latestTrial(history: List<UIMessage>, id: String?): LocalTrial? {
         val task = current

@@ -1241,6 +1241,7 @@ class ChatManager(
                     null
                 },
                 blocksRetry = { task?.blocksRetry(it) == true },
+                approvalIdentity = task?.let { it::approvalIdentity },
                 onToolStarting = { tool ->
                     val run = codingRun
                     if (task?.claim(tool) == false) false
@@ -2863,6 +2864,7 @@ class ChatManager(
 
     // 停止当前会话生成任务（不清理会话缓存）
     suspend fun stopGeneration(conversationId: Uuid) {
+        heizige.kk.khatkit.app.core.data.ai.AgentApprovals.pending.cancel(conversationId.toString())
         val session = sessionManager.get(conversationId)
         val jobs = if (session == null) {
             emptyList()

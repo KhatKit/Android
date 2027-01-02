@@ -22,6 +22,7 @@ internal fun deviceError(code: String, detail: String? = null): JsonObject {
         "PERMISSION_REVOKED", "USER_DENIED", "POLICY_DENIED" -> "操作已停止。不要重复请求或换用其他后端。"
         "ROOT_CHECK_REQUIRED" -> "Root 状态未确认；仅在用户同意后复查。"
         "EXECUTION_TIMEOUT" -> "执行超时。先核实已产生的影响，不要自动重试。"
+        "APPROVAL_EXPIRED" -> "本次批准已失效，操作未开始。请用户核对当前任务后重新发起请求。"
         "VALIDATION_FAILED" -> "快照、源码或 ABI 校验失败，请核对最新构建。"
         "ASSERTION_FAILED" -> "实际结果与预期不一致，功能未验证通过。"
         "COMPILE_FAILED" -> "工作区命令失败，请检查退出码和诊断记录。"
