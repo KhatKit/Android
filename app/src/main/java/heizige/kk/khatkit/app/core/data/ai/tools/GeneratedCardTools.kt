@@ -37,7 +37,9 @@ internal class GeneratedCardTools(
         val version = LocalVersion(name, args.requiredString("version"), args.requiredString("purpose"),
             program.language, program.digest)
         version.validate()
-        val current = repository.get(name)?.current
+        val installation = repository.get(name)
+        require(installation?.enabled != false)
+        val current = installation?.current
         val result = trial.tool.output.filterIsInstance<UIMessagePart.Text>().single().text
         val reviewed = buildJsonObject {
             put("name", name)
@@ -98,8 +100,8 @@ internal class GeneratedCardTools(
         }, listOf("action"),
     ) { args ->
         if (!env.active()) return@agentTool deviceError("CAPABILITY_DISABLED")
-        if (args.string("action") == "list") return@agentTool Json.encodeToJsonElement(repository.list())
-        val state = requireNotNull(repository.get(args.requiredString("name")))
+        if (args.string("action") == "list") return@agentTool Json.encodeToJsonElement(repository.list().filter { it.enabled })
+        val state = requireNotNull(repository.get(args.requiredString("name"))?.takeIf { it.enabled })
         if (args["review"] != Json.encodeToJsonElement(state)) return@agentTool deviceError("VERSION_CHANGED")
         when (args.string("action")) {
             "revert" -> repository.revert(state)
@@ -113,7 +115,7 @@ internal class GeneratedCardTools(
             val args = input.jsonObject
             if (args.string("action") == "list") ToolReview(args, false)
             else {
-                val state = runCatching { repository.get(args.requiredString("name")) }.getOrNull()
+                val state = runCatching { repository.get(args.requiredString("name")) }.getOrNull()?.takeIf { it.enabled }
                 ToolReview(JsonObject(args + ("review" to Json.encodeToJsonElement(state))), true)
             }
         },
@@ -123,7 +125,8 @@ internal class GeneratedCardTools(
         "local__${version.name}", "Private pure ${version.language} ${version.version}. ${version.purpose}",
         buildJsonObject { putJsonObject("input") { put("type", "object") } }, listOf("input"), confirm = true,
     ) { args ->
-        if (args.string("revision") != version.revision || !permitted(version.language)) {
+        if (args.string("revision") != version.revision || !permitted(version.language) ||
+            repository.get(version.name)?.takeIf { it.enabled }?.current != version) {
             return@agentTool deviceError("CAPABILITY_DISABLED")
         }
         val input = args.getValue("input").jsonObject
@@ -163,6 +166,6 @@ internal class GeneratedCardTools(
         if (!env.active()) return@buildList
         add(saveTool())
         add(manageTool())
-        repository.list().map { it.current }.filter { permitted(it.language) }.forEach { add(runTool(it)) }
+        repository.list().filter { it.enabled }.map { it.current }.filter { permitted(it.language) }.forEach { add(runTool(it)) }
     }
 }

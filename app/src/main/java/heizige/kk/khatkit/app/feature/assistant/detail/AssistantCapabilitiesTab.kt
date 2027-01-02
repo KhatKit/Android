@@ -7,7 +7,10 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -16,6 +19,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import heizige.kk.khatkit.app.core.data.ai.tools.AgentDevicePolicy
 import heizige.kk.khatkit.app.core.data.ai.tools.DeviceGrant
+import heizige.kk.khatkit.app.core.data.ai.tools.GeneratedCardRepository
+import heizige.kk.khatkit.app.core.data.ai.tools.LocalInstallation
+import heizige.kk.khatkit.app.BuildConfig
 import heizige.kk.khatkit.app.core.data.ai.tools.launchIdentity
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -34,6 +40,8 @@ import ui.feice.mochi.effect.overscroll.MochiScrollDefaults
 import ui.feice.mochi.list.MochiListDefaults
 import ui.feice.mochi.list.MochiListRow
 import ui.feice.mochi.list.MochiListSection
+import ui.feice.mochi.list.LocalMochiListItemSpacing
+import ui.feice.mochi.list.mochiListSection
 
 @Composable
 internal fun AssistantCapabilitiesTab(vm: AssistantDetailViewModel, id: String) {
@@ -47,6 +55,20 @@ internal fun AssistantCapabilitiesTab(vm: AssistantDetailViewModel, id: String) 
     var launchPackage by remember(policy) { mutableStateOf("") }
     var launchError by remember(policy) { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
+    val localOwner = policy.localOwner()
+    val repository = remember(localOwner, context) {
+        GeneratedCardRepository(context.noBackupFilesDir.resolve("agent-local/$localOwner"))
+    }
+    var installations by remember(repository) { mutableStateOf(emptyList<LocalInstallation>()) }
+    var refreshing by remember(repository) { mutableStateOf(false) }
+    var updateFailed by remember(repository) { mutableStateOf(false) }
+    var refresh by remember(repository) { mutableStateOf(0) }
+    val localToolsHeader = stringResource(R.string.agent_private_tools)
+    val localToolsFooter = stringResource(if (updateFailed) R.string.agent_private_changed else R.string.agent_private_note)
+    val showPrivateTools = BuildConfig.KHATKIT_AGENT_PRIVATE_TOOLS && assistant.id.toString() == id
+    LaunchedEffect(repository, showPrivateTools, refresh) {
+        if (showPrivateTools) installations = withContext(Dispatchers.IO) { repository.list() }
+    }
     val folder = remember(assistant.id, context) { AgentFolder(context, assistant.id) }
     var selected by remember(folder) { mutableStateOf(folder.grant()) }
     var failed by remember(folder) { mutableStateOf(false) }
@@ -56,18 +78,14 @@ internal fun AssistantCapabilitiesTab(vm: AssistantDetailViewModel, id: String) 
             selected = folder.grant()
         }
     }
-    LifecycleResumeEffect(vm) {
+    LifecycleResumeEffect(vm, policy) {
+        refresh++
         grants = policy.read()
         savedLaunch = policy.launchException()
         vm.refreshCapabilities()
         onPauseOrDispose { }
     }
-    LazyColumn(
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(vertical = MochiListDefaults.RowPadding),
-        verticalArrangement = Arrangement.spacedBy(MochiListDefaults.SectionSpacing),
-        flingBehavior = MochiScrollDefaults.flingBehavior(),
-    ) {
+    CapabilitiesList {
         item {
             MochiListSection(footer = stringResource(R.string.assistant_capabilities_authorization)) {
                 MochiListRow(
@@ -177,6 +195,41 @@ internal fun AssistantCapabilitiesTab(vm: AssistantDetailViewModel, id: String) 
                 }
             }
         }
+        if (showPrivateTools && installations.isNotEmpty()) mochiListSection(
+            key = "private_tools",
+            header = localToolsHeader,
+            footer = localToolsFooter,
+        ) {
+            val visible = installations
+            rows(count = visible.size) { index ->
+                val state = visible[index]
+                val tool = state.current
+                MochiListRow(
+                    title = "local__${tool.name}",
+                    subtitle = "${tool.language} ${tool.version}\n${tool.purpose}",
+                    trailing = {
+                        KkSwitch(checked = state.enabled, enabled = !refreshing, onCheckedChange = { enabled ->
+                            if (!refreshing) {
+                                refreshing = true
+                                scope.launch {
+                                    try {
+                                        updateFailed = withContext(Dispatchers.IO) {
+                                            runCatching {
+                                                check(policy.localOwner() == localOwner)
+                                                repository.setEnabled(state, enabled)
+                                            }.isFailure
+                                        }
+                                        refresh++
+                                    } finally {
+                                        refreshing = false
+                                    }
+                                }
+                            }
+                        })
+                    },
+                )
+            }
+        }
         item {
             MochiListSection(
                 header = stringResource(R.string.assistant_ai_cards),
@@ -224,5 +277,18 @@ internal fun AssistantCapabilitiesTab(vm: AssistantDetailViewModel, id: String) 
                 )
             }
         }
+    }
+}
+
+@Composable
+private fun CapabilitiesList(content: LazyListScope.() -> Unit) {
+    CompositionLocalProvider(LocalMochiListItemSpacing provides MochiListDefaults.SectionSpacing) {
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(vertical = MochiListDefaults.RowPadding),
+            verticalArrangement = Arrangement.spacedBy(MochiListDefaults.SectionSpacing),
+            flingBehavior = MochiScrollDefaults.flingBehavior(),
+            content = content,
+        )
     }
 }

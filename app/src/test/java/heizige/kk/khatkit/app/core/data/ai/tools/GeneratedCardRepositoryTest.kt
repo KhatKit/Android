@@ -12,6 +12,25 @@ class GeneratedCardRepositoryTest {
     private val js = LocalProgram("javascript", "return {value: args.x + 1};")
     private val first = LocalVersion("increment", "1.0.0", "Increment x", js.language, js.digest)
 
+    @Test fun pausedToolStaysPrivateAcrossReopenRevertAndVersionChanges() {
+        val directory = temp.newFolder()
+        val repo = GeneratedCardRepository(directory)
+        repo.install(first, null, js)
+        val original = repo.list().single()
+        repo.setEnabled(original, false)
+        val paused = GeneratedCardRepository(directory).list().single()
+        assertFalse(paused.enabled)
+        assertThrows(IllegalArgumentException::class.java) { repo.resolve(paused.current) }
+        assertThrows(IllegalArgumentException::class.java) { repo.setEnabled(original, true) }
+        repo.install(first.copy(version = "1.1.0"), paused.current.revision, js)
+        assertFalse(repo.list().single().enabled)
+        repo.revert(repo.list().single())
+        assertFalse(repo.list().single().enabled)
+        repo.setEnabled(repo.list().single(), true)
+        assertThrows(IllegalArgumentException::class.java) { repo.resolve(first) }
+        assertEquals(js, repo.resolve(repo.list().single().current))
+    }
+
     @Test fun installIsIsolatedAndStaleApprovalsCannotReplaceOrInvoke() {
         val directory = temp.newFolder()
         val repo = GeneratedCardRepository(directory)

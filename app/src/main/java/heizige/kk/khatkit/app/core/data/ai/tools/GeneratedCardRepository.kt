@@ -48,7 +48,11 @@ internal data class LocalVersion(
 }
 
 @Serializable
-internal data class LocalInstallation(val current: LocalVersion, val previous: LocalVersion? = null)
+internal data class LocalInstallation(
+    val current: LocalVersion,
+    val previous: LocalVersion? = null,
+    val enabled: Boolean = true,
+)
 
 /** Private no-backup root per assistant. Only the atomic index, not a version directory, grants visibility. */
 internal class GeneratedCardRepository(private val root: File) {
@@ -102,8 +106,8 @@ internal class GeneratedCardRepository(private val root: File) {
             }
             require(read(stage, version).digest == version.digest)
             Files.move(stage.toPath(), dir.toPath(), StandardCopyOption.ATOMIC_MOVE)
-            activate(LocalInstallation(version, old?.current))
             cache.recordInstall(version.name)
+            activate(LocalInstallation(version, old?.current, enabled = old?.enabled ?: true))
         } finally {
             if (stage.exists()) stage.deleteRecursively()
         }
@@ -121,15 +125,23 @@ internal class GeneratedCardRepository(private val root: File) {
     }
 
     fun resolve(version: LocalVersion): LocalProgram = synchronized(lock) {
-        require(get(version.name)?.current == version)
+        require(get(version.name)?.takeIf { it.enabled }?.current == version)
         read(cache.cardDir(version.name, version.version), version)
+    }
+
+    /** Only the local settings UI may change visibility. Invalidate even a pre-pause approval. */
+    fun setEnabled(state: LocalInstallation, enabled: Boolean) = synchronized(lock) {
+        require(get(state.current.name) == state)
+        if (state.enabled != enabled) {
+            activate(state.copy(current = state.current.copy(revision = UUID.randomUUID().toString()), enabled = enabled))
+        }
     }
 
     fun revert(state: LocalInstallation) = synchronized(lock) {
         val previous = requireNotNull(state.previous)
         require(previous.name == state.current.name && get(previous.name) == state)
         read(cache.cardDir(previous.name, previous.version), previous).validate()
-        activate(LocalInstallation(previous.copy(revision = UUID.randomUUID().toString()), state.current))
+        activate(LocalInstallation(previous.copy(revision = UUID.randomUUID().toString()), state.current, state.enabled))
     }
 
     fun uninstall(version: LocalVersion) = synchronized(lock) {

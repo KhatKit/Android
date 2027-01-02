@@ -14,8 +14,8 @@
 | 卡片与工具 C01–C40 | 4 | 5 | 30 | 1 | 40 |
 | 插件 P01–P02 | 0 | 0 | 2 | 0 | 2 |
 | 补充需求与报修 U01–U21 | 15 | 4 | 1 | 1 | 21 |
-| Android Agent 能力修复 AG01–AG16 | 8 | 8 | 0 | 0 | 16 |
-| **总计** | **35** | **24** | **43** | **2** | **104** |
+| Android Agent 能力修复 AG01–AG16 | 9 | 7 | 0 | 0 | 16 |
+| **总计** | **36** | **23** | **43** | **2** | **104** |
 
 ## Android Agent 能力修复
 
@@ -36,7 +36,7 @@
 | AG11 | M4 | `e0f7490f8` [绝对路径只读](android-agent-capability-upgrade.md#ag11-只读实现与手测)、`6833efed5` [授权目录](android-agent-capability-upgrade.md#ag11-授权目录与手测)搜索、写入、移动/复制、回收、版本复核及 `318371dc4` 批量预览 | 已完成 | DeviceFileToolsTest 5/5、FolderFileToolsTest 9/9 | 未验 | T09、T14 |
 | AG12 | M4 | `82ab9a32f` 电量等设备信息、可见应用查找/检查/启动、导航动作 | 已完成 | 编译；系统 API 待验 | 未验 | T07、T08 |
 | AG13 | M6 | `23784db6d` [已有 MoonBit 工具链离线构建、纯计算 WASM 快照与宿主验证](android-agent-capability-upgrade.md#ag13-实施与验证)；未开放自动安装 | 部分完成 | MoonBitToolsTest 2/2，桌面 JNI | 未验 | T11、T20、T21 |
-| AG14 | M7 | `544d2b629` [单助手私有工具保存、复用、回退和卸载](android-agent-capability-upgrade.md#ag14-私有工具与手测)；限纯计算，未开放设备权限继承 | 部分完成 | GeneratedCardRepositoryTest 3/3、MoonBitToolsTest 2/2、AgentTaskManagerTest 13/13 | 未验 | T12、T13、T21 |
+| AG14 | M7 | `544d2b629` [单助手私有工具保存、复用、回退和卸载](android-agent-capability-upgrade.md#ag14-私有工具与手测)；新增设置页单项停用/恢复及旧版本审批失效；仅保存不继承设备权限的纯计算工具 | 已完成 | GeneratedCardRepositoryTest 4/4、MoonBitToolsTest 2/2、AgentTaskManagerTest 15/15 | 未验 | T12、T13、T21 |
 | AG15 | M8 | `3bfebfc34` 新工具结构化错误、配置提示、拒绝停批及后续跨轮重试限制；待验嵌套调用 | 部分完成 | AgentToolRegistryTest、AgentTaskManagerTest、CodingApprovalTest | 未验 | T02、T15、T16、T22 |
 | AG16 | M8 | `e2f35eb47` 分支调用索引、审批与验证证据；已关联流和子卡片运行记录，待矩阵验收 | 部分完成 | AgentTaskManagerTest 15/15、CardCallHostTest 7/7、CodingApprovalTest 17/17 | 未验 | T01–T24 |
 

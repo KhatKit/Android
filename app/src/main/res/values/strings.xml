@@ -72,6 +72,9 @@
     <string name="agent_local_save_confirm">Save a private tool for this assistant? Review the source and test result first.</string>
     <string name="agent_local_manage_confirm">Change this assistant’s private tool? Check the action and version.</string>
     <string name="agent_local_run_confirm">Run a saved tool with this input? Computation only.</string>
+    <string name="agent_private_tools">Private tools</string>
+    <string name="agent_private_note">Only this assistant can use these tools. Turning one off keeps its code and invalidates pending runs. Turning it back on does not restore prior approvals.</string>
+    <string name="agent_private_changed">Could not change access. Check the current version and try again.</string>
     <string name="assistant_capability_installed">Installed: %1$s</string>
     <string name="assistant_capability_ready">Base capabilities available; execution checks configuration and approval.</string>
     <string name="assistant_capability_check_failed">Readiness could not be checked. Reopen this page to check again.</string>

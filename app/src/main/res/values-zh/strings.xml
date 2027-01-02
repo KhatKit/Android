@@ -72,6 +72,9 @@
     <string name="agent_local_save_confirm">保存为当前助手的私有工具？请先查看源码与试运行结果。</string>
     <string name="agent_local_manage_confirm">更改当前助手的私有工具？请核对操作与版本。</string>
     <string name="agent_local_run_confirm">用本次输入运行已保存的工具？仅允许计算。</string>
+    <string name="agent_private_tools">私有工具</string>
+    <string name="agent_private_note">仅当前助手可用。关闭后保留源码，待执行的调用失效。重新开启不会恢复旧批准。</string>
+    <string name="agent_private_changed">未能更改授权，请核对当前版本后重试。</string>
     <string name="assistant_capability_installed">已安装：%1$s</string>
     <string name="assistant_capability_ready">基础能力可用；执行时继续检查配置和审批。</string>
     <string name="assistant_capability_check_failed">暂时无法检查就绪状态，请重新进入此页检查。</string>
