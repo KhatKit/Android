@@ -3,9 +3,12 @@ package heizige.kk.khatkit.app.feature.chat.helper
 import heizige.kk.khatkit.ai.ui.ToolApprovalState
 import heizige.kk.khatkit.ai.ui.UIMessagePart
 import heizige.kk.khatkit.app.core.data.ai.isAgentOperation
+import heizige.kk.khatkit.app.core.data.ai.tools.AgentSetup
+import heizige.kk.khatkit.app.core.data.ai.tools.agentSetup
 import heizige.kk.khatkit.app.core.data.ai.tools.mustStopCardTask
 import heizige.kk.khatkit.app.feature.chat.data.AgentCall
 import heizige.kk.khatkit.app.feature.chat.data.AgentEvidence
+import heizige.kk.khatkit.app.feature.chat.data.AgentTask
 import kotlinx.serialization.json.*
 
 private val safeCode = Regex("[A-Z][A-Z0-9_]{0,63}")
@@ -53,6 +56,30 @@ internal fun List<AgentCall>.blocksAgentRetry(next: UIMessagePart.Tool): Boolean
         prior.input == last.input && last.input == next.input
 }
 
+/** tool_search appends at most one host hint after its matches. The search itself succeeded. */
+private fun UIMessagePart.Tool.searchHint(): String? {
+    if (toolName != "tool_search" || !isExecuted) return null
+    val text = (output.singleOrNull() as? UIMessagePart.Text)?.text ?: return null
+    if (text.length > 64 * 1024) return null
+    val hint = runCatching { Json.parseToJsonElement(text).jsonArray.lastOrNull() as? JsonObject }.getOrNull() ?: return null
+    val code = hint.value("code") ?: return null
+    val setup = agentSetup(code) ?: return null
+    return code.takeIf { hint["ok"] == JsonPrimitive(false) && hint.value("next_action") == setup.wire }
+}
+
+/** A later successful operation, denial or unknown outcome supersedes a setup suggestion. */
+internal fun AgentTask.setup(): AgentSetup? {
+    val call = calls.lastOrNull { it.name != "agent_update_plan" && it.name != "coding_update_plan" } ?: return null
+    val evidence = call.evidence ?: return null
+    if (call.result == null || evidence.approval == "denied") return null
+    if (call.name == "tool_search" && evidence.outcome == "returned_unverified") return agentSetup(evidence.code)
+    if (evidence.outcome == "not_started" && evidence.code == "MODEL_TOOL_UNSUPPORTED") return AgentSetup.MODEL
+    if (evidence.outcome != "failed" || !call.name.isAgentOperation()) return null
+    // Guest code may return arbitrary top-level JSON, even a plausible host error.
+    if (call.name == "run_script" || call.name.startsWith("local__") || call.name.startsWith("khatkit__")) return null
+    return agentSetup(evidence.code)
+}
+
 internal fun UIMessagePart.Tool.evidence(payload: JsonObject? = null, failed: Boolean = false): AgentEvidence {
     val approval = when (approvalState) {
         ToolApprovalState.Approved -> "approved"
@@ -72,7 +99,7 @@ internal fun UIMessagePart.Tool.evidence(payload: JsonObject? = null, failed: Bo
         else -> "tool"
     }
     val args = inputAsJson() as? JsonObject
-    val code = if (failed) payload.value("code")?.takeIf(safeCode::matches) else null
+    val code = if (failed) payload.value("code")?.takeIf(safeCode::matches) else searchHint()
     val outcome = when {
         approval == "denied" -> "denied"
         payload?.get("not_started") == JsonPrimitive(true) && startedAt == null -> "not_started"

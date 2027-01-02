@@ -45,7 +45,7 @@ internal fun AgentTask.status(generating: Boolean, pendingTools: List<String>): 
 // Approval/answer prompts already have controls on the message. Keep recovery controls for
 // interrupted work and uncertain results even if the model never wrote a plan.
 internal fun AgentTask.showProgress(status: AgentStatus): Boolean =
-    plan.size >= 2 || amendments.isNotEmpty() ||
+    plan.size >= 2 || amendments.isNotEmpty() || setup() != null ||
         calls.any { it.evidence?.category in setOf("root_check", "private_tool", "runtime") ||
             it.cardRuns.isNotEmpty() || it.evidence?.category in setOf("device", "files") && it.evidence?.approval == "approved" } ||
         status == AgentStatus.UNKNOWN || status == AgentStatus.LIMIT ||

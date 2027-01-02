@@ -5,6 +5,8 @@ import heizige.kk.khatkit.ai.ui.UIMessage
 import heizige.kk.khatkit.app.core.data.ai.limitRootChecks
 import heizige.kk.khatkit.app.core.data.ai.callsForExecution
 import heizige.kk.khatkit.app.core.data.ai.hasBoundReview
+import heizige.kk.khatkit.app.core.data.ai.tools.AgentSetup
+import heizige.kk.khatkit.app.core.data.ai.tools.deviceError
 import heizige.kk.khatkit.ai.ui.ToolApprovalState
 import heizige.kk.khatkit.app.feature.chat.data.AgentExecutionJournal
 import heizige.kk.khatkit.app.feature.chat.data.CodingRun
@@ -197,6 +199,58 @@ class AgentTaskManagerTest {
         assertEquals("waiting", journal.read(branch)?.state)
         task.stop("paused")
         assertEquals("paused", journal.read(branch)?.state)
+    }
+
+    @Test fun searchHintSurvivesReopeningWithoutTreatingDiscoveryAsAnExecutionFailure() {
+        val task = manager()
+        val search = call("find").copy(toolName = "tool_search")
+        val hint = deviceError("FOLDER_REQUIRED")
+        task.claim(search)
+        task.finish(search.copy(output = listOf(UIMessagePart.Text("""[{"name":"device_info"},$hint]"""))))
+        val snapshot = journal.read(branch)!!
+        assertEquals(AgentSetup.FOLDER, snapshot.setup())
+        assertFalse(snapshot.calls.single().failed)
+        assertTrue(snapshot.showProgress(AgentStatus.FINISHED))
+        task.claim(call("later"))
+        assertNull(journal.read(branch)!!.setup())
+        task.finish(done("later"))
+        assertNull(journal.read(branch)!!.setup())
+    }
+
+    @Test fun navigationDoesNotComeFromGuestOutputOrUnrecognizedActions() {
+        val task = manager()
+        val hint = deviceError("ROOT_APP_DISABLED").toString()
+        for ((name, output) in listOf(
+            "run_script" to hint, "local__demo" to hint, "khatkit__demo" to hint,
+            "tool_search" to """[{"ok":false,"code":"FOLDER_REQUIRED","next_action":"open_permissions"}]""",
+            "device_apps" to deviceError("USER_DENIED").toString(),
+            "verify_root_access" to deviceError("PERMISSION_REVOKED").toString(),
+        )) {
+            val request = call(name).copy(toolName = name)
+            task.claim(request)
+            task.finish(request.copy(output = listOf(UIMessagePart.Text(output))))
+            assertNull(name, journal.read(branch)!!.setup())
+        }
+    }
+
+    @Test fun failedDeviceAndProjectCallsLinkOnlyToExpectedSettings() {
+        val task = manager()
+        for ((name, code, expected) in listOf(
+            Triple("device_info", "CAPABILITY_DISABLED", AgentSetup.CAPABILITIES),
+            Triple("verify_root_access", "ROOT_APP_DISABLED", AgentSetup.PERMISSIONS),
+            Triple("device_action", "ACCESSIBILITY_DISCONNECTED", AgentSetup.PERMISSIONS),
+            Triple("device_file_write", "FOLDER_REVOKED", AgentSetup.FOLDER),
+            Triple("moonbit_build", "TOOLCHAIN_MISSING", AgentSetup.WORKSPACE),
+        )) {
+            val request = call(name).copy(toolName = name)
+            task.claim(request)
+            task.finish(request.copy(output = listOf(UIMessagePart.Text(deviceError(code).toString()))))
+            assertEquals(expected, journal.read(branch)!!.setup())
+        }
+        task.finish(call("unsupported").copy(output = listOf(UIMessagePart.Text(
+            """{"ok":false,"code":"MODEL_TOOL_UNSUPPORTED","not_started":true}"""
+        ))))
+        assertEquals(AgentSetup.MODEL, journal.read(branch)!!.setup())
     }
 
     @Test fun routineLookupsAreNotProgressAndOldEmptyCodingRowsStayHidden() {

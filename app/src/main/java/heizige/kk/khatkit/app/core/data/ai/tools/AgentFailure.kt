@@ -2,15 +2,24 @@ package heizige.kk.khatkit.app.core.data.ai.tools
 
 import kotlinx.serialization.json.*
 
+internal enum class AgentSetup(val wire: String) {
+    CAPABILITIES("open_assistant_capabilities"), FOLDER("select_folder"), WORKSPACE("configure_workspace"),
+    PERMISSIONS("open_permissions"), MODEL("select_model"),
+}
+
 /** Only host-defined recovery hints. These values never execute a command or navigate on their own. */
+internal fun agentSetup(code: String?): AgentSetup? = when (code) {
+    "CAPABILITY_DISABLED", "RUNTIME_MISSING", "LUA_NOT_INSTALLED", "RUNTIME_INCOMPATIBLE" -> AgentSetup.CAPABILITIES
+    "ACCESSIBILITY_DISCONNECTED", "PERMISSION_REQUIRED", "ROOT_CHECK_REQUIRED", "ROOT_APP_DISABLED",
+    "SHIZUKU_UNAVAILABLE", "BACKEND_UNAVAILABLE" -> AgentSetup.PERMISSIONS
+    "FOLDER_REQUIRED", "FOLDER_REVOKED" -> AgentSetup.FOLDER
+    "WORKSPACE_REQUIRED", "TOOLCHAIN_MISSING" -> AgentSetup.WORKSPACE
+    "MODEL_TOOL_UNSUPPORTED" -> AgentSetup.MODEL
+    else -> null
+}
+
 internal fun deviceError(code: String, detail: String? = null): JsonObject {
-    val action = when (code) {
-        "CAPABILITY_DISABLED", "ACCESSIBILITY_DISCONNECTED", "PERMISSION_REQUIRED", "ROOT_CHECK_REQUIRED",
-        "RUNTIME_MISSING", "LUA_NOT_INSTALLED" -> "open_assistant_capabilities"
-        "FOLDER_REQUIRED", "FOLDER_REVOKED" -> "select_folder"
-        "WORKSPACE_REQUIRED", "TOOLCHAIN_MISSING" -> "configure_workspace"
-        else -> null
-    }
+    val action = agentSetup(code)?.wire
     val message = when (code) {
         "CAPABILITY_DISABLED" -> "当前助手未开放此能力。请用户通过 /capabilities 检查设置。"
         "FOLDER_REQUIRED" -> "请用户通过 /folder 选择授权目录。"

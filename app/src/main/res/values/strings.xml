@@ -67,6 +67,8 @@
     <string name="agent_service_not_granted">Service connected. KhatKit is not authorized.</string>
     <string name="agent_service_unknown">Service connected. Authorization unknown.</string>
     <string name="agent_runtime_title">Runtime environment</string>
+    <string name="agent_setup_title">Check task settings</string>
+    <string name="agent_setup_manual">Open settings. Returning will not retry this task.</string>
     <string name="agent_model_tools">%1$s supports tool calls</string>
     <string name="agent_model_no_tools">Tool calls are off for %1$s. Choose a model with tool support.</string>
     <string name="agent_js_enabled">QuickJS is enabled. No Linux workspace required.</string>

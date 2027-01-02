@@ -23,6 +23,8 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import heizige.kk.khatkit.app.R
+import heizige.kk.khatkit.app.core.data.ai.tools.AgentSetup
+import heizige.kk.khatkit.app.feature.chat.helper.setup
 import heizige.kk.khatkit.app.feature.chat.ChatViewModel
 import heizige.kk.khatkit.app.feature.chat.data.CodingChangeState
 import heizige.kk.khatkit.app.feature.chat.data.CodingFileChange
@@ -91,6 +93,8 @@ fun CodingRunPanel(vm: ChatViewModel, generating: Boolean, onHide: (String) -> U
     val conversation by vm.conversation.collectAsStateWithLifecycle()
     val selected = run?.takeIf { conversation.selectsCodingTask(it.binding) }
     val task by vm.agentTask.collectAsStateWithLifecycle()
+    val settings by vm.settings.collectAsStateWithLifecycle()
+    val assistantId = conversation.assistantId.takeIf { id -> settings.assistants.any { it.id == id } }?.toString()
     val active = task?.takeIf { it.state == "running" && generating && conversation.groupConfig == null &&
         (selected?.id != null && selected.id == it.codingRun ||
             it.codingRun == null && it.showProgress(AgentStatus.RUNNING)) &&
@@ -115,7 +119,7 @@ fun CodingRunPanel(vm: ChatViewModel, generating: Boolean, onHide: (String) -> U
             conversation.currentMessages.last().getTools().filter { it.isPending }.map { it.toolName }
         } else emptyList()
         key(conversation.assistantId, current.branch) {
-            AgentTaskPanel(current, generating, pending, modifier, onHide = { onHide(current.branch) }) { stop ->
+            AgentTaskPanel(current, generating, pending, modifier, assistantId, onHide = { onHide(current.branch) }) { stop ->
                 vm.controlAgent(current, stop)
             }
         }
@@ -162,6 +166,11 @@ fun CodingRunPanel(vm: ChatViewModel, generating: Boolean, onHide: (String) -> U
             ) {
                 CodingRunDetailsContent(
                     run = selected,
+                    setup = task?.takeIf {
+                        !generating && !busy && !hasPendingTools && assistantId == selected.binding.assistantId &&
+                            it.codingRun == selected.id && it.branch == selected.binding.branchId
+                    }?.setup(),
+                    dismiss = sheet::hide,
                     details = details.takeIf { it.runId == selected.id } ?: CodingRunDetails(),
                     log = log?.takeIf { read -> details.runId == selected.id && details.commands.any { it.id == read.session.id } },
                     changePreview = changePreview?.takeIf { it.runId == selected.id },
@@ -186,6 +195,8 @@ fun CodingRunPanel(vm: ChatViewModel, generating: Boolean, onHide: (String) -> U
 @Composable
 private fun CodingRunDetailsContent(
     run: CodingRun,
+    setup: AgentSetup?,
+    dismiss: () -> Unit,
     details: CodingRunDetails,
     log: WorkspaceCommandRead?,
     changePreview: CodingChangePreview?,
@@ -232,6 +243,7 @@ private fun CodingRunDetailsContent(
                     MochiListRow(title = stringResource(R.string.chat_coding_stop_reason), subtitle = codingReasonText(run.reason))
                 }
             }
+            if (setup != null) row("setup") { AgentSetupRow(setup, run.binding.assistantId, dismiss) }
             row("actions") {
                 MochiListRow(
                     title = stringResource(R.string.chat_coding_execution_records),
