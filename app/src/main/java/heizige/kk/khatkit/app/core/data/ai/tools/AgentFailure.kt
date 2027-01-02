@@ -7,13 +7,20 @@ internal fun deviceError(code: String, detail: String? = null): JsonObject {
     val action = when (code) {
         "CAPABILITY_DISABLED", "ACCESSIBILITY_DISCONNECTED", "PERMISSION_REQUIRED", "ROOT_CHECK_REQUIRED",
         "RUNTIME_MISSING", "LUA_NOT_INSTALLED" -> "open_assistant_capabilities"
-        "FOLDER_REQUIRED" -> "select_folder"
+        "FOLDER_REQUIRED", "FOLDER_REVOKED" -> "select_folder"
         "WORKSPACE_REQUIRED", "TOOLCHAIN_MISSING" -> "configure_workspace"
         else -> null
     }
     val message = when (code) {
         "CAPABILITY_DISABLED" -> "当前助手未开放此能力。请用户通过 /capabilities 检查设置。"
         "FOLDER_REQUIRED" -> "请用户通过 /folder 选择授权目录。"
+        "FOLDER_REVOKED" -> "原目录授权已不可用。请用户通过 /folder 重新选择目录。"
+        "ROOT_APP_DISABLED" -> "KhatKit 的 Root 开关已关闭，无法复查。请用户检查应用权限设置。这不代表系统已拒绝 Root。"
+        "FEATURE_UNAVAILABLE" -> "当前版本未开放这项能力。"
+        "CARD_NOT_INSTALLED" -> "卡片尚未安装。搜索不会触发安装。"
+        "SHIZUKU_UNAVAILABLE" -> "Shizuku 服务或授权不可用。请用户检查服务与授权状态。"
+        "BACKEND_UNAVAILABLE" -> "缺少可用的已授权设备后端。请先核对设备权限状态。"
+        "RUNTIME_INCOMPATIBLE" -> "运行库与当前设备或应用版本不兼容。"
         "WORKSPACE_REQUIRED" -> "缺少可用工作区。请用户通过 /workspace 配置。"
         "TOOLCHAIN_MISSING" -> "工作区缺少 MoonBit 编译器；当前不支持自动安装。"
         "RUNTIME_MISSING", "LUA_NOT_INSTALLED" -> "缺少所需运行库，先检查运行环境。"

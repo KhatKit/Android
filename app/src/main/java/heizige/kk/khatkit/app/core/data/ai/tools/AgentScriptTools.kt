@@ -39,26 +39,50 @@ internal class ScriptDeviceInfo(private val fields: Set<String>, private val rea
     }
 }
 
-internal fun scriptTool(env: AgentEnvironment, info: (String) -> Any) = agentTool(
-    "run_script",
-    "即时脚本 JS / Lua, no workspace. Use global args for input and return a JSON result. " +
-        "Pure computation unless capabilities lists fields for device.info(field). No shell, file or network access. " +
-        "First Lua use may download the runtime after approval. Use read_tool_result for paged output.",
-    buildJsonObject {
-        put("language", workspaceStringProperty("javascript or lua"))
-        put("code", workspaceStringProperty("Script body up to 64 KiB, e.g. return args.x + 1"))
-        putJsonObject("input") { put("type", "object") }
-        putJsonObject("capabilities") {
-            put("type", "array")
-            put("items", workspaceStringProperty(infoFields.joinToString()))
+internal fun scriptLanguages(javascript: Boolean, grants: Set<DeviceGrant>) = buildList {
+    if (javascript) add("javascript")
+    if (DeviceGrant.LUA in grants) add("lua")
+}
+
+internal fun scriptProperties(languages: List<String>, device: Boolean) = buildJsonObject {
+    putJsonObject("language") {
+        put("type", "string")
+        put("enum", JsonArray(languages.map(::JsonPrimitive)))
+    }
+    put("code", workspaceStringProperty("Script body up to 64 KiB, e.g. return args.x + 1"))
+    putJsonObject("input") { put("type", "object") }
+    if (device) putJsonObject("capabilities") {
+        put("type", "array")
+        putJsonObject("items") {
+            put("type", "string")
+            put("enum", JsonArray(infoFields.map(::JsonPrimitive)))
         }
-        put("timeout_ms", workspaceIntegerProperty("Computation timeout in milliseconds; default 10000", 1, 120000))
-    },
+    }
+    put("timeout_ms", workspaceIntegerProperty("Computation timeout in milliseconds; default 10000", 1, 120000))
+}
+
+private fun scriptDescription(languages: List<String>, device: Boolean) = buildString {
+    append("即时脚本 ${languages.joinToString()}, no workspace. Use global args for input and return a JSON result. ")
+    if (device) append("Declare fields in capabilities for device.info(field). ") else append("Pure computation only. ")
+    if ("lua" in languages) append("First Lua use may download the runtime after approval. ")
+    append("No shell, file or network access. Use read_tool_result for paged output.")
+}
+
+internal fun scriptTool(
+    env: AgentEnvironment,
+    grants: Set<DeviceGrant>,
+    info: (String) -> Any,
+    languages: List<String> = scriptLanguages(env.javascript, grants),
+    device: Boolean = DeviceGrant.SCRIPT_DEVICE in grants && DeviceGrant.INFO in grants,
+) = agentTool(
+    "run_script",
+    scriptDescription(languages, device),
+    scriptProperties(languages, device),
     listOf("language", "code"),
     confirm = true,
 ) { args ->
     val request = scriptRequest(args)
-    fun allowed() = env.active() && request.allowed(env.javascript, env.grants())
+    fun allowed() = env.active() && request.allowed(env.javascript, grants) && request.allowed(env.javascript, env.grants())
     if (!allowed()) return@agentTool deviceError("CAPABILITY_DISABLED")
     val kind = if (request.language == "lua") {
         env.lua.ensure()?.let { return@agentTool deviceError(it.code) }

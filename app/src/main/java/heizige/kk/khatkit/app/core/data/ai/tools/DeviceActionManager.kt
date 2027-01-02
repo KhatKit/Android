@@ -155,6 +155,6 @@ internal class DeviceActionManager(private val context: Context, private val env
                 buildJsonObject { put("accepted", bridge.globalAction(action)) }
             })
         }
-        if (BuildConfig.KHATKIT_AGENT_SCRIPTS && (env.javascript || DeviceGrant.LUA in grants)) add(scriptTool(env, ::info))
+        if (BuildConfig.KHATKIT_AGENT_SCRIPTS && (env.javascript || DeviceGrant.LUA in grants)) add(scriptTool(env, grants, ::info))
     }
 }

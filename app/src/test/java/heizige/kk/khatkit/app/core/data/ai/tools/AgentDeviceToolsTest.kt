@@ -77,13 +77,24 @@ class AgentDeviceToolsTest {
         assertEquals(setOf("screen_state", "unlock"), scope.hostActions(false))
         deny = true
         assertFalse(scope.accepts(manifest))
+        assertEquals("POLICY_DENIED", scope.issue(manifest))
         assertEquals("deny", context.policy("root.shell"))
         deny = false
         grants = setOf(DeviceGrant.SHIZUKU)
         assertFalse(scope.accepts(manifest))
+        assertEquals("PERMISSION_REVOKED", scope.issue(manifest))
         assertFalse(scope.allowed("shizuku"))
         assertEquals("deny", context.policy("root.shell"))
         assertTrue(scope.hostActions(true).isEmpty())
+    }
+
+    @Test fun cardSearchExplainsOnlyAuthorizedBackendState() {
+        val scope = DeviceCardScope({ setOf(DeviceGrant.ROOT, DeviceGrant.ACCESSIBILITY) }, { false }) { false }
+        fun issue(bridge: String) = scope.issue(CardManifest("test", requires = CardManifest.Requires(bridges = listOf(bridge))))
+        assertEquals("CAPABILITY_DISABLED", issue("shizuku"))
+        assertEquals("ROOT_CHECK_REQUIRED", issue("root"))
+        assertEquals("ACCESSIBILITY_DISCONNECTED", issue("accessibility"))
+        assertNull(issue("time"))
     }
 
     @Test fun noAccessibilityNeededForScreenState() {

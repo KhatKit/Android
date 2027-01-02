@@ -34,6 +34,7 @@ import heizige.kk.khatkit.ai.ui.UIMessage
 import heizige.kk.khatkit.ai.ui.UIMessagePart
 import heizige.kk.khatkit.ai.ui.ToolApprovalState
 import heizige.kk.khatkit.app.core.data.ai.tools.REQUEST_PROJECT_SETUP
+import heizige.kk.khatkit.app.core.data.ai.tools.discoveryIssue
 import heizige.kk.khatkit.app.core.data.ai.tools.requestsProjectSetup
 import heizige.kk.khatkit.ai.ui.StreamChunkHandler
 import heizige.kk.khatkit.ai.ui.StreamChunk
@@ -199,7 +200,9 @@ class GenerationLoop(
         fun bind(message: UIMessage, pending: UIMessagePart.Tool) {
             if (pending.toolName.requiresBoundApproval()) scope(message)?.let { AgentApprovals.pending.issue(it, pending) }
         }
-        var registry = AgentToolRegistry(if (tools.isEmpty()) emptyList() else tools + outputs.reader, personal)
+        var registry = AgentToolRegistry(if (tools.isEmpty()) emptyList() else tools + outputs.reader, personal) {
+            environment?.discoveryIssue(it)
+        }
         var codingTask = codingTask
         var transformers = inputTransformers
         var autoCompressedAssistantId: Uuid? = null

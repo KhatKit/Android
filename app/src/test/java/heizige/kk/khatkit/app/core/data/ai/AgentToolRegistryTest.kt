@@ -3,6 +3,7 @@ package heizige.kk.khatkit.app.core.data.ai
 import heizige.kk.khatkit.ai.core.InputSchema
 import heizige.kk.khatkit.ai.core.Tool
 import heizige.kk.khatkit.ai.ui.UIMessagePart
+import heizige.kk.khatkit.app.core.data.ai.tools.*
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.*
 import org.junit.Assert.*
@@ -12,6 +13,57 @@ import org.junit.rules.TemporaryFolder
 
 class AgentToolRegistryTest {
     @get:Rule val temporary = TemporaryFolder()
+
+    private suspend fun AgentToolRegistry.lookup(query: String): List<JsonObject> {
+        val parts = visible().first().execute(buildJsonObject { put("query", query) })
+        return Json.parseToJsonElement((parts.single() as UIMessagePart.Text).text).jsonArray.map { it.jsonObject }
+    }
+
+    @Test fun scriptDiscoveryTracksLanguageAuthorizationAndInstallSeparately() = runBlocking {
+        val languages = scriptLanguages(true, emptySet())
+        val schema = scriptProperties(languages, false)
+        assertEquals("""["javascript"]""", schema.getValue("language").jsonObject["enum"].toString())
+        assertFalse("capabilities" in schema)
+        assertEquals(listOf("lua"), scriptLanguages(false, setOf(DeviceGrant.LUA)))
+        val tool = Tool("run_script", "fixture", parameters = { InputSchema.Obj(schema) }, execute = { emptyList() })
+        var issue = deviceError("CAPABILITY_DISABLED")
+        val jsOnly = AgentToolRegistry(listOf(tool), personal = true) { if (it == DiscoveryTopic.LUA) issue else null }
+        assertEquals(JsonPrimitive("CAPABILITY_DISABLED"), jsOnly.lookup("运行Lua脚本").single()["code"])
+        assertFalse(jsOnly.visible().any { it.name == tool.name })
+        assertEquals(JsonPrimitive(tool.name), jsOnly.lookup("js").single()["name"])
+        issue = requireNotNull(luaDiscoveryIssue("not_installed"))
+        val lua = jsOnly.rebind(listOf(tool.copy(parameters = {
+            InputSchema.Obj(scriptProperties(listOf("lua"), false))
+        })))
+        val results = lua.lookup("lua")
+        assertEquals(JsonPrimitive("installation_requires_approval"), results.first()["status"])
+        assertEquals(JsonPrimitive("LUA_NOT_INSTALLED"), results.last()["code"])
+        assertNull(luaDiscoveryIssue("cached_verified"))
+        assertNull(luaDiscoveryIssue("ready"))
+        assertEquals(JsonPrimitive("RUNTIME_INCOMPATIBLE"), luaDiscoveryIssue("abi_unsupported")?.get("code"))
+    }
+
+    @Test fun onlyPersonalPublicQueriesReadConfigurationAndDoNotLoadBlockedActions() = runBlocking {
+        val tools = listOf("device_action", "device_capabilities").map {
+            Tool(it, "fixture", parameters = { InputSchema.Obj(buildJsonObject {}) }, execute = { emptyList() })
+        }
+        val registry = AgentToolRegistry(tools, personal = true) {
+            deviceError(when (it) {
+                DiscoveryTopic.NAVIGATION -> "ACCESSIBILITY_DISCONNECTED"
+                DiscoveryTopic.ROOT_CHECK -> "ROOT_APP_DISABLED"
+                DiscoveryTopic.FOLDER -> "FOLDER_REVOKED"
+                else -> error("unexpected lookup $it")
+            })
+        }
+        assertEquals(JsonPrimitive("ACCESSIBILITY_DISCONNECTED"), registry.lookup("返回桌面").single()["code"])
+        assertFalse(registry.visible().any { it.name == "device_action" })
+        assertEquals(JsonPrimitive("ROOT_APP_DISABLED"), registry.lookup("verify_root_access").last()["code"])
+        assertEquals(JsonPrimitive("FOLDER_REVOKED"), registry.lookup("整理文件").last()["code"])
+        AgentToolRegistry(tools) { error("shared lookup") }.lookup("root")
+        assertNull(DiscoveryTopic.from("local__lua"))
+        assertNull(DiscoveryTopic.from("rootfs"))
+        assertNull(DiscoveryTopic.from("evaluate"))
+    }
 
     @Test fun onlyHostDeviceErrorsInvalidateTheCatalogue() {
         val failure = """{"ok":false,"code":"PERMISSION_REVOKED"}"""

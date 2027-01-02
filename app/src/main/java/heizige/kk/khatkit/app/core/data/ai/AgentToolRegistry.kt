@@ -6,6 +6,7 @@ import heizige.kk.khatkit.ai.ui.ToolApprovalState
 import heizige.kk.khatkit.ai.ui.UIMessagePart
 import heizige.kk.khatkit.app.core.data.ai.tools.DEVICE_FILE_LIST
 import heizige.kk.khatkit.app.core.data.ai.tools.DEVICE_FILE_READ
+import heizige.kk.khatkit.app.core.data.ai.tools.DiscoveryTopic
 import heizige.kk.khatkit.app.core.data.ai.tools.REQUEST_PROJECT_SETUP
 import heizige.kk.khatkit.app.core.data.ai.tools.isProjectTool
 import heizige.kk.khatkit.app.core.data.ai.tools.deviceError
@@ -42,7 +43,11 @@ internal object AgentToolPolicy {
 }
 
 /** Per generation. The host's complete, permission-filtered catalogue never goes on the wire. */
-internal class AgentToolRegistry(tools: List<Tool>, private val personal: Boolean = false) {
+internal class AgentToolRegistry(
+    tools: List<Tool>,
+    private val personal: Boolean = false,
+    private val issue: (DiscoveryTopic) -> JsonObject? = { null },
+) {
     private val core = setOf(
         "tool_search", "read_tool_result", "agent_update_plan", "coding_update_plan", "coding_task_status",
         "workspace_read_file", "workspace_list_files", "workspace_search", "workspace_edit_file", "workspace_write_file",
@@ -60,11 +65,16 @@ internal class AgentToolRegistry(tools: List<Tool>, private val personal: Boolea
         execute = { input ->
             val key = input.jsonObject.getValue("query").jsonPrimitive.content.trim().lowercase().take(256)
             val terms = key.split(Regex("""[\s_]+""")).filter { it.isNotEmpty() }.take(8)
+            val topic = if (personal) DiscoveryTopic.from(key) else null
+            val unavailable = topic?.let(issue)
+            val needsInstall = unavailable?.get("code") == JsonPrimitive("LUA_NOT_INSTALLED")
             val matches = catalogue.values.mapNotNull { tool ->
                 val name = tool.name.lowercase()
+                if (unavailable != null && !needsInstall && name == topic?.tool) return@mapNotNull null
                 val score = when {
                     key.isEmpty() -> 0
                     name == key || name == "khatkit__$key" -> 100
+                    name == topic?.tool -> 65
                     aliases[name]?.any { it in key } == true -> 60
                     key in name -> 50
                     key in tool.description.lowercase() -> 40
@@ -73,14 +83,14 @@ internal class AgentToolRegistry(tools: List<Tool>, private val personal: Boolea
                 }
                 if (score > 0) tool to score else null
             }.sortedByDescending { it.second }.take(8).map { it.first }
-            val hint = if (personal && matches.none { it.name == key }) configurationHint(key) else null
+            val hint = unavailable ?: if (personal && matches.none { it.name == key }) configurationHint(key) else null
             val returned = matches.take(if (hint == null) 8 else 7)
             returned.reversed().forEach { loaded.remove(it.name); loaded.add(it.name) }
             listOf(UIMessagePart.Text(buildJsonArray {
                 returned.forEach { tool -> addJsonObject {
                     put("name", tool.name)
                     put("description", tool.description.take(240))
-                    put("status", "enabled")
+                    put("status", if (needsInstall && tool.name == topic?.tool) "installation_requires_approval" else "enabled")
                 } }
                 if (hint != null) add(hint)
             }.toString()))
@@ -140,7 +150,7 @@ internal class AgentToolRegistry(tools: List<Tool>, private val personal: Boolea
             REQUEST_PROJECT_SETUP in catalogue && (missing("workspace_shell") || moonBitToolNames.keys.any(::missing)) ->
                 deviceError("WORKSPACE_REQUIRED")
             listOf("device_file_write", "device_file_move", "device_file_search", "device_file_delete", "device_file_batch").any(::missing) ->
-                deviceError("FOLDER_REQUIRED")
+                issue(DiscoveryTopic.FOLDER) ?: deviceError("FOLDER_REQUIRED")
             listOf("device_capabilities", "device_info", "device_apps", "run_script", "device_action",
                 "eval_javascript").any(::missing) -> deviceError("CAPABILITY_DISABLED")
             else -> null
@@ -156,7 +166,7 @@ internal class AgentToolRegistry(tools: List<Tool>, private val personal: Boolea
             !(path.startsWith("/upload/") || path.startsWith("/skills/") || path.startsWith("/builtin_skills/"))
     }
 
-    fun rebind(tools: List<Tool>): AgentToolRegistry = AgentToolRegistry(tools, personal).also { next ->
+    fun rebind(tools: List<Tool>): AgentToolRegistry = AgentToolRegistry(tools, personal, issue).also { next ->
         next.loaded.addAll(loaded.filter { it in next.catalogue })
     }
 

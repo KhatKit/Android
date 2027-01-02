@@ -122,11 +122,20 @@ internal class DeviceCardScope(
     private val deniedByPolicy: (ApprovalCategory) -> Boolean = ::denied,
 ) {
     private val initial = grants()
-    fun allowed(name: String): Boolean {
-        if (name !in protectedBridges) return true
+    private fun bridgeIssue(name: String): String? {
+        if (name !in protectedBridges) return null
         val category = if (name == "accessibility") ApprovalCategory.UI_ACTION else ApprovalCategory.SHELL_ROOT
-        return initial.allowsBridge(name) && grants().allowsBridge(name) && !deniedByPolicy(category) && ready(name)
+        return when {
+            !initial.allowsBridge(name) -> "CAPABILITY_DISABLED"
+            !grants().allowsBridge(name) -> "PERMISSION_REVOKED"
+            deniedByPolicy(category) -> "POLICY_DENIED"
+            ready(name) -> null
+            name == "root" -> "ROOT_CHECK_REQUIRED"
+            name == "accessibility" -> "ACCESSIBILITY_DISCONNECTED"
+            else -> "SHIZUKU_UNAVAILABLE"
+        }
     }
+    fun allowed(name: String) = bridgeIssue(name) == null
     val backend = listOf("shizuku", "root").firstOrNull(::allowed)
     fun has(grant: DeviceGrant) = grant in initial && grant in grants()
     fun hostActions(session: Boolean): Set<String> = buildSet {
@@ -145,8 +154,17 @@ internal class DeviceCardScope(
             }
         }
     }
-    fun accepts(manifest: CardManifest) = manifest.requiredBridges.all(::allowed) &&
-        (!(manifest.isCommand || manifest.privilege == "elevated") || backend?.let(::allowed) == true)
+    fun issue(manifest: CardManifest): String? {
+        manifest.requiredBridges.firstNotNullOfOrNull(::bridgeIssue)?.let { return it }
+        if (!manifest.isCommand && manifest.privilege != "elevated") return null
+        if (backend != null) return bridgeIssue(backend)
+        return when {
+            !initial.allowsBridge("shizuku") && !initial.allowsBridge("root") -> "CAPABILITY_DISABLED"
+            deniedByPolicy(ApprovalCategory.SHELL_ROOT) -> "POLICY_DENIED"
+            else -> "BACKEND_UNAVAILABLE"
+        }
+    }
+    fun accepts(manifest: CardManifest) = issue(manifest) == null
 
     fun methodAllowed(key: String): Boolean = when (key) {
         "system.launchApp", "system.openUrl", "system.share" ->

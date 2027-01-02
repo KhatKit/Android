@@ -1385,7 +1385,15 @@ class KhatKitToolProvider(
                                         ?: entry?.summary?.ifBlank { entry.description })
                                     put("price", local?.pricing?.let { "${it.price} ${it.currency}" }
                                         ?: prices[spec.name]?.let { if (it <= 0) "免费" else "¥%.2f/次".format(it / 100.0) })
-                                    put("parameters", local?.parameters ?: entry?.parameters ?: JsonNull)
+                                    val unavailable = when {
+                                        local == null -> "CARD_NOT_INSTALLED"
+                                        local.usesCardWorkspace() && workspace == null -> "WORKSPACE_REQUIRED"
+                                        else -> device?.issue(local)
+                                    }
+                                    if (unavailable == null || device == null) {
+                                        put("parameters", local?.parameters ?: entry?.parameters ?: JsonNull)
+                                    }
+                                    if (device != null && unavailable != null) put("unavailable", deviceError(unavailable))
                                     val bridges = local?.requiredBridges ?: entry?.bridges.orEmpty()
                                     put("bridges", JsonArray(bridges.map { JsonPrimitive(it) }))
                                     val dependencies = local?.requires?.dependencies ?: entry?.dependencies.orEmpty()

@@ -66,6 +66,7 @@ internal class AgentEnvironment(
         }
     } else emptySet()
     fun active() = stillActive()
+    fun hasFolderSelection() = AgentFolder(context, assistant.id).grant() != null
 
     suspend fun runtime(verifyCache: Boolean = false): JsonObject = withContext(Dispatchers.IO) {
         val workspace = assistant.workspaceId?.let { workspaces.getById(it.toString()) }
