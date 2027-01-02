@@ -16,6 +16,17 @@ internal fun String.isAgentOperation() = startsWith("device_") || startsWith("lo
     this == "save_as_tool" || this == "manage_local_tool" || this == "run_script" ||
     this == "verify_root_access" || this in moonBitToolNames
 
+internal fun UIMessagePart.Tool.needsCatalogueRefresh(): Boolean {
+    if (toolName in setOf("verify_root_access", "device_capabilities", "khatkit__install_card",
+            "save_as_tool", "manage_local_tool")) return true
+    if (!toolName.startsWith("device_")) return false
+    val text = (output.singleOrNull() as? UIMessagePart.Text)?.text ?: return false
+    if (text.length > 8192) return false
+    val error = runCatching { Json.parseToJsonElement(text).jsonObject }.getOrNull() ?: return false
+    return error["ok"] == JsonPrimitive(false) && (error["code"] as? JsonPrimitive)?.content in
+        setOf("PERMISSION_REVOKED", "CAPABILITY_DISABLED", "ACCESSIBILITY_DISCONNECTED", "ROOT_CHECK_REQUIRED")
+}
+
 internal object AgentToolPolicy {
     private val equivalents = mapOf(
         "vibe_file_read" to "workspace_read_file", "vibe_file_list" to "workspace_list_files",

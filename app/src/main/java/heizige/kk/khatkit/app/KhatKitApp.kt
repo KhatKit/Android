@@ -108,6 +108,15 @@ class KhatKitApp : Application(), SingletonImageLoader.Factory {
 
     override fun onCreate() {
         super.onCreate()
+        androidx.lifecycle.ProcessLifecycleOwner.get().lifecycle.addObserver(
+            object : androidx.lifecycle.DefaultLifecycleObserver {
+                override fun onStop(owner: androidx.lifecycle.LifecycleOwner) {
+                    // An external manager can revoke access while KhatKit is in the background.
+                    // Never probe su on resume; require a fresh explicit check before the next use.
+                    heizige.kk.khatkit.bridge.impl.RootBridgeImpl.backgrounded()
+                }
+            },
+        )
         // Restore files and settings before eager singletons or workers can access them.
         try {
             val restored = runBlocking(Dispatchers.IO) {

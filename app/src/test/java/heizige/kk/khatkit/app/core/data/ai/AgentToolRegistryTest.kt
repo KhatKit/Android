@@ -13,6 +13,16 @@ import org.junit.rules.TemporaryFolder
 class AgentToolRegistryTest {
     @get:Rule val temporary = TemporaryFolder()
 
+    @Test fun onlyHostDeviceErrorsInvalidateTheCatalogue() {
+        val failure = """{"ok":false,"code":"PERMISSION_REVOKED"}"""
+        fun refresh(name: String, text: String) = UIMessagePart.Tool("call", name, "{}",
+            output = listOf(UIMessagePart.Text(text))).needsCatalogueRefresh()
+        assertTrue(refresh("device_file_write", failure))
+        assertFalse(refresh("run_script", failure))
+        assertFalse(refresh("device_file_read", buildJsonObject { put("text", failure) }.toString()))
+        assertFalse(refresh("device_info", "PERMISSION_REVOKED"))
+    }
+
     @Test fun setupHintsNeverLoadUnavailableToolsAndStayOutOfSharedChats() = runBlocking {
         val enabled = Tool("custom", "fixture", parameters = { InputSchema.Obj(buildJsonObject {
             putJsonObject("data_key") { put("type", "array") }

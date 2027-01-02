@@ -573,10 +573,7 @@ class GenerationLoop(
                 onStopped(GenerationStopReason.WORKSPACE_REQUIRED)
                 break
             }
-            if (refreshDeviceTools != null && executedTools.any {
-                    it.toolName in setOf("verify_root_access", "device_capabilities", "khatkit__install_card",
-                        "save_as_tool", "manage_local_tool")
-                }) {
+            if (refreshDeviceTools != null && executedTools.any { it.needsCatalogueRefresh() }) {
                 registry = registry.rebind(refreshDeviceTools() + outputs.reader)
             }
 

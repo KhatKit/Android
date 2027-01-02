@@ -7,6 +7,19 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 
 class RootChecksTest {
+    @Test fun leavingForegroundRequiresConfirmationAgainWithoutProbing() = runBlocking {
+        var calls = 0
+        val checks = RootChecks({ 1L }) { calls++; RootStatus.READY }
+        checks.backgrounded()
+        assertEquals(RootStatus.UNKNOWN, checks.current().status)
+        val verified = checks.check { true }
+        checks.backgrounded()
+        assertEquals(verified.copy(status = RootStatus.STALE), checks.current())
+        assertEquals(1, calls)
+        assertEquals(RootStatus.READY, checks.check { true }.status)
+        assertEquals(2, calls)
+    }
+
     @Test fun uidAndExitMustBothMatch() {
         assertEquals(RootStatus.READY, rootIdentity(0, "0\n"))
         assertEquals(RootStatus.NOT_GRANTED, rootIdentity(0, "2000"))

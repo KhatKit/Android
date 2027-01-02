@@ -40,6 +40,13 @@ internal class AgentFolder(context: Context, id: Uuid) {
         return FolderGrant(token, DocumentsContract.getTreeDocumentId(selected))
     }
 
+    fun persisted(): FolderGrant? = grant()?.takeIf {
+        val selected = uri
+        resolver.persistedUriPermissions.any { permission ->
+            permission.uri == selected && permission.isReadPermission && permission.isWritePermission
+        }
+    }
+
     fun select(selected: Uri) {
         require(selected.scheme == ContentResolver.SCHEME_CONTENT &&
             selected.authority == "com.android.externalstorage.documents" && DocumentsContract.isTreeUri(selected))

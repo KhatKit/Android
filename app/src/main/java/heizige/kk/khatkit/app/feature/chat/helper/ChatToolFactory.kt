@@ -151,7 +151,7 @@ class ChatToolFactory(
     internal fun environment(assistant: Assistant): AgentEnvironment? {
         val settings = settingsRepository ?: return null
         val provider = khatKitToolProvider ?: return null
-        return AgentEnvironment(context, assistant, workspaceRepository, provider) {
+        return AgentEnvironment(context, assistant, workspaceRepository, provider, mcpManager) {
             settings.settingsFlow.value.assistants.any {
                 it.id == assistant.id && it.localTools == assistant.localTools && it.workspaceId == assistant.workspaceId
             }
@@ -291,9 +291,9 @@ class ChatToolFactory(
             )
             if (device == null) addAll(fileTools) else {
                 val folder = AgentFolder(context, assistant.id)
-                val grant = folder.grant()
+                val grant = runCatching { folder.persisted() }.getOrNull()
                 addAll(createFolderTools(fileTools, grant, folder::open,
-                    active = { device.active() && folder.grant() == grant }))
+                    active = { device.active() && folder.persisted() == grant }))
             }
         }
         addAll(createPluginTools(context))

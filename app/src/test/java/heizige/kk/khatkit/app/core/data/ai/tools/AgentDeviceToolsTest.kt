@@ -12,6 +12,17 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class AgentDeviceToolsTest {
+    @Test fun serviceStateDoesNotImplyAssistantPermission() {
+        val ready = serviceReport(true, "granted", false)
+        assertEquals("ready", ready.string("status"))
+        assertEquals(JsonPrimitive(false), ready["assistant_enabled"])
+        val disconnected = serviceReport(false, "granted", true)
+        assertEquals("unavailable", disconnected.string("status"))
+        assertEquals("granted", disconnected.string("authorization"))
+        assertEquals("unknown", serviceReport(true, "unknown", true).string("status"))
+        assertEquals("not_granted", serviceReport(true, "not_granted", true).string("status"))
+    }
+
     @Test fun appRootDoesNotGrantAssistantRoot() {
         val ready = RootCheck(RootStatus.READY, 123)
         val disabled = rootReport(false, ready, true)

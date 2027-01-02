@@ -24,8 +24,8 @@
 | 编号 | 阶段 | 任务 | 状态 | 自动检查 | 真机 | 验收 |
 | --- | --- | --- | --- | --- | --- | --- |
 | AG01 | M2 | [单聊动态环境摘要与无工具模型降级](android-agent-capability-upgrade.md#当前实现与手测) | 已完成 | 编译；供应商请求待验 | 未验 | T03、T16、T23 |
-| AG02 | M1 | 只读状态工具已接入，部分权限细分状态待补 | 部分完成 | AgentDeviceToolsTest | 未验 | T01、T03、T04 |
-| AG03 | M1 | Root 确认复查、缓存过期和动态 Bridge；外部撤权即时感知待补 | 部分完成 | RootChecksTest 3/3 | 未验 | T01、T02、T14、T23 |
+| AG02 | M1 | 只读状态、服务授权与连接、剪贴板条件、目录权限和扩展统计；设置与卡片状态对照待验 | 部分完成 | AgentDeviceToolsTest 6/6 | 未验 | T01、T03、T04 |
+| AG03 | M1 | Root 确认复查、后台过期和动态 Bridge、撤权后刷新目录；外部撤权即时感知待补 | 部分完成 | RootChecksTest 4/4 | 未验 | T01、T02、T14、T23 |
 | AG04 | M2 | [中文检索、参数类型、重绑定和单聊配置入口](android-agent-capability-upgrade.md#ag04-配置提示与手测)、保存为工具；待补禁用原因细分 | 部分完成 | AgentToolRegistryTest 6/6 | 未验 | T05、T10、T17 |
 | AG05 | M3 | 助手本机授权、旧角色提示、逐次审批；长期例外及跨任务绑定待补 | 部分完成 | AgentDeviceToolsTest | 未验 | T14、T15、T18、T19、T24 |
 | AG06 | M3 | 按动作拆分设备工具依赖 | 已完成 | AgentDeviceToolsTest | 未验 | T07、T14 |

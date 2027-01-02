@@ -6,6 +6,16 @@ import rikka.shizuku.Shizuku
 
 /** Shizuku 授权状态与申请入口（给 UI 用，避免 app 直接依赖 shizuku）。 */
 object ShizukuPermission {
+    /** Offline is not a refusal. A binder disappearing during the query leaves authorization unknown. */
+    fun authorization(): String = try {
+        if (!Shizuku.pingBinder()) "unknown"
+        else if (Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED) "granted"
+        else "not_granted"
+    } catch (_: Exception) {
+        "unknown"
+    } catch (_: LinkageError) {
+        "unknown"
+    }
 
     fun isAvailable(): Boolean = runCatching { Shizuku.pingBinder() }.getOrDefault(false)
 

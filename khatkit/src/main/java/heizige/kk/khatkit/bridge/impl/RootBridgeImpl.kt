@@ -22,6 +22,13 @@ internal class RootChecks(private val now: () -> Long, private val probe: () -> 
 
     fun invalidate() { entry.set(Entry(RootCheck(RootStatus.UNKNOWN), 0L)) }
 
+    fun backgrounded() {
+        entry.updateAndGet { previous ->
+            if (previous.result.checkedAt == null) previous.copy()
+            else previous.copy(result = previous.result.copy(status = RootStatus.STALE))
+        }
+    }
+
     fun current(): RootCheck {
         val snapshot = entry.get()
         return if (snapshot.result.checkedAt != null && now() - snapshot.time >= 300_000L)
@@ -78,6 +85,7 @@ class RootBridgeImpl(private val enabled: () -> Boolean = { true }) : RootBridge
 
         fun current() = checks.current()
         fun invalidate() = checks.invalidate()
+        fun backgrounded() = checks.backgrounded()
         suspend fun verify(enabled: () -> Boolean) = checks.check(enabled)
 
         private fun runRoot(command: String, seconds: Long): Pair<Int, String>? {

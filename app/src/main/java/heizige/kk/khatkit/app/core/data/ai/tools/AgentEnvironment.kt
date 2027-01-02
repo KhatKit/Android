@@ -3,6 +3,12 @@ package heizige.kk.khatkit.app.core.data.ai.tools
 import android.app.NotificationManager
 import android.content.Context
 import android.provider.Settings
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.ProcessLifecycleOwner
+import heizige.kk.khatkit.app.core.data.ai.mcp.McpManager
+import heizige.kk.khatkit.app.core.data.ai.mcp.McpStatus
+import heizige.kk.khatkit.app.feature.automation.KhatKitAccessibilityService
+import heizige.kk.khatkit.ssh.api.SshEngineProvider
 import heizige.kk.khatkit.ai.core.MessageRole
 import heizige.kk.khatkit.ai.provider.ModelAbility
 import heizige.kk.khatkit.ai.ui.UIMessage
@@ -27,11 +33,25 @@ internal fun rootReport(enabled: Boolean, check: RootCheck, allowed: Boolean): J
     put("approval_required", true)
 }
 
+internal fun serviceReport(online: Boolean, authorization: String, assistantEnabled: Boolean) = buildJsonObject {
+    put("connected", online)
+    put("authorization", authorization)
+    put("assistant_enabled", assistantEnabled)
+    put("approval_required", true)
+    put("status", when {
+        !online -> "unavailable"
+        authorization == "granted" -> "ready"
+        authorization == "not_granted" -> "not_granted"
+        else -> "unknown"
+    })
+}
+
 internal class AgentEnvironment(
     private val context: Context,
     val assistant: Assistant,
     private val workspaces: WorkspaceRepository,
     val provider: KhatKitToolProvider,
+    private val mcp: McpManager,
     private val stillActive: () -> Boolean,
 ) : InputMessageTransformer {
     val policy = AgentDevicePolicy(context, assistant.id)
@@ -49,6 +69,8 @@ internal class AgentEnvironment(
             put("lua_enabled", DeviceGrant.LUA in grants())
             put("wasm_engine", if (RustScriptEngine.isAvailable) "available" else "unavailable")
             put("moonbit_compiler", "unknown")
+            if (status == "ready") put("moonbit_check_tool", "moonbit_status")
+            put("js_engine", if (RustScriptEngine.isAvailable) "available" else "unavailable")
             put("linux_workspace", status)
             put("project_autonomy", status == "ready" && workspace != null && active() && policy.projectEnabled(workspace))
             if (status != "ready") put("workspace_next", when (status) {
@@ -64,16 +86,46 @@ internal class AgentEnvironment(
         val allowed = grants()
         if (DeviceGrant.AWARENESS !in allowed) return deviceError("CAPABILITY_DISABLED")
         val runtime = runtime()
+        val shizuku = ShizukuPermission.authorization()
+        val online = ShizukuPermission.isAvailable()
+        val connected = AccessibilityBridgeHolder.current() != null
+        val accessibility = runCatching { KhatKitAccessibilityService.isEnabled(context) }.getOrNull()
+        val folder = AgentFolder(context, assistant.id)
+        val extensions = mcp.getAllAvailableTools(assistant.mcpServers)
+        val mcpStatus = mcp.syncingStatus.value
+        val foreground = ProcessLifecycleOwner.get().lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)
+        if (DeviceGrant.AWARENESS !in grants()) return deviceError("CAPABILITY_DISABLED")
         return buildJsonObject {
             put("platform", "Android")
             put("tool_calling", toolCalling)
             put("root", rootReport(provider.enableRoot, RootBridgeImpl.current(), DeviceGrant.ROOT in allowed))
             put("shizuku", when {
-                !ShizukuPermission.isAvailable() -> "offline"
-                ShizukuPermission.isGranted() -> "authorized"
-                else -> "not_granted"
+                !online -> "offline"
+                shizuku == "granted" -> "authorized"
+                else -> shizuku
             })
-            put("accessibility_connected", AccessibilityBridgeHolder.current() != null)
+            put("shizuku_detail", serviceReport(online, shizuku, DeviceGrant.SHIZUKU in allowed))
+            put("accessibility_connected", connected)
+            put("accessibility_detail", serviceReport(connected, when (accessibility) {
+                true -> "granted"
+                false -> "not_granted"
+                else -> "unknown"
+            }, DeviceGrant.ACCESSIBILITY in allowed))
+            put("selected_folder", runCatching {
+                when {
+                    folder.grant() == null -> "not_selected"
+                    folder.persisted() == null -> "revoked"
+                    else -> "read_write_granted"
+                }
+            }.getOrDefault("unknown"))
+            put("clipboard_read", when {
+                !ClipboardAccess.isEnabled(context) -> "disabled"
+                foreground -> "focus_required_unverified"
+                else -> "background_restricted"
+            })
+            put("mcp_tools_enabled", extensions.size)
+            put("mcp_servers_connected", extensions.map { it.first }.distinct().count { mcpStatus[it] == McpStatus.Connected })
+            put("ssh_plugin_loaded", SshEngineProvider.engine() != null)
             put("all_files", AllFilesAccess.isGranted())
             put("overlay", Settings.canDrawOverlays(context))
             put("notifications", context.getSystemService(NotificationManager::class.java)?.areNotificationsEnabled())
