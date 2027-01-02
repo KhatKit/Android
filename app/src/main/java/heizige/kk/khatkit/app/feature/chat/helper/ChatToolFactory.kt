@@ -1,6 +1,7 @@
 package heizige.kk.khatkit.app.feature.chat.helper
 
 import heizige.kk.khatkit.app.core.data.ai.tools.CardWorkspace
+import heizige.kk.khatkit.app.core.data.ai.tools.createDeviceFileTools
 import heizige.kk.khatkit.app.core.data.ai.tools.createWorkspaceTools
 import heizige.kk.khatkit.app.core.data.ai.tools.createCodingTaskTools
 import heizige.kk.khatkit.app.core.data.ai.tools.createCodingRecoveryTools
@@ -22,6 +23,7 @@ import heizige.kk.khatkit.app.core.data.ai.tools.createSkillTools
 import heizige.kk.khatkit.app.core.data.ai.tools.KhatKitToolProvider
 
 import android.content.Context
+import android.os.Environment
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import android.util.Log
@@ -30,6 +32,8 @@ import kotlinx.serialization.json.jsonObject
 import heizige.kk.khatkit.ai.core.Tool
 import heizige.kk.khatkit.ai.provider.BuiltInTools
 import heizige.kk.khatkit.ai.provider.Model
+import heizige.kk.khatkit.ai.provider.ModelAbility
+import heizige.kk.khatkit.bridge.impl.AllFilesAccess
 import heizige.kk.khatkit.app.core.data.ai.mcp.McpManager
 import heizige.kk.khatkit.app.core.data.ai.tools.local.LocalTools
 import heizige.kk.khatkit.app.core.data.datastore.Settings
@@ -227,6 +231,16 @@ class ChatToolFactory(
             addAll(createSearchTools(settings))
         }
         addAll(localTools.getTools(assistant.localTools))
+        if (!isGroupScope && conversationId != null && ModelAbility.TOOL in model.abilities) {
+            @Suppress("DEPRECATION")
+            val storage = Environment.getExternalStorageDirectory()
+            addAll(createDeviceFileTools(
+                sharedStorage = storage,
+                privateDirectories = listOf(context.dataDir, context.createDeviceProtectedStorageContext().dataDir),
+                hasAllFilesAccess = AllFilesAccess::isGranted,
+                message = context::getString,
+            ))
+        }
         addAll(createPluginTools(context))
         if (assistant.enableRecentChatsReference && !(assistant.enableMemory && roleMemoryRepository != null)) {
             // C1-M：群聊里 `recent_chats` / `conversation_search` 走的是「该助手名下全部

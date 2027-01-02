@@ -24,6 +24,8 @@ import kotlinx.serialization.json.contentOrNull
 import heizige.kk.khatkit.ai.ui.UIMessagePart
 import heizige.kk.khatkit.common.http.jsonObjectOrNull
 import heizige.kk.khatkit.app.R
+import heizige.kk.khatkit.app.core.data.ai.tools.DEVICE_FILE_LIST
+import heizige.kk.khatkit.app.core.data.ai.tools.DEVICE_FILE_READ
 import heizige.kk.khatkit.app.core.ui.components.richtext.HighlightCodeBlock
 import heizige.kk.khatkit.app.core.ui.components.richtext.ZoomableAsyncImage
 import heizige.kk.khatkit.app.core.util.JsonInstant
@@ -84,6 +86,18 @@ private object DefaultToolUIRenderer : ToolUIRenderer {
     override val toolName: String get() = ""
 }
 
+private class DeviceFileToolUI(override val toolName: String) : ToolUIRenderer {
+    @Composable
+    override fun title(context: ToolUIContext): String = stringResource(
+        when {
+            toolName == DEVICE_FILE_LIST && context.tool.isPending -> R.string.device_file_list_approve
+            toolName == DEVICE_FILE_READ && context.tool.isPending -> R.string.device_file_read_approve
+            toolName == DEVICE_FILE_LIST -> R.string.device_file_list_title
+            else -> R.string.device_file_read_title
+        }
+    )
+}
+
 /**
  * 工具 UI 渲染器注册表, 为新工具定制渲染时在 [renderers] 中注册即可
  */
@@ -106,6 +120,8 @@ object ToolUIRegistry {
         ConversationSearchToolUI,
         EditFileToolUI,
         ReadFileToolUI,
+        DeviceFileToolUI(DEVICE_FILE_LIST),
+        DeviceFileToolUI(DEVICE_FILE_READ),
         WriteFileToolUI,
         ShellToolUI,
     ).associateBy { it.toolName }

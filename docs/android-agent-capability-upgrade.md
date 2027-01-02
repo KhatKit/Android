@@ -1,6 +1,6 @@
 # KhatKit Android Agent 全面修复与能力升级方案
 
-状态：**待实施**。2027-01-02，源码基线 `16a361dbd`。本文描述 Android 客户端的目标行为，不表示已发布或已通过真机验收。实施进度见[任务台账](task-tracker.md#android-agent-能力修复)。
+状态：**AG11 只读部分已实现，其余待实施**。2027-01-02，方案基线 `16a361dbd`。本文描述 Android 客户端的目标行为，不表示已发布或已通过真机验收。实施进度见[任务台账](task-tracker.md#android-agent-能力修复)。
 
 ## 1. 用户需要得到什么
 
@@ -190,6 +190,13 @@ Lua 复用 `LuaRuntimeManager`。区分未安装、已缓存、可加载、架�
 新增 `device_file_list`、`device_file_read`、`device_file_search`、`device_file_write`、`device_file_move`（含复制和重命名）、`device_file_delete`。优先走 SAF、MediaStore 和已有文件管理器；工具接收用户授予的目录或文件引用，不依赖 Linux 工作区。项目内操作继续使用 `workspace_*`。
 
 列表和搜索分页，读取可分段。审批和实际执行使用同一解析目标，执行前检查 URI 授权、规范化路径、符号链接、目录边界和目标版本。覆盖、批量修改、移动、删除展示目标预览；优先可恢复删除，不可恢复时明确告知。授权缺失提供选择目录入口，目标变更则停止并重新预览，不改用更高权限扩大范围。
+
+#### AG11 只读实现与手测
+
+- **改动点**：[DeviceFileTools.kt](../app/src/main/java/heizige/kk/khatkit/app/core/data/ai/tools/DeviceFileTools.kt) 和 [ToolUI.kt:89](../app/src/main/java/heizige/kk/khatkit/app/core/ui/components/message/tools/ToolUI.kt#L89)。普通单聊首轮可见 `device_file_list`、`device_file_read`。每次调用单独审批，直接使用 Android 文件 API，不启动 Shell 或提权。不包含搜索、写入或目录长期授权。
+- **复现路径**：选择支持工具的模型，不绑定工作区。在手机 Download 中准备 `测试.txt`，问“列出 /sdcard/Download 下的文件”，再问“读取 /sdcard/Download/测试.txt”。打开工具详情核对路径，分别试拒绝和批准。需要扩大共享存储访问时在设置 → 权限 → 系统中检查“所有文件访问”。
+- **预期结果**：审批提示告知内容将发送给模型；拒绝不返回文件内容。批准后目录默认每页 50 项，最多 100 项，最多扫描 10,000 项，超限标记 `scan_limit_reached`。文件按 UTF-8 字节分段，默认 16 KiB、最多 32 KiB，按 `next_offset` 继续；二进制用显式 `encoding: base64`。手机路径不激活工作区任务。
+- **边界**：检查权限撤销、缺失路径、中文和空格、符号链接、受保护路径、超过一页的数据；普通单聊以外不新增工具。检查两种明暗、玻璃开关、减弱动效、大字号和窄宽屏下的审批标题、完整参数与返回手势。编译和 JVM 用例通过，以上真机项待验。
 
 ### AG12 · 设备信息与应用操作
 

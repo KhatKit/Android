@@ -151,23 +151,7 @@ fun createWorkspaceReadTools(
                     currentCoroutineContext(),
                 )
             }
-            listOf(UIMessagePart.Text(buildJsonObject {
-                put("path", path)
-                put("entries", buildJsonArray {
-                    page.entries.forEach { entry ->
-                        add(buildJsonObject {
-                            put("name", entry.name)
-                            put("path", "$path/${entry.name}".replace("//", "/"))
-                            put("is_directory", entry.isDirectory)
-                            put("is_symlink", entry.isSymlink)
-                            put("size_bytes", entry.sizeBytes)
-                        })
-                    }
-                })
-                put("has_more", page.hasMore)
-                page.nextOffset?.let { put("next_offset", it) }
-                put("scan_limit_reached", page.scanLimitReached)
-            }.toString()))
+            listOf(UIMessagePart.Text(page.toListingJson(path).toString()))
         },
     ),
     Tool(
@@ -247,7 +231,13 @@ internal suspend fun readWorkspaceFileSlice(
     }
     require(!stream.hashWholeFile || completed) { "File grew while reading; read it again before editing" }
     if (completed) require(stream.position == fileSize) { "File changed while reading; read it again before editing" }
-    val bytes = stream.slice.toByteArray()
+    return decodeFilePage(
+        stream.slice.toByteArray(), offset, fileSize,
+        if (completed && stream.hashWholeFile) stream.digest.digest().hex() else null,
+    )
+}
+
+internal fun decodeFilePage(bytes: ByteArray, offset: Long, fileSize: Long, fileHash: String? = null): WorkspaceFileSlice {
     var start = 0
     if (offset > 0) {
         while (start < bytes.size && bytes[start].toInt() and 0xC0 == 0x80) start++
@@ -271,7 +261,7 @@ internal suspend fun readWorkspaceFileSlice(
         fileSize = fileSize,
         hasMore = nextOffset < fileSize,
         sliceSha256 = sha256(content),
-        fileSha256 = if (completed && stream.hashWholeFile) stream.digest.digest().hex() else null,
+        fileSha256 = fileHash,
     )
 }
 
@@ -344,11 +334,30 @@ internal data class WorkspaceFilePage(
     val scanLimitReached: Boolean,
 )
 
+internal fun WorkspaceFilePage.toListingJson(path: String) = buildJsonObject {
+    put("path", path)
+    put("entries", buildJsonArray {
+        this@toListingJson.entries.forEach { entry ->
+            add(buildJsonObject {
+                put("name", entry.name)
+                put("path", "${path.trimEnd('/')}/${entry.name}")
+                put("is_directory", entry.isDirectory)
+                put("is_symlink", entry.isSymlink)
+                put("size_bytes", entry.sizeBytes)
+            })
+        }
+    })
+    put("has_more", hasMore)
+    nextOffset?.let { put("next_offset", it) }
+    put("scan_limit_reached", scanLimitReached)
+}
+
 internal fun listWorkspaceFiles(
     directory: File,
     offset: Int,
     limit: Int,
     coroutineContext: CoroutineContext,
+    hideProotLinks: Boolean = true,
 ): WorkspaceFilePage {
     require(directory.isDirectory) { "Path is not a directory" }
     require(offset in 0..MAX_SEARCH_OFFSET && limit in 1..MAX_PAGE_LIMIT) { "Invalid list page" }
@@ -365,7 +374,7 @@ internal fun listWorkspaceFiles(
             }
             val path = iterator.next()
             scannedEntries++
-            if (path.fileName.toString().startsWith(".l2s.")) continue
+            if (hideProotLinks && path.fileName.toString().startsWith(".l2s.")) continue
             val symlink = Files.isSymbolicLink(path)
             files.add(
                 WorkspaceListedFile(
@@ -710,9 +719,9 @@ internal suspend fun resolveWorkspaceReadPath(
 
 private fun JsonObject.readString(name: String): String? = this[name]?.jsonPrimitive?.contentOrNull
 
-private fun JsonObject.optionalLong(name: String, default: Long, minimum: Long, maximum: Long): Long {
+internal fun JsonObject.optionalLong(name: String, default: Long, minimum: Long, maximum: Long): Long {
     val value = this[name] ?: return default
-    val number = value.jsonPrimitive.longOrNull ?: error("$name must be an integer")
+    val number = value.jsonPrimitive.longOrNull ?: throw IllegalArgumentException("$name must be an integer")
     require(number in minimum..maximum) { "$name must be between $minimum and $maximum" }
     return number
 }
