@@ -33,6 +33,21 @@ internal data class AgentCall(
     val id: String, val name: String, val input: String,
     val result: String? = null,
     val failed: Boolean = false,
+    val evidence: AgentEvidence? = null,
+)
+
+/** The directory owns assistant and conversation; AgentTask owns branch and task ID. */
+@Serializable
+internal data class AgentEvidence(
+    val approval: String,
+    val category: String,
+    val backend: String? = null,
+    val startedMs: Long? = null,
+    val finishedMs: Long? = null,
+    val outcome: String = "unknown",
+    val code: String? = null,
+    val artifact: String? = null,
+    val sourceDigest: String? = null,
 )
 
 /** A null result after restart means unknown, never a retry ticket. Persist blobs before their index. */

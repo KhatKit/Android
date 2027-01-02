@@ -14,8 +14,8 @@
 | 卡片与工具 C01–C40 | 4 | 5 | 30 | 1 | 40 |
 | 插件 P01–P02 | 0 | 0 | 2 | 0 | 2 |
 | 补充需求与报修 U01–U21 | 15 | 4 | 1 | 1 | 21 |
-| Android Agent 能力修复 AG01–AG16 | 6 | 8 | 2 | 0 | 16 |
-| **总计** | **33** | **24** | **45** | **2** | **104** |
+| Android Agent 能力修复 AG01–AG16 | 6 | 9 | 1 | 0 | 16 |
+| **总计** | **33** | **25** | **44** | **2** | **104** |
 
 ## Android Agent 能力修复
 
@@ -37,8 +37,8 @@
 | AG12 | M4 | 电量等设备信息、可见应用查找/检查/启动、导航动作 | 已完成 | 编译；系统 API 待验 | 未验 | T07、T08 |
 | AG13 | M6 | `23784db6d` [已有 MoonBit 工具链离线构建、纯计算 WASM 快照与宿主验证](android-agent-capability-upgrade.md#ag13-实施与验证)；未开放自动安装 | 部分完成 | MoonBitToolsTest 2/2，桌面 JNI | 未验 | T11、T20、T21 |
 | AG14 | M7 | 可执行本地卡片的保存、更新与授权复用 | 待做 | 未跑 | 未验 | T12、T13、T21 |
-| AG15 | M8 | 新工具结构化错误、配置提示、设备与脚本拒绝停批；待补跨轮重试限制 | 部分完成 | AgentToolRegistryTest、DeviceFileToolsTest、FolderFileToolsTest | 未验 | T02、T15、T16、T22 |
-| AG16 | M8 | 统一执行证据与全量回归 | 待做 | 未跑 | 未验 | T01–T24 |
+| AG15 | M8 | `3bfebfc34` 新工具结构化错误、配置提示、拒绝停批及后续跨轮重试限制；待验嵌套调用 | 部分完成 | AgentToolRegistryTest、AgentTaskManagerTest、CodingApprovalTest | 未验 | T02、T15、T16、T22 |
+| AG16 | M8 | 分支调用索引、审批与验证证据；待补嵌套审计和矩阵验收 | 部分完成 | AgentTaskManagerTest 12/12、CodingApprovalTest 17/17 | 未验 | T01–T24 |
 
 ## 聊天、账号与代理
 

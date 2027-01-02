@@ -162,6 +162,7 @@ class GenerationLoop(
         workspaceCwd: String? = null,
         onAutoCompress: (suspend (List<UIMessage>) -> List<UIMessage>)? = null,
         onToolStarting: suspend (UIMessagePart.Tool) -> Boolean = { true },
+        blocksRetry: (UIMessagePart.Tool) -> Boolean = { false },
         onToolFinished: suspend (UIMessagePart.Tool) -> Unit = {},
         savedResult: (UIMessagePart.Tool) -> UIMessagePart.Tool? = { null },
         onResultIndexed: (UIMessagePart.Tool) -> Unit = {},
@@ -364,6 +365,21 @@ class GenerationLoop(
             // Approval pauses the entire batch. Recheck Auto calls against today's policy
             // and keep reads on the correct side of each write, including after a restart.
             val lastMessage = messages.last()
+            if (lastMessage.getTools().any { !it.isExecuted && blocksRetry(it) }) {
+                val stopped = lastMessage.copy(parts = lastMessage.parts.map { part ->
+                    if (part !is UIMessagePart.Tool || part.isExecuted) return@map part
+                    val output = """{"error":"RETRY_PAUSED","code":"RETRY_PAUSED","not_started":true,"retry":false}"""
+                    part.copy(output = listOf(UIMessagePart.Text(output))).also {
+                        onToolFinished(it)
+                        onResultIndexed(it)
+                    }
+                })
+                messages = messages.dropLast(1) + stopped
+                onCheckpoint(messages)
+                emit(GenerationChunk.Messages(messages))
+                onStopped(GenerationStopReason.REPAIR_PAUSED)
+                break
+            }
             if (!codingTask && activateCoding != null && registry.needsProject(lastMessage.getTools())) {
                 val activation = activateCoding()
                 registry = registry.rebind(activation.tools + outputs.reader)

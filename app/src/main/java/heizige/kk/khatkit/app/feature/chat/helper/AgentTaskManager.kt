@@ -72,22 +72,33 @@ internal class AgentTaskManager(
         }
         check(!interrupted) { "execution_outcome_unknown" }
         check(task.remaining > 0) { "agent_budget_exhausted" }
-        val record = AgentCall(call.toolCallId, call.toolName, call.input)
+        val record = AgentCall(call.toolCallId, call.toolName, call.input, evidence = call.evidence())
         save(task.copy(state = "running", calls = task.calls + record, remaining = task.remaining - 1))
         return true
     }
 
+    fun blocksRetry(call: UIMessagePart.Tool) = current.calls.blocksAgentRetry(call)
+
     @Synchronized fun finish(call: UIMessagePart.Tool) {
-        val record = current.calls.singleOrNull { it.id == call.toolCallId } ?: return
-        require(record.name == call.toolName && record.input == call.input && record.result == null)
-        val ref = journal.record(call)
-        val failed = current.codingRun == null && call.output.filterIsInstance<UIMessagePart.Text>().any {
-            val payload = runCatching { Json.parseToJsonElement(it.text) as? JsonObject }.getOrNull()
-            payload?.get("error")?.let { error -> error !is JsonNull } == true ||
-                payload?.get("success") == JsonPrimitive(false) || payload?.get("isError") == JsonPrimitive(true)
+        val record = current.calls.singleOrNull { it.id == call.toolCallId }
+        val payloads = call.output.filterIsInstance<UIMessagePart.Text>().mapNotNull {
+            runCatching { Json.parseToJsonElement(it.text) as? JsonObject }.getOrNull()
         }
-        val receipt = record.copy(result = ref, failed = failed)
-        save(current.copy(calls = current.calls.map { if (it == record) receipt else it }))
+        val payload = payloads.firstOrNull()
+        if (record == null) {
+            if (call.startedAt != null || payload?.get("not_started") != JsonPrimitive(true)) return
+        } else {
+            require(record.name == call.toolName && record.input == call.input && record.result == null)
+        }
+        val error = payloads.any {
+            it["error"]?.let { error -> error !is JsonNull } == true ||
+                it["success"] == JsonPrimitive(false) || it["isError"] == JsonPrimitive(true) ||
+                it["accepted"] == JsonPrimitive(false) || it["launch_requested"] == JsonPrimitive(false)
+        }
+        val receipt = AgentCall(call.toolCallId, call.toolName, call.input, journal.record(call),
+            failed = current.codingRun == null && error, evidence = call.evidence(payload, error))
+        save(current.copy(calls = if (record == null) current.calls + receipt else
+            current.calls.map { if (it == record) receipt else it }))
     }
 
     @Synchronized fun stop(reason: String): String {

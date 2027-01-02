@@ -1235,6 +1235,7 @@ class ChatManager(
                 } else {
                     null
                 },
+                blocksRetry = { task?.blocksRetry(it) == true },
                 onToolStarting = { tool ->
                     val run = codingRun
                     if (task?.claim(tool) == false) false

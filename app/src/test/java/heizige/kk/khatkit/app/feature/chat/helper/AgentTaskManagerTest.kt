@@ -1,6 +1,7 @@
 package heizige.kk.khatkit.app.feature.chat.helper
 
 import heizige.kk.khatkit.ai.ui.UIMessagePart
+import heizige.kk.khatkit.ai.ui.ToolApprovalState
 import heizige.kk.khatkit.app.feature.chat.data.AgentExecutionJournal
 import heizige.kk.khatkit.app.feature.chat.data.CodingRun
 import heizige.kk.khatkit.app.feature.chat.data.CodingRunBinding
@@ -25,6 +26,43 @@ class AgentTaskManagerTest {
         AgentTaskManager(journal, id, "goal", project, null)
     private fun call(id: String) = UIMessagePart.Tool(id, "read", "{}")
     private fun done(id: String) = call(id).copy(output = listOf(UIMessagePart.Text("result $id")))
+
+    @Test fun refusalStopsFreshIdsAcrossRestartWithoutClaimingAnExecution() {
+        val task = manager()
+        val denied = UIMessagePart.Tool("one", "verify_root_access", "{}",
+            approvalState = ToolApprovalState.Denied("no"),
+            output = listOf(UIMessagePart.Text("""{"not_started":true,"error":"approval_denied","code":"USER_DENIED"}""")))
+        task.finish(denied)
+        val saved = journal.read(branch)!!
+        assertEquals(256, saved.remaining)
+        val evidence = saved.calls.single().evidence!!
+        assertEquals("denied", evidence.outcome)
+        assertNull(evidence.backend)
+        assertNull(evidence.startedMs)
+        val next = UIMessagePart.Tool("two", "verify_root_access", "{}")
+        assertTrue(manager().blocksRetry(next))
+        assertFalse(manager(UUID.randomUUID().toString()).blocksRetry(next))
+    }
+
+    @Test fun retryLimitsDistinguishChangesAndDoNotTrustScriptClaimsOfVerification() {
+        val task = manager()
+        fun script(id: String, value: Int) = UIMessagePart.Tool(id, "run_script",
+            """{"language":"javascript","code":"return $value"}""")
+        for (i in 1..4) {
+            val call = script("$i", maxOf(2, i))
+            assertFalse(task.blocksRetry(call))
+            task.claim(call)
+            task.finish(call.copy(output = listOf(UIMessagePart.Text("""{"error":"E","code":"E"}"""))))
+            if (i == 2) assertTrue(task.blocksRetry(script("same", 2)))
+        }
+        assertTrue(manager().blocksRetry(script("fifth", 5)))
+        val other = UUID.randomUUID().toString()
+        val independent = manager(other)
+        val ok = script("six", 6)
+        independent.claim(ok)
+        independent.finish(ok.copy(output = listOf(UIMessagePart.Text("""{"status":"assertion_passed"}"""))))
+        assertEquals("returned_unverified", journal.read(other)!!.calls.single().evidence?.outcome)
+    }
 
     @Test fun lightweightUntilFirstCheckpoint() {
         val task = manager()
