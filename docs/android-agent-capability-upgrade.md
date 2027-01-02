@@ -139,7 +139,9 @@
 
 模型不支持函数调用时标记 `tool_calling: unsupported`，不提示使用未下发的工具，不模拟执行。切换供应商时重算能力。普通聊天不启动 `su`、网络探测、Shell、编译器或运行库下载。状态读取失败只影响对应字段，不阻断文字聊天。
 
-实现使用 `tool_calling=true/false`。`AgentProviderRequestTest` 离线调用 OpenAI 兼容请求生成器，检查中文搜索激活脚本后的语言枚举、单份摘要、无工具模型移除函数及重绑定剔除。请求测试使用固定状态，不发网络请求，不代替完整模型切换或设备权限验收。
+实现使用 `tool_calling=true/false`。`AgentProviderRequestTest` 离线调用 OpenAI 兼容请求生成器，检查中文搜索激活脚本后的语言枚举、单份摘要、无工具模型移除函数及重绑定剔除。
+
+`GenerationLoop` 在供应商切换时，按本次候选模型处理输出，并用实际响应模型完成视觉变换、结束处理及工具执行前检查。`AgentFailoverTest` 在 Robolectric API 35 的真实生成循环中模拟主服务返回 503：仅文本备用模型收到空工具列表，其返回的工具调用记为 `MODEL_TOOL_UNSUPPORTED`、未开始，启动和执行次数均为零；相反方向的备用模型收到工具并执行一次。两项均核对所有输出变换的模型归属。此测试使用本地非流式替身，不调用付费服务，不代替真机和真实供应商验收。
 
 ### AG02 · `device_capabilities` 和统一状态
 

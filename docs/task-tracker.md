@@ -23,7 +23,7 @@
 
 | 编号 | 阶段 | 任务 | 状态 | 自动检查 | 真机 | 验收 |
 | --- | --- | --- | --- | --- | --- | --- |
-| AG01 | M2 | `82ab9a32f` [单聊动态环境摘要与无工具模型降级](android-agent-capability-upgrade.md#当前实现与手测)，按候选模型过滤工具和工作区提示 | 已完成 | AgentProviderRequestTest 1/1，OpenAI 兼容请求离线序列化 | 未验 | T03、T16、T23 |
+| AG01 | M2 | `82ab9a32f` [单聊动态环境摘要与无工具模型降级](android-agent-capability-upgrade.md#当前实现与手测)，按候选模型过滤工具和工作区提示，切换后按实际响应模型处理输出 | 已完成 | AgentProviderRequestTest 1/1，AgentFailoverTest 2/2，ProviderFailoverTest 6/6；离线请求序列化及双向切换 | 未验 | T03、T16、T23 |
 | AG02 | M1 | `5789539f6` 只读状态、服务授权与连接、剪贴板条件、目录权限和扩展统计；按字段查询、单项失败隔离、[按调用者过滤卡片后端](android-agent-capability-upgrade.md#ag02ag03-状态对照手测)及[运行环境对照](android-agent-capability-upgrade.md#ag02-运行环境手测) | 已完成 | AgentDeviceToolsTest 15/15、AgentCapabilityReportTest 4/4、RunDeadlineTest 9/9、AssistantDeviceStatusTest 4/4 | 未验 | T01、T03、T04 |
 | AG03 | M1 | `5789539f6` Root 确认复查、后台过期和动态 Bridge、撤权后刷新目录；同批及跨轮复查去重。[助手开关与手机状态对照](android-agent-capability-upgrade.md#ag02ag03-状态对照手测)。前台外部撤权不能保证即时感知 | 部分完成 | RootChecksTest 4/4、AgentTaskManagerTest 19/19、AssistantDeviceStatusTest 2/2 | 未验 | T01、T02、T14、T23 |
 | AG04 | M2 | `3bfebfc34` [中文检索、参数类型、重绑定和单聊配置入口](android-agent-capability-upgrade.md#ag04-配置提示与手测)、按语言授权下发脚本参数、区分安装/授权/服务状态 | 已完成 | AgentToolRegistryTest 9/9、AgentDeviceToolsTest 9/9 | 未验 | T05、T10、T17 |
@@ -40,7 +40,7 @@
 | AG15 | M8 | `3bfebfc34` 新工具结构化错误、[任务配置入口](android-agent-capability-upgrade.md#ag15-任务配置入口手测)、拒绝停批及后续跨轮重试限制；`3c4732e04` Root 去重，卡片断连停止换卡并刷新目录；`3390cb3cc` [混合审批恢复](android-agent-capability-upgrade.md#ag15-混合审批恢复手测)，子卡片拒绝时关闭剩余操作；待验嵌套调用 | 部分完成 | AgentToolRegistryTest 11/11、AgentTaskManagerTest 22/22、ChatTaskVisibilityTest 3/3、AgentApprovalsTest 3/3、CodingApprovalTest 18/18 | 未验 | T02、T15、T16、T22 |
 | AG16 | M8 | `e2f35eb47` 分支调用索引、审批与验证证据；已关联流和子卡片运行记录，[任务面板区分本次断言、Root 检查与未验证结果](android-agent-capability-upgrade.md#ag15ag16-实施与验证)，Room 重开复核未开始及失败状态，待矩阵验收 | 部分完成 | AgentTaskManagerTest 19/19、CardCallHostTest 7/7、CodingApprovalTest 18/18 | 未验 | T01–T24 |
 
-2027-01-02 基于 `46a62ec3c` 加任务配置入口的独立暂存快照（不含其他聊天界面 WIP），Linux JVM，使用本机 MoonBit、工具台 WASM 与 Rust JS/Lua 动态库，`:app:compileDebugKotlin` 及五模块测试退出码 0。app 1787 项跳过 4、khatkit 334 项跳过 5，workspace 51、ai 264、card-validator 94 无跳过，共 2530 项，2521 通过，零失败。未加载 Lua 的独立进程此前补跑 `OptionalLuaExecutionTest` 3/3，覆盖其中两个跳过项。另七项未执行：浏览器样例 3、内置卡片样例 1、daily_note WASM 夹具 2、需显式授权的在线模型对比 1。此前以五项[发布开关](android-agent-capability-upgrade.md#发布回退)全关编译通过，并核对全关和默认配置生成值。该结果不代替手机 T01–T24。
+2027-01-02 任务配置入口（`628c04e50`）和供应商双向切换修复后，Linux JVM，使用本机 MoonBit、工具台 WASM 与 Rust JS/Lua 动态库，`:app:compileDebugKotlin` 及五模块测试退出码 0。当前工作区 app 1790 项跳过 4、khatkit 334 项跳过 5，workspace 51、ai 264、card-validator 94 无跳过，共 2533 项，2524 通过，零失败。未加载 Lua 的独立进程此前补跑 `OptionalLuaExecutionTest` 3/3，覆盖其中两个跳过项。另七项未执行：浏览器样例 3、内置卡片样例 1、daily_note WASM 夹具 2、需显式授权的在线模型对比 1。此前以五项[发布开关](android-agent-capability-upgrade.md#发布回退)全关编译通过，并核对全关和默认配置生成值。该结果不代替手机 T01–T24。
 
 ## 聊天、账号与代理
 

@@ -294,7 +294,7 @@ class GenerationLoop(
                                 messages = it.withoutLocalImagePathHints().transforms(
                                     transformers = outputTransformers,
                                     context = context,
-                                    model = model,
+                                    model = candidateModel,
                                     assistant = assistant,
                                     settings = settings
                                 )
@@ -303,7 +303,7 @@ class GenerationLoop(
                                         messages.visualTransforms(
                                             transformers = outputTransformers,
                                             context = context,
-                                            model = model,
+                                            model = candidateModel,
                                             assistant = assistant,
                                             settings = settings
                                         )
@@ -379,14 +379,14 @@ class GenerationLoop(
                 messages = messages.visualTransforms(
                     transformers = outputTransformers,
                     context = context,
-                    model = model,
+                    model = respondingModel,
                     assistant = assistant,
                     settings = settings
                 )
                 messages = messages.onGenerationFinish(
                     transformers = outputTransformers,
                     context = context,
-                    model = model,
+                    model = respondingModel,
                     assistant = assistant,
                     settings = settings
                 )
@@ -721,7 +721,7 @@ class GenerationLoop(
                             messages.transforms(
                                 transformers = outputTransformers,
                                 context = context,
-                                model = model,
+                                model = respondingModel,
                                 assistant = assistant,
                                 settings = settings,
                             )
