@@ -2,7 +2,10 @@ package heizige.kk.khatkit.app.core.data.repository
 
 import android.app.Application
 import androidx.room.Room
+import heizige.kk.khatkit.ai.core.Tool
+import heizige.kk.khatkit.ai.ui.UIMessagePart
 import heizige.kk.khatkit.app.AppScope
+import heizige.kk.khatkit.app.core.data.ai.tools.withProjectAutonomy
 import heizige.kk.khatkit.app.core.data.datastore.SettingsRepository
 import heizige.kk.khatkit.app.core.data.db.AppDatabase
 import heizige.kk.khatkit.workspace.RootfsInstaller
@@ -12,8 +15,11 @@ import heizige.kk.khatkit.workspace.WorkspaceManager
 import heizige.kk.khatkit.workspace.WorkspaceShellContext
 import heizige.kk.khatkit.workspace.WorkspaceShellRunner
 import io.pebbletemplates.pebble.PebbleEngine
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.JsonObject
 import org.junit.Assert.*
 import org.junit.Rule
 import org.junit.Test
@@ -41,6 +47,56 @@ class LinuxSetupTest {
         for (bad in listOf(good.copy(exitCode = 1), good.copy(stdout = ""), good.copy(timedOut = true),
             good.copy(truncated = true), good.copy(failure = WorkspaceCommandFailure.PROOT_MISSING))) {
             assertFalse(bad.passedLinuxProbe())
+        }
+    }
+
+    @Test fun regrantCannotReleaseOldCommandsAfterLockWaitOrVerification() = runBlocking {
+        val context = RuntimeEnvironment.getApplication()
+        val scope = AppScope()
+        val db = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java).build()
+        try {
+            val runner = object : WorkspaceShellRunner {
+                override fun execute(context: WorkspaceShellContext): WorkspaceCommandResult =
+                    error("stale command reached runner")
+            }
+            val manager = WorkspaceManager(temp.newFolder(), shellRunner = runner)
+            val settings = SettingsRepository(context, scope) { PebbleEngine.Builder().build() }
+            val repo = WorkspaceRepository(db.workspaceDao(), manager, RootfsInstaller(manager), settings)
+            val project = repo.create("Test").copy(shellStatus = "READY")
+            db.workspaceDao().upsert(project)
+            val args = JsonObject(emptyMap())
+            var revision = 0
+            var preparations = 0
+            for (name in listOf("workspace_shell", "workspace_start_command")) {
+                fun create() = Tool(name, "test", execute = {
+                    if (name == "workspace_shell") repo.executeCommand(project.id, "true")
+                    else repo.startCommand(project.id, "task", "true", beforeStart = {
+                        preparations++
+                        revision++
+                    })
+                    error("stale command was launched")
+                }).withProjectAutonomy(project, { true }, { revision.toString() }) { project }
+                val tool = create()
+                val queued = repo.withProjectMutation(project.id) {
+                    assertFalse(tool.needsApproval(args))
+                    async(start = CoroutineStart.UNDISPATCHED) { tool.execute(args) }.also {
+                        assertFalse(it.isCompleted)
+                        revision++
+                    }
+                }
+                assertTrue(tool.needsApproval(args))
+                assertTrue((queued.await().single() as UIMessagePart.Text).text.contains("PROJECT_AUTHORIZATION_CHANGED"))
+                assertEquals(0, preparations)
+                if (name == "workspace_start_command") {
+                    val result = create().execute(args).single() as UIMessagePart.Text
+                    assertEquals(1, preparations)
+                    assertTrue(result.text.contains("PROJECT_AUTHORIZATION_CHANGED"))
+                }
+            }
+            assertNull(coroutineContext[WorkspaceCommandGuard])
+        } finally {
+            scope.cancel()
+            db.close()
         }
     }
 

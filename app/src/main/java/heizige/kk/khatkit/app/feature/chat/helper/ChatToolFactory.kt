@@ -333,6 +333,7 @@ class ChatToolFactory(
             addAll(projectTools.map { tool ->
                 tool.withProjectAutonomy(project,
                     enabled = { device.active() && device.policy.projectEnabled(project) },
+                    revision = device.policy::revision,
                     current = { workspaceRepository.getById(project.id) },
                 )
             })

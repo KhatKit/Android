@@ -32,7 +32,17 @@ import java.io.File
 import java.io.InputStream
 import java.io.OutputStream
 import java.util.concurrent.ConcurrentHashMap
+import kotlin.coroutines.AbstractCoroutineContextElement
+import kotlin.coroutines.CoroutineContext
+import kotlin.coroutines.coroutineContext
 import kotlin.uuid.Uuid
+
+/** Scoped to a delegated tool invocation; never cached on the shared workspace or mutex. */
+internal class WorkspaceCommandGuard(private val checkAccess: (WorkspaceEntity?) -> Unit) :
+    AbstractCoroutineContextElement(Key) {
+    companion object Key : CoroutineContext.Key<WorkspaceCommandGuard>
+    fun verify(workspace: WorkspaceEntity?) = checkAccess(workspace)
+}
 
 class WorkspaceRepository(
     private val dao: WorkspaceDAO,
@@ -480,9 +490,12 @@ class WorkspaceRepository(
         stdin: ByteArray? = null,
     ): WorkspaceCommandResult = withProjectMutation(id) {
         val workspace = getById(id) ?: error("Workspace not found: $id")
+        val guard = coroutineContext[WorkspaceCommandGuard]
+        guard?.verify(workspace)
         // runInterruptible 让协程取消转化为线程中断，从而打断阻塞的 Process.waitFor 并杀掉进程
         runInterruptible(Dispatchers.IO) {
             manager.ensureWorkspace(workspace.root)
+            guard?.verify(workspace)
             manager.executeCommand(
                 workspace.root, command, cwd, timeoutMillis, stdin,
                 shellCompatibilityMode = workspace.shellCompatibilityMode,
@@ -501,8 +514,13 @@ class WorkspaceRepository(
         beforeStart: suspend () -> Unit = {},
     ): WorkspaceCommandSession = withProjectMutation(id) {
         val workspace = getById(id) ?: error("Workspace not found: $id")
+        val guard = coroutineContext[WorkspaceCommandGuard]
+        guard?.verify(workspace)
         beforeStart()
+        // Verification can take time; a workspace or approval may have changed during it.
+        if (guard != null) guard.verify(getById(id))
         runInterruptible(Dispatchers.IO) {
+            guard?.verify(workspace)
             manager.startCommand(
                 workspace.root, ownerId, command, cwd, timeoutMillis,
                 shellCompatibilityMode = workspace.shellCompatibilityMode,
