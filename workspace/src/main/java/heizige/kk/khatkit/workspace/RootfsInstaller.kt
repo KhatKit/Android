@@ -31,14 +31,14 @@ class RootfsInstaller(
         val linuxDir = manager.linuxDir(root)
 
         try {
-            stagingDir.deleteRecursivelyNoFollow()
-            stagingDir.mkdirs()
+            check(stagingDir.deleteRecursivelyNoFollow() && stagingDir.mkdir()) { "Cannot prepare rootfs staging" }
             download(url, archive, onProgress)
             if (freshSha256 != null) {
                 val hash = java.security.MessageDigest.getInstance("SHA-256")
                 archive.inputStream().buffered().use { stream ->
                     val buffer = ByteArray(65536)
                     while (true) {
+                        checkInterrupted()
                         val count = stream.read(buffer)
                         if (count < 0) break
                         hash.update(buffer, 0, count)
@@ -47,13 +47,17 @@ class RootfsInstaller(
                 check(hash.digest().joinToString("") { "%02x".format(it) } == freshSha256)
             }
             extractTar(archive, stagingDir, format, onProgress)
+            // Finish environment configuration before publishing the tree. A failed patch
+            // must not make a retry look like an attempt to overwrite an existing system.
+            checkInterrupted()
+            patcher.patch(stagingDir)
+            checkInterrupted()
             if (freshSha256 != null) {
                 check(linuxDir.list()?.isEmpty() == true && linuxDir.delete())
             } else linuxDir.deleteRecursivelyNoFollow()
             require(stagingDir.renameTo(linuxDir)) {
                 "Failed to move rootfs into workspace"
             }
-            patcher.patch(linuxDir)
             onProgress(RootfsInstallProgress(stage = RootfsInstallStage.INSTALLED))
         } finally {
             archive.delete()

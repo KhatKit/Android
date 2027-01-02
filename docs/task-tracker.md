@@ -29,7 +29,7 @@
 | AG04 | M2 | `3bfebfc34` [中文检索、参数类型、重绑定和单聊配置入口](android-agent-capability-upgrade.md#ag04-配置提示与手测)、按语言授权下发脚本参数、区分安装/授权/服务状态 | 已完成 | AgentToolRegistryTest 9/9、AgentDeviceToolsTest 9/9 | 未验 | T05、T10、T17 |
 | AG05 | M3 | `a503ae5fa` 审批绑定、[本机来源与迁移](android-agent-capability-upgrade.md#ag05-本机来源与迁移手测)及 `89a82517b` [单应用启动例外](android-agent-capability-upgrade.md#ag05-长期例外手测)；`f8766ac09` 同 ID 恢复和目录授权隔离；[卡片内部单次审批](android-agent-capability-upgrade.md#ag05-卡片内部单次审批手测)及恢复时复核卡片、流程和后端，跨入口迁移真机矩阵待验 | 部分完成 | AgentDeviceToolsTest 15/15、ApprovalButtonsTest 8/8、AgentApprovalsTest 2/2、AgentLocalOwnerTest 5/5 | 未验 | T14、T15、T18、T19、T24 |
 | AG06 | M3 | `82ab9a32f` 按动作拆分设备工具依赖 | 已完成 | AgentDeviceToolsTest | 未验 | T07、T14 |
-| AG07 | M3 | `43648c22f` [项目自主执行](android-agent-capability-upgrade.md#项目自主执行与手测)、[单聊配置工作区并继续任务](android-agent-capability-upgrade.md#从单聊配置工作区并继续任务)；一键创建绑定、校验 Ubuntu 镜像、Shell 探针、取消及中断后复查，排队后复核授权版本 | 已完成 | ProjectAutonomyTest 4/4、ProjectSetupRecoveryTest 4/4、LinuxSetupTest 3/3、RootfsInstallerTest 4/4 | 未验 | T04、T10 |
+| AG07 | M3 | `43648c22f` [项目自主执行](android-agent-capability-upgrade.md#项目自主执行与手测)、[单聊配置工作区并继续任务](android-agent-capability-upgrade.md#从单聊配置工作区并继续任务)；一键创建绑定、校验 Ubuntu 镜像、暂存区环境配置、Shell 探针、取消及中断后复查，排队后复核授权版本 | 已完成 | ProjectAutonomyTest 4/4、ProjectSetupRecoveryTest 4/4、LinuxSetupTest 3/3、RootfsInstallerTest 5/5 | 未验 | T04、T10 |
 | AG08 | M4 | `82ab9a32f` 设备动作与卡片授权复核；[应用目标与安装身份复核](android-agent-capability-upgrade.md#ag08-应用目标复核手测)，`cf48a56b2` 卡片及后端绑定，设备查询和即时脚本撤权后丢弃结果。JS、Lua 和新编译 WASM 支持独立授权的[单次导航](android-agent-capability-upgrade.md#ag08-脚本导航手测)及只读信息 | 部分完成 | AgentDeviceToolsTest、MoonBitToolsTest 3/3、ScriptNavigationTest 4/4、RustEngineTest 7/7 | 未验 | T08、T14、T15、T19 |
 | AG09 | M5 | `ae2573023` 即时 JS 与纯计算兼容、结果分页 | 已完成 | RustEngineTest、NativeRuntimeSafetyTest、AgentToolRegistryTest | 未验 | T05、T20、T22 |
 | AG10 | M5 | `ae2573023` 即时 Lua、安装缓存校验、运行状态与结果分页 | 已完成 | LuaRuntimePackageTest、LuaPluginNativeIntegrationTest、NativeRuntimeSafetyTest | 未验 | T06、T20、T22 |
@@ -49,6 +49,8 @@
 2027-01-02 脚本受控导航、文件恢复和批次中断保护接入后，沿用上述环境，编译及五模块 JVM 退出码 0。app 1808、khatkit 339、workspace 54、ai 264、card-validator 94，共 2559 项，2550 通过、9 跳过、零失败。设备导航使用模拟分发器，文件操作使用模拟文档提供器。
 
 2027-01-02 增加项目命令排队撤权测试及 `WasmNavigationIntegrationTest` 后，沿用上述环境，编译及五模块 JVM 退出码 0。app 1810、其余模块不变，共 2561 项，2552 通过、9 跳过、零失败。桌面 MoonBit 实际构建并通过 JNI 运行，`wasm_validate` 与 `wasm_run` 覆盖输出不符、缺少审批、正常分发及拒绝复用；最终无障碍动作仅由记录器接收，手机待验。
+
+2027-01-02 MoonBit 中断清理（`5007b8a5f`）与 Linux 环境配置失败重试：编译及五模块 JVM 退出码 0。app 1811、workspace 55、khatkit 339、ai 264、card-validator 94，共 2563 项，2554 通过、9 跳过、零失败。重开安装快照验证禁止启用半成品、清理不跟随链接；本地 HTTP 测试验证 DNS 配置失败不发布系统，修复后同一工作区可重新安装。Android 进程回收和真机 PRoot 仍待验。
 
 ## 聊天、账号与代理
 

@@ -72,6 +72,46 @@ class RootfsInstallerTest {
         }
     }
 
+    @Test fun failedEnvironmentSetupLeavesAnEmptyTargetForRetry() {
+        val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+        fun image(path: String, broken: Boolean): String {
+            val data = java.io.ByteArrayOutputStream()
+            GZIPOutputStream(data).use {
+                it.writeTarEntry("bin/sh", '0', "shell".toByteArray())
+                it.writeTarEntry("etc/", '5', ByteArray(0))
+                if (broken) it.writeTarEntry("etc/resolv.conf/invalid", '0', "conflict".toByteArray())
+                it.write(ByteArray(TAR_BLOCK * 2))
+            }
+            val bytes = data.toByteArray()
+            server.createContext(path) { exchange ->
+                exchange.sendResponseHeaders(200, bytes.size.toLong())
+                exchange.responseBody.use { it.write(bytes) }
+            }
+            return MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
+        }
+        val invalid = image("/broken.tar.gz", true)
+        val valid = image("/ok.tar.gz", false)
+        server.start()
+        try {
+            val base = "http://127.0.0.1:${server.address.port}"
+            val manager = WorkspaceManager(tmp.newFolder())
+            val installer = RootfsInstaller(manager)
+            val stages = mutableListOf<RootfsInstallStage>()
+            val failure = assertThrows(IllegalStateException::class.java) {
+                installer.install("test", "$base/broken.tar.gz", { stages += it.stage }, invalid)
+            }
+            assertEquals("Cannot update workspace DNS", failure.message)
+            assertFalse(RootfsInstallStage.INSTALLED in stages)
+            assertEquals(0, manager.linuxDir("test").list()!!.size)
+            installer.install("test", "$base/ok.tar.gz", { stages += it.stage }, valid)
+            assertEquals(RootfsInstallStage.INSTALLED, stages.last())
+            assertEquals("shell", manager.linuxDir("test").resolve("bin/sh").readText())
+            assertEquals(true, manager.linuxDir("test").resolve("etc/resolv.conf").isFile)
+        } finally {
+            server.stop(0)
+        }
+    }
+
     @Test
     fun `extract skips OTHER entry data exactly once`() {
         // OTHER 条目 (如 GNU sparse) 带 size>0 数据区, 双重 skip 会让后续 header 错位
