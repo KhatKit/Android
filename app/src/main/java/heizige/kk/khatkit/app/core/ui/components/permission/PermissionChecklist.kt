@@ -103,7 +103,8 @@ fun PermissionChecklist(
     var clipboardEnabled by remember { mutableStateOf(ClipboardAccess.isEnabled(context)) }
     var rootEnabled by remember { mutableStateOf(provider.enableRoot) }
     val scope = rememberCoroutineScope()
-    var rootStatus by remember { mutableStateOf(RootBridgeImpl.current().status) }
+    var rootCheck by remember { mutableStateOf(RootBridgeImpl.passive(rootEnabled)) }
+    val rootStatus = rootCheck.status
     var checkingRoot by remember { mutableStateOf(false) }
     var shizukuAvailable by remember { mutableStateOf(ShizukuPermission.isAvailable()) }
     var shizukuGranted by remember { mutableStateOf(ShizukuPermission.isGranted()) }
@@ -137,7 +138,7 @@ fun PermissionChecklist(
 
     fun refresh() {
         rootEnabled = provider.enableRoot
-        rootStatus = RootBridgeImpl.current().status
+        rootCheck = RootBridgeImpl.passive(rootEnabled)
         shizukuAvailable = ShizukuPermission.isAvailable()
         shizukuGranted = ShizukuPermission.isGranted()
         notificationsGranted = checkNotifications(context)
@@ -475,10 +476,23 @@ fun PermissionChecklist(
                         val next = !rootEnabled
                         provider.enableRoot = next
                         rootEnabled = next
-                        rootStatus = RootBridgeImpl.current().status
+                        rootCheck = RootBridgeImpl.passive(next)
                     },
                 )
                 if (rootEnabled) {
+                    LifecycleResumeEffect(provider) {
+                        val refreshCache = scope.launch {
+                            while (true) {
+                                rootCheck = RootBridgeImpl.passive(provider.enableRoot)
+                                kotlinx.coroutines.delay(1_000L)
+                            }
+                        }
+                        onPauseOrDispose { refreshCache.cancel() }
+                    }
+                    val checkedAt = rootCheck.checkedAt?.let { time ->
+                        val display = remember(time) { java.text.DateFormat.getDateTimeInstance().format(java.util.Date(time)) }
+                        stringResource(R.string.agent_root_checked_at, display)
+                    }
                     MochiListRow(
                         title = stringResource(R.string.agent_root_verify),
                         subtitle = stringResource(when {
@@ -490,12 +504,12 @@ fun PermissionChecklist(
                             rootStatus == RootStatus.NOT_GRANTED -> R.string.agent_root_denied
                             rootStatus == RootStatus.UNAVAILABLE -> R.string.agent_root_unavailable
                             else -> R.string.agent_root_failed
-                        }),
+                        }) + checkedAt?.let { "\n$it" }.orEmpty(),
                         onClick = {
                             if (!checkingRoot) scope.launch {
                                 checkingRoot = true
                                 try {
-                                    rootStatus = RootBridgeImpl.verify { provider.enableRoot }.status
+                                    rootCheck = RootBridgeImpl.verify { provider.enableRoot }
                                 } finally {
                                     checkingRoot = false
                                 }

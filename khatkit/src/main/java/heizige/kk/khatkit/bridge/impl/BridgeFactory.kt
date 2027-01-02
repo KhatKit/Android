@@ -112,7 +112,7 @@ object BridgeFactory {
         )
 
         lateinit var registry: BridgeRegistry
-        val host = HostBridgeImpl(appContext, { registry })
+        val host = HostBridgeImpl(appContext, { registry }, rootEnabled = rootEnabled)
         registry = BridgeRegistry(
             tool = AndroidToolBridge(appContext),
             net = AndroidNetBridge(http, onObservation = onCardApiObservation),

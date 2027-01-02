@@ -11,6 +11,7 @@ import java.util.concurrent.atomic.AtomicLong
 class HostBridgeImpl(
     private val context: Context,
     private val registry: () -> BridgeRegistry?,
+    private val rootEnabled: (() -> Boolean)? = null,
     private val manifest: () -> CardManifest? = { null },
 ) : HostBridge {
     private val startedAt = System.currentTimeMillis()
@@ -33,16 +34,29 @@ class HostBridgeImpl(
         )
     }
 
-    override fun health(): Map<String, Any?> = mapOf(
-        "root" to (registry()?.rootBridge() != null),
-        "shizuku" to ShizukuBridgeImpl.isAvailable(),
-        "accessibility" to (AccessibilityBridgeHolder.current() != null),
-        "allFiles" to AllFilesAccess.isGranted(),
-        "overlay" to android.provider.Settings.canDrawOverlays(context),
-        "notifications" to (context.getSystemService(android.app.NotificationManager::class.java)?.areNotificationsEnabled() == true),
-        // store.sql 的全文检索能力：平台 SQLite 不带 FTS5 时卡片应退化为 LIKE
-        "fts5" to CardSqlRepository.fts5Supported(context),
-    )
+    override fun health(): Map<String, Any?> {
+        val root = rootEnabled?.let { RootBridgeImpl.passive(it()) }
+        val shizuku = ShizukuPermission.authorization()
+        val online = ShizukuPermission.isAvailable()
+        val overlay = runCatching { android.provider.Settings.canDrawOverlays(context) }.getOrNull()
+        val notifications = runCatching {
+            context.getSystemService(android.app.NotificationManager::class.java)?.areNotificationsEnabled()
+        }.getOrNull()
+        return mapOf(
+            "root" to (registry()?.rootBridge() != null),
+            "rootVerification" to (root?.status ?: RootStatus.UNKNOWN).name.lowercase(),
+            "shizuku" to (online && shizuku == "granted"),
+            "shizukuConnected" to online,
+            "shizukuAuthorization" to shizuku,
+            "accessibility" to (AccessibilityBridgeHolder.current() != null),
+            "allFiles" to AllFilesAccess.isGranted(),
+            "overlay" to (overlay == true),
+            "notifications" to (notifications == true),
+            "overlayStatus" to overlay.permissionStatus(),
+            "notificationsStatus" to notifications.permissionStatus(),
+            "fts5" to CardSqlRepository.fts5Supported(context),
+        )
+    }
 
     override fun capabilities(): List<String> = registry()?.availableBridges()?.sorted().orEmpty()
 
@@ -61,4 +75,10 @@ class HostBridgeImpl(
     }
 
     override fun elapsedMs(): Long = System.currentTimeMillis() - startedAt
+}
+
+private fun Boolean?.permissionStatus() = when (this) {
+    true -> "granted"
+    false -> "not_granted"
+    null -> "unknown"
 }

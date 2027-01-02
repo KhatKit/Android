@@ -114,7 +114,8 @@ internal class AgentEnvironment(
             put("platform", "Android")
             put("tool_calling", toolCalling)
             if (include("root")) put("root", passiveStatus {
-                rootReport(provider.enableRoot, RootBridgeImpl.current(), DeviceGrant.ROOT in allowed)
+                val enabled = provider.enableRoot
+                rootReport(enabled, RootBridgeImpl.passive(enabled), DeviceGrant.ROOT in allowed)
             } ?: buildJsonObject { put("verification", "unknown") })
             if (include("shizuku_detail")) {
                 val shizuku = ShizukuPermission.authorization()

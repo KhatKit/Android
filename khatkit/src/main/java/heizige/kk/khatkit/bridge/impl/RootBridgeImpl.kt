@@ -84,6 +84,7 @@ class RootBridgeImpl(private val enabled: () -> Boolean = { true }) : RootBridge
         }
 
         fun current() = checks.current()
+        fun passive(enabled: Boolean) = if (enabled) current() else RootCheck(RootStatus.DISABLED)
         fun invalidate() = checks.invalidate()
         fun backgrounded() = checks.backgrounded()
         suspend fun verify(enabled: () -> Boolean) = checks.check(enabled)

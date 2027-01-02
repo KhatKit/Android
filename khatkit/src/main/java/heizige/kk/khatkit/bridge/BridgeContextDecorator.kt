@@ -78,6 +78,29 @@ class ScopedHostBridge(
     override val context: BridgeContext,
     private val delegate: HostBridge,
 ) : HostBridge by delegate, ContextAwareBridge {
+    // App observations are not grants. Retain legacy availability booleans, but report
+    // only backends this caller could actually use at the instant of the query.
+    private fun available(name: String): Boolean = when (name) {
+        "root", "shizuku" -> context.policy("$name.shell") != "deny"
+        "accessibility" -> context.methodAllowed?.invoke(name) != false
+        else -> true
+    }
+
+    override fun health(): Map<String, Any?> {
+        if (context.policy("host.health") == "deny") return emptyMap()
+        val health = delegate.health()
+        return buildMap {
+            putAll(health)
+            for (name in listOf("root", "shizuku", "accessibility")) {
+                if (name in health && !available(name)) put(name, false)
+            }
+        }
+    }
+
+    override fun capabilities(): List<String> =
+        if (context.policy("host.capabilities") == "deny") emptyList()
+        else delegate.capabilities().filter(::available)
+
     /** `setTimeout` 必须落到本轮运行的 deadline 上，delegate 的字段是进程级的、跨运行共享。 */
     override fun setTimeout(ms: Int) {
         context.deadline.set(ms)

@@ -14,8 +14,8 @@
 | 卡片与工具 C01–C40 | 4 | 5 | 30 | 1 | 40 |
 | 插件 P01–P02 | 0 | 0 | 2 | 0 | 2 |
 | 补充需求与报修 U01–U21 | 15 | 4 | 1 | 1 | 21 |
-| Android Agent 能力修复 AG01–AG16 | 9 | 7 | 0 | 0 | 16 |
-| **总计** | **36** | **23** | **43** | **2** | **104** |
+| Android Agent 能力修复 AG01–AG16 | 10 | 6 | 0 | 0 | 16 |
+| **总计** | **37** | **22** | **43** | **2** | **104** |
 
 ## Android Agent 能力修复
 
@@ -24,7 +24,7 @@
 | 编号 | 阶段 | 任务 | 状态 | 自动检查 | 真机 | 验收 |
 | --- | --- | --- | --- | --- | --- | --- |
 | AG01 | M2 | `82ab9a32f` [单聊动态环境摘要与无工具模型降级](android-agent-capability-upgrade.md#当前实现与手测)，按候选模型过滤工具和工作区提示 | 已完成 | AgentProviderRequestTest 1/1，OpenAI 兼容请求离线序列化 | 未验 | T03、T16、T23 |
-| AG02 | M1 | `5789539f6` 只读状态、服务授权与连接、剪贴板条件、目录权限和扩展统计；新增按字段查询及单项失败隔离，设置与卡片状态对照待验 | 部分完成 | AgentDeviceToolsTest 10/10、AgentCapabilityReportTest 4/4 | 未验 | T01、T03、T04 |
+| AG02 | M1 | `5789539f6` 只读状态、服务授权与连接、剪贴板条件、目录权限和扩展统计；按字段查询、单项失败隔离及[按调用者过滤卡片后端](android-agent-capability-upgrade.md#ag02ag03-状态对照手测) | 已完成 | AgentDeviceToolsTest 10/10、AgentCapabilityReportTest 4/4、RunDeadlineTest 9/9 | 未验 | T01、T03、T04 |
 | AG03 | M1 | `5789539f6` Root 确认复查、后台过期和动态 Bridge、撤权后刷新目录；外部撤权即时感知待补 | 部分完成 | RootChecksTest 4/4 | 未验 | T01、T02、T14、T23 |
 | AG04 | M2 | `3bfebfc34` [中文检索、参数类型、重绑定和单聊配置入口](android-agent-capability-upgrade.md#ag04-配置提示与手测)、按语言授权下发脚本参数、区分安装/授权/服务状态 | 已完成 | AgentToolRegistryTest 9/9、AgentDeviceToolsTest 9/9 | 未验 | T05、T10、T17 |
 | AG05 | M3 | `a503ae5fa` 审批绑定、本机授权、旧角色提示及 `89a82517b` [单应用启动例外](android-agent-capability-upgrade.md#ag05-长期例外手测)；`f8766ac09` 同 ID 恢复和目录授权隔离；[卡片内部单次审批](android-agent-capability-upgrade.md#ag05-卡片内部单次审批手测)，迁移矩阵待验 | 部分完成 | AgentDeviceToolsTest 10/10、ApprovalButtonsTest 8/8、AgentApprovalsTest、AgentLocalOwnerTest 3/3 | 未验 | T14、T15、T18、T19、T24 |
@@ -40,7 +40,7 @@
 | AG15 | M8 | `3bfebfc34` 新工具结构化错误、配置提示、拒绝停批及后续跨轮重试限制；待验嵌套调用 | 部分完成 | AgentToolRegistryTest、AgentTaskManagerTest、CodingApprovalTest | 未验 | T02、T15、T16、T22 |
 | AG16 | M8 | `e2f35eb47` 分支调用索引、审批与验证证据；已关联流和子卡片运行记录，[任务面板区分本次断言、Root 检查与未验证结果](android-agent-capability-upgrade.md#ag15ag16-实施与验证)，待矩阵验收 | 部分完成 | AgentTaskManagerTest 16/16、CardCallHostTest 7/7、CodingApprovalTest 17/17 | 未验 | T01–T24 |
 
-2027-01-02 分项状态查询（`19b9a8941`）、私有工具管理（`7c88db114`）和执行记录面板接入后，Linux JVM，使用本机 MoonBit、工具台 WASM 与 Rust JS/Lua 动态库，`:app:compileDebugKotlin` 及五模块测试退出码 0。app 1765 项跳过 4、khatkit 333 项跳过 5，workspace 51、ai 264、card-validator 94 无跳过，共 2507 项，2498 通过，零失败。未加载 Lua 的独立进程此前补跑 `OptionalLuaExecutionTest` 3/3，覆盖其中两个跳过项。另七项未执行：浏览器样例 3、内置卡片样例 1、daily_note WASM 夹具 2、需显式授权的在线模型对比 1。此前以五项[发布开关](android-agent-capability-upgrade.md#发布回退)全关编译通过，并核对全关和默认配置生成值。该结果不代替手机 T01–T24。
+2027-01-02 分项状态查询（`19b9a8941`）、私有工具管理（`7c88db114`）、执行记录面板（`34bf51cf7`）和卡片状态接入后，Linux JVM，使用本机 MoonBit、工具台 WASM 与 Rust JS/Lua 动态库，`:app:compileDebugKotlin` 及五模块测试退出码 0。app 1765 项跳过 4、khatkit 334 项跳过 5，workspace 51、ai 264、card-validator 94 无跳过，共 2508 项，2499 通过，零失败。未加载 Lua 的独立进程此前补跑 `OptionalLuaExecutionTest` 3/3，覆盖其中两个跳过项。另七项未执行：浏览器样例 3、内置卡片样例 1、daily_note WASM 夹具 2、需显式授权的在线模型对比 1。此前以五项[发布开关](android-agent-capability-upgrade.md#发布回退)全关编译通过，并核对全关和默认配置生成值。该结果不代替手机 T01–T24。
 
 ## 聊天、账号与代理
 

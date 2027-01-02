@@ -111,6 +111,35 @@ class RunDeadlineTest {
         assertTrue(ui.isCancelled())
     }
 
+    @Test fun hostCapabilitiesTrackCallerRevocationWithoutChangingDeviceObservations() {
+        var allowed = true
+        var aware = true
+        val context = BridgeContext("test", "js", 1, methodAllowed = {
+            when (it.substringBefore('.')) {
+                "root", "accessibility" -> allowed
+                "shizuku" -> false
+                "host" -> aware
+                else -> true
+            }
+        })
+        val delegate = object : HostBridge by RecordingHostBridge() {
+            override fun capabilities() = listOf("time", "root", "shizuku", "accessibility")
+            override fun health() = mapOf("root" to true, "rootVerification" to "ready", "shizuku" to true,
+                "accessibility" to true, "overlay" to false)
+        }
+        val target = ScopedHostBridge(context, delegate)
+        assertEquals(listOf("time", "root", "accessibility"), target.capabilities())
+        assertEquals(false, target.health()["shizuku"])
+        allowed = false
+        assertEquals(listOf("time"), target.capabilities())
+        assertEquals(false, target.health()["root"])
+        assertEquals(false, target.health()["accessibility"])
+        assertEquals("ready", target.health()["rootVerification"])
+        aware = false
+        assertTrue(target.health().isEmpty())
+        assertTrue(target.capabilities().isEmpty())
+    }
+
     private class RecordingHostBridge : HostBridge {
         var lastTimeout: Int = -1
 
