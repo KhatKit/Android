@@ -300,7 +300,8 @@ class ChatToolFactory(
                 val folder = AgentFolder(context, assistant.id)
                 val grant = runCatching { folder.persisted() }.getOrNull()
                 addAll(createFolderTools(fileTools, grant, folder::open,
-                    active = { device.active() && folder.persisted() == grant }))
+                    active = { device.active() && folder.persisted() == grant },
+                    previouslySelected = grant == null && runCatching { folder.grant() != null }.getOrDefault(false)))
             }
         }
         addAll(createPluginTools(context))

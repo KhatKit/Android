@@ -296,8 +296,22 @@ internal fun createFolderTools(
     open: (FolderGrant) -> AgentFileTree,
     active: () -> Boolean,
     denyDelete: () -> Boolean = { denied(ApprovalCategory.FILE_DELETE) },
+    previouslySelected: Boolean = false,
 ): List<Tool> {
-    if (grant == null) return originals
+    if (grant == null) return originals.map { tool ->
+        // Never reinterpret a selected-tree reference as a raw phone path.
+        fun missingTree(input: JsonElement) =
+            ((input as? JsonObject)?.get("path") as? JsonPrimitive)?.content?.startsWith(PREFIX) == true
+        tool.copy(
+            needsApproval = { input -> !missingTree(input) && tool.needsApproval(input) },
+            execute = { input ->
+                if (missingTree(input)) {
+                    val code = if (previouslySelected) "FOLDER_REVOKED" else "FOLDER_REQUIRED"
+                    listOf(UIMessagePart.Text(deviceError(code).toString()))
+                } else tool.execute(input)
+            },
+        )
+    }
     val extra = folderTools.map { name ->
         if (name == DEVICE_FILE_BATCH) return@map batchTool()
         val search = name == DEVICE_FILE_SEARCH
@@ -341,6 +355,22 @@ internal fun createFolderTools(
         }
         tool.copy(
             description = tool.description + " For the selected phone folder, use folder:/ paths. Read returns sha256 for files up to 8 MiB.",
+            parameters = {
+                val schema = tool.parameters()
+                if (name !in folderTools && schema is InputSchema.Obj) {
+                    val path = workspaceStringProperty(
+                        "Absolute Android path (e.g. /sdcard/Download) or selected phone folder: " +
+                            "folder:/ for its root, folder:/sub/file.txt for a child. Not a Linux workspace path."
+                    )
+                    schema.copy(properties = JsonObject(schema.properties + ("path" to path)))
+                } else schema
+            },
+            systemPrompt = { model, messages ->
+                val prompt = tool.systemPrompt(model, messages)
+                if (name != DEVICE_FILE_LIST) prompt else prompt +
+                    " For the current user-selected phone folder (当前已选手机目录), list folder:/ directly. " +
+                    "Use the exact returned folder:/ paths for children. Do not infer an absolute path or confuse it with the Linux working directory."
+            },
             prepareReview = { input ->
                 val stamped = if (scoped(input) && input is JsonObject) JsonObject(input + ("selected_folder" to stamp)) else input
                 if (name != DEVICE_FILE_BATCH || stamped !is JsonObject) ToolReview(stamped, true)

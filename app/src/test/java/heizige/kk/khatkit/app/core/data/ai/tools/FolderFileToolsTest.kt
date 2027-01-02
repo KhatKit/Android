@@ -1,6 +1,10 @@
 package heizige.kk.khatkit.app.core.data.ai.tools
 
+import heizige.kk.khatkit.ai.core.InputSchema
+import heizige.kk.khatkit.ai.provider.Model
 import heizige.kk.khatkit.ai.ui.UIMessagePart
+import heizige.kk.khatkit.app.core.data.ai.AgentToolRegistry
+import heizige.kk.khatkit.app.core.data.ai.needsCatalogueRefresh
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.*
 import org.junit.Assert.*
@@ -42,6 +46,46 @@ class FolderFileToolsTest {
     private fun tools(token: String = "grant") =
         createFolderTools(original, FolderGrant(token, "primary:Demo"), { tree }, { allowed }, { deny })
     private fun tool(name: String) = tools().single { it.name == name }
+
+    @Test fun currentDirectoryQueriesDiscoverSelectedRootWithoutDisclosingItsLabel() = runBlocking {
+        val registry = AgentToolRegistry(tools(), personal = true)
+        val search = registry.visible().single { it.name == "tool_search" }
+        for (query in listOf("本次路径有什么文件", "列出当前目录", "已选目录有哪些文件")) {
+            val output = search.execute(buildJsonObject { put("query", query) }).single() as UIMessagePart.Text
+            assertTrue(output.text.contains(DEVICE_FILE_LIST))
+            assertFalse(output.text.contains("primary:Demo"))
+        }
+        for (name in listOf(DEVICE_FILE_LIST, DEVICE_FILE_READ)) {
+            val tool = registry.visible().single { it.name == name }
+            val schema = tool.parameters() as InputSchema.Obj
+            assertEquals(listOf("path"), schema.required)
+            assertTrue(schema.properties.getValue("path").toString().contains("folder:/"))
+            assertTrue("limit" in schema.properties && "offset" in schema.properties)
+            assertFalse(schema.toString().contains("primary:Demo"))
+            if (name == DEVICE_FILE_LIST) assertTrue("folder:/" in tool.systemPrompt(Model(), emptyList()))
+        }
+        val entries = call(DEVICE_FILE_LIST, "folder:/").getValue("entries").jsonArray
+        assertEquals(listOf("folder:/sub", "folder:/a.txt"), entries.map { it.jsonObject.string("path") })
+        assertEquals("猫😀", call(DEVICE_FILE_READ, entries.last().jsonObject.requiredString("path")).string("text"))
+    }
+
+    @Test fun missingFolderGivesSetupInsteadOfReadingOrApprovingAnAbsolutePath() = runBlocking {
+        for (selected in listOf(false, true)) {
+            val tools = createFolderTools(original, null, { error("must not open tree") }, { false },
+                previouslySelected = selected)
+            assertEquals(setOf(DEVICE_FILE_LIST, DEVICE_FILE_READ), tools.map { it.name }.toSet())
+            for (tool in tools) {
+                val args = buildJsonObject { put("path", "folder:/") }
+                assertFalse(tool.needsApproval(args))
+                assertTrue(tool.needsApproval(buildJsonObject { put("path", "/sdcard") }))
+                val output = tool.execute(args)
+                val error = Json.parseToJsonElement((output.single() as UIMessagePart.Text).text).jsonObject
+                assertEquals(if (selected) "FOLDER_REVOKED" else "FOLDER_REQUIRED", error.string("code"))
+                assertEquals("select_folder", error.string("next_action"))
+                assertTrue(UIMessagePart.Tool("id", tool.name, args.toString(), output = output).needsCatalogueRefresh())
+            }
+        }
+    }
 
     private suspend fun batchReview(): JsonElement {
         val hash = call(DEVICE_FILE_READ, "folder:/a.txt").requiredString("sha256")

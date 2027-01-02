@@ -41,7 +41,7 @@ internal fun UIMessagePart.Tool.needsCatalogueRefresh(): Boolean {
     if (toolName in setOf("verify_root_access", "device_capabilities", "runtime_status", "khatkit__install_card",
             "save_as_tool", "manage_local_tool")) return true
     return deviceOrCardFailure() in
-        setOf("PERMISSION_REVOKED", "PERMISSION_REQUIRED", "CAPABILITY_DISABLED", "POLICY_DENIED",
+        setOf("PERMISSION_REVOKED", "PERMISSION_REQUIRED", "CAPABILITY_DISABLED", "POLICY_DENIED", "FOLDER_REVOKED", "FOLDER_REQUIRED",
             "ACCESSIBILITY_DISCONNECTED", "ROOT_CHECK_REQUIRED", "SHIZUKU_UNAVAILABLE", "BACKEND_UNAVAILABLE")
 }
 
@@ -139,6 +139,8 @@ internal class AgentToolRegistry(
         "workspace_stop_command" to listOf("停止命令", "取消构建"),
         DEVICE_FILE_LIST to listOf("文件夹", "目录"),
         DEVICE_FILE_READ to listOf("读取文件", "文件内容"),
+        "device_file_list" to listOf("当前目录", "当前路径", "本次路径", "列出文件", "目录下", "有哪些文件", "有什么文件", "已选目录"),
+        "device_file_read" to listOf("读取文件", "打开文件", "读取手机文件"),
         "device_file_search" to listOf("搜索文件", "查找文件", "整理文件"),
         "device_file_write" to listOf("写入文件", "新建文件", "覆盖文件"),
         "device_file_move" to listOf("整理文件", "复制文件", "移动文件", "重命名"),

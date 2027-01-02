@@ -59,7 +59,9 @@ class DeviceFileToolsTest {
         assertEquals("WRONG_PATH_TYPE", call(DEVICE_FILE_READ, "/sdcard").string("error"))
         assertEquals("NOT_FOUND", call(DEVICE_FILE_READ, "/sdcard/missing").string("error"))
         granted = false
-        assertEquals("SHARED_STORAGE_UNAVAILABLE", call(DEVICE_FILE_READ, "/sdcard/missing").string("error"))
+        val missing = call(DEVICE_FILE_READ, "/sdcard/missing")
+        assertEquals("SHARED_STORAGE_UNAVAILABLE", missing.string("error"))
+        assertEquals("open_permissions", missing.string("next_action"))
     }
 
     @Test fun refusesPrivateAndSpecialPathsAndDoesNotFollowLinks() = runBlocking {

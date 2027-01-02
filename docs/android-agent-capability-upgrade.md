@@ -397,13 +397,15 @@ Lua 复用 `LuaRuntimeManager`。区分未安装、已缓存、可加载、架�
 
 #### AG11 授权目录与手测
 
-**改动点**：`feature/chat/ChatPage.kt:545` 新增 `/folder`；`feature/assistant/detail/AssistantCapabilitiesTab.kt:89` 选择或撤销当前助手的本机目录；`core/ui/components/message/tools/ToolUI.kt:105` 显示审批动作。`AgentFileTree.kt` 通过系统文档提供器逐层查询，`FolderFileTools.kt` 在审批参数中绑定授权版本和目录，执行前复核。
+**改动点**：`feature/chat/ChatPage.kt:529` 的 `/folder` 进入能力页；`feature/assistant/detail/AssistantCapabilitiesTab.kt:130` 选择或撤销当前助手的本机目录；`core/ui/components/message/tools/ToolUI.kt:105` 显示审批动作。`AgentFileTree.kt` 通过系统文档提供器逐层查询，`FolderFileTools.kt` 在审批参数中绑定授权版本和目录，执行前复核。已授权时列表和读取的路径参数同时说明 `folder:/` 和 Android 绝对路径。
 
 **复现路径**：普通单聊输入 `/folder` → 能力扩展 → 能力 → 选择手机文件夹。选测试子目录（不要选生产资料），准备两个文本文件及一个子目录。返回后发新消息，要求“搜索选中文件夹里的 txt 文件，把 a.txt 复制到子目录，再把副本改名、更新内容，最后回收并恢复”。逐项展开工具参数，分别试批准与拒绝。
 
 **预期结果**
 
 - [ ] `folder:/` 表示当前助手选中的目录。列表与递归文件名搜索默认每页 50 条、最多 100 条，扫描上限 10,000 项，最多 32 层。读取返回完整内容摘要，按字节分页。
+- [ ] 问“当前已选手机目录有什么文件”，核对 `device_file_list(path="folder:/")`；再读一项，使用列表返回的原始 `folder:/…` 路径，两次分别审批。工具检索不含真实目录名。手机选中目录不是 Linux 当前工作目录，未明确指向哪一个时先澄清。
+- [ ] 未选目录或系统收回目录读写授权后，新请求引用 `folder:/` 返回 `FOLDER_REQUIRED` 或 `FOLDER_REVOKED`，不弹无效文件审批、不读取手机路径。任务详情提供选择目录入口。绝对路径缺少共享存储访问时显示权限清单入口。
 - [ ] 写入需传 `expected_sha256`（新建用 `absent`），覆盖前校验版本并保留原文件。移动或复制到已有目标时停止。删除是同目录改名，结果中 `recovery_path` 可用于移回原处。工具不永久删除用户文件。
 - [ ] 审批期间外部改动文件、改选目录、撤销授权、显式拒绝删除、路径越界时停止。另一个助手不继承目录。绝对路径仍只能按原规则逐页读取。
 
