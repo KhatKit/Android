@@ -150,6 +150,7 @@ class BridgeRegistry(
         projectFs: FsBridge? = null,
         resolved: Map<CardManifest.DependencyReq, Any> = emptyMap(),
         methodAllowed: ((String) -> Boolean)? = null,
+        systemOverride: SystemBridge? = null,
     ): Boolean {
         val required = requiredOverride ?: manifest.requiredBridges
         require(manifest.requiredBridges.containsAll(required))
@@ -193,7 +194,7 @@ class BridgeRegistry(
                 "crypto" -> crypto
                 "time" -> time
                 "host" -> host
-                "system" -> system
+                "system" -> systemOverride ?: system
                 "ai" -> when (val a = ai) {
                     is CardAiBridge -> a.forRun(context)
                     else -> a

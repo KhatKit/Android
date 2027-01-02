@@ -826,12 +826,18 @@ class KhatKitToolProvider(
             // 脚本可见的运行期上下文：触发来源（AI / 用户 / 定时任务 / 事件触发 / flow / 聊天小组件）。
             // `__khatkit_ui` 是宿主开关，不进脚本参数。
             val scriptArgs = arguments.filterKeys { !it.startsWith("__khatkit_ui") } + mapOf("__khatkit_trigger" to trigger)
+            val scopedGate = caller?.guard(manifest.name, BusApprovalHelper(oneShot = true))
+            val checkMethod: ((String) -> Boolean)? = if (caller == null) options.methodAllowed else { method ->
+                caller.allowsCard(manifest.name) && options.methodAllowed?.invoke(method) != false
+            }
             val executionOptions = options.copy(
                 interactionId = runId,
-                scopedApproval = caller?.guard(manifest.name, BusApprovalHelper(oneShot = true)),
-                methodAllowed = if (caller == null) options.methodAllowed else { method ->
-                    caller.allowsCard(manifest.name) && options.methodAllowed?.invoke(method) != false
-                },
+                scopedApproval = scopedGate,
+                methodAllowed = checkMethod,
+                scopedSystem = if (scopedGate != null && checkMethod != null && "system" in manifest.requiredBridges)
+                    CardAppActions(heizige.kk.khatkit.bridge.impl.SystemBridgeImpl(appContext), scopedGate,
+                        checkMethod, appContext::launchIdentity, appContext.getString(R.string.agent_card_app_action, manifest.name))
+                else null,
                 cardCallChain = options.cardCallChain ?: caller?.let {
                     heizige.kk.khatkit.bridge.CardCallChain.root(card.manifest.name, it.restrict(options.methodAllowed))
                 },

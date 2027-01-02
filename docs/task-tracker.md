@@ -30,7 +30,7 @@
 | AG05 | M3 | `a503ae5fa` 审批绑定、本机授权、旧角色提示及 `89a82517b` [单应用启动例外](android-agent-capability-upgrade.md#ag05-长期例外手测)；`f8766ac09` 同 ID 恢复和目录授权隔离；[卡片内部单次审批](android-agent-capability-upgrade.md#ag05-卡片内部单次审批手测)，迁移矩阵待验 | 部分完成 | AgentDeviceToolsTest 10/10、ApprovalButtonsTest 8/8、AgentApprovalsTest、AgentLocalOwnerTest 3/3 | 未验 | T14、T15、T18、T19、T24 |
 | AG06 | M3 | `82ab9a32f` 按动作拆分设备工具依赖 | 已完成 | AgentDeviceToolsTest | 未验 | T07、T14 |
 | AG07 | M3 | `43648c22f` [项目自主执行](android-agent-capability-upgrade.md#项目自主执行与手测)、`8643950a0` [单聊配置工作区并继续任务](android-agent-capability-upgrade.md#从单聊配置工作区并继续任务) | 已完成 | ProjectAutonomyTest、ProjectSetupRecoveryTest | 未验 | T04、T10 |
-| AG08 | M4 | `82ab9a32f` 设备动作与卡片授权复核；脚本仅支持声明的基础信息 | 部分完成 | AgentDeviceToolsTest | 未验 | T08、T14、T15、T19 |
+| AG08 | M4 | `82ab9a32f` 设备动作与卡片授权复核；[应用目标与安装身份复核](android-agent-capability-upgrade.md#ag08-应用目标复核手测)。脚本仅支持声明的基础信息、新编译 WASM 仅纯计算 | 部分完成 | AgentDeviceToolsTest 12/12 | 未验 | T08、T14、T15、T19 |
 | AG09 | M5 | `ae2573023` 即时 JS 与纯计算兼容、结果分页 | 已完成 | RustEngineTest、NativeRuntimeSafetyTest、AgentToolRegistryTest | 未验 | T05、T20、T22 |
 | AG10 | M5 | `ae2573023` 即时 Lua、安装缓存校验、运行状态与结果分页 | 已完成 | LuaRuntimePackageTest、LuaPluginNativeIntegrationTest、NativeRuntimeSafetyTest | 未验 | T06、T20、T22 |
 | AG11 | M4 | `e0f7490f8` [绝对路径只读](android-agent-capability-upgrade.md#ag11-只读实现与手测)、`6833efed5` [授权目录](android-agent-capability-upgrade.md#ag11-授权目录与手测)搜索、写入、移动/复制、回收、版本复核及 `318371dc4` 批量预览 | 已完成 | DeviceFileToolsTest 5/5、FolderFileToolsTest 9/9 | 未验 | T09、T14 |

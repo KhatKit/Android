@@ -7,6 +7,9 @@ import android.os.Build
 import heizige.kk.khatkit.app.BuildConfig
 import heizige.kk.khatkit.ai.core.InputSchema
 import heizige.kk.khatkit.ai.core.Tool
+import heizige.kk.khatkit.ai.core.ToolReview
+import heizige.kk.khatkit.bridge.ApprovalGate
+import heizige.kk.khatkit.bridge.SystemBridge
 import heizige.kk.khatkit.ai.ui.UIMessagePart
 import heizige.kk.khatkit.app.core.data.automation.ApprovalCategory
 import heizige.kk.khatkit.app.core.data.automation.ApprovalPolicy
@@ -23,6 +26,45 @@ internal fun launchExceptionMatches(
 ): Boolean = granted && policy == ApprovalPolicy.ALLOW && saved != null && saved == current &&
     args.keys == setOf("action", "target") && args.string("action") == "launch" &&
     args.string("target") == saved.substringBefore(':')
+
+/** Reprompt after a package update, reinstall, launcher or blocklist change. */
+internal fun launchReview(args: JsonObject, identity: String?): JsonObject = buildJsonObject {
+    put("action", "launch")
+    put("target", args.string("target")?.trim())
+    put("backend", "android_launcher")
+    put("installation", identity?.encodeToByteArray()?.agentDigest())
+}
+
+internal fun launchApproved(args: JsonObject, current: String?, exception: Boolean) =
+    current != null && (exception || args == launchReview(args, current))
+
+/** The package supplied by a guest can differ from the card input. Ask about the actual action. */
+internal class CardAppActions(
+    private val delegate: SystemBridge,
+    private val gate: ApprovalGate,
+    private val allowed: (String) -> Boolean,
+    private val identity: (String) -> String?,
+    private val title: String,
+) : SystemBridge by delegate {
+    private fun confirm(method: String, target: String): Boolean =
+        allowed(method) && gate.request(title, "$method: $target", ApprovalCategory.APP_MANAGE.id) && allowed(method)
+
+    override fun launchApp(packageName: String, activity: String): Boolean {
+        if (!allowed("system.launchApp") || activity.isNotBlank()) return false
+        val before = identity(packageName) ?: return false
+        if (!confirm("system.launchApp", packageName) || before != identity(packageName)) return false
+        return delegate.launchApp(packageName)
+    }
+
+    override fun openUrl(url: String): Boolean {
+        val uri = runCatching { java.net.URI(url) }.getOrNull() ?: return false
+        if (uri.scheme !in setOf("http", "https") || uri.host == null || uri.rawUserInfo != null) return false
+        return confirm("system.openUrl", "${uri.scheme}://${uri.rawAuthority}") && delegate.openUrl(url)
+    }
+
+    override fun share(text: String, title: String): Boolean =
+        confirm("system.share", "Android chooser (${text.length})") && delegate.share(text, title)
+}
 
 internal fun agentTool(
     name: String,
@@ -98,6 +140,9 @@ internal class DeviceActionManager(private val context: Context, private val env
         if (DeviceGrant.APPS in grants) {
             val launch = env.policy.launchException()
             val revision = env.policy.revision()
+            fun exception(args: JsonObject, identity: String?) = env.policy.revision() == revision &&
+                launchExceptionMatches(args, launch, identity, AutomationManager.policyOf(ApprovalCategory.APP_MANAGE),
+                    DeviceGrant.APPS in env.grants())
             add(agentTool("device_apps", "查询或打开应用。Find visible launcher apps, check package visibility, or launch an exact package. No installation or settings changes.", buildJsonObject {
                 put("action", workspaceStringProperty("find, check or launch"))
                 put("target", workspaceStringProperty("Non-empty app label or package query; launch requires exact package name"))
@@ -116,7 +161,13 @@ internal class DeviceActionManager(private val context: Context, private val env
                             "missing_or_not_visible"
                         })
                     }
-                    "launch" -> buildJsonObject { put("launch_requested", system.launchApp(target)) }
+                    "launch" -> {
+                        val identity = context.launchIdentity(target)
+                        if (!launchApproved(args, identity, exception(args, identity))) {
+                            return@agentTool deviceError("APP_TARGET_CHANGED")
+                        }
+                        buildJsonObject { put("launch_requested", system.launchApp(target)) }
+                    }
                     "find" -> {
                         val pm = context.packageManager
                         val query = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
@@ -130,14 +181,22 @@ internal class DeviceActionManager(private val context: Context, private val env
                     }
                     else -> deviceError("INVALID_ACTION")
                 }
-            }.copy(needsApproval = { input ->
+            }.copy(prepareReview = { input ->
+                val args = input.jsonObject
+                if (args.string("action") != "launch") ToolReview(args, true)
+                else {
+                    val current = withContext(Dispatchers.IO) {
+                        if (DeviceGrant.APPS in env.grants() && !denied(ApprovalCategory.APP_MANAGE))
+                            context.launchIdentity(args.string("target")?.trim().orEmpty()) else null
+                    }
+                    if (exception(args, current)) ToolReview(args, false)
+                    else ToolReview(launchReview(args, current), true)
+                }
+            }, needsApproval = { input ->
                 val args = input as? JsonObject
                 val target = (args?.get("target") as? JsonPrimitive)?.content
                 launch == null || args == null || target != launch.substringBefore(':') ||
-                    env.policy.revision() != revision || !launchExceptionMatches(
-                        args, launch, context.launchIdentity(target), AutomationManager.policyOf(ApprovalCategory.APP_MANAGE),
-                        DeviceGrant.APPS in env.grants(),
-                    )
+                    !exception(args, context.launchIdentity(target))
             }))
         }
         val actions = buildList {

@@ -5,6 +5,8 @@ import heizige.kk.khatkit.app.core.data.automation.ApprovalCategory
 import heizige.kk.khatkit.app.core.data.automation.ApprovalPolicy
 import heizige.kk.khatkit.app.feature.automation.helper.approvalDecision
 import heizige.kk.khatkit.bridge.BridgeContext
+import heizige.kk.khatkit.bridge.ApprovalGate
+import heizige.kk.khatkit.bridge.SystemBridge
 import heizige.kk.khatkit.bridge.impl.RootCheck
 import heizige.kk.khatkit.bridge.impl.RootStatus
 import heizige.kk.khatkit.card.CardManifest
@@ -14,6 +16,48 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class AgentDeviceToolsTest {
+    @Test fun appLaunchBoundToInstalledTargetBeforeAndAfterApproval() {
+        val args = buildJsonObject { put("action", "launch"); put("target", "test.app") }
+        val identity = "test.app:1:2:test.app.Main"
+        val review = launchReview(args, identity)
+        assertTrue(launchApproved(review, identity, false))
+        assertFalse(launchApproved(review, "$identity.changed", false))
+        assertFalse(launchApproved(review, null, false))
+        assertFalse(launchApproved(args, identity, false))
+        assertFalse(review.toString().contains("test.app.Main"))
+        assertTrue(launchApproved(args, identity, true))
+    }
+
+    @Test fun cardActionsCheckTheActualPackageRejectChangedTargetsAndDoNotLeakShareText() {
+        val calls = mutableListOf<String>()
+        val prompts = mutableListOf<String>()
+        val delegate = java.lang.reflect.Proxy.newProxyInstance(SystemBridge::class.java.classLoader,
+            arrayOf(SystemBridge::class.java)) { _, method, _ -> calls += method.name; true } as SystemBridge
+        var identity = "test.app:1:2:test.app.Main"
+        var allow = true
+        var afterReview = {}
+        val gate = ApprovalGate { _, detail, category ->
+            assertEquals(ApprovalCategory.APP_MANAGE.id, category)
+            prompts += detail
+            afterReview()
+            true
+        }
+        val scoped = CardAppActions(delegate, gate, { allow }, { identity }, "test")
+        assertFalse(scoped.launchApp("test.app", "other.Activity"))
+        assertFalse(scoped.openUrl("file:///somewhere"))
+        assertTrue(prompts.isEmpty())
+        assertTrue(scoped.launchApp("test.app"))
+        assertTrue(prompts.single().contains("test.app"))
+        afterReview = { identity += ".new" }
+        assertFalse(scoped.launchApp("test.app"))
+        assertTrue(scoped.openUrl("https://example.org/private?token=secret"))
+        assertTrue(prompts.last().contains("example.org"))
+        afterReview = { allow = false }
+        assertFalse(scoped.share("secret"))
+        assertTrue(prompts.none { it.contains("secret") })
+        assertEquals(listOf("launchApp", "openUrl"), calls)
+    }
+
     @Test fun isolatedApprovalsDoNotReadGlobalOrRememberedGrants() {
         for (policy in ApprovalPolicy.entries) {
             val answer = approvalDecision(policy, true) { error("must not read ambient approval") }

@@ -54,6 +54,7 @@ data class CardExecutionOptions(
     val methodAllowed: ((String) -> Boolean)? = null,
     val scopedCommand: CommandRunner? = null,
     val scopedApproval: ApprovalGate? = null,
+    val scopedSystem: heizige.kk.khatkit.bridge.SystemBridge? = null,
 )
 
 enum class CardApprovalMode {
@@ -205,6 +206,7 @@ class CardExecutor(
                     projectFs = options.projectFs,
                     resolved = resolved,
                     methodAllowed = options.methodAllowed,
+                    systemOverride = options.scopedSystem,
                 )
             ) {
                 EngineResult.Err("BRIDGE_INJECT_FAILED", messageResolver(RuntimeText(RuntimeText.Code.RUNTIME_BRIDGE_INJECTION)))

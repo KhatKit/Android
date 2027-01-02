@@ -18,6 +18,7 @@ internal fun deviceError(code: String, detail: String? = null): JsonObject {
         "ROOT_APP_DISABLED" -> "KhatKit 的 Root 开关已关闭，无法复查。请用户检查应用权限设置。这不代表系统已拒绝 Root。"
         "FEATURE_UNAVAILABLE" -> "当前版本未开放这项能力。"
         "CARD_NOT_INSTALLED" -> "卡片尚未安装。搜索不会触发安装。"
+        "APP_TARGET_CHANGED" -> "无法确认应用安装身份或启动入口已改变，未启动。请先核对目标。"
         "SHIZUKU_UNAVAILABLE" -> "Shizuku 服务或授权不可用。请用户检查服务与授权状态。"
         "BACKEND_UNAVAILABLE" -> "缺少可用的已授权设备后端。请先核对设备权限状态。"
         "RUNTIME_INCOMPATIBLE" -> "运行库与当前设备或应用版本不兼容。"

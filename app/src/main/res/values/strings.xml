@@ -59,6 +59,7 @@
     <string name="agent_script_device">Read basic device information from scripts</string>
     <string name="agent_device_notice">Device awareness sends permission and runtime status to the model. Scripts also need basic information access. Actions require confirmation. These switches do not grant system permissions.</string>
     <string name="agent_root_verify">Check root access</string>
+    <string name="agent_card_app_action">Allow %1$s to use an Android app?</string>
     <string name="agent_root_checked_at">Last checked: %1$s</string>
     <string name="agent_root_notice">Not verified. A system permission prompt may appear.</string>
     <string name="agent_root_checking">Verifying root identity</string>

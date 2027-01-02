@@ -16,7 +16,7 @@ private fun JsonObject?.value(key: String) = (this?.get(key) as? JsonPrimitive)?
 private val manualRecovery = setOf(
     "CAPABILITY_DISABLED", "USER_DENIED", "POLICY_DENIED", "PERMISSION_REVOKED", "PERMISSION_REQUIRED",
     "WORKSPACE_REQUIRED", "TOOLCHAIN_MISSING", "RUNTIME_MISSING", "EXECUTION_TIMEOUT",
-    "ACCESSIBILITY_DISCONNECTED", "RESTORE_REQUIRED", "COPIED_SOURCE_RETAINED",
+    "ACCESSIBILITY_DISCONNECTED", "RESTORE_REQUIRED", "COPIED_SOURCE_RETAINED", "APP_TARGET_CHANGED",
 )
 
 /** A call with a new ID is still a retry. A new user request gets its own branch/journal. */

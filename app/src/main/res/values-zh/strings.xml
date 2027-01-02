@@ -59,6 +59,7 @@
     <string name="agent_script_device">脚本读取基础设备信息</string>
     <string name="agent_device_notice">环境感知会把权限与运行时状态发给当前模型。脚本读取还需启用基础设备信息。设备操作需确认，开关不授予系统权限。</string>
     <string name="agent_root_verify">检查 Root 授权</string>
+    <string name="agent_card_app_action">允许卡片 %1$s 调用 Android 应用？</string>
     <string name="agent_root_checked_at">上次检查：%1$s</string>
     <string name="agent_root_notice">尚未验证。检查时系统可能请求授权。</string>
     <string name="agent_root_checking">正在验证 Root 身份</string>
