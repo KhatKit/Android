@@ -32,6 +32,7 @@ internal fun rootReport(enabled: Boolean, check: RootCheck, allowed: Boolean): J
     put("app_enabled", enabled)
     put("verification", if (enabled) check.status.name.lowercase() else "disabled")
     if (enabled) check.checkedAt?.let { put("last_check_ms", it) }
+    if (enabled) check.expiredResult?.let { put("expired_result", it.name.lowercase()) }
     put("assistant_enabled", allowed)
     put("approval_required", true)
 }

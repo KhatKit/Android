@@ -93,6 +93,11 @@
     <string name="agent_root_checking">Verifying root identity</string>
     <string name="agent_root_ready">UID 0 verified. Valid for five minutes.</string>
     <string name="agent_root_stale">Expired. Checking again may request permission.</string>
+    <string name="agent_root_previous_ready">The last check returned UID 0.</string>
+    <string name="agent_root_previous_denied">The last check was denied or returned a non-root identity.</string>
+    <string name="agent_root_previous_timeout">The last check timed out.</string>
+    <string name="agent_root_previous_unavailable">The last check could not start su.</string>
+    <string name="agent_root_previous_failed">The last check could not verify root identity.</string>
     <string name="agent_root_failed">Could not verify root identity. Check authorization and retry.</string>
     <string name="agent_root_timeout">Verification timed out. Root status is unknown.</string>
     <string name="agent_root_denied">Access was denied or the returned identity was not root.</string>

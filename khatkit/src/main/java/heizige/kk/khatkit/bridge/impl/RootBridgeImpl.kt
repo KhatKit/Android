@@ -13,7 +13,18 @@ import kotlin.concurrent.thread
 
 enum class RootStatus { UNKNOWN, DISABLED, READY, STALE, NOT_GRANTED, UNAVAILABLE, TIMEOUT, ERROR }
 
-data class RootCheck(val status: RootStatus, val checkedAt: Long? = null)
+data class RootCheck(
+    val status: RootStatus,
+    val checkedAt: Long? = null,
+    // copy(status = STALE) retains the observation, never an execution credential.
+    private val observation: RootStatus = status,
+) {
+    val expiredResult: RootStatus?
+        get() = if (status != RootStatus.STALE || checkedAt == null) null else when (observation) {
+            RootStatus.DISABLED, RootStatus.UNKNOWN, RootStatus.STALE -> null
+            else -> observation
+        }
+}
 
 internal class RootChecks(private val now: () -> Long, private val probe: () -> RootStatus) {
     private data class Entry(val result: RootCheck, val time: Long)

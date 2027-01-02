@@ -7,6 +7,28 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 
 class RootChecksTest {
+    @Test fun expiredObservationIsHistoryOnlyAndIsClearedOnInvalidation() = runBlocking {
+        var now = 1L
+        var result = RootStatus.NOT_GRANTED
+        val checks = RootChecks({ now }) { result }
+        val first = checks.check { true }
+        assertNull(first.expiredResult)
+        now += 300_000
+        assertEquals(RootStatus.NOT_GRANTED, checks.current().expiredResult)
+        checks.backgrounded()
+        checks.backgrounded()
+        assertEquals(first.checkedAt, checks.current().checkedAt)
+        assertEquals(RootStatus.NOT_GRANTED, checks.current().expiredResult)
+        result = RootStatus.READY
+        assertNull(checks.check { true }.expiredResult)
+        checks.backgrounded()
+        assertEquals(RootStatus.STALE, checks.current().status)
+        assertEquals(RootStatus.READY, checks.current().expiredResult)
+        checks.invalidate()
+        assertEquals(RootCheck(RootStatus.UNKNOWN), checks.current())
+        assertNull(checks.current().expiredResult)
+    }
+
     @Test fun leavingForegroundRequiresConfirmationAgainWithoutProbing() = runBlocking {
         var calls = 0
         val checks = RootChecks({ 1L }) { calls++; RootStatus.READY }

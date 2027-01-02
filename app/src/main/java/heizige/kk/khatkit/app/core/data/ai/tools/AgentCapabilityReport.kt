@@ -53,6 +53,9 @@ internal fun environmentPrompt(snapshot: JsonObject, supported: Boolean, rootChe
         appendLine("</khatkit_environment>")
         if (supported) {
             append("Check device_capabilities or runtime_status for details; use tool_search before claiming a capability is missing. ")
+            if (root.value("verification") == "stale") {
+                append("For root questions read device_capabilities(field=root); report expired_result and last_check_ms as history only, never current access. ")
+            }
             if (rootCheckAvailable && root.value("app_enabled") == "true") {
                 append("Only verify_root_access on request and with approval. ")
             }

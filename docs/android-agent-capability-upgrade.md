@@ -7,7 +7,7 @@
 **改动点**（源码相对 `app/src/main/java/heizige/kk/khatkit/app/`）
 
 - `feature/assistant/detail/AssistantCapabilitiesTab.kt:76`：按助手在本机保存八项开关，不随角色导出。`feature/chat/ChatPage.kt:414`：旧助手第一次单聊可选择开启最小感知或跳过。
-- `core/ui/components/permission/PermissionChecklist.kt:515`：Root 开关和手动检查分开。`core/ui/components/message/tools/ToolUI.kt:89`：标明复查可能触发授权、首次 Lua 可能下载运行库。
+- `core/ui/components/permission/PermissionChecklist.kt:523`：Root 开关和手动检查分开。`core/ui/components/message/tools/ToolUI.kt:89`：标明复查可能触发授权、首次 Lua 可能下载运行库。
 - `feature/chat/helper/ChatToolFactory.kt:246`：单聊按权限装配工具。动态摘要只用于模型请求；能力查询、Root 复查和卡片安装后刷新工具。敏感卡片请直接调用；不允许通过聊天 flow 或云端搜索的 run 间接执行。
 
 **复现路径**
@@ -170,7 +170,7 @@
 5. 应用回到前台时刷新无副作用的状态；设置变化、授权撤销、Shizuku 连接变化、无障碍断连、权限错误使相关快照和 Bridge 失效。丢弃旧请求迟到的检测结果。
 6. 高权限动作执行前重新检查有效授权，过期走确认，不能凭旧 Bridge 放行。按能力更新执行依赖，不为权限变化清空无关下载或取消普通卡片。状态变化后刷新本轮工具目录。
 
-**当前实现**：进程进入后台即让已检测结果过期，保留上次检测时间；未检测仍为未知。恢复前台不主动调用 `su`。收到设备工具撤权、能力关闭或断连错误会重建工具目录。Root 管理器在应用仍处于前台时从外部撤权，不能保证即时收到通知；缓存不是实时授权，实际调用失败后失效。
+**当前实现**：进程进入后台即让已检测结果过期，保留上次检测时间和结论；未检测仍为未知。`device_capabilities(field=root)` 的 `verification=stale` 表示当前需要复查，`expired_result` 与 `last_check_ms` 仅描述上次检查。自动环境摘要不包含历史结果或时间。恢复前台不主动调用 `su`。收到设备工具撤权、能力关闭或断连错误会重建工具目录。Root 管理器在应用仍处于前台时从外部撤权，不能保证即时收到通知；缓存不是实时授权，实际调用失败后失效。
 
 同一回复的多个 `verify_root_access` 只保留首个审批，其余返回 `ROOT_CHECK_DUPLICATE`、`not_started=true`。同一任务已记录复查后，换调用 ID 或恢复会话也不再次询问。用户新请求可重新发起复查。
 
@@ -187,6 +187,7 @@
 **预期结果**：
 
 - [ ] 打开开关不弹系统授权；确认复查后显示本次结果与检测时间。过期后显示需复查而非继续显示已获权。
+- [ ] `PermissionChecklist.kt:104` 在两页区分过期前的 UID 0、拒绝、超时、无法启动和检查失败。连续切后台不覆盖原结果；关闭应用 Root 后不显示上次记录。重新开启需手动检查。
 - [ ] 助手开关与手机状态互不替代。关闭助手 Root 不改变手机检查结果；仅开启助手 Root 不改变应用开关。
 - [ ] Shizuku 断开后不再显示之前的授权，重连后区分已授权、未授权和未知；无障碍服务连接状态随实际变化刷新。
 - [ ] 同批两次复查只出现一次确认，拒绝不调用 `su`；超时、拒绝或成功后，模型在同任务中换 ID 不再弹窗。

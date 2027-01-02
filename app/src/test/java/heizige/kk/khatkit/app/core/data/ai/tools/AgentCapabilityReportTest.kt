@@ -36,6 +36,21 @@ class AgentCapabilityReportTest {
         assertFalse("verify_root_access" in environmentPrompt(report, true, false))
     }
 
+    @Test fun staleRootDetailsNeverBecomeLiveAccessOrLeakIntoAutomaticSummary() {
+        val stale = RootCheck(RootStatus.READY, 12345L).copy(status = RootStatus.STALE)
+        val detail = rootReport(true, stale, false)
+        assertEquals(JsonPrimitive("stale"), detail["verification"])
+        assertEquals(JsonPrimitive("ready"), detail["expired_result"])
+        assertEquals(JsonPrimitive(12345L), detail["last_check_ms"])
+        val disabled = rootReport(false, stale, false)
+        assertFalse("expired_result" in disabled || "last_check_ms" in disabled)
+        val snapshot = buildJsonObject { put("root", detail) }
+        val prompt = environmentPrompt(snapshot, true, true)
+        assertTrue("check=stale" in prompt && "history only" in prompt)
+        assertFalse("12345" in prompt || "ready" in prompt)
+        assertFalse("device_capabilities" in environmentPrompt(snapshot, false, true))
+    }
+
     @Test fun modelWithoutToolsHasNoCallInstructions() {
         val prompt = environmentPrompt(report, false, true)
         assertTrue("tool_calling=false" in prompt)

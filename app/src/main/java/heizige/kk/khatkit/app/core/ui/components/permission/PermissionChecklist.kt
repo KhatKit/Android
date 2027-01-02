@@ -100,7 +100,15 @@ internal fun rootStatusDescription(check: RootCheck, checking: Boolean = false):
         stringResource(R.string.agent_root_checked_at, display)
     }
     val status = stringResource(if (checking) R.string.agent_root_checking else check.status.descriptionResource())
-    return listOfNotNull(status, checkedAt).joinToString("\n")
+    val previous = when (check.expiredResult) {
+        RootStatus.READY -> stringResource(R.string.agent_root_previous_ready)
+        RootStatus.NOT_GRANTED -> stringResource(R.string.agent_root_previous_denied)
+        RootStatus.TIMEOUT -> stringResource(R.string.agent_root_previous_timeout)
+        RootStatus.UNAVAILABLE -> stringResource(R.string.agent_root_previous_unavailable)
+        RootStatus.ERROR -> stringResource(R.string.agent_root_previous_failed)
+        else -> null
+    }
+    return listOfNotNull(status, previous, checkedAt).joinToString("\n")
 }
 
 /**
