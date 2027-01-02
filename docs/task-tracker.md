@@ -30,14 +30,14 @@
 | AG05 | M3 | `a503ae5fa` 审批绑定、本机授权、旧角色提示及 `89a82517b` [单应用启动例外](android-agent-capability-upgrade.md#ag05-长期例外手测)；`f8766ac09` 同 ID 恢复和目录授权隔离；[卡片内部单次审批](android-agent-capability-upgrade.md#ag05-卡片内部单次审批手测)及恢复时复核卡片、流程和后端，迁移矩阵待验 | 部分完成 | AgentDeviceToolsTest 14/14、ApprovalButtonsTest 8/8、AgentApprovalsTest 2/2、AgentLocalOwnerTest 3/3 | 未验 | T14、T15、T18、T19、T24 |
 | AG06 | M3 | `82ab9a32f` 按动作拆分设备工具依赖 | 已完成 | AgentDeviceToolsTest | 未验 | T07、T14 |
 | AG07 | M3 | `43648c22f` [项目自主执行](android-agent-capability-upgrade.md#项目自主执行与手测)、`8643950a0` [单聊配置工作区并继续任务](android-agent-capability-upgrade.md#从单聊配置工作区并继续任务) | 已完成 | ProjectAutonomyTest、ProjectSetupRecoveryTest | 未验 | T04、T10 |
-| AG08 | M4 | `82ab9a32f` 设备动作与卡片授权复核；[应用目标与安装身份复核](android-agent-capability-upgrade.md#ag08-应用目标复核手测)。脚本仅支持声明的基础信息、新编译 WASM 仅纯计算 | 部分完成 | AgentDeviceToolsTest 12/12 | 未验 | T08、T14、T15、T19 |
+| AG08 | M4 | `82ab9a32f` 设备动作与卡片授权复核；[应用目标与安装身份复核](android-agent-capability-upgrade.md#ag08-应用目标复核手测)，`cf48a56b2` 卡片及后端绑定，设备查询和即时脚本撤权后丢弃结果。脚本仅支持声明的基础信息、新编译 WASM 仅纯计算 | 部分完成 | AgentDeviceToolsTest 15/15 | 未验 | T08、T14、T15、T19 |
 | AG09 | M5 | `ae2573023` 即时 JS 与纯计算兼容、结果分页 | 已完成 | RustEngineTest、NativeRuntimeSafetyTest、AgentToolRegistryTest | 未验 | T05、T20、T22 |
 | AG10 | M5 | `ae2573023` 即时 Lua、安装缓存校验、运行状态与结果分页 | 已完成 | LuaRuntimePackageTest、LuaPluginNativeIntegrationTest、NativeRuntimeSafetyTest | 未验 | T06、T20、T22 |
 | AG11 | M4 | `e0f7490f8` [绝对路径只读](android-agent-capability-upgrade.md#ag11-只读实现与手测)、`6833efed5` [授权目录](android-agent-capability-upgrade.md#ag11-授权目录与手测)搜索、写入、移动/复制、回收、版本复核及 `318371dc4` 批量预览 | 已完成 | DeviceFileToolsTest 5/5、FolderFileToolsTest 9/9 | 未验 | T09、T14 |
 | AG12 | M4 | `82ab9a32f` 电量等设备信息、可见应用查找/检查/启动、导航动作 | 已完成 | 编译；系统 API 待验 | 未验 | T07、T08 |
 | AG13 | M6 | `23784db6d` [已有 MoonBit 工具链离线构建、纯计算 WASM 快照与宿主验证](android-agent-capability-upgrade.md#ag13-实施与验证)；未开放自动安装 | 部分完成 | MoonBitToolsTest 2/2，桌面 JNI | 未验 | T11、T20、T21 |
 | AG14 | M7 | `544d2b629` [单助手私有工具保存、复用、回退和卸载](android-agent-capability-upgrade.md#ag14-私有工具与手测)；新增设置页单项停用/恢复及旧版本审批失效；仅保存不继承设备权限的纯计算工具 | 已完成 | GeneratedCardRepositoryTest 4/4、MoonBitToolsTest 2/2、AgentTaskManagerTest 15/15 | 未验 | T12、T13、T21 |
-| AG15 | M8 | `3bfebfc34` 新工具结构化错误、配置提示、拒绝停批及后续跨轮重试限制；待验嵌套调用 | 部分完成 | AgentToolRegistryTest、AgentTaskManagerTest、CodingApprovalTest | 未验 | T02、T15、T16、T22 |
+| AG15 | M8 | `3bfebfc34` 新工具结构化错误、配置提示、拒绝停批及后续跨轮重试限制；`3c4732e04` Root 去重，卡片断连停止换卡并刷新目录；待验嵌套调用 | 部分完成 | AgentToolRegistryTest 10/10、AgentTaskManagerTest 17/17、CodingApprovalTest 17/17 | 未验 | T02、T15、T16、T22 |
 | AG16 | M8 | `e2f35eb47` 分支调用索引、审批与验证证据；已关联流和子卡片运行记录，[任务面板区分本次断言、Root 检查与未验证结果](android-agent-capability-upgrade.md#ag15ag16-实施与验证)，待矩阵验收 | 部分完成 | AgentTaskManagerTest 16/16、CardCallHostTest 7/7、CodingApprovalTest 17/17 | 未验 | T01–T24 |
 
 2027-01-02 应用启动身份复核（`603ba54ee`）及 Root 复查去重后，Linux JVM，使用本机 MoonBit、工具台 WASM 与 Rust JS/Lua 动态库，`:app:compileDebugKotlin` 及五模块测试退出码 0。app 1768 项跳过 4、khatkit 334 项跳过 5，workspace 51、ai 264、card-validator 94 无跳过，共 2511 项，2502 通过，零失败。未加载 Lua 的独立进程此前补跑 `OptionalLuaExecutionTest` 3/3，覆盖其中两个跳过项。另七项未执行：浏览器样例 3、内置卡片样例 1、daily_note WASM 夹具 2、需显式授权的在线模型对比 1。此前以五项[发布开关](android-agent-capability-upgrade.md#发布回退)全关编译通过，并核对全关和默认配置生成值。该结果不代替手机 T01–T24。

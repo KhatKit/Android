@@ -123,14 +123,14 @@ internal fun EngineResult.flowFailure(): EngineResult.Err? = when (this) {
 internal fun mustStopFlow(code: String) = mustStopCardTask(code) || code in setOf(
     "USE_DIRECT_TOOL_FOR_APPROVAL", "EXTENSION_NOT_ENABLED", "CARD_CALL_CAPABILITIES",
     "CARD_CALL_NOT_DECLARED", "CARD_CALL_NOT_EXPORTED", "WORKSPACE_REQUIRED", "ROOT_CHECK_REQUIRED",
-    "ACCESSIBILITY_DISCONNECTED", "SHIZUKU_UNAVAILABLE", "BACKEND_UNAVAILABLE",
 )
 
 internal fun mustStopCardTask(code: String): Boolean {
     return code.endsWith("_DENIED") || code.endsWith("_TIMEOUT") || code.endsWith("_CANCELLED") ||
         code.endsWith("_DISABLED") || code in setOf(
             "UI_CONTEXT_EXPIRED", "CARD_QUOTA", "FLOW_STEP", "TIMEOUT", "CANCELLED",
-            "PERMISSION_REVOKED", "PERMISSION_REQUIRED", "APPROVAL_EXPIRED")
+            "PERMISSION_REVOKED", "PERMISSION_REQUIRED", "APPROVAL_EXPIRED",
+            "ACCESSIBILITY_DISCONNECTED", "SHIZUKU_UNAVAILABLE", "BACKEND_UNAVAILABLE")
 }
 
 /** Scope captured by the host, never from card arguments. Never switch backend after selection. */

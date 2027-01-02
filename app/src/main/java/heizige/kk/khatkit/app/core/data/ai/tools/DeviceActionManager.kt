@@ -94,13 +94,25 @@ internal fun agentTool(
 
 internal val infoFields = setOf("battery", "storage", "network", "screen", "android")
 
+/** Do not release a read across a grant change, even if the same grant is enabled again. */
+internal class DeviceReadScope(private val revision: () -> String, private val allowed: () -> Boolean) {
+    private val initial = revision()
+    fun valid() = allowed() && revision() == initial
+    fun read(block: () -> Any): Any {
+        if (!valid()) return deviceError("PERMISSION_REVOKED")
+        val result = block()
+        return if (valid()) result else deviceError("PERMISSION_REVOKED")
+    }
+}
+
 internal class DeviceActionManager(private val context: Context, private val env: AgentEnvironment) {
     private val system = SystemBridgeImpl(context)
     private val blocked = AppOperationBlocklistRepository(context)
 
-    fun info(field: String): Any {
-        if (DeviceGrant.INFO !in env.grants()) return deviceError("CAPABILITY_DISABLED")
-        return when (field) {
+    private fun info(field: String): Any = DeviceReadScope(env.policy::revision) {
+        DeviceGrant.INFO in env.grants()
+    }.read {
+        when (field) {
             "battery" -> system.battery()
             "storage" -> system.storage()
             "network" -> system.connectivity()
@@ -147,11 +159,15 @@ internal class DeviceActionManager(private val context: Context, private val env
                 put("action", workspaceStringProperty("find, check or launch"))
                 put("target", workspaceStringProperty("Non-empty app label or package query; launch requires exact package name"))
             }, listOf("action", "target"), confirm = true) { args ->
-                if (DeviceGrant.APPS !in env.grants() || denied(ApprovalCategory.APP_MANAGE)) return@agentTool deviceError("CAPABILITY_DISABLED")
+                if (denied(ApprovalCategory.APP_MANAGE)) return@agentTool deviceError("POLICY_DENIED")
+                if (DeviceGrant.APPS !in env.grants()) return@agentTool deviceError("PERMISSION_REVOKED")
+                val access = DeviceReadScope(env.policy::revision) {
+                    DeviceGrant.APPS in env.grants() && !denied(ApprovalCategory.APP_MANAGE)
+                }
                 val target = args.string("target")?.trim().orEmpty()
                 require(target.length in 1..256)
                 if (blocked.isBlocked(target)) return@agentTool deviceError("APP_BLOCKED")
-                when (args.string("action")) {
+                val result = when (args.string("action")) {
                     "check" -> buildJsonObject {
                         put("package", target)
                         put("status", try {
@@ -166,7 +182,8 @@ internal class DeviceActionManager(private val context: Context, private val env
                         if (!launchApproved(args, identity, exception(args, identity))) {
                             return@agentTool deviceError("APP_TARGET_CHANGED")
                         }
-                        buildJsonObject { put("launch_requested", system.launchApp(target)) }
+                        if (!access.valid()) return@agentTool deviceError("PERMISSION_REVOKED")
+                        return@agentTool buildJsonObject { put("launch_requested", system.launchApp(target)) }
                     }
                     "find" -> {
                         val pm = context.packageManager
@@ -181,6 +198,7 @@ internal class DeviceActionManager(private val context: Context, private val env
                     }
                     else -> deviceError("INVALID_ACTION")
                 }
+                if (access.valid()) result else deviceError("PERMISSION_REVOKED")
             }.copy(prepareReview = { input ->
                 val args = input.jsonObject
                 if (args.string("action") != "launch") ToolReview(args, true)
@@ -214,7 +232,8 @@ internal class DeviceActionManager(private val context: Context, private val env
                 val action = args.string("action").orEmpty()
                 if (action !in actions) return@agentTool deviceError("INVALID_ACTION")
                 if (action == "screen_state") return@agentTool toElement(info("screen"))
-                if (DeviceGrant.ACCESSIBILITY !in env.grants() || denied(ApprovalCategory.UI_ACTION)) return@agentTool deviceError("CAPABILITY_DISABLED")
+                if (denied(ApprovalCategory.UI_ACTION)) return@agentTool deviceError("POLICY_DENIED")
+                if (DeviceGrant.ACCESSIBILITY !in env.grants()) return@agentTool deviceError("PERMISSION_REVOKED")
                 val bridge = AccessibilityBridgeHolder.current() ?: return@agentTool deviceError("ACCESSIBILITY_DISCONNECTED")
                 buildJsonObject { put("accepted", bridge.globalAction(action)) }
             })

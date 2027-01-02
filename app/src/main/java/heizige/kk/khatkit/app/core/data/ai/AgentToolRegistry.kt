@@ -22,12 +22,13 @@ internal fun String.isAgentOperation() = startsWith("device_") || startsWith("lo
 internal fun UIMessagePart.Tool.needsCatalogueRefresh(): Boolean {
     if (toolName in setOf("verify_root_access", "device_capabilities", "khatkit__install_card",
             "save_as_tool", "manage_local_tool")) return true
-    if (!toolName.startsWith("device_")) return false
+    if (!toolName.startsWith("device_") && !toolName.startsWith("khatkit__")) return false
     val text = (output.singleOrNull() as? UIMessagePart.Text)?.text ?: return false
     if (text.length > 8192) return false
     val error = runCatching { Json.parseToJsonElement(text).jsonObject }.getOrNull() ?: return false
     return error["ok"] == JsonPrimitive(false) && (error["code"] as? JsonPrimitive)?.content in
-        setOf("PERMISSION_REVOKED", "CAPABILITY_DISABLED", "ACCESSIBILITY_DISCONNECTED", "ROOT_CHECK_REQUIRED")
+        setOf("PERMISSION_REVOKED", "PERMISSION_REQUIRED", "CAPABILITY_DISABLED", "POLICY_DENIED",
+            "ACCESSIBILITY_DISCONNECTED", "ROOT_CHECK_REQUIRED", "SHIZUKU_UNAVAILABLE", "BACKEND_UNAVAILABLE")
 }
 
 internal object AgentToolPolicy {

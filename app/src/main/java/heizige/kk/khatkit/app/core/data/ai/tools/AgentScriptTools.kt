@@ -82,19 +82,20 @@ internal fun scriptTool(
     confirm = true,
 ) { args ->
     val request = scriptRequest(args)
-    fun allowed() = env.active() && request.allowed(env.javascript, grants) && request.allowed(env.javascript, env.grants())
-    if (!allowed()) return@agentTool deviceError("CAPABILITY_DISABLED")
+    if (!request.allowed(env.javascript, grants)) return@agentTool deviceError("CAPABILITY_DISABLED")
+    val access = DeviceReadScope(env.policy::revision) { env.active() && request.allowed(env.javascript, env.grants()) }
+    if (!access.valid()) return@agentTool deviceError("PERMISSION_REVOKED")
     val kind = if (request.language == "lua") {
         env.lua.ensure()?.let { return@agentTool deviceError(it.code) }
         RustScriptEngine.KIND_LUA
     } else RustScriptEngine.KIND_JS
     val result = withTimeoutOrNull(request.timeout) {
         env.provider.runManager.runTransient {
-            if (!allowed()) return@runTransient EngineResult.Err("CAPABILITY_DISABLED", "CAPABILITY_DISABLED")
+            if (!access.valid()) return@runTransient EngineResult.Err("PERMISSION_REVOKED", "PERMISSION_REVOKED")
             val engine = RustScriptEngine.create(kind)
             try {
-                if (request.fields.isNotEmpty()) engine.define("device", ScriptDeviceInfo(request.fields) {
-                    if (allowed()) info(it) else mapOf("error" to "CAPABILITY_DISABLED")
+                if (request.fields.isNotEmpty()) engine.define("device", ScriptDeviceInfo(request.fields) { field ->
+                    access.read { info(field) }
                 })
                 engine.eval(request.code, jsonToMap(request.input))
             } finally {
@@ -102,6 +103,7 @@ internal fun scriptTool(
             }
         }
     } ?: return@agentTool deviceError("EXECUTION_TIMEOUT")
+    if (!access.valid()) return@agentTool deviceError("PERMISSION_REVOKED")
     when (result) {
         is EngineResult.Err -> deviceError(result.code, result.message)
         // GenerationLoop pages the original result before recording script receipts.

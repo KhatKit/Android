@@ -81,11 +81,16 @@ class AgentToolRegistryTest {
         assertNull(DiscoveryTopic.from("evaluate"))
     }
 
-    @Test fun onlyHostDeviceErrorsInvalidateTheCatalogue() {
+    @Test fun deviceAndCardPermissionErrorsInvalidateTheCatalogue() {
         val failure = """{"ok":false,"code":"PERMISSION_REVOKED"}"""
         fun refresh(name: String, text: String) = UIMessagePart.Tool("call", name, "{}",
             output = listOf(UIMessagePart.Text(text))).needsCatalogueRefresh()
         assertTrue(refresh("device_file_write", failure))
+        for (code in listOf("SHIZUKU_UNAVAILABLE", "BACKEND_UNAVAILABLE", "ACCESSIBILITY_DISCONNECTED",
+                "POLICY_DENIED", "PERMISSION_REQUIRED", "ROOT_CHECK_REQUIRED")) {
+            assertTrue(refresh("khatkit__run_flow", failure.replace("PERMISSION_REVOKED", code)))
+        }
+        assertFalse(refresh("khatkit__example", """{"ok":true,"code":"PERMISSION_REVOKED"}"""))
         assertFalse(refresh("run_script", failure))
         assertFalse(refresh("device_file_read", buildJsonObject { put("text", failure) }.toString()))
         assertFalse(refresh("device_info", "PERMISSION_REVOKED"))

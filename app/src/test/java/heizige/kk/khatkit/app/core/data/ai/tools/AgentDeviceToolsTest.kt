@@ -19,6 +19,26 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class AgentDeviceToolsTest {
+    @Test fun revocationDuringReadDiscardsResultEvenIfReenabledBeforeScriptReturns() {
+        var revision = "one"
+        var granted = true
+        val scope = DeviceReadScope({ revision }) { granted }
+        val bridge = ScriptDeviceInfo(setOf("battery")) {
+            scope.read {
+                revision = "replaced"
+                mapOf("battery" to 42)
+            }
+        }
+        assertEquals(deviceError("PERMISSION_REVOKED"), bridge.info("battery"))
+        assertFalse(scope.valid())
+        assertEquals(deviceError("PERMISSION_REVOKED"), scope.read { error("must not read") })
+        val fresh = DeviceReadScope({ revision }) { granted }
+        assertEquals(42, fresh.read { 42 })
+        granted = false
+        assertFalse(fresh.valid())
+        assertEquals(deviceError("PERMISSION_REVOKED"), fresh.read { error("must not read") })
+    }
+
     @Test fun approvalFollowsExecutableAndEffectiveCommandBackendNotJustName() {
         fun scope(shizuku: Boolean) = DeviceCardScope({ setOf(DeviceGrant.ROOT, DeviceGrant.SHIZUKU) },
             { it == "root" || shizuku }) { false }
