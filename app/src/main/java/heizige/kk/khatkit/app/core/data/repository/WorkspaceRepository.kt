@@ -17,6 +17,9 @@ import heizige.kk.khatkit.app.core.data.db.entity.WorkspaceEntity
 import heizige.kk.khatkit.app.core.util.JsonInstant
 import heizige.kk.khatkit.workspace.RootfsInstallProgress
 import heizige.kk.khatkit.workspace.RootfsInstaller
+import heizige.kk.khatkit.workspace.MoonBitPackage
+import heizige.kk.khatkit.workspace.MoonBitStage
+import heizige.kk.khatkit.workspace.WorkspaceMoonBit
 import heizige.kk.khatkit.workspace.WorkspaceCommandResult
 import heizige.kk.khatkit.workspace.WorkspaceCommandRead
 import heizige.kk.khatkit.workspace.WorkspaceCommandSession
@@ -230,6 +233,37 @@ class WorkspaceRepository(
             workspace.root, LINUX_SETUP_PROBE, timeoutMillis = 15_000,
             shellCompatibilityMode = workspace.shellCompatibilityMode,
         ).passedLinuxProbe()) { "LINUX_PROBE_FAILED" }
+    }
+
+    internal suspend fun managedMoonBit(id: String) = withContext(Dispatchers.IO) {
+        getById(id)?.let { WorkspaceMoonBit(manager.linuxDir(it.root)).installation() }
+    }
+
+    internal suspend fun manageMoonBit(
+        target: WorkspaceEntity, expected: WorkspaceMoonBit.Installation?, operation: MoonBitOperation,
+        packages: List<() -> InputStream>, progress: (MoonBitStage) -> Unit,
+    ) = withContext(Dispatchers.IO) {
+        withProjectMutation(target.id) {
+            check(getById(target.id) == target) { "WORKSPACE_CHANGED" }
+            requireCodingEnvironment(target.id, "/workspace")
+            val toolchain = WorkspaceMoonBit(manager.linuxDir(target.root))
+            check(toolchain.installation() == expected) { "WORKSPACE_CHANGED" }
+            fun release() = checkNotNull(MoonBitPackage.entries.find { it.abi == android.os.Build.SUPPORTED_ABIS.firstOrNull() }) {
+                "UNSUPPORTED_ABI"
+            }
+            fun verify(home: File) = verifyMoonInstallation(home, release(), progress) { command ->
+                manager.executeCommand(target.root, command, timeoutMillis = 180_000,
+                    shellCompatibilityMode = target.shellCompatibilityMode)
+            }
+            runInterruptible {
+                when (operation) {
+                    MoonBitOperation.INSTALL -> toolchain.install(release(), packages, rootfsInstaller, progress, ::verify)
+                    MoonBitOperation.DISABLE -> toolchain.setEnabled(requireNotNull(expected), false, ::verify)
+                    MoonBitOperation.ENABLE -> toolchain.setEnabled(requireNotNull(expected), true, ::verify)
+                    MoonBitOperation.REMOVE -> toolchain.uninstall(requireNotNull(expected))
+                }
+            }
+        }
     }
 
     internal suspend fun openCli(id: String, executable: String, args: List<String>, images: File?,

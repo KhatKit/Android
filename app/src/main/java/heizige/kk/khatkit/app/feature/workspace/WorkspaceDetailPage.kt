@@ -139,6 +139,8 @@ fun WorkspaceDetailPage(id: String) {
     )
     val state by vm.state.collectAsStateWithLifecycle()
     val installProgress by vm.installProgress.collectAsStateWithLifecycle()
+    val moon by vm.moon.collectAsStateWithLifecycle()
+    val moonPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments(), vm::pickedMoonPackages)
     val installError by vm.installError.collectAsStateWithLifecycle()
     val settingsError by vm.settingsError.collectAsStateWithLifecycle()
     val navPages = rememberMochiNavPagesState(2)
@@ -233,6 +235,13 @@ fun WorkspaceDetailPage(id: String) {
                     workspace = state.workspace,
                     onRefresh = { vm.loadWorkspace().join() },
                     installProgress = installProgress,
+                    moon = moon,
+                    moonPanel = { workspace ->
+                        WorkspaceMoonBitPanel(workspace, moon, vm, onPick = {
+                            vm.prepareMoonPicker(workspace)
+                            moonPicker.launch(arrayOf("*/*"))
+                        })
+                    },
                     onInstallRootfs = { showInstallDialog = true },
                     onQuickSetup = { quickSetup = true },
                     onCancelSetup = { vm.cancelSetup() },
@@ -463,6 +472,8 @@ private fun WorkspaceBasicPage(
     workspace: WorkspaceEntity?,
     onRefresh: suspend () -> Unit,
     installProgress: RootfsInstallProgress?,
+    moon: WorkspaceDetailViewModel.MoonState,
+    moonPanel: @Composable (WorkspaceEntity) -> Unit,
     onInstallRootfs: () -> Unit,
     onQuickSetup: () -> Unit,
     onCancelSetup: () -> Unit,
@@ -520,7 +531,7 @@ private fun WorkspaceBasicPage(
                             }
                             MochiButton(
                                 onClick = onInstallRootfs,
-                                enabled = workspace != null && !installing,
+                                enabled = workspace != null && !installing && moon.stage == null,
                                 modifier = Modifier.fillMaxWidth(),
                                 shapes = ButtonDefaults.shapes(),
                             ) {
@@ -540,6 +551,9 @@ private fun WorkspaceBasicPage(
             }
         }
 
+        if (workspace != null && rootfsReady && !installing && heizige.kk.khatkit.app.BuildConfig.KHATKIT_AGENT_MOONBIT) {
+            item(key = "workspace-moonbit") { moonPanel(workspace) }
+        }
         item {
             CardGroup(
                 title = {
@@ -559,7 +573,7 @@ private fun WorkspaceBasicPage(
                         KkSwitch(
                             checked = workspace?.shellCompatibilityMode ?: false,
                             onCheckedChange = onShellCompatibilityModeChange,
-                            enabled = workspace != null && !installing,
+                            enabled = workspace != null && !installing && moon.stage == null,
                         )
                     },
                 )

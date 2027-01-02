@@ -157,6 +157,7 @@ internal class MoonBitTools(
     }
 
     private suspend fun status(owner: String): JsonObject {
+        val managed = repo.managedMoonBit(workspace)
         val result = command(owner, cwd, """
             uname -m
             df -k .
@@ -169,8 +170,14 @@ internal class MoonBitTools(
             result.session.commandJson().forEach { (k, v) -> put(k, v) }
             put("diagnostics", result.stdout + "\n" + result.stderr)
             put("automatic_install", "blocked_unverified_android_rootfs")
+            put("manual_install", "workspace_details_offline_archives")
+            put("managed_selection", when (managed?.enabled) {
+                true -> "enabled"
+                false -> "disabled"
+                null -> "none"
+            })
             put("offline_project", "not_checked")
-            val state = when (result.session.exitCode) {
+            val state = if (result.session.state != WorkspaceCommandState.EXITED) "unknown" else when (result.session.exitCode) {
                 0 -> if (result.stdout.lineSequence().any { it.startsWith("moon ") }) "version_checked" else "unknown"
                 127 -> "missing"
                 2 -> "wasm_target_unconfirmed"

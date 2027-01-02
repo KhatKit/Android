@@ -53,6 +53,10 @@ fun workspaceShellLaunch(
         env["PROOT_TMP_DIR"] = tempDir.absolutePath
         if (compatibilityMode) env["PROOT_NO_SECCOMP"] = "1"
     }
+    val moon = runCatching { WorkspaceMoonBit(linuxDir).activeHome() }.getOrNull()
+    val afterLogin = moon?.let {
+        "export MOON_HOME=$it MOON_TOOLCHAIN_ROOT=$it PATH=\"$it/bin:\$PATH\"\n"
+    }.orEmpty()
     val argv = buildList {
         add(executable.absolutePath)
         add("--root-id")
@@ -68,19 +72,21 @@ fun workspaceShellLaunch(
         if (!legacy) add("--")
         addAll(listOf(
             "/usr/bin/env", "-i", "HOME=/root", "USER=root", "SHELL=/bin/bash",
-            "PATH=" + if (command == null && agent == null) "$AGENT_BIN_PATH:$SYSTEM_PATH" else SYSTEM_PATH,
+            "PATH=" + moon?.let { "$it/bin:" }.orEmpty() +
+                if (command == null && agent == null) "$AGENT_BIN_PATH:$SYSTEM_PATH" else SYSTEM_PATH,
             "TERM=xterm-256color", "LANG=C.UTF-8", "LC_ALL=C.UTF-8",
         ))
+        if (moon != null) addAll(listOf("MOON_HOME=$moon", "MOON_TOOLCHAIN_ROOT=$moon"))
         when {
             command != null -> addAll(listOf(
                 "CI=true", "NO_COLOR=1", "PAGER=cat", "/bin/bash", "-l", "-c",
-                "cd -- \"\$1\" && eval \"\$2\"", "khatkit", cwd, command,
+                afterLogin + "cd -- \"\$1\" && eval \"\$2\"", "khatkit", cwd, command,
             ))
             agent != null -> {
                 // The executable is a positional parameter, never interpolated as shell text.
                 require(isAgentExecutable(agent))
                 addAll(listOf(
-                    "/bin/bash", "-lc", "$agentShellPath\ncd -- \"\$1\" && shift && exec -- \"\$@\"", "khatkit", cwd, agent,
+                    "/bin/bash", "-lc", "$agentShellPath\n${afterLogin}cd -- \"\$1\" && shift && exec -- \"\$@\"", "khatkit", cwd, agent,
                 ))
                 addAll(agentArgs)
             }

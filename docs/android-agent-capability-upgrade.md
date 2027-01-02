@@ -443,6 +443,24 @@ Lua 复用 `LuaRuntimeManager`。区分未安装、已缓存、可加载、架�
 
 #### AG13 实施与验证
 
+**改动点**：`WorkspaceMoonBitPanel.kt:20` 增加按工作区管理的本地安装、停用、验证后启用和卸载入口。`WorkspaceMoonBit.kt:29` 按内容而非文件名识别两个包。安装到新建的独立目录，不修改用户的 `~/.moon` 与登录配置。仅在标准库准备、模板检查、两个测试、两次独立离线构建及两份 ABI 和中文计数断言全部通过后，原子切换新命令的环境。
+
+**复现路径**：工作区 → 选择已就绪的 Linux 工作区 → 基本信息 → MoonBit。用浏览器分别下载官方编译器和标准库，点“从两个本地安装包配置”，确认后同时选择两份原始 `.tar.gz`。来源为 [官方分发规则](https://cli.moonbitlang.com/install/unix.sh) 的固定版本 `1.0.0-rc3+59b6157b9`，不执行远程安装脚本。
+
+| 归档 | 固定 SHA-256 |
+| --- | --- |
+| [Linux ARM64 编译器校验值](https://cli.moonbitlang.com/binaries/1.0.0-rc3%2B59b6157b9/moonbit-linux-aarch64.tar.gz.sha256) | `239f401389abe4130bae7c5c9f354e2282ec5de938823ffaecc6bd3d9bec4dfc` |
+| [Linux x86_64 编译器校验值](https://cli.moonbitlang.com/binaries/1.0.0-rc3%2B59b6157b9/moonbit-linux-x86_64.tar.gz.sha256) | `578dae6dfa7abb5d2a3e7c5072457daeacfeb0ae025623a987a576d43cc10e74` |
+| [标准库原包](https://cli.moonbitlang.com/cores/core-1.0.0-rc3%2B59b6157b9.tar.gz)（本地计算） | `29b5deb23d0deee17dfac59f71a68e74df41d5c6fc3a94a8029a50404c88c5e8` |
+
+**预期结果**：
+
+- [ ] 仅打开页面不下载、安装或运行命令。选择错误版本、错误架构或缺少一个包时不解压。交换顺序仍能识别。
+- [ ] 断网选包后依次看到校验、解压、离线重建与宿主验证。新开终端 `moon version --all` 和聊天 `moonbit_status` 显示对应版本。另一工作区不受影响。
+- [ ] 停用后新命令恢复原环境，重新启用需再验证。停用后可确认卸载；项目、用户自行安装的编译器和原始压缩包保留。
+
+**边界**：桌面 x86_64 真实包与本地 JNI 测试通过，不能替代手机 PRoot 实测。自动安装仍关闭。需覆盖 ARM64、x86_64、不同 Rootfs、磁盘不足、取消、切换工作区、进程中断、深浅色、玻璃开关、减弱动效、窄宽屏、大字号和预测性返回。切换后已有终端需重新打开。
+
 已有工具链时，单聊绑定已就绪的工作区，通过 `tool_search("moonbit")` 找到上述七个工具，逐次确认。`moonbit_status` 只探测环境，未验证的 Android 组合返回 `blocked_unverified_android_rootfs`，不下载工具链。用 `project: "stats"` 创建独立目录，按 check → test → build 顺序调用；使用返回的 `snapshot` 校验和试运行，例 `input: {"text":"中文🌱"}`、`expected: {"count":3}`。测试、构建与宿主断言分别取证，构建成功不推断测试结论。
 
 当前限定无第三方依赖、无宿主导入的纯计算模板。使用 `--frozen` 和每次独立的 `_build/agent-…` 目标目录，读取固定的 release 产物。源码及本地化文件合计最多 2 MiB、WASM 最多 8 MiB。临时包在应用缓存，按工作区和任务隔离；缓存清理后需重建。新建失败可从任务变更记录逐项核对，不覆盖已有目录。编译器自身及工程配置属于工作区命令的信任范围。

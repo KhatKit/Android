@@ -26,6 +26,9 @@ import android.provider.OpenableColumns
 import java.io.OutputStream
 import heizige.kk.khatkit.app.core.data.db.entity.WorkspaceEntity
 import heizige.kk.khatkit.app.core.data.repository.WorkspaceRepository
+import heizige.kk.khatkit.app.core.data.repository.MoonBitOperation
+import heizige.kk.khatkit.workspace.MoonBitStage
+import heizige.kk.khatkit.workspace.WorkspaceMoonBit
 import heizige.kk.khatkit.workspace.RootfsInstallProgress
 import heizige.kk.khatkit.workspace.RootfsInstallStage
 import heizige.kk.khatkit.workspace.WorkspaceFileEntry
@@ -315,6 +318,61 @@ class WorkspaceDetailViewModel @AssistedInject constructor(
     }
 
     private var setupJob: kotlinx.coroutines.Job? = null
+    internal data class MoonState(
+        val installation: WorkspaceMoonBit.Installation? = null,
+        val stage: MoonBitStage? = null,
+        val error: Int? = null,
+    )
+    private val _moon = MutableStateFlow(MoonState())
+    internal val moon = _moon.asStateFlow()
+    private var pickerTarget: WorkspaceEntity? = null
+
+    internal fun prepareMoonPicker(workspace: WorkspaceEntity) {
+        pickerTarget = workspace
+    }
+
+    internal fun pickedMoonPackages(uris: List<Uri>) {
+        val target = pickerTarget.also { pickerTarget = null } ?: return
+        if (uris.isEmpty()) return
+        if (uris.distinct().size != 2 || uris.size != 2 || uris.any { it.scheme != "content" }) {
+            _moon.update { it.copy(error = R.string.moon_setup_packages_error) }
+            return
+        }
+        manageMoon(target, null, MoonBitOperation.INSTALL, uris)
+    }
+
+    internal fun manageMoon(
+        workspace: WorkspaceEntity, expected: WorkspaceMoonBit.Installation?, operation: MoonBitOperation,
+        uris: List<Uri> = emptyList(),
+    ) {
+        if (setupJob?.isCompleted == false || !heizige.kk.khatkit.app.BuildConfig.KHATKIT_AGENT_MOONBIT) return
+        setupJob = viewModelScope.launch {
+            _moon.value = MoonState(expected, MoonBitStage.CHECKSUM)
+            try {
+                repository.manageMoonBit(workspace, expected, operation, uris.map { uri ->
+                    { requireNotNull(context.contentResolver.openInputStream(uri)) }
+                }) { stage -> _moon.update { it.copy(stage = stage) } }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: UnsatisfiedLinkError) {
+                _moon.update { it.copy(error = R.string.moon_setup_host_error) }
+            } catch (e: Exception) {
+                _moon.update {
+                    it.copy(error = when {
+                        e.message == "MOON_PACKAGE_MISMATCH" -> R.string.moon_setup_packages_error
+                        e.message == "WORKSPACE_CHANGED" -> R.string.agent_setup_changed
+                        e.message == "UNSUPPORTED_ABI" -> R.string.agent_linux_unsupported
+                        it.stage == MoonBitStage.BUILD -> R.string.moon_setup_build_error
+                        it.stage == MoonBitStage.VALIDATE -> R.string.moon_setup_host_error
+                        else -> R.string.moon_setup_failed
+                    })
+                }
+            } finally {
+                _moon.update { it.copy(stage = null) }
+                loadWorkspace()
+            }
+        }
+    }
 
     fun cancelSetup() = setupJob?.cancel()
 
@@ -403,5 +461,9 @@ class WorkspaceDetailViewModel @AssistedInject constructor(
     fun loadWorkspace() = viewModelScope.launch {
         val workspace = repository.getById(id)
         _state.update { it.copy(workspace = workspace) }
+        if (heizige.kk.khatkit.app.BuildConfig.KHATKIT_AGENT_MOONBIT) {
+            val selected = repository.managedMoonBit(id)
+            _moon.update { it.copy(installation = selected) }
+        }
     }
 }

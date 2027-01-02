@@ -32,7 +32,7 @@ internal fun deviceError(code: String, detail: String? = null): JsonObject {
         "BACKEND_UNAVAILABLE" -> "缺少可用的已授权设备后端。请先核对设备权限状态。"
         "RUNTIME_INCOMPATIBLE" -> "运行库与当前设备或应用版本不兼容。"
         "WORKSPACE_REQUIRED" -> "缺少可用工作区。请用户通过 /workspace 配置。"
-        "TOOLCHAIN_MISSING" -> "工作区缺少 MoonBit 编译器；当前不支持自动安装。"
+        "TOOLCHAIN_MISSING" -> "工作区缺少 MoonBit 编译器。请打开工作区详情，在 MoonBit 区域手动选择编译器和标准库安装包。"
         "RUNTIME_MISSING", "LUA_NOT_INSTALLED" -> "缺少所需运行库，先检查运行环境。"
         "PERMISSION_REQUIRED" -> "需要用户在系统设置中检查应用权限。"
         "ACCESSIBILITY_DISCONNECTED" -> "无障碍服务未连接。请检查系统设置。"

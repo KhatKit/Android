@@ -43,6 +43,27 @@ class WorkspaceShellLaunchTest {
         assertFalse(launch(command = "true").argv.any { prefix in it })
     }
 
+    @Test fun managedMoonBitSelectionIsScopedAndMissingOrDisabledBundlesDoNotAlterPath() {
+        temp.newFile("libuproot.so")
+        val id = java.util.UUID.randomUUID().toString()
+        val home = "/.khatkit-moonbit-$id"
+        val dir = temp.newFolder("linux", home.drop(1))
+        val selection = temp.newFile("managed-moonbit")
+        selection.writeText("enabled:$id")
+        assertFalse(launch().argv.any { home in it })
+        dir.resolve("bin/moon").apply { parentFile!!.mkdirs(); createNewFile() }
+        dir.resolve("lib/core").mkdirs()
+        for (args in listOf(launch(), launch(command = "moon version"), launch(agent = "codex"))) {
+            assertTrue("MOON_HOME=$home" in args.argv)
+            assertTrue(args.argv.any { it.startsWith("PATH=$home/bin:") })
+        }
+        assertTrue(launch(command = "moon version").argv.any { it.startsWith("export MOON_HOME=$home ") })
+        for (invalid in listOf("disabled:$id", "enabled:../../elsewhere", "enabled:${"-".repeat(36)}")) {
+            selection.writeText(invalid)
+            assertFalse(launch().argv.any { home in it })
+        }
+    }
+
     @Test(expected = IllegalArgumentException::class) fun agentMustBeASingleExecutable() {
         temp.newFile("libuproot.so")
         launch(agent = "codex; exit")
