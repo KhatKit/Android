@@ -549,8 +549,11 @@ class SettingsRepository @Inject constructor(
         // Only the local personal creation UI opts a new id into awareness.
         updated.assistants.filter { next -> previous.assistants.none { it.id == next.id } }
             .forEach { AgentDevicePolicy(deviceContext, it.id).initialize(personal = false) }
-        previous.assistants.filter { old -> updated.assistants.none { it.id == old.id } }
-            .forEach { AgentDevicePolicy(deviceContext, it.id).revoke() }
+        previous.assistants.forEach { old ->
+            val current = updated.assistants.firstOrNull { it.id == old.id }
+            if (current == null) AgentDevicePolicy(deviceContext, old.id).revoke()
+            else if (current.workspaceId != old.workspaceId) AgentDevicePolicy(deviceContext, old.id).revokeProject()
+        }
         settingsFlow.value = updated
         try {
             persistSettings(dataStore, updated, writeTeams = updated.conversationTeams != previous.conversationTeams)

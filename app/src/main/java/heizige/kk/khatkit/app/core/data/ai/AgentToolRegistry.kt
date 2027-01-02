@@ -27,10 +27,11 @@ internal object AgentToolPolicy {
 internal class AgentToolRegistry(tools: List<Tool>) {
     private val core = setOf(
         "tool_search", "read_tool_result", "agent_update_plan", "coding_update_plan", "coding_task_status",
-        "workspace_read_file", "workspace_list_files", "workspace_search", "workspace_edit_file",
+        "workspace_read_file", "workspace_list_files", "workspace_search", "workspace_edit_file", "workspace_write_file",
         DEVICE_FILE_LIST, DEVICE_FILE_READ,
         "device_capabilities", "device_info", "runtime_status", "eval_javascript", "workspace_shell",
-        "workspace_start_command", "workspace_read_command", "khatkit__vibe_apply_patch",
+        "workspace_start_command", "workspace_read_command", "workspace_list_commands", "workspace_stop_command",
+        "khatkit__vibe_apply_patch",
         "khatkit__search_cloud_cards", "memory_search", "web_search", "ask_user", "draft_file",
     )
     private val loaded = linkedSetOf<String>()
@@ -69,6 +70,10 @@ internal class AgentToolRegistry(tools: List<Tool>) {
         "run_script" to listOf("运行代码", "脚本", "lua", "javascript"),
         "eval_javascript" to listOf("计算", "统计", "数据处理"),
         "workspace_shell" to listOf("命令", "终端"),
+        "workspace_write_file" to listOf("新建文件", "写入文件"),
+        "workspace_start_command" to listOf("构建", "跑测试", "长命令"),
+        "workspace_read_command" to listOf("命令结果", "构建日志"),
+        "workspace_stop_command" to listOf("停止命令", "取消构建"),
         DEVICE_FILE_LIST to listOf("文件夹", "目录"),
         DEVICE_FILE_READ to listOf("读取文件", "文件内容"),
     )

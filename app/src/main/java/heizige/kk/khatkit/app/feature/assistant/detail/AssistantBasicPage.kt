@@ -23,6 +23,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -31,6 +32,11 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import heizige.kk.khatkit.ai.provider.ModelType
 import heizige.kk.khatkit.app.R
+import heizige.kk.khatkit.app.Screen
+import heizige.kk.khatkit.app.core.data.ai.tools.AgentDevicePolicy
+import heizige.kk.khatkit.app.core.ui.context.LocalNavController
+import heizige.kk.khatkit.uikit.mochi.KkSwitch
+import heizige.kk.khatkit.workspace.WorkspaceShellStatus
 import heizige.kk.khatkit.app.core.data.db.entity.WorkspaceEntity
 import heizige.kk.khatkit.app.core.data.model.Assistant
 import heizige.kk.khatkit.app.core.ui.components.ai.ModelListSheet
@@ -50,6 +56,10 @@ import kotlin.math.roundToInt
 import heizige.kk.khatkit.app.core.ui.components.theme.ThemeCustomColorSheet
 import heizige.kk.khatkit.app.feature.assistant.components.ui.AvatarShapeSheet
 import kotlinx.collections.immutable.toImmutableList
+import kotlinx.collections.immutable.persistentListOf
+import ui.feice.mochi.basic.MochiDialog
+import ui.feice.mochi.basic.MochiDialogAction
+import ui.feice.mochi.basic.MochiDialogActionRole
 import ui.feice.mochi.basic.MochiButtonStyle
 import ui.feice.mochi.basic.MochiIconButton
 import ui.feice.mochi.basic.MochiListTextFieldRow
@@ -266,6 +276,7 @@ internal fun AssistantBasicContent(
                         )
                     },
                 )
+                ProjectAutonomyRow(assistant.id, workspaces.getOrNull(selectedWorkspaceIndex - 1))
             }
         }
 
@@ -624,6 +635,64 @@ internal fun AssistantBasicContent(
             onUpdate(assistant.copy(avatarColor = String.format("#%08X", color.toArgb())))
             showAvatarColorSheet = false
         },
+    )
+}
+
+@Composable
+private fun ProjectAutonomyRow(assistantId: Uuid, workspace: WorkspaceEntity?) {
+    val nav = LocalNavController.current
+    val context = LocalContext.current
+    val policy = remember(assistantId, context) { AgentDevicePolicy(context, assistantId) }
+    val status = workspace?.toWorkspace()?.shellStatus
+    MochiListRow(
+        title = stringResource(if (workspace == null) R.string.agent_project_setup else R.string.workspace_detail_shell_status),
+        subtitle = stringResource(when (status) {
+            null -> R.string.agent_project_bind
+            WorkspaceShellStatus.READY -> R.string.workspace_detail_shell_ready
+            WorkspaceShellStatus.DISABLED -> R.string.workspace_detail_shell_disabled
+            WorkspaceShellStatus.INSTALLING -> R.string.workspace_detail_shell_installing
+            else -> R.string.workspace_detail_shell_broken
+        }),
+        chevron = true,
+        onClick = { nav.navigate(if (workspace == null) Screen.Workspaces else Screen.WorkspaceDetail(workspace.id)) },
+    )
+    if (workspace == null) return
+    var enabled by remember(policy, workspace.id, workspace.root, workspace.directoryPath, workspace.createdAt) {
+        mutableStateOf(policy.projectEnabled(workspace))
+    }
+    var confirm by remember(policy, workspace.id, workspace.root, workspace.directoryPath, workspace.createdAt, status) {
+        mutableStateOf(false)
+    }
+    MochiListRow(
+        title = stringResource(R.string.agent_project_autonomy),
+        subtitle = stringResource(if (status == WorkspaceShellStatus.READY) R.string.agent_project_summary else R.string.agent_project_requires_shell),
+        trailing = {
+            KkSwitch(
+                checked = enabled,
+                enabled = enabled || status == WorkspaceShellStatus.READY,
+                onCheckedChange = { next ->
+                    if (next) confirm = true
+                    else {
+                        policy.revokeProject()
+                        enabled = false
+                    }
+                },
+            )
+        },
+    )
+    MochiDialog(
+        visible = confirm,
+        title = stringResource(R.string.agent_project_autonomy),
+        message = stringResource(R.string.agent_project_confirm, workspace.name),
+        onDismissRequest = { confirm = false },
+        actions = persistentListOf(
+            MochiDialogAction(stringResource(R.string.cancel), role = MochiDialogActionRole.Cancel) { confirm = false },
+            MochiDialogAction(stringResource(R.string.confirm)) {
+                policy.authorizeProject(workspace)
+                enabled = true
+                confirm = false
+            },
+        ),
     )
 }
 

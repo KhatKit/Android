@@ -3,6 +3,7 @@ package heizige.kk.khatkit.app.feature.chat.helper
 import heizige.kk.khatkit.app.core.data.ai.tools.CardWorkspace
 import heizige.kk.khatkit.app.core.data.ai.tools.AgentEnvironment
 import heizige.kk.khatkit.app.core.data.ai.tools.DeviceActionManager
+import heizige.kk.khatkit.app.core.data.ai.tools.withProjectAutonomy
 import heizige.kk.khatkit.app.core.data.ai.tools.createDeviceFileTools
 import heizige.kk.khatkit.app.core.data.ai.tools.createWorkspaceTools
 import heizige.kk.khatkit.app.core.data.ai.tools.createCodingTaskTools
@@ -140,7 +141,9 @@ class ChatToolFactory(
         val settings = settingsRepository ?: return null
         val provider = khatKitToolProvider ?: return null
         return AgentEnvironment(context, assistant, workspaceRepository, provider) {
-            settings.settingsFlow.value.assistants.any { it.id == assistant.id && it.localTools == assistant.localTools }
+            settings.settingsFlow.value.assistants.any {
+                it.id == assistant.id && it.localTools == assistant.localTools && it.workspaceId == assistant.workspaceId
+            }
         }
     }
 
@@ -266,10 +269,21 @@ class ChatToolFactory(
                 addAll(createConversationTools(conversationRepository, assistant.id))
             }
         }
-        addAll(createProjectTools(
+        val projectTools = createProjectTools(
             assistant.workspaceId?.toString(), workspaceCwd, codingRunId,
             workspaceRepository, filesManager, codingRunRepository, codingChangeRepository,
-        ))
+        )
+        val project = if (device != null && !codingRunId.isNullOrBlank()) {
+            assistant.workspaceId?.let { workspaceRepository.getById(it.toString()) }
+        } else null
+        if (device != null && project != null && device.policy.projectEnabled(project)) {
+            addAll(projectTools.map { tool ->
+                tool.withProjectAutonomy(project,
+                    enabled = { device.active() && device.policy.projectEnabled(project) },
+                    current = { workspaceRepository.getById(project.id) },
+                )
+            })
+        } else addAll(projectTools)
         if (codingRunId != null && codingRunRepository != null && codingChangeRepository != null) {
             codingSubagentManager?.let {
                 add(it.tool(codingRunId, settings, assistant, model))

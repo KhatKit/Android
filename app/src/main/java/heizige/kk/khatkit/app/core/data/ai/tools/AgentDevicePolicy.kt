@@ -3,6 +3,7 @@ package heizige.kk.khatkit.app.core.data.ai.tools
 import android.content.Context
 import heizige.kk.khatkit.app.R
 import heizige.kk.khatkit.app.core.data.automation.ApprovalCategory
+import heizige.kk.khatkit.app.core.data.db.entity.WorkspaceEntity
 import heizige.kk.khatkit.bridge.impl.*
 import heizige.kk.khatkit.card.CardManifest
 import heizige.kk.khatkit.exec.CommandRunner
@@ -34,7 +35,19 @@ class AgentDevicePolicy(context: Context, id: Uuid) {
     fun initialize(personal: Boolean) {
         if (!configured) save(if (personal) PERSONAL_DEFAULTS else emptySet())
     }
-    fun revoke() = save(emptySet())
+    // Separate from device grants: switching workspace must not carry command consent along.
+    private val projectKey = "project:$key"
+    fun projectEnabled(workspace: WorkspaceEntity): Boolean =
+        store.getString(projectKey, null) == workspace.projectIdentity()
+
+    fun authorizeProject(workspace: WorkspaceEntity) {
+        store.edit().putString(projectKey, workspace.projectIdentity()).apply()
+    }
+    fun revokeProject() = store.edit().remove(projectKey).apply()
+    fun revoke() {
+        revokeProject()
+        save(emptySet())
+    }
 
     companion object {
         val PERSONAL_DEFAULTS = setOf(DeviceGrant.AWARENESS, DeviceGrant.INFO)

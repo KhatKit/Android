@@ -26,6 +26,12 @@
     <string name="assistant_ai_cards_desc">Switches apply to this assistant. Skills are managed in the Skills tab. Manual-only cards remain in extension management.</string>
     <string name="assistant_capabilities_authorization">Enabling a capability does not grant device privileges or approve an operation. Configuration and approval are checked during execution.</string>
     <string name="agent_devices">Device and execution capabilities</string>
+    <string name="agent_project_setup">Manage workspaces</string>
+    <string name="agent_project_bind">Create a workspace and enable its shell, then return to bind it.</string>
+    <string name="agent_project_autonomy">Autonomous project execution</string>
+    <string name="agent_project_summary">Let this assistant run foreground commands during one-on-one coding tasks.</string>
+    <string name="agent_project_requires_shell">Install Rootfs and enable the workspace shell first.</string>
+    <string name="agent_project_confirm">Allow this assistant to run foreground Linux commands in “%1$s” without prompting by default. Commands can use the network and modify or delete accessible files. Changes cannot be undone automatically. PRoot does not provide strong isolation. Enable only for trusted projects.\n\nBackground commands and tools explicitly set to require approval still prompt. Turning this off restores workspace approval settings and does not stop running commands.</string>
     <string name="agent_awareness">Device awareness</string>
     <string name="agent_awareness_question">Share device status with this assistant?</string>
     <string name="agent_awareness_message">Send permission and runtime status to the current model each turn and allow basic queries such as battery level. This excludes device identifiers, file contents and app lists. Change this in assistant capabilities.</string>

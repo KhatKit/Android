@@ -29,7 +29,7 @@
 | AG04 | M2 | 核心工具、中文检索和重绑定；禁用工具提示待补 | 部分完成 | AgentDeviceToolsTest | 未验 | T05、T10、T17 |
 | AG05 | M3 | 助手本机授权、旧角色提示、逐次审批；长期例外及跨任务绑定待补 | 部分完成 | AgentDeviceToolsTest | 未验 | T14、T15、T18、T19、T24 |
 | AG06 | M3 | 按动作拆分设备工具依赖 | 已完成 | AgentDeviceToolsTest | 未验 | T07、T14 |
-| AG07 | M3 | runtime_status 已接入，工作区配置引导待补 | 部分完成 | 编译 | 未验 | T04、T10 |
+| AG07 | M3 | [工作区配置入口和单聊项目自主执行](android-agent-capability-upgrade.md#项目自主执行与手测)已接入；聊天内直达设置及任务恢复待补 | 部分完成 | ProjectAutonomyTest | 未验 | T04、T10 |
 | AG08 | M4 | 设备动作与卡片授权复核；脚本仅支持声明的基础信息 | 部分完成 | AgentDeviceToolsTest | 未验 | T08、T14、T15、T19 |
 | AG09 | M5 | 即时 JS 与纯计算兼容；超长结果引用待补 | 部分完成 | RustEngineTest、NativeRuntimeSafetyTest | 未验 | T05、T20、T22 |
 | AG10 | M5 | 即时 Lua 复用安装缓存，细分状态和超长结果引用待补 | 部分完成 | RustEngineTest、NativeRuntimeSafetyTest | 未验 | T06、T20、T22 |

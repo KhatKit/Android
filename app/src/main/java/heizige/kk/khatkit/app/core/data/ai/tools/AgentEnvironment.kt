@@ -41,14 +41,22 @@ internal class AgentEnvironment(
     fun active() = stillActive()
 
     suspend fun runtime(): JsonObject = withContext(Dispatchers.IO) {
-        val workspace = assistant.workspaceId?.let { workspaces.getById(it.toString())?.shellStatus?.lowercase() ?: "missing" }
+        val workspace = assistant.workspaceId?.let { workspaces.getById(it.toString()) }
+        val status = workspace?.shellStatus?.lowercase() ?: if (assistant.workspaceId == null) "unbound" else "missing"
         buildJsonObject {
             put("eval_javascript_enabled", javascript)
             put("lua", lua.status())
             put("lua_enabled", DeviceGrant.LUA in grants())
             put("wasm_engine", if (RustScriptEngine.isAvailable) "available" else "unavailable")
             put("moonbit_compiler", "unknown")
-            put("linux_workspace", workspace ?: "unbound")
+            put("linux_workspace", status)
+            put("project_autonomy", status == "ready" && workspace != null && active() && policy.projectEnabled(workspace))
+            if (status != "ready") put("workspace_next", when (status) {
+                "unbound", "missing" -> "bind_workspace_in_assistant_basic_settings"
+                "installing" -> "wait_for_rootfs"
+                "disabled" -> "enable_shell_in_workspace"
+                else -> "check_rootfs_in_workspace"
+            })
         }
     }
 

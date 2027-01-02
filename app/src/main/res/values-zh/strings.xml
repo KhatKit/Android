@@ -26,6 +26,12 @@
     <string name="assistant_ai_cards_desc">开关只作用于当前助手；Skill 在技能标签中管理。仅支持手动使用的卡片仍保留在扩展管理中。</string>
     <string name="assistant_capabilities_authorization">启用能力不代表授予设备权限或批准操作，执行时仍需检查配置和审批。</string>
     <string name="agent_devices">设备与执行能力</string>
+    <string name="agent_project_setup">管理工作区</string>
+    <string name="agent_project_bind">创建工作区，启用 Shell，再返回此处绑定。</string>
+    <string name="agent_project_autonomy">项目自主执行</string>
+    <string name="agent_project_summary">允许当前助手在单聊编程任务中连续运行前台命令。</string>
+    <string name="agent_project_requires_shell">请先在工作区安装 Rootfs 并启用 Shell。</string>
+    <string name="agent_project_confirm">允许当前助手在“%1$s”中运行前台 Linux 命令，默认不再逐条询问。命令可能联网、修改或删除可访问的文件，且无法自动撤销。PRoot 不提供强隔离。仅对可信项目开启。\n\n后台命令和明确设置为需审批的工具仍需确认。关闭后恢复工作区审批设置，不会终止已启动的命令。</string>
     <string name="agent_awareness">设备环境感知</string>
     <string name="agent_awareness_question">让当前助手了解手机环境？</string>
     <string name="agent_awareness_message">每轮向当前模型发送权限与运行时状态，并允许查询电量等基础信息。不包含设备标识、文件内容和应用清单。你可以在助手的能力扩展中关闭。</string>
