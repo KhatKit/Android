@@ -2,6 +2,8 @@ package heizige.kk.khatkit.app.core.data.ai
 
 import heizige.kk.khatkit.ai.core.InputSchema
 import heizige.kk.khatkit.ai.core.Tool
+import heizige.kk.khatkit.ai.provider.Model
+import heizige.kk.khatkit.ai.provider.ModelAbility
 import heizige.kk.khatkit.ai.ui.ToolApprovalState
 import heizige.kk.khatkit.ai.ui.UIMessagePart
 import heizige.kk.khatkit.app.core.data.ai.tools.DEVICE_FILE_LIST
@@ -169,6 +171,8 @@ internal class AgentToolRegistry(
     fun rebind(tools: List<Tool>): AgentToolRegistry = AgentToolRegistry(tools, personal, issue).also { next ->
         next.loaded.addAll(loaded.filter { it in next.catalogue })
     }
+
+    fun visibleFor(model: Model) = if (ModelAbility.TOOL in model.abilities) visible() else emptyList()
 
     fun visible(): List<Tool> = all.filter {
         it.name in core && !(it.name == "agent_update_plan" && "coding_update_plan" in catalogue)

@@ -139,6 +139,8 @@
 
 模型不支持函数调用时标记 `tool_calling: unsupported`，不提示使用未下发的工具，不模拟执行。切换供应商时重算能力。普通聊天不启动 `su`、网络探测、Shell、编译器或运行库下载。状态读取失败只影响对应字段，不阻断文字聊天。
 
+实现使用 `tool_calling=true/false`。`AgentProviderRequestTest` 离线调用 OpenAI 兼容请求生成器，检查中文搜索激活脚本后的语言枚举、单份摘要、无工具模型移除函数及重绑定剔除。请求测试使用固定状态，不发网络请求，不代替完整模型切换或设备权限验收。
+
 ### AG02 · `device_capabilities` 和统一状态
 
 工具只读，默认返回本助手允许感知的简表，可按能力查看详情。它与设置页、卡片 `host.health()` 和 `host.capabilities()` 共享检测来源，但分别按调用者范围裁剪。兼容旧卡片布尔字段，不把未知解释成确实未授权；新接口返回独立状态。
@@ -154,6 +156,8 @@
 | 执行策略 | 应用开关、助手是否允许、当前动作是否要审批单列。`READY` 只描述检测事实，不是操作凭证。 |
 
 **当前实现**：`shizuku_detail` 与 `accessibility_detail` 分开报告连接、授权、助手许可和审批。剪贴板关闭、后台受限和前台焦点未验证分别报告，不读取内容。`selected_folder` 检查持久读写授权，不发送目录名或 URI。MCP 仅统计该助手启用的工具和对应已连服务，不输出连接标识；SSH 只报告引擎加载，不代表已连接远端。`moonbit_status` 仍须显式调用。
+
+`device_capabilities` 的可选 `field` 默认 `summary`。询问全部权限用 `all`；可只查 `root`、`shizuku`、`accessibility`、`files`、`permissions`、`runtime` 或 `extensions`。单项查询不访问其他组。读取失败时对应项返回 `unknown` 或 `null`，不推断为拒绝；读取期间撤权会丢弃结果。发送给模型的每轮摘要另用固定字段白名单，不附原始状态对象、检测时间、目录或扩展名称。
 
 ### AG03 · Root 复查和授权变化
 

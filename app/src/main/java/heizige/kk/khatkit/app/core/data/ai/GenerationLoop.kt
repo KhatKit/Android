@@ -26,6 +26,7 @@ import heizige.kk.khatkit.ai.core.Tool
 import heizige.kk.khatkit.ai.core.merge
 import heizige.kk.khatkit.ai.core.sum
 import heizige.kk.khatkit.ai.provider.Model
+import heizige.kk.khatkit.ai.provider.ModelAbility
 import heizige.kk.khatkit.ai.provider.Provider
 import heizige.kk.khatkit.ai.provider.ProviderManager
 import heizige.kk.khatkit.ai.provider.ProviderSetting
@@ -245,12 +246,13 @@ class GenerationLoop(
             // Skip generation if we have approved/denied tool calls to handle
             val resuming = previousCalls.any { it.canResumeExecution } ||
                 (codingTask && messages.lastOrNull()?.hasPartialCodingBatch() == true)
+            var respondingModel = model
             if (!resuming) {
                 val updates = amendments()
                 for ((chainIndex, candidate) in failoverChain.withIndex()) {
                     val (candidateProvider, candidateModel) = candidate
                     // 视觉模型仍保留原图 part，同时也需要可供本地图片工具使用的路径。
-                    val messagesForCandidate = messages.withLocalImagePathHints(
+                    val messagesForCandidate = if (ModelAbility.TOOL !in candidateModel.abilities) messages else messages.withLocalImagePathHints(
                         uploadDirectory = File(context.filesDir, FileFolders.UPLOAD),
                     )
                     try {
@@ -288,7 +290,7 @@ class GenerationLoop(
                                 providerManager.getProviderByType(candidateProvider)
                             },
                             provider = candidateProvider,
-                            tools = registry.visible(),
+                            tools = registry.visibleFor(candidateModel),
                             memories = memories ?: emptyList(),
                             stream = assistant.streamOutput,
                             processingStatus = processingStatus,
@@ -298,6 +300,7 @@ class GenerationLoop(
                             conversationLorebookIds = conversationLorebookIds,
                             workspaceCwd = workspaceCwd,
                         )
+                        respondingModel = candidateModel
                         break
                     } catch (_: BudgetPaused) {
                         onStopped(GenerationStopReason.REPAIR_PAUSED)
@@ -383,10 +386,15 @@ class GenerationLoop(
             // Approval pauses the entire batch. Recheck Auto calls against today's policy
             // and keep reads on the correct side of each write, including after a restart.
             val lastMessage = messages.last()
-            if (lastMessage.getTools().any { !it.isExecuted && blocksRetry(it) }) {
+            val unsupported = ModelAbility.TOOL !in respondingModel.abilities
+            if (lastMessage.getTools().any { !it.isExecuted && (unsupported || blocksRetry(it)) }) {
+                if (unsupported) conversationId?.let { AgentApprovals.pending.cancel(it.toString()) }
                 val stopped = lastMessage.copy(parts = lastMessage.parts.map { part ->
                     if (part !is UIMessagePart.Tool || part.isExecuted) return@map part
-                    val output = """{"error":"RETRY_PAUSED","code":"RETRY_PAUSED","not_started":true,"retry":false}"""
+                    val output = if (unsupported) {
+                        val error = heizige.kk.khatkit.app.core.data.ai.tools.deviceError("MODEL_TOOL_UNSUPPORTED")
+                        JsonObject(error + ("not_started" to JsonPrimitive(true))).toString()
+                    } else """{"error":"RETRY_PAUSED","code":"RETRY_PAUSED","not_started":true,"retry":false}"""
                     part.copy(output = listOf(UIMessagePart.Text(output))).also {
                         onToolFinished(it)
                         onResultIndexed(it)

@@ -71,8 +71,13 @@ internal class DeviceActionManager(private val context: Context, private val env
     fun tools() = buildList {
         val grants = env.grants()
         if (DeviceGrant.AWARENESS in grants) {
-            add(agentTool("device_capabilities", "查询手机权限、授权、Root、Shizuku、无障碍和运行环境。Read-only; never prompts for root.") {
-                env.snapshot(true)
+            add(agentTool("device_capabilities", "查询手机权限、授权、Root、Shizuku、无障碍和运行环境。Read-only summary by default. Use field=all for details; never prompts for root.", buildJsonObject {
+                putJsonObject("field") {
+                    put("type", "string")
+                    put("enum", JsonArray((capabilityFields.keys + "all").map(::JsonPrimitive)))
+                }
+            }) { args ->
+                env.snapshot(true, args.string("field") ?: "summary")
             })
             if (BuildConfig.KHATKIT_AGENT_DEVICE && env.provider.enableRoot) add(agentTool("verify_root_access", "Recheck KhatKit Root UID after explicit confirmation. May prompt for system permission. Does not grant this assistant root actions.", confirm = true) {
                 if (denied(ApprovalCategory.SHELL_ROOT)) return@agentTool deviceError("POLICY_DENIED")
