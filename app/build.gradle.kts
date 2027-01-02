@@ -103,6 +103,13 @@ android {
         versionCode = ciVersionCode
         versionName = ciVersionName
 
+        // Independent release rollback switches. Never read these from assistant imports or backups.
+        for (feature in listOf("ENVIRONMENT", "DEVICE", "SCRIPTS", "MOONBIT", "PRIVATE_TOOLS")) {
+            val key = "KHATKIT_AGENT_$feature"
+            val enabled = providers.gradleProperty(key).orElse("true").get().toBooleanStrict()
+            buildConfigField("boolean", key, enabled.toString())
+        }
+
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
         ndk {

@@ -5,6 +5,7 @@ import android.content.Context
 import android.provider.Settings
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ProcessLifecycleOwner
+import heizige.kk.khatkit.app.BuildConfig
 import heizige.kk.khatkit.app.core.data.ai.mcp.McpManager
 import heizige.kk.khatkit.app.core.data.ai.mcp.McpStatus
 import heizige.kk.khatkit.app.feature.automation.KhatKitAccessibilityService
@@ -57,7 +58,13 @@ internal class AgentEnvironment(
     val policy = AgentDevicePolicy(context, assistant.id)
     val lua = LuaRuntimeManager(context, { provider.hubBaseUrl })
     val javascript = LocalToolOption.JavascriptEngine in assistant.localTools
-    fun grants() = if (stillActive()) policy.read() else emptySet()
+    fun grants() = if (stillActive()) policy.read().filterTo(mutableSetOf()) {
+        when (it) {
+            DeviceGrant.AWARENESS -> BuildConfig.KHATKIT_AGENT_ENVIRONMENT
+            DeviceGrant.LUA -> BuildConfig.KHATKIT_AGENT_SCRIPTS || BuildConfig.KHATKIT_AGENT_PRIVATE_TOOLS
+            else -> BuildConfig.KHATKIT_AGENT_DEVICE
+        }
+    } else emptySet()
     fun active() = stillActive()
 
     suspend fun runtime(verifyCache: Boolean = false): JsonObject = withContext(Dispatchers.IO) {
@@ -69,7 +76,9 @@ internal class AgentEnvironment(
             put("lua_enabled", DeviceGrant.LUA in grants())
             put("wasm_engine", if (RustScriptEngine.isAvailable) "available" else "unavailable")
             put("moonbit_compiler", "unknown")
-            if (status == "ready") put("moonbit_check_tool", "moonbit_status")
+            if (status == "ready" && BuildConfig.KHATKIT_AGENT_MOONBIT) put("moonbit_check_tool", "moonbit_status")
+            put("instant_scripts_enabled", BuildConfig.KHATKIT_AGENT_SCRIPTS &&
+                (javascript || DeviceGrant.LUA in grants()))
             put("js_engine", if (RustScriptEngine.isAvailable) "available" else "unavailable")
             put("linux_workspace", status)
             put("project_autonomy", status == "ready" && workspace != null && active() && policy.projectEnabled(workspace))

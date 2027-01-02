@@ -39,6 +39,7 @@ import heizige.kk.khatkit.ai.core.Tool
 import heizige.kk.khatkit.ai.provider.BuiltInTools
 import heizige.kk.khatkit.ai.provider.Model
 import heizige.kk.khatkit.ai.provider.ModelAbility
+import heizige.kk.khatkit.app.BuildConfig
 import heizige.kk.khatkit.app.core.data.ai.tools.GeneratedCardRepository
 import heizige.kk.khatkit.app.core.data.ai.tools.GeneratedCardTools
 import heizige.kk.khatkit.app.core.data.ai.tools.LocalProgram
@@ -159,6 +160,7 @@ class ChatToolFactory(
     }
 
     internal fun privateTools(assistant: Assistant, cwd: String?, latest: (String?) -> LocalTrial?): List<Tool> {
+        if (!BuildConfig.KHATKIT_AGENT_PRIVATE_TOOLS) return emptyList()
         val env = environment(assistant) ?: return emptyList()
         val repository = GeneratedCardRepository(context.noBackupFilesDir.resolve("agent-local/${assistant.id}"))
         return GeneratedCardTools(env, repository, latest) { trial ->
@@ -281,6 +283,9 @@ class ChatToolFactory(
         val device = if (!isGroupScope && conversationId != null) environment(assistant) else null
         if (!isGroupScope && conversationId != null && ModelAbility.TOOL in model.abilities) {
             device?.let { addAll(DeviceActionManager(context, it).tools()) }
+        }
+        if (BuildConfig.KHATKIT_AGENT_DEVICE && !isGroupScope && conversationId != null &&
+            ModelAbility.TOOL in model.abilities) {
             @Suppress("DEPRECATION")
             val storage = Environment.getExternalStorageDirectory()
             val fileTools = createDeviceFileTools(

@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
+import heizige.kk.khatkit.app.BuildConfig
 import heizige.kk.khatkit.ai.core.InputSchema
 import heizige.kk.khatkit.ai.core.Tool
 import heizige.kk.khatkit.ai.ui.UIMessagePart
@@ -73,7 +74,7 @@ internal class DeviceActionManager(private val context: Context, private val env
             add(agentTool("device_capabilities", "查询手机权限、授权、Root、Shizuku、无障碍和运行环境。Read-only; never prompts for root.") {
                 env.snapshot(true)
             })
-            if (env.provider.enableRoot) add(agentTool("verify_root_access", "Recheck KhatKit Root UID after explicit confirmation. May prompt for system permission. Does not grant this assistant root actions.", confirm = true) {
+            if (BuildConfig.KHATKIT_AGENT_DEVICE && env.provider.enableRoot) add(agentTool("verify_root_access", "Recheck KhatKit Root UID after explicit confirmation. May prompt for system permission. Does not grant this assistant root actions.", confirm = true) {
                 if (denied(ApprovalCategory.SHELL_ROOT)) return@agentTool deviceError("POLICY_DENIED")
                 RootBridgeImpl.verify { env.provider.enableRoot && DeviceGrant.AWARENESS in env.grants() && !denied(ApprovalCategory.SHELL_ROOT) }
                 env.snapshot(true)
@@ -154,6 +155,6 @@ internal class DeviceActionManager(private val context: Context, private val env
                 buildJsonObject { put("accepted", bridge.globalAction(action)) }
             })
         }
-        if (env.javascript || DeviceGrant.LUA in grants) add(scriptTool(env, ::info))
+        if (BuildConfig.KHATKIT_AGENT_SCRIPTS && (env.javascript || DeviceGrant.LUA in grants)) add(scriptTool(env, ::info))
     }
 }

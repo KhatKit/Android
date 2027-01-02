@@ -64,7 +64,7 @@ suspend fun createWorkspaceTools(
         add(createWriteFileTool(workspaceId, ::needsApproval, workspaceRepository, workingDirectory, runId, changeRepository))
         add(createEditFileTool(workspaceId, ::needsApproval, workspaceRepository, workingDirectory, runId, changeRepository))
         add(createShellTool(workspaceId, ::needsApproval, workspaceRepository, workingDirectory))
-        if (changeRepository != null) {
+        if (changeRepository != null && heizige.kk.khatkit.app.BuildConfig.KHATKIT_AGENT_MOONBIT) {
             addAll(MoonBitTools(workspaceId, workingDirectory, runId, workspaceRepository, changeRepository,
                 filesManager::moonBitCache).tools())
         }
