@@ -3,6 +3,8 @@ package heizige.kk.khatkit.app.feature.chat.helper
 import heizige.kk.khatkit.ai.ui.UIMessagePart
 import heizige.kk.khatkit.ai.ui.UIMessage
 import heizige.kk.khatkit.app.core.data.ai.limitRootChecks
+import heizige.kk.khatkit.app.core.data.ai.callsForExecution
+import heizige.kk.khatkit.app.core.data.ai.hasBoundReview
 import heizige.kk.khatkit.ai.ui.ToolApprovalState
 import heizige.kk.khatkit.app.feature.chat.data.AgentExecutionJournal
 import heizige.kk.khatkit.app.feature.chat.data.CodingRun
@@ -28,6 +30,42 @@ class AgentTaskManagerTest {
         AgentTaskManager(journal, id, "goal", project, null)
     private fun call(id: String) = UIMessagePart.Tool(id, "read", "{}")
     private fun done(id: String) = call(id).copy(output = listOf(UIMessagePart.Text("result $id")))
+
+    @Test fun onlyWaitingBoundApprovalPreservesAutomaticSiblingsForPreflight() {
+        val auto = call("before").copy(toolName = "device_info")
+        val pending = call("review").copy(toolName = "verify_root_access", approvalState = ToolApprovalState.Pending)
+        val approved = pending.copy(approvalState = ToolApprovalState.Approved)
+        val task = manager()
+        task.checkpoint(true)
+        for (review in listOf(pending, approved)) {
+            val parts = listOf(auto, review, auto.copy(toolCallId = "after"))
+            val restored = UIMessage.assistant("").copy(parts = journal.restore(branch, parts)!!)
+            assertTrue(restored.getTools().hasBoundReview())
+            assertEquals(parts, restored.callsForExecution(resuming = true, ownsBatch = true))
+            assertEquals(listOf(review), restored.callsForExecution(resuming = true, ownsBatch = false))
+        }
+        assertTrue((journal.restore(branch, listOf(auto))!!.first() as UIMessagePart.Tool).isExecuted)
+        task.checkpoint(false)
+        assertTrue((journal.restore(branch, listOf(auto, approved))!!.first() as UIMessagePart.Tool).isExecuted)
+    }
+
+    @Test fun refusingOnePermissionClosesTheWholeBatchWithoutStartingOrChargingAnySibling() {
+        val denied = call("first").copy(toolName = "verify_root_access", approvalState = ToolApprovalState.Denied("no"))
+        val pending = call("second").copy(toolName = "device_apps", approvalState = ToolApprovalState.Pending)
+        val batch = UIMessage.assistant("").copy(parts = listOf(done("old"), denied, pending, call("auto")))
+        manager().checkpoint(true)
+        val stopped = journal.denyBatch(branch, batch, null)
+        assertEquals(done("old"), stopped.getTools().first())
+        assertTrue(stopped.getTools().all { it.isExecuted && !it.isPending })
+        val saved = journal.read(branch)!!
+        assertEquals("paused", saved.state)
+        assertEquals(256, saved.remaining)
+        assertEquals(listOf("denied", "not_started", "not_started"), saved.calls.map { it.evidence?.outcome })
+        assertTrue(manager().blocksRetry(denied.copy(toolCallId = "again")))
+        assertEquals(stopped.parts, journal.restore(branch, batch.parts))
+        journal.denyBatch(branch, batch, null)
+        assertEquals(saved, journal.read(branch))
+    }
 
     @Test fun oneRootReviewPerBatchAndOneProbePerUserRequestEvenAfterRestart() {
         val first = call("first").copy(toolName = "verify_root_access")

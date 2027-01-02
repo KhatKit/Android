@@ -66,7 +66,7 @@ import heizige.kk.khatkit.app.core.data.ai.ModelTaskType
 import heizige.kk.khatkit.app.core.data.ai.TaskRoutes
 import heizige.kk.khatkit.app.core.data.ai.GenerationLoop
 import heizige.kk.khatkit.app.core.data.ai.CodingActivation
-import heizige.kk.khatkit.app.core.data.ai.cancelDeniedBatch
+import heizige.kk.khatkit.app.core.data.ai.requiresBoundApproval
 import heizige.kk.khatkit.app.core.data.ai.hasPartialCodingBatch
 import heizige.kk.khatkit.app.core.data.ai.TranslationHandler
 import heizige.kk.khatkit.app.core.data.ai.mcp.McpManager
@@ -851,14 +851,18 @@ class ChatManager(
                     val updatedConversation = conversation.resolveApproval(target, newApprovalState)
                         ?: return@afterPreviousGeneration
                     if (newApprovalState is ToolApprovalState.Denied && conversation.groupConfig == null &&
-                        target.branch != null && codingRunManager != null) {
-                        val run = codingRunManager.repository.latestForBranch(conversationId.toString(), target.branch.toString())
-                        if (run != null) {
-                            check(conversation.selectsCodingTask(run.binding))
+                        target.branch != null) {
+                        val run = codingRunManager?.repository?.latestForBranch(conversationId.toString(), target.branch.toString())
+                        if (run != null || target.tool.toolName.requiresBoundApproval()) {
+                            if (run != null) check(conversation.selectsCodingTask(run.binding))
                             session.messageQueue.pause()
+                            heizige.kk.khatkit.app.core.data.ai.AgentApprovals.pending.cancel(conversationId.toString())
                             val message = updatedConversation.messageNodes.last().currentMessage
-                            val stopped = message.cancelDeniedBatch()
-                            codingRunManager.cancelBatch(run.id, message)
+                            if (run != null) checkNotNull(codingRunManager).cancelBatch(run.id, message)
+                            val stopped = withContext(Dispatchers.IO) {
+                                journal(conversationId, conversation.assistantId).denyBatch(target.branch.toString(), message, run?.id)
+                            }
+                            taskRevision.update { it + 1 }
                             if (session.state.value == conversation) {
                                 saveConversation(conversationId, updatedConversation.updateCurrentMessages(
                                     updatedConversation.currentMessages.dropLast(1) + stopped

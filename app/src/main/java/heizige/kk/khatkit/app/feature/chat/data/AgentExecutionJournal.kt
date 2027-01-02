@@ -1,6 +1,7 @@
 package heizige.kk.khatkit.app.feature.chat.data
 
 import heizige.kk.khatkit.ai.ui.UIMessagePart
+import heizige.kk.khatkit.app.core.data.ai.hasBoundReview
 import heizige.kk.khatkit.workspace.deleteRecursivelyNoFollow
 import java.io.File
 import java.nio.file.Files
@@ -104,6 +105,9 @@ internal class AgentExecutionJournal(private val directory: File) {
         val task = read(branch) ?: return null
         if (task.codingRun != null) return null
         val unknown = task.calls.any { it.result == null }
+        // The whole batch was checkpointed before any call ran. GenerationLoop verifies the
+        // in-memory approval and ordered arguments before releasing any unclaimed sibling.
+        val waitingBatch = task.state == "waiting" && parts.filterIsInstance<UIMessagePart.Tool>().hasBoundReview()
         return parts.map { part ->
             if (part !is UIMessagePart.Tool || part.isExecuted) return@map part
             val call = task.calls.singleOrNull { it.id == part.toolCallId }
@@ -112,7 +116,7 @@ internal class AgentExecutionJournal(private val directory: File) {
             }
             val message = when {
                 call != null -> """{"error":"execution_outcome_unknown","execution_not_replayed":true}"""
-                !unknown && (part.isPending || part.canResumeExecution) -> return@map part
+                !unknown && (waitingBatch || part.isPending || part.canResumeExecution) -> return@map part
                 else -> """{"not_started":true}"""
             }
             part.copy(output = listOf(UIMessagePart.Text(message)))

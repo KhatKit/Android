@@ -141,6 +141,11 @@ internal fun UIMessage.hasPartialCodingBatch(): Boolean {
         calls.all { it.toolCallId.isNotBlank() } && calls.distinctBy { it.toolCallId }.size == calls.size
 }
 
+/** Only validated personal batches and coding runs own their unclaimed automatic siblings. */
+internal fun UIMessage.callsForExecution(resuming: Boolean, ownsBatch: Boolean) = getTools().filter {
+    if (resuming && !ownsBatch) it.canResumeExecution || it.isPending else !it.isExecuted
+}
+
 /** A model may emit several probes in one response. Only the first can enter approval. */
 internal fun UIMessage.limitRootChecks(): UIMessage {
     if (getTools().count { it.toolName == "verify_root_access" } < 2) return this
@@ -216,9 +221,9 @@ class GenerationLoop(
                 message.id.toString(), environment.policy.revision(),
                 definition.approvalTarget?.invoke(call.inputAsJson()))
         }
-        fun bind(message: UIMessage, pending: UIMessagePart.Tool, definition: Tool) {
+        fun bind(message: UIMessage, pending: UIMessagePart.Tool, definition: Tool, batch: String? = null) {
             if (pending.toolName.requiresBoundApproval()) {
-                scope(message, pending, definition)?.let { AgentApprovals.pending.issue(it, pending) }
+                scope(message, pending, definition)?.let { AgentApprovals.pending.issue(it, pending, batch) }
             }
         }
         var registry = AgentToolRegistry(if (tools.isEmpty()) emptyList() else tools + outputs.reader, personal) {
@@ -256,7 +261,7 @@ class GenerationLoop(
                 onStopped(GenerationStopReason.APPROVAL_DENIED)
                 break
             }
-            if (codingTask && previousCalls.any { it.isPending }) {
+            if ((codingTask || personal && previousCalls.hasBoundReview()) && previousCalls.any { it.isPending }) {
                 onCheckpoint(messages)
                 onStopped(GenerationStopReason.WAITING_APPROVAL)
                 break
@@ -411,12 +416,29 @@ class GenerationLoop(
                 emit(GenerationChunk.Messages(messages))
             }
             val unsupported = ModelAbility.TOOL !in respondingModel.abilities
-            if (lastMessage.getTools().any { !it.isExecuted && (unsupported || blocksRetry(it)) }) {
-                if (unsupported) conversationId?.let { AgentApprovals.pending.cancel(it.toString()) }
+            fun batchDigest(message: UIMessage) = message.getTools().approvalBatchDigest { call ->
+                // Explicit approvals bind their target separately in ApprovalScope.
+                if (call.approvalState !is ToolApprovalState.Auto) return@approvalBatchDigest null
+                val definition = registry.all.find { it.name == call.toolName } ?: return@approvalBatchDigest "missing"
+                definition.approvalTarget?.invoke(call.inputAsJson())
+            }
+            val boundResume = personal && !codingTask && resuming && lastMessage.getTools().hasBoundReview()
+            val expired = if (boundResume && !unsupported) {
+                val batch = batchDigest(lastMessage)
+                lastMessage.getTools().any { call ->
+                    if (call.isExecuted || call.approvalState !is ToolApprovalState.Approved ||
+                        !call.toolName.requiresBoundApproval()) return@any false
+                    val definition = registry.all.find { it.name == call.toolName } ?: return@any true
+                    scope(lastMessage, call, definition)?.let { AgentApprovals.pending.matchesBatch(it, call, batch) } != true
+                }
+            } else false
+            if (lastMessage.getTools().any { !it.isExecuted && (unsupported || expired || blocksRetry(it)) }) {
+                conversationId?.let { AgentApprovals.pending.cancel(it.toString()) }
                 val stopped = lastMessage.copy(parts = lastMessage.parts.map { part ->
                     if (part !is UIMessagePart.Tool || part.isExecuted) return@map part
-                    val output = if (unsupported) {
-                        val error = heizige.kk.khatkit.app.core.data.ai.tools.deviceError("MODEL_TOOL_UNSUPPORTED")
+                    val output = if (unsupported || expired) {
+                        val error = heizige.kk.khatkit.app.core.data.ai.tools.deviceError(
+                            if (unsupported) "MODEL_TOOL_UNSUPPORTED" else "APPROVAL_EXPIRED")
                         JsonObject(error + ("not_started" to JsonPrimitive(true))).toString()
                     } else """{"error":"RETRY_PAUSED","code":"RETRY_PAUSED","not_started":true,"retry":false}"""
                     part.copy(output = listOf(UIMessagePart.Text(output))).also {
@@ -449,15 +471,18 @@ class GenerationLoop(
                 if (!pending) part else part.copy(
                     input = if (reviewedInput == input) part.input else reviewedInput.toString(),
                     approvalState = ToolApprovalState.Pending,
-                ).also { bind(lastMessage, it, definition) }
+                )
             }
             if (updatedParts != lastMessage.parts) {
-                messages = messages.dropLast(1) + lastMessage.copy(parts = updatedParts)
+                val reviewed = lastMessage.copy(parts = updatedParts)
+                val batch = if (personal && !codingTask && reviewed.getTools().hasBoundReview()) batchDigest(reviewed) else null
+                reviewed.getTools().filter { it.isPending }.forEach { pending ->
+                    tools.find { it.name == pending.toolName }?.let { bind(reviewed, pending, it, batch) }
+                }
+                messages = messages.dropLast(1) + reviewed
                 emit(GenerationChunk.Messages(messages))
             }
-            val toolsToProcess = messages.last().getTools().filter {
-                if (resuming && !codingTask) it.canResumeExecution else !it.isExecuted
-            }
+            val toolsToProcess = messages.last().callsForExecution(resuming, codingTask || boundResume)
             if (toolsToProcess.isEmpty() || toolsToProcess.any { it.isPending }) {
                 onCheckpoint(messages)
                 onStopped(if (toolsToProcess.isEmpty()) GenerationStopReason.FINISHED else GenerationStopReason.WAITING_APPROVAL)
@@ -525,7 +550,13 @@ class GenerationLoop(
                                     waitingForReview = true
                                     return@executeToolsInOrder tool.copy(
                                         input = review.input.toString(), approvalState = ToolApprovalState.Pending,
-                                    ).also { bind(lastMessage, it, definition) }
+                                    ).also { pending ->
+                                        val remaining = messages.last().let { message ->
+                                            message.copy(parts = message.parts.map { if (it == tool) pending else it })
+                                        }
+                                        bind(remaining, pending, definition,
+                                            if (personal && !codingTask) batchDigest(remaining) else null)
+                                    }
                                 }
                                 if (!onToolStarting(tool)) {
                                     return@executeToolsInOrder savedResult(tool) ?: tool.copy(

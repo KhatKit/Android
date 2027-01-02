@@ -5,6 +5,7 @@ import heizige.kk.khatkit.ai.core.Tool
 import heizige.kk.khatkit.ai.core.MessageRole
 import heizige.kk.khatkit.ai.ui.UIMessage
 import heizige.kk.khatkit.ai.ui.ToolApprovalState
+import heizige.kk.khatkit.app.core.data.ai.cancelDeniedBatch
 import heizige.kk.khatkit.app.core.data.ai.tools.LocalTrial
 import heizige.kk.khatkit.ai.provider.ModelAbility
 import heizige.kk.khatkit.ai.ui.UIMessagePart
@@ -14,6 +15,24 @@ import heizige.kk.khatkit.app.feature.chat.data.AgentTask
 import heizige.kk.khatkit.app.feature.chat.data.CodingPlanStep
 import heizige.kk.khatkit.app.feature.chat.data.CodingStepStatus
 import kotlinx.serialization.json.*
+
+/** A rejection needs neither a model nor a working workspace. Persist all unstarted receipts together. */
+internal fun AgentExecutionJournal.denyBatch(branch: String, message: UIMessage, run: String?): UIMessage {
+    val stopped = message.cancelDeniedBatch()
+    val task = read(branch) ?: return stopped
+    if (task.codingRun != run || task.state != "waiting" || task.calls.any { it.result == null }) return stopped
+    val before = message.getTools()
+    val calls = stopped.getTools().filterIndexed { index, _ -> !before[index].isExecuted }
+    val ids = calls.map { it.toolCallId }.toSet()
+    if (ids.size != calls.size || task.calls.any { it.id in ids }) return stopped
+    val receipts = calls.map { tool ->
+        val payload = Json.parseToJsonElement((tool.output.single() as UIMessagePart.Text).text).jsonObject
+        AgentCall(tool.toolCallId, tool.toolName, tool.input, record(tool),
+            failed = run == null, evidence = tool.evidence(payload, failed = true))
+    }
+    save(task, task.copy(state = "paused", calls = task.calls + receipts))
+    return stopped
+}
 
 /** Only explicit continuation on the same user message can reuse a plan and its receipts. */
 internal class AgentTaskManager(

@@ -1,6 +1,7 @@
 package heizige.kk.khatkit.app.core.data.ai
 
 import heizige.kk.khatkit.ai.ui.UIMessagePart
+import heizige.kk.khatkit.ai.ui.ToolApprovalState
 import org.junit.Assert.*
 import org.junit.Test
 
@@ -9,6 +10,23 @@ class AgentApprovalsTest {
     private val approvals = AgentApprovals { now }
     private val scope = ApprovalScope("a", "chat", "task", "branch", "message", "revision")
     private val call = UIMessagePart.Tool("id", "device_apps", """{"target":"first"}""")
+
+    @Test fun resumedBatchChecksAutomaticCallsBeforeConsumingAnyApproval() {
+        val auto = UIMessagePart.Tool("read", "device_info", """{"field":"battery"}""")
+        val pending = call.copy(approvalState = ToolApprovalState.Pending)
+        val approved = call.copy(approvalState = ToolApprovalState.Approved)
+        fun digest(vararg tools: UIMessagePart.Tool) = tools.toList().approvalBatchDigest { null }
+        approvals.issue(scope, pending, digest(auto, pending))
+        val valid = digest(auto, approved)
+        assertTrue(approvals.matchesBatch(scope, approved, valid))
+        assertFalse(approvals.matchesBatch(scope, approved, digest(approved, auto)))
+        assertFalse(approvals.matchesBatch(scope, approved, digest(approved)))
+        assertFalse(approvals.matchesBatch(scope, approved, digest(auto.copy(input = "{}"), approved)))
+        assertFalse(approvals.matchesBatch(scope, approved, listOf(auto, approved).approvalBatchDigest { "changed" }))
+        assertFalse(AgentApprovals { now }.matchesBatch(scope, approved, valid))
+        assertTrue(approvals.consume(scope, approved))
+        assertFalse(approvals.matchesBatch(scope, approved, valid))
+    }
 
     @Test fun everyDimensionMustMatchAndConsumptionIsSingleUse() {
         for (other in listOf(scope.copy(assistant = "b"), scope.copy(chat = "other"), scope.copy(task = "other"),
