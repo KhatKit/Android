@@ -46,7 +46,7 @@ internal class MoonBitTools(
         }
         agentTool(name, description, schema, schema.keys.filterNot { it == "instruction_versions" }, confirm = true) {
             try {
-                execute(name, it, requireNotNull(runId))
+                execute(name, it, requireNotNull(runId)).jsonObject.withAgentFailure()
             } catch (_: IOException) {
                 deviceError("PROJECT_OR_SNAPSHOT_UNAVAILABLE")
             } catch (_: UnsatisfiedLinkError) {

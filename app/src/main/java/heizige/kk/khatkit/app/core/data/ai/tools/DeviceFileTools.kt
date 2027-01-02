@@ -70,10 +70,7 @@ internal fun createDeviceFileTools(
         needsApproval = { true },
         execute = { input ->
             withContext(Dispatchers.IO) {
-                fun failure(code: String, reason: Int) = buildJsonObject {
-                    put("error", code)
-                    put("message", message(reason))
-                }
+                fun failure(code: String, reason: Int) = deviceError(code, message(reason))
                 val result = try {
                     val args = input.jsonObject
                     val path = args.requiredString("path")

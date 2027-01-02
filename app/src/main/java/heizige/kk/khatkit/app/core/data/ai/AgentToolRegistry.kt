@@ -8,7 +8,12 @@ import heizige.kk.khatkit.app.core.data.ai.tools.DEVICE_FILE_LIST
 import heizige.kk.khatkit.app.core.data.ai.tools.DEVICE_FILE_READ
 import heizige.kk.khatkit.app.core.data.ai.tools.REQUEST_PROJECT_SETUP
 import heizige.kk.khatkit.app.core.data.ai.tools.isProjectTool
+import heizige.kk.khatkit.app.core.data.ai.tools.deviceError
+import heizige.kk.khatkit.app.core.data.ai.tools.moonBitToolNames
 import kotlinx.serialization.json.*
+
+internal fun String.isAgentOperation() = startsWith("device_") || this == "run_script" ||
+    this == "verify_root_access" || this in moonBitToolNames
 
 internal object AgentToolPolicy {
     private val equivalents = mapOf(
@@ -25,7 +30,7 @@ internal object AgentToolPolicy {
 }
 
 /** Per generation. The host's complete, permission-filtered catalogue never goes on the wire. */
-internal class AgentToolRegistry(tools: List<Tool>) {
+internal class AgentToolRegistry(tools: List<Tool>, private val personal: Boolean = false) {
     private val core = setOf(
         "tool_search", "read_tool_result", "agent_update_plan", "coding_update_plan", "coding_task_status",
         "workspace_read_file", "workspace_list_files", "workspace_search", "workspace_edit_file", "workspace_write_file",
@@ -41,7 +46,7 @@ internal class AgentToolRegistry(tools: List<Tool>) {
         description = "Your initial tool list is partial. Search enabled tools by exact name, purpose or keywords before reporting a capability missing. Matching schemas become available next step. Search cloud cards separately with khatkit__search_cloud_cards if enabled.",
         parameters = { InputSchema.Obj(buildJsonObject { putJsonObject("query") { put("type", "string") } }, listOf("query")) },
         execute = { input ->
-            val key = input.jsonObject.getValue("query").jsonPrimitive.content.trim().lowercase()
+            val key = input.jsonObject.getValue("query").jsonPrimitive.content.trim().lowercase().take(256)
             val terms = key.split(Regex("""[\s_]+""")).filter { it.isNotEmpty() }.take(8)
             val matches = catalogue.values.mapNotNull { tool ->
                 val name = tool.name.lowercase()
@@ -51,13 +56,21 @@ internal class AgentToolRegistry(tools: List<Tool>) {
                     aliases[name]?.any { it in key } == true -> 60
                     key in name -> 50
                     key in tool.description.lowercase() -> 40
+                    key in schemaKeywords.getValue(tool.name) -> 15
                     else -> terms.count { it in name || tool.description.contains(it, true) }
                 }
                 if (score > 0) tool to score else null
             }.sortedByDescending { it.second }.take(8).map { it.first }
-            matches.reversed().forEach { loaded.remove(it.name); loaded.add(it.name) }
+            val hint = if (personal && matches.none { it.name == key }) configurationHint(key) else null
+            val returned = matches.take(if (hint == null) 8 else 7)
+            returned.reversed().forEach { loaded.remove(it.name); loaded.add(it.name) }
             listOf(UIMessagePart.Text(buildJsonArray {
-                matches.forEach { tool -> addJsonObject { put("name", tool.name); put("description", tool.description.take(240)) } }
+                returned.forEach { tool -> addJsonObject {
+                    put("name", tool.name)
+                    put("description", tool.description.take(240))
+                    put("status", "enabled")
+                } }
+                if (hint != null) add(hint)
             }.toString()))
         },
     )
@@ -76,7 +89,7 @@ internal class AgentToolRegistry(tools: List<Tool>) {
         "wasm_validate" to listOf("moonbit", "wasm", "校验卡片"),
         "wasm_run" to listOf("moonbit", "wasm", "试运行卡片"),
         "run_script" to listOf("运行代码", "脚本", "lua", "javascript"),
-        "eval_javascript" to listOf("计算", "统计", "数据处理"),
+        "eval_javascript" to listOf("计算", "统计", "数据处理", "处理数据"),
         "workspace_shell" to listOf("命令", "终端"),
         REQUEST_PROJECT_SETUP to listOf("绑定工作区", "启用终端", "设置工作区"),
         "workspace_write_file" to listOf("新建文件", "写入文件"),
@@ -95,6 +108,29 @@ internal class AgentToolRegistry(tools: List<Tool>) {
             .distinctBy { it.name }.associateBy { it.name }
     }
     val all = if (catalogue.isEmpty()) emptyList() else listOf(search) + catalogue.values
+    private val schemaKeywords by lazy {
+        catalogue.mapValues { (_, tool) ->
+            val properties = runCatching { (tool.parameters() as? InputSchema.Obj)?.properties }.getOrNull().orEmpty()
+            properties.flatMap { (key, value) ->
+                listOfNotNull(key.lowercase(), ((value as? JsonObject)?.get("type") as? JsonPrimitive)?.content)
+            }.toSet()
+        }
+    }
+
+    /** Static, public capability names only. Never enumerate disabled cards or private external tools. */
+    private fun configurationHint(query: String): JsonObject? {
+        fun missing(name: String) = name !in catalogue &&
+            (query == name || aliases[name].orEmpty().any { it in query })
+        return when {
+            REQUEST_PROJECT_SETUP in catalogue && (missing("workspace_shell") || moonBitToolNames.keys.any(::missing)) ->
+                deviceError("WORKSPACE_REQUIRED")
+            listOf("device_file_write", "device_file_move", "device_file_search", "device_file_delete").any(::missing) ->
+                deviceError("FOLDER_REQUIRED")
+            listOf("device_capabilities", "device_info", "device_apps", "run_script", "device_action",
+                "eval_javascript").any(::missing) -> deviceError("CAPABILITY_DISABLED")
+            else -> null
+        }
+    }
 
     fun needsProject(calls: List<UIMessagePart.Tool>): Boolean = calls.any {
         if (it.isExecuted || it.toolName !in catalogue || !it.toolName.isProjectTool()) return@any false
@@ -105,7 +141,7 @@ internal class AgentToolRegistry(tools: List<Tool>) {
             !(path.startsWith("/upload/") || path.startsWith("/skills/") || path.startsWith("/builtin_skills/"))
     }
 
-    fun rebind(tools: List<Tool>): AgentToolRegistry = AgentToolRegistry(tools).also { next ->
+    fun rebind(tools: List<Tool>): AgentToolRegistry = AgentToolRegistry(tools, personal).also { next ->
         next.loaded.addAll(loaded.filter { it in next.catalogue })
     }
 

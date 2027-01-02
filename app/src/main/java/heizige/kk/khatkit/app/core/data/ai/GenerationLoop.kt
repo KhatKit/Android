@@ -119,6 +119,10 @@ internal fun UIMessage.cancelDeniedBatch(): UIMessage {
         if (part !is UIMessagePart.Tool || part.isExecuted) return@map part
         val denied = part.approvalState as? ToolApprovalState.Denied
         part.copy(output = listOf(UIMessagePart.Text(buildJsonObject {
+            put("ok", JsonPrimitive(false))
+            put("code", JsonPrimitive(if (denied == null) "BATCH_CANCELLED" else "USER_DENIED"))
+            put("recoverable", JsonPrimitive(false))
+            put("retry", JsonPrimitive(false))
             put("error", JsonPrimitive(if (denied == null) "batch_cancelled" else "approval_denied"))
             denied?.let { put("reason", JsonPrimitive(it.reason)) }
             put("not_started", JsonPrimitive(true))
@@ -180,7 +184,8 @@ class GenerationLoop(
         var messages: List<UIMessage> = messages
         val outputs = AgentContextManager(File(context.filesDir,
             "agent-results/${assistant.id}/${conversationId ?: Uuid.random()}"))
-        var registry = AgentToolRegistry(if (tools.isEmpty()) emptyList() else tools + outputs.reader)
+        val personal = inputTransformers.any { it is heizige.kk.khatkit.app.core.data.ai.tools.AgentEnvironment }
+        var registry = AgentToolRegistry(if (tools.isEmpty()) emptyList() else tools + outputs.reader, personal)
         var codingTask = codingTask
         var transformers = inputTransformers
         var autoCompressedAssistantId: Uuid? = null
@@ -197,10 +202,16 @@ class GenerationLoop(
 
             // Check if we have tool calls ready to continue after user interaction.
             val previousCalls = messages.lastOrNull()?.getTools().orEmpty()
-            if (codingTask && previousCalls.any { !it.isExecuted && it.approvalState is ToolApprovalState.Denied }) {
+            if (previousCalls.any {
+                    !it.isExecuted && it.approvalState is ToolApprovalState.Denied &&
+                        (codingTask || personal && it.toolName.isAgentOperation())
+                }) {
                 val stopped = messages.last().cancelDeniedBatch()
                 messages = messages.dropLast(1) + stopped
-                stopped.getTools().filterIndexed { index, _ -> !previousCalls[index].isExecuted }.forEach { onToolFinished(it) }
+                stopped.getTools().filterIndexed { index, _ -> !previousCalls[index].isExecuted }.forEach {
+                    onToolFinished(it)
+                    onResultIndexed(it)
+                }
                 onCheckpoint(messages)
                 emit(GenerationChunk.Messages(messages))
                 onStopped(GenerationStopReason.APPROVAL_DENIED)

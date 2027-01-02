@@ -1,0 +1,48 @@
+package heizige.kk.khatkit.app.core.data.ai.tools
+
+import kotlinx.serialization.json.*
+
+/** Only host-defined recovery hints. These values never execute a command or navigate on their own. */
+internal fun deviceError(code: String, detail: String? = null): JsonObject {
+    val action = when (code) {
+        "CAPABILITY_DISABLED", "ACCESSIBILITY_DISCONNECTED", "PERMISSION_REQUIRED", "ROOT_CHECK_REQUIRED",
+        "RUNTIME_MISSING", "LUA_NOT_INSTALLED" -> "open_assistant_capabilities"
+        "FOLDER_REQUIRED" -> "select_folder"
+        "WORKSPACE_REQUIRED", "TOOLCHAIN_MISSING" -> "configure_workspace"
+        else -> null
+    }
+    val message = when (code) {
+        "CAPABILITY_DISABLED" -> "当前助手未开放此能力。请用户通过 /capabilities 检查设置。"
+        "FOLDER_REQUIRED" -> "请用户通过 /folder 选择授权目录。"
+        "WORKSPACE_REQUIRED" -> "缺少可用工作区。请用户通过 /workspace 配置。"
+        "TOOLCHAIN_MISSING" -> "工作区缺少 MoonBit 编译器；当前不支持自动安装。"
+        "RUNTIME_MISSING", "LUA_NOT_INSTALLED" -> "缺少所需运行库，先检查运行环境。"
+        "PERMISSION_REQUIRED" -> "需要用户在系统设置中检查应用权限。"
+        "ACCESSIBILITY_DISCONNECTED" -> "无障碍服务未连接。请检查系统设置。"
+        "PERMISSION_REVOKED", "USER_DENIED", "POLICY_DENIED" -> "操作已停止。不要重复请求或换用其他后端。"
+        "ROOT_CHECK_REQUIRED" -> "Root 状态未确认；仅在用户同意后复查。"
+        "EXECUTION_TIMEOUT" -> "执行超时。先核实已产生的影响，不要自动重试。"
+        "VALIDATION_FAILED" -> "快照、源码或 ABI 校验失败，请核对最新构建。"
+        "ASSERTION_FAILED" -> "实际结果与预期不一致，功能未验证通过。"
+        "COMPILE_FAILED" -> "工作区命令失败，请检查退出码和诊断记录。"
+        "MODEL_TOOL_UNSUPPORTED" -> "当前模型不支持工具，请选择支持工具调用的模型。"
+        "TEST_COUNT_UNCONFIRMED" -> "未确认有通过的测试用例，请核对完整日志。"
+        else -> code
+    }
+    return buildJsonObject {
+        put("ok", false)
+        put("error", code) // old clients
+        put("code", code)
+        put("message", detail?.take(2048) ?: message)
+        put("recoverable", action != null || code in setOf("INVALID_ARGUMENT", "COMPILE_FAILED",
+            "VALIDATION_FAILED", "ASSERTION_FAILED", "TEST_COUNT_UNCONFIRMED", "MODEL_TOOL_UNSUPPORTED"))
+        put("retry", false)
+        if (action != null) put("next_action", action)
+    }
+}
+
+/** Preserve command receipts and diagnostics. Do not interpret arbitrary user script JSON as host instructions. */
+internal fun JsonObject.withAgentFailure(): JsonObject {
+    val error = (get("error") as? JsonPrimitive)?.contentOrNull ?: return this
+    return JsonObject(this + deviceError(error, (get("message") as? JsonPrimitive)?.contentOrNull))
+}

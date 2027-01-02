@@ -16,7 +16,6 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.*
 
 internal fun denied(category: ApprovalCategory) = AutomationManager.policyOf(category) == ApprovalPolicy.DENY
-internal fun deviceError(code: String) = buildJsonObject { put("error", code) }
 
 internal fun agentTool(
     name: String,

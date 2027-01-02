@@ -79,7 +79,7 @@ internal fun scriptTool(env: AgentEnvironment, info: (String) -> Any) = agentToo
         }
     } ?: return@agentTool deviceError("EXECUTION_TIMEOUT")
     when (result) {
-        is EngineResult.Err -> buildJsonObject { put("error", result.code); put("message", result.message.take(2048)) }
+        is EngineResult.Err -> deviceError(result.code, result.message)
         // GenerationLoop pages the original result before recording script receipts.
         is EngineResult.Ok -> toElement(result.value)
     }

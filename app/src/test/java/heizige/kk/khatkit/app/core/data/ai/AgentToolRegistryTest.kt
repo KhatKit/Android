@@ -13,6 +13,28 @@ import org.junit.rules.TemporaryFolder
 class AgentToolRegistryTest {
     @get:Rule val temporary = TemporaryFolder()
 
+    @Test fun setupHintsNeverLoadUnavailableToolsAndStayOutOfSharedChats() = runBlocking {
+        val enabled = Tool("custom", "fixture", parameters = { InputSchema.Obj(buildJsonObject {
+            putJsonObject("data_key") { put("type", "array") }
+        }) }, execute = { emptyList() })
+        suspend fun AgentToolRegistry.find(query: String): JsonArray {
+            val result = visible().first().execute(buildJsonObject { put("query", query) })
+            return Json.parseToJsonElement((result.single() as UIMessagePart.Text).text).jsonArray
+        }
+        val personal = AgentToolRegistry(listOf(enabled), personal = true)
+        val disabled = personal.find("电量").single().jsonObject
+        assertEquals(JsonPrimitive("CAPABILITY_DISABLED"), disabled["code"])
+        assertFalse("name" in disabled)
+        assertTrue(personal.visible().none { it.name == "device_info" })
+        assertEquals(JsonPrimitive("select_folder"), personal.find("整理文件").single().jsonObject["next_action"])
+        assertEquals(JsonPrimitive("custom"), personal.find("array").single().jsonObject["name"])
+        assertTrue(AgentToolRegistry(listOf(enabled)).find("电量").isEmpty())
+        assertTrue(personal.find("khatkit__private_card").isEmpty())
+        val rebound = personal.rebind(listOf(enabled.copy(name = "device_info")))
+        assertEquals(JsonPrimitive("enabled"), rebound.find("电量").single().jsonObject["status"])
+        assertFalse(rebound.visible().any { it.name == "custom" })
+    }
+
     @Test fun onlyRegisteredUnexecutedProjectOperationsActivateCoding() = runBlocking {
         val tools = listOf("agent_update_plan", "workspace_read_file", "khatkit__vibe_apply_patch", "mcp__git__status")
             .map { name -> Tool(name, "fixture", parameters = { InputSchema.Obj(buildJsonObject {}, emptyList()) },
