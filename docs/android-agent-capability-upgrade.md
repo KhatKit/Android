@@ -26,7 +26,7 @@
 
 **边界**：覆盖浅色/深色、三种外观、玻璃开关、减弱动效、系统大字号、窄宽屏与预测性返回；切换助手、离线 Lua 首装与缓存重用、后台撤权及服务断连。以上均待真机。JVM 已覆盖 `RootChecksTest`、`AgentDeviceToolsTest`；桌面原生库另跑 `RustEngineTest` 和 `NativeRuntimeSafetyTest`。
 
-**尚未交付**：所有禁用工具的配置跳转、MoonBit 手机工具链安装验证和嵌套调用统一审计。脚本只开放 `device.info` 指定字段；保存为私有工具限纯计算。手机绝对路径仍为只读；写入仅限助手的 SAF 授权目录，Root 开关不会改变范围。
+**尚未交付**：所有禁用工具的配置跳转、MoonBit 手机工具链安装验证和嵌套调用真机验收。脚本只开放 `device.info` 指定字段，生成的 WASM 可接收相同字段的一次性输入；保存为私有工具限纯计算。手机绝对路径仍为只读；写入仅限助手的 SAF 授权目录，Root 开关不会改变范围。
 
 ### 项目自主执行与手测
 
@@ -325,7 +325,7 @@
 - [ ] 卡片请求按实际包名确认，拒绝、撤权或安装身份变化后不启动。旧卡片不能借用聊天直接启动的长期例外。
 - [ ] 提交启动请求不等于应用已打开。分享和链接确认不直接显示用户正文及 URL 查询参数。
 
-**边界**：真机待验。核对深浅色、三种外观、玻璃开关、减弱动效、大字号、读屏、窄宽屏、预测性返回、应用可见性限制及通知回退。即时脚本仍只允许已声明基础信息；新编译 WASM 仍限纯计算。
+**边界**：真机待验。核对深浅色、三种外观、玻璃开关、减弱动效、大字号、读屏、窄宽屏、预测性返回、应用可见性限制及通知回退。即时脚本和新编译 WASM 仅可使用已声明的只读基础信息。
 
 ### AG09、AG10 · 即时 JavaScript 与 Lua
 
@@ -419,7 +419,15 @@ Lua 复用 `LuaRuntimeManager`。区分未安装、已缓存、可加载、架�
 
 当前限定无第三方依赖、无宿主导入的纯计算模板。使用 `--frozen` 和每次独立的 `_build/agent-…` 目标目录，读取固定的 release 产物。源码及本地化文件合计最多 2 MiB、WASM 最多 8 MiB。临时包在应用缓存，按工作区和任务隔离；缓存清理后需重建。新建失败可从任务变更记录逐项核对，不覆盖已有目录。编译器自身及工程配置属于工作区命令的信任范围。
 
-2027-01-02，Linux 桌面 `moon 0.1.20261028`、`moonc v0.10.18+6c83a7f62`、本地 `libkhatkit_core.so`：`MoonBitToolsTest` 2/2，退出码 0。真实离线编译测试覆盖故意类型错误、修复、两个 MoonBit 断言、中文/空串/英文宿主执行、变更后拒用旧结果、编译成功但 `kk_shutdown` 签名错误。未验证 Android PRoot 安装、命令会话及离线重建；没有可发布的自动安装组合。
+可选的只读输入：单聊开启基础信息及脚本设备权限。在模板清单末尾追加 `device_inputs` 字段，保留紧凑格式和顺序，例如：
+
+```json
+{"runtime":"wasm","abi_version":1,"capabilities":[],"limits":{"memory_mb":32,"timeout_ms":1000,"output_bytes":262144},"device_inputs":["android"]}
+```
+
+重新构建后，`wasm_validate` 返回声明字段。`wasm_run` 除原参数外显式提交 `"device_inputs":["android"]` 并确认，本次程序从 `payload.device.android.release` 读取版本。可选字段为 `android`、`battery`、`network`、`storage`、`screen`。声明与审批集合不相等、字段重复、传入自定义 `input.device` 或权限不足时不读取。宿主在调用及返回时核对授权版本；无任何宿主函数导入。带设备输入的试运行不能用于保存私有工具。无设备授权的项目和群聊不下发此参数。
+
+2027-01-02，Linux 桌面 `moon 0.1.20261028`、`moonc v0.10.18+6c83a7f62`、本地 `libkhatkit_core.so`：`MoonBitToolsTest` 3/3，退出码 0。真实离线编译测试覆盖故意类型错误、修复、两个 MoonBit 断言、中文/空串/英文宿主执行、模拟 Android 版本输入、变更后拒用旧结果、编译成功但 `kk_shutdown` 签名错误。未验证 Android PRoot 安装、命令会话及离线重建；没有可发布的自动安装组合。
 
 ## 5. P2：可复用工具、错误恢复与执行证据
 
@@ -548,7 +556,7 @@ Lua 复用 `LuaRuntimeManager`。区分未安装、已缓存、可加载、架�
 | --- | --- |
 | `KHATKIT_AGENT_ENVIRONMENT` | 停止单聊环境摘要和设备感知查询；按需运行时查询仍由相关功能控制 |
 | `KHATKIT_AGENT_DEVICE` | 不注册手机文件、应用、导航及 Root 复查工具，禁止聊天卡片取得对应设备授权 |
-| `KHATKIT_AGENT_SCRIPTS` | 移除 `run_script`；旧纯计算 `eval_javascript` 保留原有限制 |
+| `KHATKIT_AGENT_SCRIPTS` | 移除 `run_script` 与 WASM 设备输入；旧纯计算 `eval_javascript` 保留原有限制 |
 | `KHATKIT_AGENT_MOONBIT` | 不注册新编译和快照工具；已安装卡片与原工作区命令不受影响 |
 | `KHATKIT_AGENT_PRIVATE_TOOLS` | 不注册保存、管理或运行私有工具的入口；与市场目录无关 |
 

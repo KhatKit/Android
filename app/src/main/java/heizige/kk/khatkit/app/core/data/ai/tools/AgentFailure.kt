@@ -32,6 +32,7 @@ internal fun deviceError(code: String, detail: String? = null): JsonObject {
         "EXECUTION_TIMEOUT" -> "执行超时。先核实已产生的影响，不要自动重试。"
         "APPROVAL_EXPIRED" -> "本次批准已失效，操作未开始。请用户核对当前任务后重新发起请求。"
         "VALIDATION_FAILED" -> "快照、源码或 ABI 校验失败，请核对最新构建。"
+        "DEVICE_INPUT_MISMATCH" -> "本次确认的设备输入与 WASM 清单不一致，未读取设备信息。请先核对 wasm_validate 的字段列表。"
         "VERIFIED_TRIAL_REQUIRED" -> "未找到可保存的试运行记录。请核对名称、版本和用途，并先完成获批的纯计算脚本或通过断言的 WASM 试运行。"
         "TRIAL_OR_VERSION_CHANGED" -> "试运行记录、授权或工具版本已变化，未保存。请核对当前版本后重新审阅。"
         "ASSERTION_FAILED" -> "实际结果与预期不一致，功能未验证通过。"

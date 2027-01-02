@@ -31,6 +31,7 @@ internal class MoonBitTools(
     private val repo: WorkspaceRepository,
     private val changes: CodingChangeRepository,
     private val cache: () -> File,
+    private val device: WasmDeviceInputs? = null,
 ) {
     fun tools() = moonBitToolNames.map { (name, description) ->
         val schema = buildJsonObject {
@@ -42,9 +43,18 @@ internal class MoonBitTools(
             if (name == "wasm_run") {
                 putJsonObject("input") { put("type", "object") }
                 putJsonObject("expected") { put("type", "object") }
+                if (device != null) putJsonObject("device_inputs") {
+                    put("type", "array")
+                    put("description", "Only for manifests declaring matching device_inputs. Approved fields arrive in payload.device, not as host imports.")
+                    putJsonObject("items") {
+                        put("type", "string")
+                        put("enum", JsonArray(infoFields.map(::JsonPrimitive)))
+                    }
+                }
             }
         }
-        agentTool(name, description, schema, schema.keys.filterNot { it == "instruction_versions" }, confirm = true) {
+        val required = schema.keys.filterNot { it == "instruction_versions" || it == "device_inputs" }
+        agentTool(name, description, schema, required, confirm = true) {
             try {
                 execute(name, it, requireNotNull(runId)).jsonObject.withAgentFailure()
             } catch (_: IOException) {
@@ -93,12 +103,20 @@ internal class MoonBitTools(
         if (validate) return buildJsonObject {
             put("snapshot", ref)
             put("status", "abi_validated_not_run")
+            val fields = wasmDeclaredInputs(manifest)
+            if (fields.isNotEmpty()) put("device_inputs", JsonArray(fields.map(::JsonPrimitive)))
         }
-        val input = args.getValue("input").jsonObject
         val expected = args.getValue("expected").jsonObject
-        require(input.toString().encodeToByteArray().size <= 256 * 1024 && expected.isNotEmpty())
+        require(expected.isNotEmpty())
         currentCoroutineContext().ensureActive()
-        val engine = WasmScriptEngine.create(bytes, manifest)
+        return withWasmInputs(manifest, args, device) { input ->
+            evaluate(ref, bytes, input, expected)
+        }
+    }
+
+    private fun evaluate(ref: String, bytes: ByteArray, input: JsonObject, expected: JsonObject): JsonObject {
+        require(input.toString().encodeToByteArray().size <= 256 * 1024)
+        val engine = WasmScriptEngine.create(bytes, MoonBitTemplate.manifest)
         val result = try {
             engine.eval("", jsonToMap(input))
         } finally {

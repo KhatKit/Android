@@ -2,6 +2,7 @@ package heizige.kk.khatkit.app.core.data.ai.tools
 
 import heizige.kk.khatkit.engine.WasmScriptEngine
 import java.io.File
+import kotlinx.serialization.json.*
 import org.junit.Assert.*
 import org.junit.Assume.assumeNotNull
 import org.junit.Rule
@@ -10,6 +11,35 @@ import org.junit.rules.TemporaryFolder
 
 class MoonBitToolsTest {
     @get:Rule val temp = TemporaryFolder()
+    private val deviceManifest = MoonBitTemplate.manifest.dropLast(1) + ""","device_inputs":["android"]}"""
+    private val request = Json.parseToJsonElement("""{"device_inputs":["android"],"input":{}}""").jsonObject
+
+    @Test fun snapshotFieldsRequireBothDeclarationsAndLiveGrant() {
+        var grant = true
+        var reads = 0
+        val device = WasmDeviceInputs({ "rev" }, { grant }) { reads++; it }
+        for (invalid in listOf(
+            deviceManifest.replace("android", "root"),
+            deviceManifest.replace("android", """android","android"""),
+            deviceManifest.replace("262144", "262145"),
+            deviceManifest.replace("[]", """["system"]"""),
+        )) assertThrows(IllegalArgumentException::class.java) { wasmDeclaredInputs(invalid) }
+        fun reject(manifest: String, input: JsonObject, access: WasmDeviceInputs?) =
+            withWasmInputs(manifest, input, access) { error("guest must not be executed") }.string("code")
+        assertEquals("DEVICE_INPUT_MISMATCH", reject(MoonBitTemplate.manifest, request, device))
+        assertEquals("DEVICE_INPUT_MISMATCH", reject(deviceManifest, JsonObject(request - "device_inputs"), device))
+        assertEquals("CAPABILITY_DISABLED", reject(deviceManifest, request, null))
+        val spoof = JsonObject(request + ("input" to buildJsonObject { put("device", "fake") }))
+        assertThrows(IllegalArgumentException::class.java) { reject(deviceManifest, spoof, device) }
+        assertEquals(0, reads)
+        val result = withWasmInputs(deviceManifest, request, device) {
+            grant = false
+            it
+        }
+        assertEquals("PERMISSION_REVOKED", result.string("code"))
+        assertEquals("PERMISSION_REVOKED", reject(deviceManifest, request, device))
+        assertEquals(1, reads)
+    }
 
     @Test fun snapshotsRejectCrossTaskAccessAndMutableSources() {
         val sources = MoonBitTemplate.files.mapValues { it.value.encodeToByteArray() }
@@ -73,6 +103,28 @@ class MoonBitToolsTest {
         } finally {
             engine.close()
         }
+        source.writeText(source.readText().replace(
+            """"text": String(text)""", """"device": { "android": { "release": String(text), .. }, .. }""",
+        ))
+        temp.root.resolve("manifest.json").writeText(deviceManifest)
+        command("build")
+        val deviceSources = moonSources(temp.root)
+        val withDevice = cache.store(deviceSources, file.readBytes(), "moon").requiredString("snapshot")
+        cache.load(withDevice, deviceSources, true)
+        val (module, declared) = cache.load(withDevice, deviceSources, false)
+        val access = WasmDeviceInputs({ "revision" }, { true }) { field ->
+            assertEquals("android", field)
+            mapOf("release" to "15")
+        }
+        val actual = withWasmInputs(declared, request, access) { input ->
+            val guest = WasmScriptEngine.create(module, MoonBitTemplate.manifest)
+            try {
+                toElement(guest.eval("", jsonToMap(input)).getOrThrow()).jsonObject
+            } finally {
+                guest.close()
+            }
+        }
+        assertEquals(2, actual.getValue("count").jsonPrimitive.int)
         val abi = temp.root.resolve("card/abi.mbt")
         abi.writeText(abi.readText().replace("kk_shutdown() -> Int { 0 }", "kk_shutdown() -> Int64 { 0L }"))
         command("build")

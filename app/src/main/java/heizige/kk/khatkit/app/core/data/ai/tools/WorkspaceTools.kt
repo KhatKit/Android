@@ -46,7 +46,7 @@ val WorkspaceToolDefaultApprovals: Map<String, Boolean> = mapOf(
 fun resolveWorkspaceToolApproval(name: String, overrides: Map<String, Boolean>): Boolean =
     overrides[name] ?: WorkspaceToolDefaultApprovals[name] ?: false
 
-suspend fun createWorkspaceTools(
+internal suspend fun createWorkspaceTools(
     workspaceId: String?,
     workspaceRepository: WorkspaceRepository,
     filesManager: FilesManager,
@@ -54,6 +54,7 @@ suspend fun createWorkspaceTools(
     runId: String? = null,
     changeRepository: CodingChangeRepository? = null,
     runs: CodingRunRepository? = null,
+    wasmInputs: WasmDeviceInputs? = null,
 ): List<Tool> {
     if (workspaceId.isNullOrBlank()) return emptyList()
     val approvalOverrides = workspaceRepository.getById(workspaceId)?.toolApprovalOverrides().orEmpty()
@@ -66,7 +67,7 @@ suspend fun createWorkspaceTools(
         add(createShellTool(workspaceId, ::needsApproval, workspaceRepository, workingDirectory))
         if (changeRepository != null && heizige.kk.khatkit.app.BuildConfig.KHATKIT_AGENT_MOONBIT) {
             addAll(MoonBitTools(workspaceId, workingDirectory, runId, workspaceRepository, changeRepository,
-                filesManager::moonBitCache).tools())
+                filesManager::moonBitCache, wasmInputs).tools())
         }
         if (!runId.isNullOrBlank()) {
             addAll(createWorkspaceCommandTools(workspaceId, runId, workspaceRepository, workingDirectory, ::needsApproval, runs))

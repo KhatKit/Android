@@ -3,6 +3,7 @@ package heizige.kk.khatkit.app.feature.chat.helper
 import heizige.kk.khatkit.app.core.data.ai.tools.CardWorkspace
 import heizige.kk.khatkit.app.core.data.ai.tools.AgentEnvironment
 import heizige.kk.khatkit.app.core.data.ai.tools.DeviceActionManager
+import heizige.kk.khatkit.app.core.data.ai.tools.WasmDeviceInputs
 import heizige.kk.khatkit.app.core.data.ai.tools.withProjectAutonomy
 import heizige.kk.khatkit.app.core.data.ai.tools.projectSetupTool
 import heizige.kk.khatkit.app.core.data.ai.tools.createDeviceFileTools
@@ -174,7 +175,8 @@ class ChatToolFactory(
                 moonSources(workspaceRepository.resolveProjectPath(workspace, path))
             }
             val snapshots = MoonBitSnapshot(filesManager.moonBitCache(), workspace, requireNotNull(trial.run))
-            val (wasm, _) = snapshots.load(args.requiredString("snapshot"), sources, validate = false)
+            val (wasm, manifest) = snapshots.load(args.requiredString("snapshot"), sources, validate = false)
+            require(manifest == heizige.kk.khatkit.app.core.data.ai.tools.MoonBitTemplate.manifest)
             val source = kotlinx.serialization.json.buildJsonObject {
                 sources.forEach { (name, bytes) ->
                     put(name, kotlinx.serialization.json.JsonPrimitive(bytes.decodeToString(throwOnInvalidSequence = true)))
@@ -282,9 +284,8 @@ class ChatToolFactory(
         }
         addAll(localTools.getTools(assistant.localTools))
         val device = if (!isGroupScope && conversationId != null) environment(assistant) else null
-        if (!isGroupScope && conversationId != null && ModelAbility.TOOL in model.abilities) {
-            device?.let { addAll(DeviceActionManager(context, it).tools()) }
-        }
+        val actions = device?.takeIf { ModelAbility.TOOL in model.abilities }?.let { DeviceActionManager(context, it) }
+        actions?.let { addAll(it.tools()) }
         if (BuildConfig.KHATKIT_AGENT_DEVICE && !isGroupScope && conversationId != null &&
             ModelAbility.TOOL in model.abilities) {
             @Suppress("DEPRECATION")
@@ -318,6 +319,7 @@ class ChatToolFactory(
         val projectTools = createProjectTools(
             assistant.workspaceId?.toString(), workspaceCwd, codingRunId,
             workspaceRepository, filesManager, codingRunRepository, codingChangeRepository,
+            wasmInputs = actions?.wasmInputs(),
         )
         if (device != null && device.active() && codingRunId == null && ModelAbility.TOOL in model.abilities &&
             projectTools.none { it.name == "workspace_shell" }) {
@@ -396,9 +398,10 @@ class ChatToolFactory(
             filesManager: FilesManager,
             runs: CodingRunRepository?,
             changes: CodingChangeRepository?,
+            wasmInputs: WasmDeviceInputs? = null,
         ): List<Tool> = buildList {
             addAll(createWorkspaceToolsIfReady(
-                workspaceId, cwd, runId, workspaceRepository, filesManager, changes, runs,
+                workspaceId, cwd, runId, workspaceRepository, filesManager, changes, runs, wasmInputs,
             ))
             if (runId != null && runs != null && changes != null) {
                 if (workspaceId != null) add(heizige.kk.khatkit.app.core.data.ai.tools.workspaceSymbolTool(
@@ -418,6 +421,7 @@ internal suspend fun createWorkspaceToolsIfReady(
     filesManager: FilesManager,
     codingChangeRepository: CodingChangeRepository?,
     codingRunRepository: CodingRunRepository? = null,
+    wasmInputs: WasmDeviceInputs? = null,
 ): List<Tool> {
     if (workspaceId.isNullOrBlank()) return emptyList()
     val workspace = workspaceRepository.getById(workspaceId) ?: return emptyList()
@@ -427,6 +431,6 @@ internal suspend fun createWorkspaceToolsIfReady(
     }
     return createWorkspaceTools(
         workspaceId, workspaceRepository, filesManager, cwd,
-        runId = runId, changeRepository = codingChangeRepository, runs = codingRunRepository,
+        runId = runId, changeRepository = codingChangeRepository, runs = codingRunRepository, wasmInputs = wasmInputs,
     )
 }

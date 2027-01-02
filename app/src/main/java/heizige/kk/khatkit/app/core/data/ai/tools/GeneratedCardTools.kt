@@ -22,7 +22,10 @@ internal class GeneratedCardSave(
     private suspend fun review(args: JsonObject): Pair<JsonObject, LocalProgram> {
         val trial = requireNotNull(latest(args.string("trial_id")))
         val request = trial.tool.inputAsJson().jsonObject
-        val program = if (trial.tool.toolName == "wasm_run") wasm(trial) else {
+        val program = if (trial.tool.toolName == "wasm_run") {
+            require("device_inputs" !in request)
+            wasm(trial)
+        } else {
             val script = scriptRequest(request)
             require(script.fields.isEmpty())
             LocalProgram(script.language, script.code)

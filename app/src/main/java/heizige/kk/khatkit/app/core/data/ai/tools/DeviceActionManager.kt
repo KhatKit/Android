@@ -109,6 +109,12 @@ internal class DeviceActionManager(private val context: Context, private val env
     private val system = SystemBridgeImpl(context)
     private val blocked = AppOperationBlocklistRepository(context)
 
+    fun wasmInputs(): WasmDeviceInputs? {
+        fun allowed() = env.grants().let { DeviceGrant.SCRIPT_DEVICE in it && DeviceGrant.INFO in it }
+        if (!BuildConfig.KHATKIT_AGENT_SCRIPTS || !allowed()) return null
+        return WasmDeviceInputs(env.policy::revision, ::allowed, ::info)
+    }
+
     private fun info(field: String): Any = DeviceReadScope(env.policy::revision) {
         DeviceGrant.INFO in env.grants()
     }.read {

@@ -14,7 +14,7 @@ internal object GeneratedWasmAbi {
     )
 
     fun validate(bytes: ByteArray, manifest: String) {
-        require(manifest == MoonBitTemplate.manifest)
+        wasmDeclaredInputs(manifest)
         require(bytes.size in 8..8 * 1024 * 1024)
         val wasm = ByteBuffer.wrap(bytes)
         require(wasm.long == 0x0061736d01000000L)
@@ -51,7 +51,7 @@ internal object GeneratedWasmAbi {
             require(!data.hasRemaining())
         }
         require(exports == signatures + ("memory" to "memory"))
-        val engine = WasmScriptEngine.create(bytes, manifest)
+        val engine = WasmScriptEngine.create(bytes, MoonBitTemplate.manifest)
         try {
             require(engine.loaded)
         } finally {
