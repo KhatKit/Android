@@ -132,7 +132,8 @@ class RootfsInstaller(
                 )
                 pendingName = null
                 pendingLinkName = null
-                if (header.name.isBlank()) {
+                // GNU tar commonly emits the archive root itself before the first child.
+                if (header.type == TarEntryType.DIRECTORY && (header.name == "." || header.name == "./")) {
                     input.skipFully(header.size.paddedTarSize())
                     continue
                 }
@@ -242,7 +243,8 @@ class RootfsInstaller(
             .filter { it.isNotBlank() }
             .joinToString("/")
         return TarHeader(
-            name = normalizeTarPath(fullName),
+            // safeResolve validates the final name after GNU/PAX overrides and root directory handling.
+            name = fullName,
             mode = header.octal(100, 8).toInt(),
             size = header.octal(124, 12),
             modTime = header.octal(136, 12),

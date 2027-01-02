@@ -18,10 +18,26 @@ class RootfsInstallerTest {
     @get:Rule
     val tmp = TemporaryFolder()
 
+    @Test fun officialUbuntuBaseLayoutWhenProvided() {
+        val path = System.getenv("KHATKIT_UBUNTU_AMD64")
+        org.junit.Assume.assumeNotNull(path)
+        val archive = File(requireNotNull(path))
+        val digest = MessageDigest.getInstance("SHA-256").digest(archive.readBytes()).joinToString("") { "%02x".format(it) }
+        assertEquals("6bc2cde3930ad088b3bb46fa45279e96d25bc3810f209850ecbe4722711874f9", digest)
+        val target = tmp.newFolder("ubuntu")
+        createInstaller().extractTar(archive, target) {}
+        RootfsPatcher().patch(target)
+        for (binary in listOf("bin/sh", "bin/bash", "usr/bin/env", "usr/bin/uname")) {
+            assertEquals(binary, true, target.resolve(binary).canExecute())
+        }
+        assertEquals(true, target.resolve("etc/resolv.conf").isFile)
+    }
+
     @Test fun pinnedDownloadRejectsMismatchAndNeverReplacesAnExistingLinuxTree() {
         val archive = tmp.newFile("ubuntu.tar.gz")
         GZIPOutputStream(archive.outputStream()).use {
-            it.writeTarEntry("bin/sh", '0', "sample".toByteArray())
+            it.writeTarEntry("./", '5', ByteArray(0))
+            it.writeTarEntry("./bin/sh", '0', "sample".toByteArray())
             it.write(ByteArray(TAR_BLOCK * 2))
         }
         val bytes = archive.readBytes()
