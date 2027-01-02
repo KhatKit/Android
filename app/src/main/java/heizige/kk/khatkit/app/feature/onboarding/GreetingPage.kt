@@ -4,7 +4,7 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.Image
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.widthIn
@@ -38,13 +37,10 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
-import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -53,6 +49,8 @@ import heizige.kk.khatkit.app.PageBackInterceptor
 import heizige.kk.khatkit.app.R
 import heizige.kk.khatkit.app.core.ui.components.permission.PermissionChecklist
 import heizige.kk.khatkit.app.feature.settings.ThemeColorList
+import heizige.kk.khatkit.app.feature.splash.SplashGlyph
+import heizige.kk.khatkit.app.feature.splash.SplashGlyph.drawSplashGlyph
 import heizige.kk.khatkit.uikit.mochi.LocalKkEffectsEnabled
 import heizige.kk.khatkit.uikit.mochi.Md3Checkbox
 import heizige.kk.khatkit.uikit.mochi.rememberKkReduceMotion
@@ -77,12 +75,10 @@ import ui.feice.mochi.list.MochiListRow
 import ui.feice.mochi.list.MochiListSection
 import ui.feice.mochi.navigation.MochiBackButton
 import ui.feice.mochi.navigation.MochiTitleBarDefaults
-import ui.feice.mochi.shape.MochiRoundedRectangle
 import ui.feice.mochi.theme.LocalMochiContentMaxWidth
 import ui.feice.mochi.theme.MochiDefaults
 import ui.feice.mochi.theme.MochiTheme
 import ui.feice.mochi.theme.emphasized
-import ui.feice.mochi.welcome.MochiGlassWelcomeIcon
 import ui.feice.mochi.welcome.MochiHandwrittenHello
 
 internal enum class GreetingStep {
@@ -92,14 +88,15 @@ internal enum class GreetingStep {
 }
 
 @Composable
-fun GreetingPage(onFinish: () -> Unit, onExit: () -> Unit) {
+fun GreetingPage(onFinish: () -> Unit, onExit: () -> Unit, splashFinished: Boolean = true) {
     var step by rememberSaveable { mutableStateOf(GreetingStep.Welcome) }
     var accepted by rememberSaveable { mutableStateOf(false) }
     val agreement = rememberLazyListState()
     val scope = rememberCoroutineScope()
-    val reduceMotion = rememberKkReduceMotion() || !LocalKkEffectsEnabled.current
+    val reduceMotion = rememberKkReduceMotion()
+    val animateEffects = !reduceMotion && LocalKkEffectsEnabled.current
     var firstWelcome by rememberSaveable { mutableStateOf(true) }
-    val transition = if (reduceMotion) {
+    val transition = if (!animateEffects) {
         MochiBlurTransitions.Replace.copy(enter = snap(), exit = snap())
     } else MochiBlurTransitions.Replace
     val back by rememberUpdatedState {
@@ -148,7 +145,9 @@ fun GreetingPage(onFinish: () -> Unit, onExit: () -> Unit) {
             }
             MochiBlurCrossfade(step, Modifier.weight(1f).fillMaxWidth().clipToBounds(), transition) { page ->
                 when (page) {
-                    GreetingStep.Welcome -> Welcome(animate = !reduceMotion, firstWelcome = firstWelcome)
+                    GreetingStep.Welcome -> Welcome(animate = animateEffects, firstWelcome = firstWelcome) {
+                        WelcomeGlyph(ready = splashFinished, animate = firstWelcome && !reduceMotion)
+                    }
                     GreetingStep.Agreement -> Agreement(agreement, accepted) {
                         if (step == GreetingStep.Agreement) accepted = !accepted
                     }
@@ -181,7 +180,7 @@ fun GreetingPage(onFinish: () -> Unit, onExit: () -> Unit) {
                 onClick = {
                     when {
                         reading -> scope.launch {
-                            if (reduceMotion) agreement.scrollToItem(2) else agreement.animateScrollToItem(2)
+                            if (animateEffects) agreement.animateScrollToItem(2) else agreement.scrollToItem(2)
                         }
                         step == GreetingStep.Appearance -> if (accepted) onFinish()
                         else -> select(GreetingStep.entries[step.ordinal + 1])
@@ -199,7 +198,33 @@ fun GreetingPage(onFinish: () -> Unit, onExit: () -> Unit) {
 }
 
 @Composable
-private fun Welcome(animate: Boolean, firstWelcome: Boolean) {
+private fun WelcomeGlyph(ready: Boolean, animate: Boolean) {
+    // 只复用启动字形的绘入阶段，不接后面的光标闪烁和圆环退场。
+    val duration = SplashGlyph.DRAW_IN_MILLIS
+    var finished by rememberSaveable { mutableStateOf(!animate) }
+    val elapsed = remember { Animatable(if (finished) duration.toFloat() else 0f) }
+    LaunchedEffect(ready, animate) {
+        if (finished) return@LaunchedEffect
+        if (!animate) {
+            elapsed.snapTo(duration.toFloat())
+        } else if (ready) {
+            elapsed.animateTo(duration.toFloat(), tween(duration, easing = LinearEasing))
+        } else return@LaunchedEffect
+        finished = true
+    }
+    val primary = MochiTheme.colorScheme.primary
+    Canvas(Modifier.size(168.dp).testTag("welcomeGlyph")) {
+        drawSplashGlyph(
+            center = center,
+            unit = 112.dp.toPx().coerceAtMost(size.minDimension) / (2f * SplashGlyph.HALF_EXTENT),
+            millis = elapsed.value,
+            color = primary,
+        )
+    }
+}
+
+@Composable
+private fun Welcome(animate: Boolean, firstWelcome: Boolean, icon: @Composable () -> Unit) {
     val lead = remember { if (firstWelcome) 700L else 0L }
     val clock = remember(animate) { Animatable(if (animate) 0f else 700f) }
     LaunchedEffect(clock) {
@@ -215,7 +240,6 @@ private fun Welcome(animate: Boolean, firstWelcome: Boolean) {
     }, blur = 10.dp, rise = 22.dp)
 
     val scroll = rememberScrollState()
-    val iconLabel = stringResource(R.string.greeting_icon_toggle, stringResource(R.string.app_name))
     BoxWithConstraints(Modifier.fillMaxSize()) {
         Column(
             Modifier.fillMaxSize()
@@ -225,19 +249,7 @@ private fun Welcome(animate: Boolean, firstWelcome: Boolean) {
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
         ) {
-            MochiGlassWelcomeIcon(
-                animate = animate,
-                modifier = Modifier.size(168.dp).semantics { if (animate) contentDescription = iconLabel },
-                startDelay = lead,
-            ) {
-                val size = 112.dp
-                Box(Modifier.size(size).clip(MochiRoundedRectangle(size * 0.2237f))) {
-                    // Use the launcher's 72dp safe area inside both 108dp adaptive icon layers.
-                    val layer = Modifier.requiredSize(size * (108f / 72f))
-                    Image(painterResource(R.drawable.ic_launcher_background), null, layer)
-                    Image(painterResource(R.drawable.ic_launcher_foreground), null, layer)
-                }
-            }
+            icon()
             Spacer(Modifier.height(20.dp))
             MochiHandwrittenHello(
                 animate = animate,

@@ -20,12 +20,9 @@ class MochiPatchTest(unittest.TestCase):
         self.addCleanup(self.temp.cleanup)
         self.checkout = Path(self.temp.name)
         shutil.copytree(source / "mochi-compose/src", self.checkout / "mochi-compose/src")
-        for tree in ("commonMain/kotlin", "main/java"):
-            demo = f"example/src/{tree}/ui/feice/mochi/demo"
-            for folder in ("common", "onboarding"):
-                directory = source / demo / folder
-                if directory.exists():
-                    shutil.copytree(directory, self.checkout / demo / folder)
+        ink = Path("example/src/commonMain/kotlin/ui/feice/mochi/demo/onboarding/HelloInk.kt")
+        (self.checkout / ink).parent.mkdir(parents=True)
+        shutil.copy2(source / ink, self.checkout / ink)
         self.basic = self.checkout / "mochi-compose/src/commonMain/kotlin/ui/feice/mochi/basic"
 
     def snapshot(self):

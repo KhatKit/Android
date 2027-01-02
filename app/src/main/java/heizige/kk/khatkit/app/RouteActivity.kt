@@ -289,7 +289,7 @@ class RouteActivity : ComponentActivity() {
                 // 现在运行期只有 MochiTheme 单树：颜色/字阶/形状/系统栏图标都由
                 // core/ui/theme/Theme.kt 的 MochiTheme 提供，页面不再按风格分叉。
                 val appContent: @Composable () -> Unit = {
-                    AppRoutes(showAnnouncements = !splashIntro.active)
+                    AppRoutes(splashFinished = !splashIntro.active)
                 }
                 SplashIntroHost(splashIntro) { appContent() }
                 }
@@ -345,7 +345,7 @@ class RouteActivity : ComponentActivity() {
 
     @OptIn(ExperimentalComposeUiApi::class)
     @Composable
-    fun AppRoutes(showAnnouncements: Boolean = true) {
+    fun AppRoutes(splashFinished: Boolean = true) {
         val settings by settingsStore.settingsFlow.collectAsStateWithLifecycle()
         val tts = rememberCustomTtsState()
         val entryPoint = rememberAppEntryPoint()
@@ -363,7 +363,7 @@ class RouteActivity : ComponentActivity() {
         }
         val migrationState by DatabaseMigrationTracker.state.collectAsStateWithLifecycle()
         ReplaceableNavigationRoot(initialRoot = { nextChatScreen(this@RouteActivity) }) { navigator, replaceRoot ->
-            RouteHost(navigator, replaceRoot, settings, tts, asr, migrationState, showAnnouncements)
+            RouteHost(navigator, replaceRoot, settings, tts, asr, migrationState, splashFinished)
         }
     }
 
@@ -376,7 +376,7 @@ class RouteActivity : ComponentActivity() {
         tts: CustomTtsState,
         asr: CustomAsrState,
         migrationState: MigrationState,
-        showAnnouncements: Boolean,
+        splashFinished: Boolean,
     ) {
         // ── U7a-3：导航栈全量交给 Mochi；Nav3 外壳（页面用 Nav3 渲染的那套）已整体移除 ───
         // 所有 Screen 全部由 MochiNavHost 渲染（ScreenRoutes 的 route⇄Screen 映射，单测守互逆）。
@@ -492,6 +492,7 @@ class RouteActivity : ComponentActivity() {
                             // 未知 route（旧版本恢复/脏数据）：不画，交给 Mochi 栈回退，别崩。
                             null -> Unit
                             is Screen.Greeting -> GreetingPage(
+                                splashFinished = splashFinished,
                                 onFinish = {
                                     writeBooleanPreference("greeting_completed", true)
                                     greetingHandled = true
@@ -659,7 +660,7 @@ class RouteActivity : ComponentActivity() {
                 }
                 val greetingCompleted by rememberSharedPreferenceBoolean("greeting_completed", false)
                 AnnouncementHost(
-                    enabled = showAnnouncements && greetingCompleted && migrationState is MigrationState.Idle,
+                    enabled = splashFinished && greetingCompleted && migrationState is MigrationState.Idle,
                 )
             }
         }

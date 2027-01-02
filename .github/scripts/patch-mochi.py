@@ -1107,18 +1107,17 @@ patch(
 
 component(
     "welcome-artwork",
-    purpose="Apply the pinned demo's glass effect to the host app icon and expose its handwriting on Android.",
+    purpose="Expose the pinned demo's handwritten greeting on Android.",
     callers=["app/feature/onboarding/GreetingPage.kt"],
-    verification="Run GreetingPageTest and check the glass toggle, writing loop, shader fallback and reduced motion.",
+    verification="Run GreetingPageTest and check the writing loop and reduced motion.",
     remove_when="Mochi publishes the welcome artwork as standalone composables.",
 )
 
 
 # Reuse the artwork from the same checkout as the library. Keep the demo's license
 # headers and isolate its internal helpers from the example application's package.
-def welcome_source(name, *edits, android=False):
-    tree = "main/java" if android else "commonMain/kotlin"
-    source = checkout / f"example/src/{tree}/ui/feice/mochi/demo/{name}.kt"
+def welcome_source(name, *edits):
+    source = checkout / f"example/src/commonMain/kotlin/ui/feice/mochi/demo/{name}.kt"
     target = checkout / f"mochi-compose/src/androidMain/kotlin/ui/feice/mochi/welcome/{source.name}"
     if target.exists():
         raise SystemExit(f"unexpected existing welcome source: {target}")
@@ -1134,19 +1133,8 @@ def welcome_source(name, *edits, android=False):
             sha256=hashlib.sha256(old.encode("utf-8")).hexdigest(),
         ))
     pending[target] = text
-    return target
 
 
-welcome_source("common/DemoShader")
-welcome_source(
-    "common/DemoEffects.android",
-    ("import androidx.activity.compose.BackHandler\n", ""),
-    ("import androidx.compose.runtime.Composable\n", ""),
-    ("@Composable\ninternal fun DemoBackHandler(enabled: Boolean = true, onBack: () -> Unit) {\n"
-     "    BackHandler(enabled, onBack)\n}\n", ""),
-    android=True,
-)
-welcome_source("onboarding/GlassInk", ("import ui.feice.mochi.demo.common.createDemoShader\n", ""))
 welcome_source(
     "onboarding/HelloInk",
     ("internal fun HandwrittenHello(", "public fun MochiHandwrittenHello(animate: Boolean, "),
@@ -1158,45 +1146,6 @@ welcome_source(
     # Decorative writing must not vibrate on every stroke.
     ("    val haptics = rememberMochiHaptics()\n", ""),
     ("                    if (word.lift || s == word.strokes.lastIndex) haptics.tick()\n", ""),
-)
-
-art = welcome_source(
-    "onboarding/Onboarding",
-    ("private fun GlassDango(modifier: Modifier = Modifier, startDelay: Long = 0L) {",
-     """public fun MochiGlassWelcomeIcon(
-    animate: Boolean,
-    modifier: Modifier = Modifier,
-    startDelay: Long = 0L,
-    icon: @Composable () -> Unit,
-) {"""),
-    ("    val haptics = rememberMochiHaptics()\n    val scope = rememberCoroutineScope()",
-     "    if (!animate) {\n        Box(modifier, contentAlignment = Alignment.Center) { icon() }\n        return\n    }\n"
-     "    val haptics = rememberMochiHaptics()\n    val scope = rememberCoroutineScope()"),
-    ("        DangoMark(Modifier.fillMaxSize(), poke = { poke.value })",
-     """        Box(
-            Modifier.fillMaxSize().graphicsLayer {
-                scaleX = 1f + 0.04f * poke.value
-                scaleY = 1f - 0.06f * poke.value
-            },
-            contentAlignment = Alignment.Center,
-        ) { icon() }"""),
-)
-
-
-def welcome_section(start, end):
-    text = pending[art]
-    for marker in (start, end):
-        if text.count(marker) != 1:
-            raise SystemExit(f"welcome section anchor mismatch: {marker}")
-    return text[text.index(start):text.index(end)]
-
-
-# Exclude the demo's navigation, theme, settings pages and back handler.
-imports = welcome_section("// Copyright", "/** 首次引导层")
-pending[art] = (
-    "\n".join(line for line in imports.splitlines() if not line.startswith("import ui.feice.mochi.demo.")) + "\n"
-    + welcome_section("/** 演示自绘的模糊", "private const val PageCount")
-    + welcome_section("/** 欢迎页团子", "// ---------- 第 2 页").replace("欢迎页团子", "欢迎页应用图标")
 )
 
 # Consumers must be able to use the same G2 drawing primitive as library controls.
