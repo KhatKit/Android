@@ -184,7 +184,7 @@ private fun WorkspaceCommandRead.hasSkippedTasks(): Boolean {
     } else skipped.containsMatchIn(text)
 }
 
-private fun WorkspaceCommandRead.testCount(gradleReport: Int?): Int? {
+internal fun WorkspaceCommandRead.testCount(gradleReport: Int?): Int? {
     val lines = ansi.replace("$stdout\n$stderr", "").lines().map { it.trim() }
     if (lines.any { failedSummary.containsMatchIn(it) }) return null
     if (session.command.startsWith("./gradlew ")) {

@@ -64,6 +64,10 @@ suspend fun createWorkspaceTools(
         add(createWriteFileTool(workspaceId, ::needsApproval, workspaceRepository, workingDirectory, runId, changeRepository))
         add(createEditFileTool(workspaceId, ::needsApproval, workspaceRepository, workingDirectory, runId, changeRepository))
         add(createShellTool(workspaceId, ::needsApproval, workspaceRepository, workingDirectory))
+        if (changeRepository != null) {
+            addAll(MoonBitTools(workspaceId, workingDirectory, runId, workspaceRepository, changeRepository,
+                filesManager::moonBitCache).tools())
+        }
         if (!runId.isNullOrBlank()) {
             addAll(createWorkspaceCommandTools(workspaceId, runId, workspaceRepository, workingDirectory, ::needsApproval, runs))
         }
@@ -299,7 +303,7 @@ private fun JsonObjectBuilder.putProjectPath() {
     put("path", workspaceStringProperty("Absolute path inside /workspace, or relative to the current project directory"))
 }
 
-private fun JsonObjectBuilder.putInstructionVersions() {
+internal fun JsonObjectBuilder.putInstructionVersions() {
     put("instruction_versions", buildJsonObject {
         put("type", "object")
         put("description", "Applicable AGENTS.md source paths mapped to their SHA-256 versions, as returned by the review response")

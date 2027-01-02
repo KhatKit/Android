@@ -23,7 +23,7 @@ private val fileReaders = setOf(
 private val editTools = setOf("vibe_file_write", "vibe_file_replace")
 
 internal fun String.isProjectTool(): Boolean {
-    if (startsWith("workspace_") || startsWith("coding_")) return true
+    if (startsWith("workspace_") || startsWith("coding_") || this in moonBitToolNames) return true
     if (!startsWith("khatkit__")) return false
     val card = removePrefix("khatkit__")
     return card in projectMethods || card in listingTools || card in editTools ||

@@ -26,6 +26,7 @@ class WasmScriptEngine private constructor(
     private val handle: Long = nativeCardLoad(wasmBytes, manifestJson, dispatcher)
     private var initialized = false
     private var closed = false
+    val loaded: Boolean get() = !closed && handle != 0L
 
     /** CLI ABI: raw JSON in/out; no card manifest, bridge registration or script evaluation. */
     class Parser(bytes: ByteArray) : AutoCloseable {

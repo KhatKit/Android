@@ -96,6 +96,20 @@ class CodingChangeRepository @Inject constructor(
         return withContext(Dispatchers.IO) { store.snapshot(logicalPath, target) }
     }
 
+    /** Reserve a new folder and journal its entries without interleaving workspace commands. */
+    internal suspend fun createTemplate(
+        workspaceId: String, runId: String, path: String, files: Map<String, String>,
+    ): List<String>? = workspaces.withProjectMutation(workspaceId) {
+        val directory = workspaces.resolveProjectPath(workspaceId, path)
+        if (!directory.mkdir()) return@withProjectMutation null
+        files.map { (relative, text) ->
+            val logical = normalizeWorkspacePath("$path/$relative", "/workspace")
+            require(logical.startsWith("$path/"))
+            val target = workspaces.resolveProjectPath(workspaceId, logical)
+            store.write(workspaceId, runId, logical, target, text, "absent", overwrite = false).id
+        }
+    }
+
     suspend fun write(
         workspaceId: String,
         runId: String,

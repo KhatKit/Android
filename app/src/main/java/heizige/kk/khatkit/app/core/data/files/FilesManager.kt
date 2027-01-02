@@ -35,6 +35,8 @@ class FilesManager(
         private const val TAG = "FilesManager"
     }
 
+    internal fun moonBitCache() = context.cacheDir.resolve("agent-wasm-v1")
+
     suspend fun saveManagedFromUri(
         folder: String,
         uri: Uri,

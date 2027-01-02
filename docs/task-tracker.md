@@ -14,8 +14,8 @@
 | 卡片与工具 C01–C40 | 4 | 5 | 30 | 1 | 40 |
 | 插件 P01–P02 | 0 | 0 | 2 | 0 | 2 |
 | 补充需求与报修 U01–U21 | 15 | 4 | 1 | 1 | 21 |
-| Android Agent 能力修复 AG01–AG16 | 6 | 6 | 4 | 0 | 16 |
-| **总计** | **33** | **22** | **47** | **2** | **104** |
+| Android Agent 能力修复 AG01–AG16 | 6 | 7 | 3 | 0 | 16 |
+| **总计** | **33** | **23** | **46** | **2** | **104** |
 
 ## Android Agent 能力修复
 
@@ -31,11 +31,11 @@
 | AG06 | M3 | 按动作拆分设备工具依赖 | 已完成 | AgentDeviceToolsTest | 未验 | T07、T14 |
 | AG07 | M3 | [项目自主执行](android-agent-capability-upgrade.md#项目自主执行与手测)、[单聊配置工作区并继续任务](android-agent-capability-upgrade.md#从单聊配置工作区并继续任务) | 已完成 | ProjectAutonomyTest、ProjectSetupRecoveryTest | 未验 | T04、T10 |
 | AG08 | M4 | 设备动作与卡片授权复核；脚本仅支持声明的基础信息 | 部分完成 | AgentDeviceToolsTest | 未验 | T08、T14、T15、T19 |
-| AG09 | M5 | 即时 JS 与纯计算兼容、结果分页 | 已完成 | RustEngineTest、NativeRuntimeSafetyTest、AgentToolRegistryTest | 未验 | T05、T20、T22 |
-| AG10 | M5 | 即时 Lua、安装缓存校验、运行状态与结果分页 | 已完成 | LuaRuntimePackageTest、LuaPluginNativeIntegrationTest、NativeRuntimeSafetyTest | 未验 | T06、T20、T22 |
+| AG09 | M5 | `ae2573023` 即时 JS 与纯计算兼容、结果分页 | 已完成 | RustEngineTest、NativeRuntimeSafetyTest、AgentToolRegistryTest | 未验 | T05、T20、T22 |
+| AG10 | M5 | `ae2573023` 即时 Lua、安装缓存校验、运行状态与结果分页 | 已完成 | LuaRuntimePackageTest、LuaPluginNativeIntegrationTest、NativeRuntimeSafetyTest | 未验 | T06、T20、T22 |
 | AG11 | M4 | [绝对路径只读](android-agent-capability-upgrade.md#ag11-只读实现与手测)和[授权目录](android-agent-capability-upgrade.md#ag11-授权目录与手测)搜索、写入、移动/复制、回收及版本复核；批量预览待补 | 部分完成 | DeviceFileToolsTest、FolderFileToolsTest | 未验 | T09、T14 |
 | AG12 | M4 | 电量等设备信息、可见应用查找/检查/启动、导航动作 | 已完成 | 编译；系统 API 待验 | 未验 | T07、T08 |
-| AG13 | M6 | MoonBit 本机工具链、构建与 WASM 宿主验证 | 待做 | 未跑 | 未验 | T11、T20、T21 |
+| AG13 | M6 | [已有 MoonBit 工具链离线构建、纯计算 WASM 快照与宿主验证](android-agent-capability-upgrade.md#ag13-实施与验证)；未开放自动安装 | 部分完成 | MoonBitToolsTest 2/2，桌面 JNI | 未验 | T11、T20、T21 |
 | AG14 | M7 | 可执行本地卡片的保存、更新与授权复用 | 待做 | 未跑 | 未验 | T12、T13、T21 |
 | AG15 | M8 | 结构化错误、有限重试与恢复 | 待做 | 未跑 | 未验 | T02、T15、T16、T22 |
 | AG16 | M8 | 统一执行证据与全量回归 | 待做 | 未跑 | 未验 | T01–T24 |
