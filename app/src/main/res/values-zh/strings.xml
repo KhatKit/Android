@@ -27,6 +27,10 @@
     <string name="assistant_capabilities_authorization">启用能力不代表授予设备权限或批准操作，执行时仍需检查配置和审批。</string>
     <string name="agent_devices">设备与执行能力</string>
     <string name="agent_project_setup">管理工作区</string>
+    <string name="agent_setup_requested">请求配置项目工作区</string>
+    <string name="agent_setup_continue">继续项目任务</string>
+    <string name="agent_setup_ready">“%1$s”已就绪，点击从上次暂停处继续。</string>
+    <string name="agent_setup_changed">项目已变化。请恢复原工作区和目录，或发送新任务。</string>
     <string name="agent_project_bind">创建工作区，启用 Shell，再返回此处绑定。</string>
     <string name="agent_project_autonomy">项目自主执行</string>
     <string name="agent_project_summary">允许当前助手在单聊编程任务中连续运行前台命令。</string>

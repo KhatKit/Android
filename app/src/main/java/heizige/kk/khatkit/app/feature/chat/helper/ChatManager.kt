@@ -82,6 +82,7 @@ import heizige.kk.khatkit.app.core.data.ai.transformers.ThinkTagTransformer
 import heizige.kk.khatkit.app.core.data.ai.transformers.TimeReminderTransformer
 import heizige.kk.khatkit.app.core.data.ai.tavern.TavernMacroTransformer
 import heizige.kk.khatkit.app.core.data.ai.transformers.WorkspaceReminderTransformer
+import heizige.kk.khatkit.app.core.data.ai.tools.projectIdentity
 import heizige.kk.khatkit.app.core.data.event.AppEvent
 import heizige.kk.khatkit.app.core.data.event.AppEventBus
 import heizige.kk.khatkit.app.core.data.datastore.SettingsRepository
@@ -892,11 +893,13 @@ class ChatManager(
     private suspend fun handleMessageComplete(
         conversationId: Uuid,
         messageRange: ClosedRange<Int>? = null,
-        resumeTask: AgentTask? = null,
+        requestedResume: AgentTask? = null,
+        setupIdentity: String? = null,
     ) {
         val settings = settingsStore.settingsFlow.first()
         val initialConversation = getConversationFlow(conversationId).value
         requireActiveRoleConversation(initialConversation)
+        var waitingForWorkspace = false
         var assistant = settings.getAssistantById(initialConversation.assistantId)
             ?: settings.getCurrentAssistant()
         var groupStep: SpeakerStep? = null
@@ -926,6 +929,20 @@ class ChatManager(
         val useExternalWebSearch = shouldUseExternalWebSearch(assistant, model)
 
         runCatching {
+            val resumeTask = if (setupIdentity != null) withContext(Dispatchers.IO) {
+                val previous = requireNotNull(requestedResume)
+                val workspaceId = requireNotNull(assistant.workspaceId).toString()
+                require(assistant.id == initialConversation.assistantId && ModelAbility.TOOL in model.abilities)
+                val next = previous.afterProjectSetup(initialConversation, workspaceId)
+                workspaceRepository.requireCodingEnvironment(workspaceId, CodingRunManager.cwd(initialConversation.workspaceCwd))
+                require(workspaceRepository.getById(workspaceId)?.projectIdentity() == setupIdentity &&
+                    getConversationFlow(conversationId).value == initialConversation &&
+                    settingsStore.settingsFlow.value.getAssistantById(assistant.id)?.workspaceId == assistant.workspaceId &&
+                    codingRunManager?.repository?.latestForBranch(conversationId.toString(), previous.branch) == null)
+                journal(conversationId, assistant.id).save(previous, next)
+                taskRevision.update { it + 1 }
+                next
+            } else requestedResume
             if (resumeTask != null) {
                 require(initialConversation.groupConfig == null && !initialConversation.hasActivePendingTools() &&
                     initialConversation.assistantId == assistant.id &&
@@ -1267,13 +1284,15 @@ class ChatManager(
                 },
                 onResultIndexed = { task?.finish(it) },
                 onStopped = { reason ->
+                    waitingForWorkspace = reason == GenerationStopReason.WORKSPACE_REQUIRED
                     val run = codingRun
                     val taskState = task?.stop(when (reason) {
                         GenerationStopReason.FINISHED -> "finished"
                         GenerationStopReason.WAITING_APPROVAL -> "waiting"
+                        GenerationStopReason.WORKSPACE_REQUIRED -> WAITING_WORKSPACE
                         else -> "paused"
                     })
-                    if (run == null && (taskState == "paused" || taskState == "unknown")) {
+                    if (run == null && taskState in setOf("paused", "unknown", WAITING_WORKSPACE)) {
                         session.messageQueue.pause()
                     }
                     if (run != null && codingRunManager != null) {
@@ -1323,7 +1342,7 @@ class ChatManager(
                     saveConversation(conversationId, conversation)
                 }
 
-                if (completionCause == null && step == null) {
+                if (completionCause == null && step == null && !waitingForWorkspace) {
                     recordCompletedRoleTurn(updatedConversation, assistant,
                         allowExtraction = run?.verification?.repair?.budgeted != true)
                 }
@@ -1405,6 +1424,7 @@ class ChatManager(
         }.onSuccess {
             val step = groupStep
             if (step == null) {
+                if (waitingForWorkspace) return@onSuccess
                 if (codingRun?.verification?.repair?.budgeted == true) return@onSuccess
                 var finalConversation = getConversationFlow(conversationId).value
                 autoCompressIfNeeded(conversationId, finalConversation, model)
@@ -2863,11 +2883,13 @@ class ChatManager(
         cancelActiveGroupRun(conversationId)
     }
 
-    internal fun resumeAgentTask(id: Uuid, task: AgentTask) {
+    internal fun resumeAgentTask(id: Uuid, task: AgentTask, setupIdentity: String? = null) {
         val session = sessionManager.getOrCreate(id)
         synchronized(session) {
             if (session.getJob()?.isActive == true) return
-            val job = launchGenerationJob(id) { handleMessageComplete(id, resumeTask = task) }
+            val job = launchGenerationJob(id) {
+                handleMessageComplete(id, requestedResume = task, setupIdentity = setupIdentity)
+            }
             session.setJob(job, cancelPrevious = false)
         }
     }

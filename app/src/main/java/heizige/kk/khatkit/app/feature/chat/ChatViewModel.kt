@@ -117,6 +117,11 @@ class ChatViewModel @AssistedInject constructor(
     internal val agentTask = chatService.observeTask(_conversationId)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000, replayExpirationMillis = 0), null)
 
+    internal fun continueAfterSetup(task: heizige.kk.khatkit.app.feature.chat.data.AgentTask, identity: String) {
+        if (agentTask.value != task || conversationJob.value?.isActive == true) return
+        chatService.resumeAgentTask(_conversationId, task, setupIdentity = identity)
+    }
+
     internal fun controlAgent(task: heizige.kk.khatkit.app.feature.chat.data.AgentTask, stop: Boolean) {
         if (agentTask.value != task || conversation.value.currentMessages
                 .lastOrNull { it.role == MessageRole.USER }?.id.toString() != task.branch) return

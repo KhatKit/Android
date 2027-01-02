@@ -44,6 +44,7 @@ internal class AgentTaskManager(
     }
 
     @Synchronized fun begin(resumeTask: AgentTask?) {
+        check(current.state != WAITING_WORKSPACE) { "workspace_setup_not_confirmed" }
         if (resumeTask != null) check(resumeTask == saved && resumeTask.canResume) { "stale_agent_task" }
         if (saved != null && current.codingRun == null) checkpoint(false)
     }

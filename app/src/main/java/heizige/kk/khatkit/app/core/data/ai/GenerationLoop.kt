@@ -32,6 +32,8 @@ import heizige.kk.khatkit.ai.provider.TextGenerationParams
 import heizige.kk.khatkit.ai.ui.UIMessage
 import heizige.kk.khatkit.ai.ui.UIMessagePart
 import heizige.kk.khatkit.ai.ui.ToolApprovalState
+import heizige.kk.khatkit.app.core.data.ai.tools.REQUEST_PROJECT_SETUP
+import heizige.kk.khatkit.app.core.data.ai.tools.requestsProjectSetup
 import heizige.kk.khatkit.ai.ui.StreamChunkHandler
 import heizige.kk.khatkit.ai.ui.StreamChunk
 import heizige.kk.khatkit.ai.ui.handleTextGenerationResult
@@ -106,7 +108,7 @@ sealed interface GenerationChunk {
     ) : GenerationChunk
 }
 
-enum class GenerationStopReason { FINISHED, WAITING_APPROVAL, STEP_LIMIT, APPROVAL_DENIED, REPAIR_PAUSED }
+enum class GenerationStopReason { FINISHED, WAITING_APPROVAL, STEP_LIMIT, APPROVAL_DENIED, REPAIR_PAUSED, WORKSPACE_REQUIRED }
 
 /** A workspace is a capability, not a task. Bind the run before reviewing its first tool batch. */
 data class CodingActivation(val tools: List<Tool>, val transformer: InputMessageTransformer)
@@ -536,6 +538,11 @@ class GenerationLoop(
             }
             if (executedTools.isEmpty()) {
                 onStopped(GenerationStopReason.WAITING_APPROVAL)
+                break
+            }
+            if (!codingTask && tools.any { it.name == REQUEST_PROJECT_SETUP } &&
+                executedTools.last().requestsProjectSetup() && messages.last().getTools().all { it.isExecuted }) {
+                onStopped(GenerationStopReason.WORKSPACE_REQUIRED)
                 break
             }
             if (refreshDeviceTools != null && executedTools.any {

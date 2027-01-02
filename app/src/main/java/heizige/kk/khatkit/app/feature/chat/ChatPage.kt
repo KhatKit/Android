@@ -96,6 +96,8 @@ import heizige.kk.khatkit.app.core.data.datastore.getAssistantById
 import heizige.kk.khatkit.app.feature.chat.components.ai.FilesPicker
 import heizige.kk.khatkit.app.feature.chat.components.ai.SearchMode
 import heizige.kk.khatkit.app.feature.chat.components.ai.completion.WorkspaceCompletionProvider
+import heizige.kk.khatkit.app.core.data.ai.tools.requestsProjectSetup
+import heizige.kk.khatkit.app.feature.chat.helper.waitingForWorkspace
 import heizige.kk.khatkit.app.feature.chat.components.ai.completion.ChatInputCommand
 import heizige.kk.khatkit.app.feature.chat.components.ai.CompressContextDialog
 import heizige.kk.khatkit.app.feature.chat.components.ai.rememberChatAttachmentPickerActions
@@ -505,7 +507,14 @@ internal fun ChatScaffold(
                 )
             } else Column {
                 ChatSelectionBar(messageSelection, inputState)
-                if (showTaskProgress && !taskHidden) {
+                val setup = if (conversation.groupConfig == null && assistant.id == conversation.assistantId &&
+                    loadingJob == null && conversation.messageNodes.lastOrNull()?.currentMessage?.getTools()
+                        ?.lastOrNull()?.requestsProjectSetup() == true) {
+                    vm.agentTask.collectAsStateWithLifecycle().value?.takeIf { it.waitingForWorkspace(conversation) }
+                } else null
+                if (setup != null && workspaceRepository != null) {
+                    ProjectSetupRow(vm, setup, assistant, conversation, workspaceRepository)
+                } else if (showTaskProgress && !taskHidden) {
                     CodingRunPanel(vm = vm, generating = loadingJob != null, onHide = { hiddenTaskBranch = it })
                 }
                 heizige.kk.khatkit.app.feature.chat.components.ui.ChatCardRunStatus(vm)
@@ -531,7 +540,11 @@ internal fun ChatScaffold(
                 loading = loadingJob != null,
                 settings = setting,
                 completionProviders = completionProviders,
-                commands = listOf(
+                commands = listOfNotNull(
+                    if (conversation.groupConfig == null && assistant.id == conversation.assistantId)
+                        ChatInputCommand("workspace", stringResource(R.string.agent_project_setup)) {
+                            navController.navigate(Screen.AssistantBasic(assistant.id.toString()))
+                        } else null,
                     ChatInputCommand("compress", stringResource(R.string.chat_page_compress_context)) {
                         showCompressDialog = true
                     },

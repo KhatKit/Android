@@ -205,7 +205,7 @@ class CodingRunManager @Inject constructor(
             GenerationStopReason.WAITING_APPROVAL ->
                 if (waitingForUser) CodingRunStatus.WAITING_USER else CodingRunStatus.WAITING_APPROVAL
             GenerationStopReason.STEP_LIMIT, GenerationStopReason.APPROVAL_DENIED,
-            GenerationStopReason.REPAIR_PAUSED -> CodingRunStatus.PAUSED
+            GenerationStopReason.WORKSPACE_REQUIRED, GenerationStopReason.REPAIR_PAUSED -> CodingRunStatus.PAUSED
             GenerationStopReason.FINISHED -> when {
                 run.hasUncertainExecution -> CodingRunStatus.INTERRUPTED
                 run.verification.blocksCompletion() -> CodingRunStatus.PAUSED

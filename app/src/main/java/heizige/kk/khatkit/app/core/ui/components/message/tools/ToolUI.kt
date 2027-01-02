@@ -26,6 +26,7 @@ import heizige.kk.khatkit.common.http.jsonObjectOrNull
 import heizige.kk.khatkit.app.R
 import heizige.kk.khatkit.app.core.data.ai.tools.DEVICE_FILE_LIST
 import heizige.kk.khatkit.app.core.data.ai.tools.DEVICE_FILE_READ
+import heizige.kk.khatkit.app.core.data.ai.tools.REQUEST_PROJECT_SETUP
 import heizige.kk.khatkit.app.core.ui.components.richtext.HighlightCodeBlock
 import heizige.kk.khatkit.app.core.ui.components.richtext.ZoomableAsyncImage
 import heizige.kk.khatkit.app.core.util.JsonInstant
@@ -86,6 +87,7 @@ private object DefaultToolUIRenderer : ToolUIRenderer {
     override val toolName: String get() = ""
     @Composable
     override fun title(context: ToolUIContext): String = when {
+        context.tool.toolName == REQUEST_PROJECT_SETUP -> stringResource(R.string.agent_setup_requested)
         context.tool.isPending && context.tool.toolName == "verify_root_access" -> stringResource(R.string.agent_root_confirm)
         context.tool.isPending && context.tool.toolName == "run_script" -> stringResource(R.string.agent_script_confirm)
         else -> super.title(context)

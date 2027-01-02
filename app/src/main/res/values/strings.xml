@@ -27,6 +27,10 @@
     <string name="assistant_capabilities_authorization">Enabling a capability does not grant device privileges or approve an operation. Configuration and approval are checked during execution.</string>
     <string name="agent_devices">Device and execution capabilities</string>
     <string name="agent_project_setup">Manage workspaces</string>
+    <string name="agent_setup_requested">Project workspace setup requested</string>
+    <string name="agent_setup_continue">Continue project task</string>
+    <string name="agent_setup_ready">“%1$s” is ready. Tap to continue from the last pause.</string>
+    <string name="agent_setup_changed">Project changed. Restore the original workspace and directory or send a new task.</string>
     <string name="agent_project_bind">Create a workspace and enable its shell, then return to bind it.</string>
     <string name="agent_project_autonomy">Autonomous project execution</string>
     <string name="agent_project_summary">Let this assistant run foreground commands during one-on-one coding tasks.</string>

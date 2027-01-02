@@ -4,6 +4,7 @@ import heizige.kk.khatkit.app.core.data.ai.tools.CardWorkspace
 import heizige.kk.khatkit.app.core.data.ai.tools.AgentEnvironment
 import heizige.kk.khatkit.app.core.data.ai.tools.DeviceActionManager
 import heizige.kk.khatkit.app.core.data.ai.tools.withProjectAutonomy
+import heizige.kk.khatkit.app.core.data.ai.tools.projectSetupTool
 import heizige.kk.khatkit.app.core.data.ai.tools.createDeviceFileTools
 import heizige.kk.khatkit.app.core.data.ai.tools.createWorkspaceTools
 import heizige.kk.khatkit.app.core.data.ai.tools.createCodingTaskTools
@@ -273,6 +274,10 @@ class ChatToolFactory(
             assistant.workspaceId?.toString(), workspaceCwd, codingRunId,
             workspaceRepository, filesManager, codingRunRepository, codingChangeRepository,
         )
+        if (device != null && device.active() && codingRunId == null && ModelAbility.TOOL in model.abilities &&
+            projectTools.none { it.name == "workspace_shell" }) {
+            add(projectSetupTool())
+        }
         val project = if (device != null && !codingRunId.isNullOrBlank()) {
             assistant.workspaceId?.let { workspaceRepository.getById(it.toString()) }
         } else null
