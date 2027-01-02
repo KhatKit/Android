@@ -17,6 +17,8 @@ class FolderFileToolsTest {
     private var allowed = true
     private var deny = false
     private var failPublish = false
+    private var failBackup = false
+    private var failRollback = false
     private val tree = object : AgentFileTree {
         override val root = TreeEntry("", "", true, null)
         override fun children(parent: TreeEntry, limit: Int): List<TreeEntry> = buildList {
@@ -34,6 +36,8 @@ class FolderFileToolsTest {
         }
         override fun rename(file: TreeEntry, name: String): TreeEntry {
             if (failPublish && file.name.startsWith("KhatKit-stage-")) throw IOException()
+            if (failBackup && name.startsWith("KhatKit-recover-")) throw IOException()
+            if (failRollback && file.name.startsWith("KhatKit-recover-")) throw IOException()
             val id = (file.id.substringBeforeLast('/', "") + "/" + name).trimStart('/')
             check(id !in files)
             files[id] = checkNotNull(files.remove(file.id))
@@ -134,6 +138,67 @@ class FolderFileToolsTest {
         assertFalse("a.txt" in files)
         assertEquals("猫😀", files[results[1].jsonObject.requiredString("recovery_path").removePrefix("folder:/")])
     }
+
+    @Test fun partialBatchSeparatesCommittedEffectsFromUnknownAndUnstartedOperations() = runBlocking {
+        val raw = batchReview().jsonObject
+        val third = buildJsonObject {
+            put("action", "write"); put("path", "folder:/never.txt")
+            put("expected_sha256", "absent"); put("text", "later")
+        }
+        val args = JsonObject(raw + ("operations" to JsonArray(raw.getValue("operations").jsonArray + third)))
+        val reviewed = requireNotNull(tool(DEVICE_FILE_BATCH).prepareReview).invoke(args)
+        failBackup = true
+        val result = batchExecute(reviewed.input)
+        assertEquals("FILE_OPERATION_FAILED", result.string("code"))
+        assertEquals("folder:/new.txt", result.getValue("completed").jsonArray.single().jsonObject.string("path"))
+        assertEquals("folder:/a.txt", result.getValue("inspect_before_retry").jsonObject.string("path"))
+        assertEquals("folder:/never.txt", result.getValue("unstarted_operations").jsonArray.single().jsonObject.string("path"))
+        assertFalse("never.txt" in files)
+        assertEquals("new", files["new.txt"])
+    }
+
+    @Test fun restoreRequiresBothDigestsAndKeepsEachVersion() = runBlocking {
+        val path = "folder:/a.txt"
+        val prior = call(DEVICE_FILE_READ, path).requiredString("sha256")
+        val write = call(DEVICE_FILE_WRITE, path) { put("text", "later"); put("expected_sha256", prior) }
+        val backup = write.requiredString("recovery_path")
+        assertEquals(prior, write.string("recovery_sha256"))
+        suspend fun restore(expected: String, digest: String = prior, from: String = backup) =
+            call(DEVICE_FILE_RESTORE, path) {
+                put("recovery_path", from); put("recovery_sha256", digest); put("expected_sha256", expected)
+            }
+        val now = write.requiredString("sha256")
+        assertEquals("VERSION_CONFLICT", restore("absent").string("code"))
+        assertEquals("VERSION_CONFLICT", restore(now, now).string("code"))
+        assertEquals("INVALID_ARGUMENT", restore(now, from = "folder:/sub/b.txt").string("code"))
+        deny = true
+        assertEquals("POLICY_DENIED", restore(now).string("code"))
+        deny = false
+        failPublish = true
+        assertEquals("FILE_OPERATION_FAILED", restore(now).string("code"))
+        assertEquals("later", files["a.txt"])
+        failPublish = false
+        val result = restore(now)
+        assertEquals(prior, result.string("sha256"))
+        assertEquals(now, result.string("recovery_sha256"))
+        assertEquals("later", files[result.requiredString("recovery_path").removePrefix("folder:/")])
+        assertEquals("猫😀", files["a.txt"])
+        assertEquals("猫😀", files[backup.removePrefix("folder:/")])
+        call(DEVICE_FILE_DELETE, path) { put("expected_sha256", prior) }
+        assertEquals(prior, restore("absent").string("sha256"))
+        assertEquals("猫😀", files["a.txt"])
+    }
+
+    @Test fun singleEditCannotChangeContentOrBypassItsReviewedPlan() = runBlocking {
+        val write = tool(DEVICE_FILE_WRITE)
+        val input = buildJsonObject { put("path", "folder:/new.txt"); put("text", "one"); put("expected_sha256", "absent") }
+        val reviewed = requireNotNull(write.prepareReview).invoke(input).input.jsonObject
+        assertEquals("create", reviewed.getValue("preview").jsonObject.string("action"))
+        for (invalid in listOf(JsonObject(reviewed - "preview"), JsonObject(reviewed + ("text" to JsonPrimitive("two"))))) {
+            assertTrue(write.execute(invalid).toString().contains("VERSION_CONFLICT"))
+            assertFalse("new.txt" in files)
+        }
+    }
     @Test fun acceptsLocalSubtreesOnly() {
         assertTrue(validTreeRoot("primary:Download/演示"))
         for (id in listOf("primary:", "primary:Android/data", "primary:../folder", "volume", ":dir", "primary:x//y")) {
@@ -196,6 +261,26 @@ class FolderFileToolsTest {
         val result = call(DEVICE_FILE_WRITE, "folder:/a.txt") { put("expected_sha256", hash); put("text", "replacement") }
         assertEquals("FILE_OPERATION_FAILED", result.string("error"))
         assertEquals(before, files)
+    }
+
+    @Test fun failedRollbackReturnsEnoughInformationForAReviewedRestore() = runBlocking {
+        val path = "folder:/a.txt"
+        val digest = call(DEVICE_FILE_READ, path).requiredString("sha256")
+        failPublish = true
+        failRollback = true
+        val failure = call(DEVICE_FILE_WRITE, path) { put("text", "replace"); put("expected_sha256", digest) }
+        assertEquals("RESTORE_REQUIRED", failure.string("code"))
+        assertEquals(digest, failure.string("recovery_sha256"))
+        assertFalse("a.txt" in files)
+        failPublish = false
+        failRollback = false
+        val result = call(DEVICE_FILE_RESTORE, failure.requiredString("path")) {
+            put("recovery_path", failure.requiredString("recovery_path"))
+            put("recovery_sha256", failure.requiredString("recovery_sha256"))
+            put("expected_sha256", "absent")
+        }
+        assertEquals(digest, result.string("sha256"))
+        assertEquals("猫😀", files["a.txt"])
     }
 
     @Test fun moveAcrossFoldersChecksAndKeepsRecoveryCopy() = runBlocking {

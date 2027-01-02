@@ -40,6 +40,7 @@
     <string name="agent_folder_write">Write phone file and retain the original</string>
     <string name="agent_folder_move">Move, rename or copy phone file</string>
     <string name="agent_folder_delete">Rename phone file for recovery</string>
+    <string name="agent_folder_restore">Restore phone file and retain backup</string>
     <string name="agent_project_setup">Manage workspaces</string>
     <string name="agent_linux_setup">Set up Linux in one step</string>
     <string name="agent_linux_create">Create and bind a private workspace for this assistant, download Ubuntu Base 24.04, verify the image and test the shell. Cancelling keeps the workspace. Resume the task manually.</string>

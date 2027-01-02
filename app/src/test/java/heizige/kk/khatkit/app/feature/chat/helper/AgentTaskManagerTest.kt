@@ -33,6 +33,27 @@ class AgentTaskManagerTest {
     private fun call(id: String) = UIMessagePart.Tool(id, "read", "{}")
     private fun done(id: String) = call(id).copy(output = listOf(UIMessagePart.Text("result $id")))
 
+    @Test fun restoredBatchCannotRepeatCommittedOrUncertainOperationsEvenUsingSingleTools() {
+        val write = """{"action":"write","path":"folder:/a","expected_sha256":"absent","text":"hello"}"""
+        val delete = """{"action":"delete","path":"folder:/b","expected_sha256":"old"}"""
+        val later = """{"action":"delete","path":"folder:/c","expected_sha256":"other"}"""
+        val batch = UIMessagePart.Tool("batch", "device_file_batch", """{"operations":[$write,$delete,$later]}""")
+        val result = batch.copy(output = listOf(UIMessagePart.Text(
+            """{"ok":false,"code":"FILE_OPERATION_FAILED","completed":[{"path":"folder:/a"}],"stopped_at":1}""")))
+        val task = manager()
+        assertTrue(task.claim(batch))
+        task.finish(result)
+        task.stop("paused")
+        val restored = manager()
+        assertEquals(1, journal.read(branch)!!.calls.single().evidence?.fileBatchStoppedAt)
+        assertTrue(restored.blocksRetry(batch.copy(toolCallId = "again")))
+        assertTrue(restored.blocksRetry(UIMessagePart.Tool("write", "device_file_write", write)))
+        assertTrue(restored.blocksRetry(UIMessagePart.Tool("delete", "device_file_delete", delete)))
+        assertFalse(restored.blocksRetry(UIMessagePart.Tool("inspect", "device_file_read", """{"path":"folder:/b"}""")))
+        assertFalse(restored.blocksRetry(batch.copy(toolCallId = "remaining", input = """{"operations":[$later]}""")))
+        assertEquals(result, restored.result(batch))
+    }
+
     @Test fun onlyWaitingBoundApprovalPreservesAutomaticSiblingsForPreflight() {
         val auto = call("before").copy(toolName = "device_info")
         val pending = call("review").copy(toolName = "verify_root_access", approvalState = ToolApprovalState.Pending)

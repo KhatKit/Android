@@ -50,6 +50,7 @@ internal data class AgentEvidence(
     val code: String? = null,
     val artifact: String? = null,
     val sourceDigest: String? = null,
+    val fileBatchStoppedAt: Int? = null,
 )
 
 /** A null result after restart means unknown, never a retry ticket. Persist blobs before their index. */

@@ -37,6 +37,7 @@ private fun UIMessagePart.Tool.deviceOrCardFailure(): String? {
 /** Nested denials must close later calls even when the next tool has a different name. */
 internal fun UIMessagePart.Tool.stopsAgentBatch(): Boolean {
     val code = deviceOrCardFailure() ?: return false
+    if (toolName == "device_file_batch" || code in setOf("RESTORE_REQUIRED", "COPIED_SOURCE_RETAINED")) return true
     return if (toolName.startsWith("khatkit__")) mustStopCardTask(code)
     else code in setOf("USER_DENIED", "POLICY_DENIED", "APPROVAL_EXPIRED", "EXECUTION_TIMEOUT",
         "PERMISSION_REVOKED", "ACCESSIBILITY_DISCONNECTED", "DEVICE_ACTION_REJECTED", "DEVICE_ACTION_MISMATCH")
@@ -150,6 +151,7 @@ internal class AgentToolRegistry(
         "device_file_write" to listOf("写入文件", "新建文件", "覆盖文件"),
         "device_file_move" to listOf("整理文件", "复制文件", "移动文件", "重命名"),
         "device_file_delete" to listOf("删除文件", "回收文件"),
+        "device_file_restore" to listOf("恢复文件", "撤销覆盖", "还原文件", "恢复备份"),
         "device_file_batch" to listOf("批量修改", "批量整理", "批量移动", "批量删除"),
     )
     private val catalogue: Map<String, Tool> = tools.mapTo(hashSetOf()) { it.name }.let { names ->
@@ -173,7 +175,7 @@ internal class AgentToolRegistry(
         return when {
             REQUEST_PROJECT_SETUP in catalogue && (missing("workspace_shell") || moonBitToolNames.keys.any(::missing)) ->
                 deviceError("WORKSPACE_REQUIRED")
-            listOf("device_file_write", "device_file_move", "device_file_search", "device_file_delete", "device_file_batch").any(::missing) ->
+            listOf("device_file_write", "device_file_move", "device_file_search", "device_file_delete", "device_file_restore", "device_file_batch").any(::missing) ->
                 issue(DiscoveryTopic.FOLDER) ?: deviceError("FOLDER_REQUIRED")
             listOf("device_capabilities", "device_info", "device_apps", "run_script", "device_action",
                 "eval_javascript").any(::missing) -> deviceError("CAPABILITY_DISABLED")

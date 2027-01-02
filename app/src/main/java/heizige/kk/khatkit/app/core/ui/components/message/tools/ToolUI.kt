@@ -30,6 +30,7 @@ import heizige.kk.khatkit.app.core.data.ai.tools.DEVICE_FILE_WRITE
 import heizige.kk.khatkit.app.core.data.ai.tools.DEVICE_FILE_SEARCH
 import heizige.kk.khatkit.app.core.data.ai.tools.DEVICE_FILE_MOVE
 import heizige.kk.khatkit.app.core.data.ai.tools.DEVICE_FILE_DELETE
+import heizige.kk.khatkit.app.core.data.ai.tools.DEVICE_FILE_RESTORE
 import heizige.kk.khatkit.app.core.data.ai.tools.REQUEST_PROJECT_SETUP
 import heizige.kk.khatkit.app.core.ui.components.richtext.HighlightCodeBlock
 import heizige.kk.khatkit.app.core.ui.components.richtext.ZoomableAsyncImage
@@ -114,6 +115,7 @@ private class DeviceFileToolUI(override val toolName: String) : ToolUIRenderer {
             toolName == DEVICE_FILE_WRITE -> R.string.agent_folder_write
             toolName == DEVICE_FILE_MOVE -> R.string.agent_folder_move
             toolName == DEVICE_FILE_DELETE -> R.string.agent_folder_delete
+            toolName == DEVICE_FILE_RESTORE -> R.string.agent_folder_restore
             toolName == DEVICE_FILE_LIST && context.tool.isPending -> R.string.device_file_list_approve
             toolName == DEVICE_FILE_READ && context.tool.isPending -> R.string.device_file_read_approve
             toolName == DEVICE_FILE_LIST -> R.string.device_file_list_title
@@ -150,6 +152,7 @@ object ToolUIRegistry {
         DeviceFileToolUI(DEVICE_FILE_WRITE),
         DeviceFileToolUI(DEVICE_FILE_MOVE),
         DeviceFileToolUI(DEVICE_FILE_DELETE),
+        DeviceFileToolUI(DEVICE_FILE_RESTORE),
         WriteFileToolUI,
         ShellToolUI,
     ).associateBy { it.toolName }

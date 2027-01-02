@@ -40,6 +40,7 @@
     <string name="agent_folder_write">写入手机文件（覆盖前保留原件）</string>
     <string name="agent_folder_move">移动、重命名或复制手机文件</string>
     <string name="agent_folder_delete">将手机文件改名为可恢复副本</string>
+    <string name="agent_folder_restore">恢复手机文件并保留备份</string>
     <string name="agent_project_setup">管理工作区</string>
     <string name="agent_linux_setup">一键配置 Linux 工作区</string>
     <string name="agent_linux_create">为当前助手创建并绑定私有工作区，下载 Ubuntu Base 24.04，校验镜像并测试 Shell。取消下载会保留工作区，原任务需手动继续。</string>

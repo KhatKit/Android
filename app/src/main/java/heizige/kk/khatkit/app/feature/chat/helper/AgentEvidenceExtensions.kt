@@ -4,6 +4,7 @@ import heizige.kk.khatkit.ai.ui.ToolApprovalState
 import heizige.kk.khatkit.ai.ui.UIMessagePart
 import heizige.kk.khatkit.app.core.data.ai.isAgentOperation
 import heizige.kk.khatkit.app.core.data.ai.tools.AgentSetup
+import heizige.kk.khatkit.app.core.data.ai.tools.DEVICE_FILE_BATCH
 import heizige.kk.khatkit.app.core.data.ai.tools.agentSetup
 import heizige.kk.khatkit.app.core.data.ai.tools.mustStopCardTask
 import heizige.kk.khatkit.app.feature.chat.data.AgentCall
@@ -30,11 +31,42 @@ private fun navigationTarget(name: String, args: JsonObject?) = when (name) {
     else -> null
 }?.takeIf { it in heizige.kk.khatkit.app.core.data.ai.tools.scriptActions }
 
+/** A stopped batch may continue with independent work, never with its committed or uncertain edits. */
+private fun fileMutations(name: String, args: JsonObject?): List<JsonObject> {
+    if (args == null) return emptyList()
+    if (name == DEVICE_FILE_BATCH) return (args["operations"] as? JsonArray).orEmpty().mapNotNull { it as? JsonObject }
+    val action = when (name) {
+        "device_file_write" -> "write"
+        "device_file_move" -> if (args["copy"] == JsonPrimitive(true)) "copy" else "move"
+        "device_file_delete" -> "delete"
+        else -> return emptyList()
+    }
+    return listOf(JsonObject(args + ("action" to JsonPrimitive(action))))
+}
+
+private fun JsonObject.sameEdit(next: JsonObject): Boolean {
+    if (this["action"] != next["action"] || this["path"] != next["path"] ||
+        this["expected_sha256"] != next["expected_sha256"]) return false
+    return when (value("action")) {
+        "move", "copy" -> this["destination"] == next["destination"]
+        "write" -> this["text"] == next["text"]
+        else -> true
+    }
+}
+
 /** A call with a new ID is still a retry. A new user request gets its own branch/journal. */
 internal fun List<AgentCall>.blocksAgentRetry(next: UIMessagePart.Tool): Boolean {
     if (!next.toolName.isAgentOperation() || any { it.id == next.toolCallId }) return false
     // A returned denial, timeout or successful observation must not start a second su prompt.
     if (next.toolName == "verify_root_access" && any { it.name == next.toolName }) return true
+    val edits = fileMutations(next.toolName, next.inputAsJson() as? JsonObject)
+    if (edits.isNotEmpty()) {
+        for (call in this) {
+            val index = call.evidence?.fileBatchStoppedAt ?: continue
+            val original = runCatching { Json.parseToJsonElement(call.input).jsonObject }.getOrNull() ?: continue
+            if (fileMutations(call.name, original).take(index + 1).any { prior -> edits.any(prior::sameEdit) }) return true
+        }
+    }
     val navigation = navigationTarget(next.toolName, next.inputAsJson() as? JsonObject)
     if (navigation != null && any { previous ->
             val stopped = previous.evidence?.let { it.outcome == "denied" || it.code in manualRecovery } == true
@@ -146,9 +178,15 @@ internal fun UIMessagePart.Tool.evidence(payload: JsonObject? = null, failed: Bo
         else -> null
     }
     val snapshot = if (toolName == "moonbit_build" || toolName.startsWith("wasm_")) payload.value("snapshot") else null
+    val stoppedAt = if (toolName == DEVICE_FILE_BATCH && failed) {
+        payload.value("stopped_at")?.toIntOrNull()?.takeIf {
+            it in 0..11 && it < fileMutations(toolName, args).size && (payload?.get("completed") as? JsonArray)?.size == it
+        }
+    } else null
     return AgentEvidence(approval, category, backend, startedAt?.toEpochMilliseconds(), finishedAt?.toEpochMilliseconds(),
         outcome, code, snapshot?.takeIf(artifactId::matches),
-        if (toolName.startsWith("moonbit_")) payload.value("source_sha256")?.takeIf(digest::matches) else null)
+        if (toolName.startsWith("moonbit_")) payload.value("source_sha256")?.takeIf(digest::matches) else null,
+        fileBatchStoppedAt = stoppedAt)
 }
 
 internal enum class AgentReceipt {

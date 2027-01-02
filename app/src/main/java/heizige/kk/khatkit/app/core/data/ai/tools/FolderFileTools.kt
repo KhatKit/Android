@@ -17,8 +17,10 @@ internal const val DEVICE_FILE_SEARCH = "device_file_search"
 internal const val DEVICE_FILE_WRITE = "device_file_write"
 internal const val DEVICE_FILE_MOVE = "device_file_move"
 internal const val DEVICE_FILE_DELETE = "device_file_delete"
+internal const val DEVICE_FILE_RESTORE = "device_file_restore"
 internal const val DEVICE_FILE_BATCH = "device_file_batch"
-internal val folderTools = setOf(DEVICE_FILE_SEARCH, DEVICE_FILE_WRITE, DEVICE_FILE_MOVE, DEVICE_FILE_DELETE, DEVICE_FILE_BATCH)
+internal val folderTools = setOf(DEVICE_FILE_SEARCH, DEVICE_FILE_WRITE, DEVICE_FILE_MOVE, DEVICE_FILE_DELETE, DEVICE_FILE_RESTORE, DEVICE_FILE_BATCH)
+private val recoveryName = Regex("KhatKit-recover-[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}")
 internal class TreeFailure(val code: String) : Exception(code)
 private val treeLock = Mutex()
 private const val PREFIX = "folder:/"
@@ -115,13 +117,15 @@ private fun AgentFileTree.readPage(path: String, args: JsonObject): JsonObject {
 
 private suspend fun AgentFileTree.modify(
     name: String, path: String, args: JsonObject, verify: () -> Unit, preview: Boolean = false,
+    approved: JsonElement? = null,
 ): JsonObject {
     val parts = path.segments()
     require(parts.isNotEmpty())
     val parent = find(parts.dropLast(1))
     val original = lookup(parent, parts.last())
     val expected = args.requiredString("expected_sha256")
-    val writing = name == DEVICE_FILE_WRITE
+    val restoring = name == DEVICE_FILE_RESTORE
+    val writing = name == DEVICE_FILE_WRITE || restoring
     val deleting = name == DEVICE_FILE_DELETE
     val copying = name == DEVICE_FILE_MOVE && args["copy"] == JsonPrimitive(true)
     if (name == DEVICE_FILE_MOVE) require(args["copy"] in listOf(null, JsonPrimitive(true), JsonPrimitive(false)))
@@ -133,9 +137,19 @@ private suspend fun AgentFileTree.modify(
     val dest = destination.segments()
     require(dest.isNotEmpty())
     val target = find(dest.dropLast(1))
-    val change = if (writing) args.requiredString("text").encodeToByteArray().also {
-        require(it.size <= 256 * 1024)
-    } else requireNotNull(before)
+    val source = if (restoring) {
+        val from = args.requiredString("recovery_path").segments()
+        require(from.isNotEmpty() && from.dropLast(1) == parts.dropLast(1) && recoveryName.matches(from.last()))
+        require(!recoveryName.matches(parts.last()))
+        find(from).also { require(!it.directory && it.id != original?.id) }
+    } else null
+    val change = when {
+        source != null -> read(source).also {
+            if (it.digest() != args.requiredString("recovery_sha256")) throw TreeFailure("VERSION_CONFLICT")
+        }
+        writing -> args.requiredString("text").encodeToByteArray().also { require(it.size <= 256 * 1024) }
+        else -> requireNotNull(before)
+    }
     val token = UUID.randomUUID().toString()
     val backupName = "KhatKit-recover-$token"
     val recovery = path.substringBeforeLast('/') + "/" + backupName
@@ -146,6 +160,8 @@ private suspend fun AgentFileTree.modify(
         verify()
         if (find(parts.dropLast(1)).id != parent.id || lookup(parent, parts.last())?.id != original?.id ||
             original != null && read(original).digest() != expected) throw TreeFailure("VERSION_CONFLICT")
+        if (source != null && (lookup(parent, source.name)?.id != source.id || !read(source).contentEquals(change)))
+            throw TreeFailure("VERSION_CONFLICT")
     }
     fun backup(): TreeEntry {
         if (lookup(parent, backupName) != null) throw TreeFailure("DESTINATION_EXISTS")
@@ -153,28 +169,34 @@ private suspend fun AgentFileTree.modify(
         return rename(requireNotNull(original), backupName)
     }
     currentCoroutineContext().ensureActive()
-    if (preview) {
-        verify()
-        if (name == DEVICE_FILE_MOVE) requireAbsent()
-        return buildJsonObject {
-            put("action", when {
-                deleting -> "recoverable_delete"
-                writing && original == null -> "create"
-                writing -> "replace_with_backup"
-                copying -> "copy"
-                else -> "move"
-            })
-            put("path", path)
-            if (path != destination) put("destination", destination)
-            put("bytes", change.size)
-            put("content_sha256", change.digest())
-            put("binding", JsonArray(listOf(parent.id, original?.id, target.id).map(::JsonPrimitive))
-                .toString().encodeToByteArray().digest())
-        }
+    verify()
+    if (name == DEVICE_FILE_MOVE) requireAbsent()
+    val plan = buildJsonObject {
+        put("action", when {
+            deleting -> "recoverable_delete"
+            restoring -> "restore_copy"
+            writing && original == null -> "create"
+            writing -> "replace_with_backup"
+            copying -> "copy"
+            else -> "move"
+        })
+        put("path", path)
+        if (path != destination) put("destination", destination)
+        if (restoring) put("recovery_path", args.requiredString("recovery_path"))
+        if (original != null) put("previous_sha256", expected)
+        put("bytes", change.size)
+        put("content_sha256", change.digest())
+        put("binding", JsonArray(listOf(parent.id, original?.id, target.id, source?.id).map(::JsonPrimitive))
+            .toString().encodeToByteArray().digest())
     }
+    if (preview) return plan
+    if (approved != plan) throw TreeFailure("VERSION_CONFLICT")
     if (deleting) {
         backup()
-        return buildJsonObject { put("ok", true); put("recovery_path", recovery); put("sha256", expected) }
+        return buildJsonObject {
+            put("ok", true); put("path", path); put("recovery_path", recovery)
+            put("sha256", expected); put("recovery_sha256", expected)
+        }
     }
     if (!writing || original == null) requireAbsent()
     if (!writing && !copying && target.id == parent.id) {
@@ -206,7 +228,12 @@ private suspend fun AgentFileTree.modify(
                     requireAbsent()
                     rename(saved, parts.last())
                 }.isSuccess
-                if (!restored) return buildJsonObject { put("error", "RESTORE_REQUIRED"); put("recovery_path", recovery) }
+                if (!restored) return buildJsonObject {
+                    put("error", "RESTORE_REQUIRED")
+                    put("path", path)
+                    put("recovery_path", recovery)
+                    put("recovery_sha256", expected)
+                }
             }
             if (published) return buildJsonObject { put("error", "COPIED_SOURCE_RETAINED"); put("path", destination) }
             throw error
@@ -218,7 +245,10 @@ private suspend fun AgentFileTree.modify(
         put("ok", true)
         put("path", destination)
         put("sha256", change.digest())
-        if (writing && original != null || !writing && !copying && target.id != parent.id) put("recovery_path", recovery)
+        if (writing && original != null || !writing && !copying && target.id != parent.id) {
+            put("recovery_path", recovery)
+            put("recovery_sha256", expected)
+        }
     }
 }
 
@@ -277,13 +307,15 @@ private suspend fun AgentFileTree.batch(
         currentCoroutineContext().ensureActive()
         val result = try {
             verify(name, item)
-            modify(name, item.requiredString("path"), item, { verify(name, item) })
+            modify(name, item.requiredString("path"), item, { verify(name, item) }, approved = plan[completed.size])
         } catch (e: CancellationException) { throw e }
         catch (e: TreeFailure) { deviceError(e.code) }
         catch (_: SecurityException) { deviceError("PERMISSION_REVOKED") }
         catch (_: Exception) { deviceError("FILE_OPERATION_FAILED") }
         if ("error" in result) return JsonObject(result.withAgentFailure() + mapOf(
             "completed" to JsonArray(completed), "stopped_at" to JsonPrimitive(completed.size),
+            "inspect_before_retry" to plan[completed.size],
+            "unstarted_operations" to JsonArray(plan.drop(completed.size + 1)),
         ))
         completed += result
     }
@@ -319,7 +351,8 @@ internal fun createFolderTools(
             DEVICE_FILE_SEARCH -> "Search filenames recursively in the selected phone folder (搜索文件). Page via offset and limit."
             DEVICE_FILE_WRITE -> "Create or replace a UTF-8 file (写入文件), at most 256 KiB. Use expected_sha256=absent for new files. Existing files are backed up."
             DEVICE_FILE_MOVE -> "Move, rename, or copy a file (移动、重命名、复制) to a new path in the same authorized tree. Never overwrite."
-            else -> "Recoverably delete one file (删除文件) by renaming it to recovery_path. Restore with device_file_move."
+            DEVICE_FILE_RESTORE -> "Restore (恢复文件) a KhatKit recovery copy in the same folder. Keep the backup and preserve any replaced file. Check both hashes first."
+            else -> "Recoverably delete one file (删除文件) by renaming it to recovery_path. Restore with device_file_restore."
         }, parameters = {
             InputSchema.Obj(buildJsonObject {
                 put("path", workspaceStringProperty("Use folder:/ or folder:/relative/file in the selected phone directory"))
@@ -329,6 +362,10 @@ internal fun createFolderTools(
                     put("limit", workspaceIntegerProperty("Maximum matches", 1, 100))
                 } else put("expected_sha256", workspaceStringProperty("Full sha256 from device_file_read, or absent for a new file"))
                 if (name == DEVICE_FILE_WRITE) put("text", workspaceStringProperty("Complete replacement text"))
+                if (name == DEVICE_FILE_RESTORE) {
+                    put("recovery_path", workspaceStringProperty("Sibling KhatKit-recover path from the previous receipt"))
+                    put("recovery_sha256", workspaceStringProperty("Digest of the recovery file to restore"))
+                }
                 if (name == DEVICE_FILE_MOVE) {
                     put("destination", workspaceStringProperty("New folder:/ path including filename"))
                     putJsonObject("copy") { put("type", "boolean") }
@@ -337,6 +374,7 @@ internal fun createFolderTools(
                 add("path")
                 add(if (search) "query" else "expected_sha256")
                 if (name == DEVICE_FILE_WRITE) add("text")
+                if (name == DEVICE_FILE_RESTORE) { add("recovery_path"); add("recovery_sha256") }
                 if (name == DEVICE_FILE_MOVE) add("destination")
             })
         }, needsApproval = { true }, execute = { error("missing folder scope") })
@@ -350,7 +388,7 @@ internal fun createFolderTools(
             if (!active() || approved["selected_folder"] != stamp) throw SecurityException()
             if (denyDelete() && (action == DEVICE_FILE_DELETE ||
                     action == DEVICE_FILE_MOVE && item["copy"] != JsonPrimitive(true) ||
-                    action == DEVICE_FILE_WRITE && item.string("expected_sha256") != "absent"))
+                    (action == DEVICE_FILE_WRITE || action == DEVICE_FILE_RESTORE) && item.string("expected_sha256") != "absent"))
                 throw TreeFailure("POLICY_DENIED")
         }
         tool.copy(
@@ -373,12 +411,18 @@ internal fun createFolderTools(
             },
             prepareReview = { input ->
                 val stamped = if (scoped(input) && input is JsonObject) JsonObject(input + ("selected_folder" to stamp)) else input
-                if (name != DEVICE_FILE_BATCH || stamped !is JsonObject) ToolReview(stamped, true)
+                if (name !in folderTools || name == DEVICE_FILE_SEARCH || stamped !is JsonObject) ToolReview(stamped, true)
                 else withContext(Dispatchers.IO) {
                     treeLock.withLock {
                         val plan = try {
                             verify(name, stamped, stamped)
-                            open(grant).batch(stamped, true) { action, item -> verify(action, item, stamped) }
+                            val tree = open(grant)
+                            if (name == DEVICE_FILE_BATCH) tree.batch(stamped, true) { action, item -> verify(action, item, stamped) }
+                            else {
+                                val preview = tree.modify(name, stamped.requiredString("path"), stamped,
+                                    { verify(name, stamped, stamped) }, preview = true)
+                                JsonObject(mapOf("preview" to preview))
+                            }
                         } catch (e: CancellationException) { throw e }
                         catch (e: TreeFailure) { deviceError(e.code) }
                         catch (_: SecurityException) { deviceError("PERMISSION_REVOKED") }
@@ -402,7 +446,8 @@ internal fun createFolderTools(
                             when (name) {
                                 DEVICE_FILE_LIST, DEVICE_FILE_SEARCH -> tree.listPage(path, args, name == DEVICE_FILE_SEARCH)
                                 DEVICE_FILE_READ -> tree.readPage(path, args)
-                                else -> tree.modify(name, path, args, { verify(name, args, args) }).withAgentFailure()
+                                else -> tree.modify(name, path, args, { verify(name, args, args) },
+                                    approved = args["preview"]).withAgentFailure()
                             }.also { verify(name, args, args) }
                         } catch (e: CancellationException) { throw e }
                         catch (e: TreeFailure) { deviceError(e.code) }

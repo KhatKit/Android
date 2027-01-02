@@ -415,7 +415,7 @@ Lua 复用 `LuaRuntimeManager`。区分未安装、已缓存、可加载、架�
 
 #### AG11 授权目录与手测
 
-**改动点**：`feature/chat/ChatPage.kt:529` 的 `/folder` 进入能力页；`feature/assistant/detail/AssistantCapabilitiesTab.kt:130` 选择或撤销当前助手的本机目录；`core/ui/components/message/tools/ToolUI.kt:105` 显示审批动作。`AgentFileTree.kt` 通过系统文档提供器逐层查询，`FolderFileTools.kt` 在审批参数中绑定授权版本和目录，执行前复核。已授权时列表和读取的路径参数同时说明 `folder:/` 和 Android 绝对路径。
+**改动点**：`feature/chat/ChatPage.kt:529` 的 `/folder` 进入能力页；`feature/assistant/detail/AssistantCapabilitiesTab.kt:130` 选择或撤销当前助手的本机目录；`core/ui/components/message/tools/ToolUI.kt:118` 显示恢复审批。`AgentFileTree.kt` 通过系统文档提供器逐层查询，`FolderFileTools.kt:118` 为单项及批量修改生成目标、文档标识和内容摘要预览，执行前重新计算并比对。已授权时列表和读取的路径参数同时说明 `folder:/` 和 Android 绝对路径。
 
 **复现路径**：普通单聊输入 `/folder` → 能力扩展 → 能力 → 选择手机文件夹。选测试子目录（不要选生产资料），准备两个文本文件及一个子目录。返回后发新消息，要求“搜索选中文件夹里的 txt 文件，把 a.txt 复制到子目录，再把副本改名、更新内容，最后回收并恢复”。逐项展开工具参数，分别试批准与拒绝。
 
@@ -425,9 +425,13 @@ Lua 复用 `LuaRuntimeManager`。区分未安装、已缓存、可加载、架�
 - [ ] 问“当前已选手机目录有什么文件”，核对 `device_file_list(path="folder:/")`；再读一项，使用列表返回的原始 `folder:/…` 路径，两次分别审批。工具检索不含真实目录名。手机选中目录不是 Linux 当前工作目录，未明确指向哪一个时先澄清。
 - [ ] 未选目录或系统收回目录读写授权后，新请求引用 `folder:/` 返回 `FOLDER_REQUIRED` 或 `FOLDER_REVOKED`，不弹无效文件审批、不读取手机路径。任务详情提供选择目录入口。绝对路径缺少共享存储访问时显示权限清单入口。
 - [ ] 写入需传 `expected_sha256`（新建用 `absent`），覆盖前校验版本并保留原文件。移动或复制到已有目标时停止。删除是同目录改名，结果中 `recovery_path` 可用于移回原处。工具不永久删除用户文件。
+- [ ] 让助手恢复已回收或覆盖的文件。`device_file_restore` 的 `path` 指向待恢复目标，`expected_sha256` 为目标当前摘要或 `absent`；同目录备份用回执的 `recovery_path` 和 `recovery_sha256`。恢复后原备份保留，覆盖现有文件会另留一份副本。外部修改备份或目标后，原审批不得生效。
+- [ ] 故意让发布和自动回滚均失败时，`RESTORE_REQUIRED` 回执提供原路径、恢复路径与备份摘要。先检查实际目录，再确认恢复，不根据失败回执推断文件已丢失。
 - [ ] 审批期间外部改动文件、改选目录、撤销授权、显式拒绝删除、路径越界时停止。另一个助手不继承目录。绝对路径仍只能按原规则逐页读取。
 
 批量整理用 `device_file_batch(operations)`，一次 1–12 个独立文件操作、参数合计不超过 256 KiB。每项指定 `action`（write/move/copy/delete）、`path`、`expected_sha256` 以及相应的 `text` 或 `destination`。同批路径不能复用。审批前预览动作、路径、大小及内容摘要；执行前整批核对，随后逐项复查。手测在预览后改动最后一项，整批应在首项写入前停止；执行中出错则按 `completed`、`stopped_at` 和恢复路径逐项核对，不对整批自动重放。
+
+`stopped_at` 从零计数，出错项在 `inspect_before_retry`，后续未启动的操作在 `unstarted_operations`。`AgentExecutionJournal.kt:53` 保存停止位置，`AgentEvidenceExtensions.kt:58` 在同一任务恢复时拦截已完成或结果不明的相同修改，包括换调用 ID 或拆成单文件调用。核对实际文件和版本后再提交未开始的部分，仍需用户审批。若进程在生成回执之前退出，不推测已完成数量，沿用结果未知保护。
 
 **边界**：仅支持 Android 本机外部存储文档提供器中的可写子目录，不接受卷根、Android 顶级目录、云盘及任意内容 URI。单文件最大 8 MiB，写入为 UTF-8、最大 256 KiB。目录不批量删除；跨目录移动保留源文件恢复副本。SAF 不是跨进程事务，外部程序同时改名、存储断开或撤权后需手动检查原目录及恢复文件。JVM 模拟提供器不代替真机；待测系统选择器、外置卷、权限撤销、重启、深浅色、三种外观、玻璃开关、减弱动效、大字号、宽窄屏和返回手势。
 
