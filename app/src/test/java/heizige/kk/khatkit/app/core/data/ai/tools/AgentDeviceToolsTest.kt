@@ -13,6 +13,16 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class AgentDeviceToolsTest {
+    @Test fun continuationNeverOverridesExplicitRefusalOrUncertainOutcome() {
+        fun stop(code: String) = mustStopFlow(code)
+        val wrapped = heizige.kk.khatkit.engine.EngineResult.Ok(mapOf("ok" to false, "code" to "USER_DENIED"))
+        assertTrue(stop(wrapped.flowFailure()!!.code))
+        assertNull(heizige.kk.khatkit.engine.EngineResult.Ok(mapOf("ok" to true)).flowFailure())
+        for (code in listOf("CARD_DENIED", "APPROVAL_EXPIRED", "PERMISSION_REVOKED", "CARD_CALL_DISABLED",
+            "EXECUTION_TIMEOUT", "USE_DIRECT_TOOL_FOR_APPROVAL", "CARD_CANCELLED")) assertTrue(code, stop(code))
+        assertFalse(stop("INVALID_INPUT"))
+    }
+
     @Test fun onlyAnExplicitExactLauncherExceptionCanSkipReview() {
         val launch = buildJsonObject { put("action", "launch"); put("target", "test.app") }
         val identity = "test.app:1:2:test.app.Main"

@@ -85,6 +85,15 @@ internal class AgentTaskManager(
 
     fun approvalIdentity() = current.let { it.branch to Json.encodeToString(listOf(it.id, it.codingRun.orEmpty(), it.project)) }
 
+    @Synchronized fun attachCardRun(callId: String, runId: String) {
+        val record = current.calls.single { it.id == callId }
+        require(record.name.startsWith("khatkit__") && record.result == null)
+        require(java.util.UUID.fromString(runId).toString() == runId)
+        if (runId in record.cardRuns) return
+        val updated = record.copy(cardRuns = record.cardRuns + runId)
+        save(current.copy(calls = current.calls.map { if (it.id == callId) updated else it }))
+    }
+
     /** Only host receipts on the active message path can supply executable code. */
     fun latestTrial(history: List<UIMessage>, id: String?): LocalTrial? {
         val task = current
@@ -124,11 +133,13 @@ internal class AgentTaskManager(
         }
         val error = payloads.any {
             it["error"]?.let { error -> error !is JsonNull } == true ||
+                it["ok"] == JsonPrimitive(false) ||
                 it["success"] == JsonPrimitive(false) || it["isError"] == JsonPrimitive(true) ||
                 it["accepted"] == JsonPrimitive(false) || it["launch_requested"] == JsonPrimitive(false)
         }
         val receipt = AgentCall(call.toolCallId, call.toolName, call.input, journal.record(call),
-            failed = current.codingRun == null && error, evidence = call.evidence(payload, error))
+            failed = current.codingRun == null && error, evidence = call.evidence(payload, error),
+            cardRuns = record?.cardRuns.orEmpty())
         save(current.copy(calls = if (record == null) current.calls + receipt else
             current.calls.map { if (it == record) receipt else it }))
     }

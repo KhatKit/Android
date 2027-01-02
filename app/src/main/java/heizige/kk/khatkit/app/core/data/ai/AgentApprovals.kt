@@ -37,5 +37,5 @@ internal class AgentApprovals(private val now: () -> Long) {
     }
 }
 
-internal fun String.requiresBoundApproval() = isAgentOperation() || startsWith("khatkit__") ||
+internal fun String.requiresBoundApproval() = isAgentOperation() ||
     startsWith("workspace_") || startsWith("coding_")

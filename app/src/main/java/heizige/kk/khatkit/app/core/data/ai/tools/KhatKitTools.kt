@@ -486,7 +486,9 @@ class KhatKitToolProvider(
                         runCardWithStatus(
                             child, input, trigger = "卡片调用", parentRunId = parent,
                             uiMode = UiMode.HEADLESS,
-                            options = CardExecutionOptions(deadlineAt = deadline, cardCallChain = chain),
+                            conversationId = chain.scope?.conversationId,
+                            options = CardExecutionOptions(deadlineAt = deadline, cardCallChain = chain,
+                                methodAllowed = chain.scope?.methodAllowed),
                         )
                     },
                 ),
@@ -699,6 +701,11 @@ class KhatKitToolProvider(
         conversationId: kotlin.uuid.Uuid?,
     ): EngineResult {
         val runId = UUID.randomUUID().toString()
+        val caller = options.cardCallChain?.scope ?:
+            kotlinx.coroutines.currentCoroutineContext()[heizige.kk.khatkit.bridge.CardCallScope]
+        if (caller != null && (caller.conversationId != conversationId || !caller.allowsCard(card.manifest.name))) {
+            return EngineResult.Err("CARD_CALL_DISABLED", "Card is not enabled for this caller")
+        }
         val queuedAt = System.currentTimeMillis()
         val argsSummary = args.keys.sorted().joinToString(", ")
         // 操作屏提交后会被「保持显示」到本次运行结束；超时那种要留着等迟到提交，不能收。
@@ -718,10 +725,11 @@ class KhatKitToolProvider(
                     conversationId = conversationId?.toString(),
                 ),
             )
-        }
+        }.onFailure { if (caller != null) throw it }
         // §8 P0-6：缺必填 UI 参数时先用宿主 schema 表单补齐，再走下面同一条执行/审批/计量链路。
         // HEADLESS 运行连这个表单也不弹：AI 明确「只要结果」时不该被弹层拦住，脚本按缺参降级即可。
         val arguments = try {
+            caller?.recordRun(runId)
             if (uiMode == UiMode.INTERACTIVE) fillCardArgs(card, args, trigger, uiSchema, runId) else args
         } catch (e: Exception) {
             recordCardRunException(runId, e)
@@ -820,6 +828,9 @@ class KhatKitToolProvider(
             val scriptArgs = arguments.filterKeys { !it.startsWith("__khatkit_ui") } + mapOf("__khatkit_trigger" to trigger)
             val executionOptions = options.copy(
                 interactionId = runId,
+                cardCallChain = options.cardCallChain ?: caller?.let {
+                    heizige.kk.khatkit.bridge.CardCallChain.root(card.manifest.name, it.restrict(options.methodAllowed))
+                },
                 approvalMode = if (trigger == "AI" || options.cardCallChain != null || options.methodAllowed != null) {
                     CardApprovalMode.DEFAULT
                 } else {
@@ -827,6 +838,9 @@ class KhatKitToolProvider(
                 },
             )
             val result = runManager.run(card, scriptArgs) { loaded, input ->
+                if (caller?.allowsCard(loaded.manifest.name) == false) {
+                    return@run EngineResult.Err("CARD_CALL_DISABLED", "Card authorization changed while queued")
+                }
                 executor().execute(loaded, input, executionOptions)
             }
             val uiTimedOut = uiHost.hasPendingInteraction(runId)
@@ -1263,8 +1277,7 @@ class KhatKitToolProvider(
             }
         }
 
-        is EngineResult.Err ->
-            listOf(UIMessagePart.Text("""{"error":"${result.message.escape()}"}"""))
+        is EngineResult.Err -> flowErrorParts(result.message, result.code)
     }
 
     /**
@@ -1465,13 +1478,14 @@ class KhatKitToolProvider(
                 ApprovalCategory.CARD_RUN,
             )
         ) {
-            return flowErrorParts("用户拒绝授权，已取消流")
+            return flowErrorParts("用户拒绝授权，已取消流", "CARD_DENIED")
         }
 
         val stepOutputs = mutableListOf<Map<String, Any?>>()
         val stepEntries = mutableListOf<Map<String, Any?>>()
         var cancelled = false
         var stoppedAt: Int? = null
+        var failureCode: String? = null
         var failed = 0
         for ((index, step) in spec.steps.withIndex()) {
             if (AutomationManager.isCancelRequested()) {
@@ -1487,7 +1501,8 @@ class KhatKitToolProvider(
             } catch (e: Throwable) {
                 EngineResult.Err("FLOW_STEP", e.message ?: e.toString())
             }
-            val ok = result is EngineResult.Ok
+            val failure = result.flowFailure()
+            val ok = failure == null
             val value = (result as? EngineResult.Ok)?.value
                 ?: mapOf(
                     "error" to (result as EngineResult.Err).message,
@@ -1495,9 +1510,10 @@ class KhatKitToolProvider(
                 )
             stepOutputs += value
             stepEntries += mapOf("card" to step.card, "ok" to ok, "outputs" to value)
-            if (!ok) {
+            if (failure != null) {
                 failed++
-                if (spec.stopOnError && !step.continueOnError) {
+                failureCode = failure.code
+                if (mustStopFlow(failure.code) || spec.stopOnError && !step.continueOnError) {
                     stoppedAt = index
                     break
                 }
@@ -1515,11 +1531,13 @@ class KhatKitToolProvider(
             failed > 0 -> "流执行完成，但有 $failed 步失败（成功 ${done - failed} 步 / 共 ${spec.steps.size} 步）"
             else -> "流执行完成：$done 步全部成功"
         }
-        val output = mapOf(
+        val output = mutableMapOf<String, Any?>(
             "ok" to (failed == 0 && !cancelled && stoppedAt == null),
             "summary" to summary,
             "steps" to stepEntries,
         )
+        if (cancelled) output["code"] = "CARD_CANCELLED"
+        else if (failureCode != null) output["code"] = failureCode
         return engineResultParts(EngineResult.Ok(output))
     }
 
@@ -1576,8 +1594,8 @@ class KhatKitToolProvider(
         return EngineResult.Ok(value ?: mapOf("result" to text))
     }
 
-    private fun flowErrorParts(message: String): List<UIMessagePart> =
-        listOf(UIMessagePart.Text("""{"error":"${message.escape()}"}"""))
+    private fun flowErrorParts(message: String, code: String = "INVALID_INPUT"): List<UIMessagePart> =
+        listOf(UIMessagePart.Text(encode(mapOf("ok" to false, "error" to message, "code" to code))))
 
     /**
      * 内置工具：截屏 + OCR + 无障碍节点清单。

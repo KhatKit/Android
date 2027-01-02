@@ -38,9 +38,9 @@
 | AG13 | M6 | `23784db6d` [已有 MoonBit 工具链离线构建、纯计算 WASM 快照与宿主验证](android-agent-capability-upgrade.md#ag13-实施与验证)；未开放自动安装 | 部分完成 | MoonBitToolsTest 2/2，桌面 JNI | 未验 | T11、T20、T21 |
 | AG14 | M7 | `544d2b629` [单助手私有工具保存、复用、回退和卸载](android-agent-capability-upgrade.md#ag14-私有工具与手测)；限纯计算，未开放设备权限继承 | 部分完成 | GeneratedCardRepositoryTest 3/3、MoonBitToolsTest 2/2、AgentTaskManagerTest 13/13 | 未验 | T12、T13、T21 |
 | AG15 | M8 | `3bfebfc34` 新工具结构化错误、配置提示、拒绝停批及后续跨轮重试限制；待验嵌套调用 | 部分完成 | AgentToolRegistryTest、AgentTaskManagerTest、CodingApprovalTest | 未验 | T02、T15、T16、T22 |
-| AG16 | M8 | `e2f35eb47` 分支调用索引、审批与验证证据；待补嵌套审计和矩阵验收 | 部分完成 | AgentTaskManagerTest 13/13、CodingApprovalTest 17/17 | 未验 | T01–T24 |
+| AG16 | M8 | `e2f35eb47` 分支调用索引、审批与验证证据；已关联流和子卡片运行记录，待矩阵验收 | 部分完成 | AgentTaskManagerTest 15/15、CardCallHostTest 6/6、CodingApprovalTest 17/17 | 未验 | T01–T24 |
 
-2027-01-02 [发布开关](android-agent-capability-upgrade.md#发布回退)接入后，Linux JVM，使用本机 MoonBit、工具台 WASM 与 Rust JS/Lua 动态库，`:app:compileDebugKotlin` 及五模块测试退出码 0。app 1746 项跳过 4、khatkit 331 项跳过 5，workspace 51、ai 264、card-validator 94 无跳过，共 2486 项，2477 通过，零失败。未加载 Lua 的独立进程此前补跑 `OptionalLuaExecutionTest` 3/3，覆盖其中两个跳过项。另七项未执行：浏览器样例 3、内置卡片样例 1、daily_note WASM 夹具 2、需显式授权的在线模型对比 1。另以五项发布开关全关编译通过，并核对全关和默认配置生成值。该结果不代替手机 T01–T24。
+2027-01-02 单聊卡片授权及审计接入后，Linux JVM，使用本机 MoonBit、工具台 WASM 与 Rust JS/Lua 动态库，`:app:compileDebugKotlin` 及五模块测试退出码 0。app 1749 项跳过 4、khatkit 332 项跳过 5，workspace 51、ai 264、card-validator 94 无跳过，共 2490 项，2481 通过，零失败。未加载 Lua 的独立进程此前补跑 `OptionalLuaExecutionTest` 3/3，覆盖其中两个跳过项。另七项未执行：浏览器样例 3、内置卡片样例 1、daily_note WASM 夹具 2、需显式授权的在线模型对比 1。此前以五项[发布开关](android-agent-capability-upgrade.md#发布回退)全关编译通过，并核对全关和默认配置生成值。该结果不代替手机 T01–T24。
 
 ## 聊天、账号与代理
 

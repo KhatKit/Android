@@ -27,6 +27,34 @@ class AgentTaskManagerTest {
     private fun call(id: String) = UIMessagePart.Tool(id, "read", "{}")
     private fun done(id: String) = call(id).copy(output = listOf(UIMessagePart.Text("result $id")))
 
+    @Test fun cardAncestryIsDurableBeforeAndAfterParentFinishes() {
+        val task = manager()
+        val request = call("flow").copy(toolName = "khatkit__run_flow")
+        task.claim(request)
+        val parent = UUID.randomUUID().toString()
+        val child = UUID.randomUUID().toString()
+        task.attachCardRun("flow", parent)
+        task.attachCardRun("flow", child)
+        task.attachCardRun("flow", child)
+        assertEquals(listOf(parent, child), journal.read(branch)!!.calls.single().cardRuns)
+        task.finish(request.copy(output = listOf(UIMessagePart.Text("done"))))
+        assertEquals(listOf(parent, child), journal.read(branch)!!.calls.single().cardRuns)
+        assertThrows(IllegalArgumentException::class.java) { task.attachCardRun("flow", UUID.randomUUID().toString()) }
+    }
+
+    @Test fun deniedFlowStopsCardRetryEvenUnderAnotherName() {
+        val task = manager()
+        val flow = call("flow").copy(toolName = "khatkit__run_flow")
+        task.claim(flow)
+        task.finish(flow.copy(output = listOf(UIMessagePart.Text("""{"ok":false,"code":"CARD_DENIED"}"""))))
+        val record = journal.read(branch)!!.calls.single()
+        assertTrue(record.failed)
+        assertEquals("CARD_DENIED", record.evidence?.code)
+        assertTrue(manager().blocksRetry(call("direct").copy(toolName = "khatkit__child")))
+        assertFalse(manager().blocksRetry(call("info").copy(toolName = "device_info")))
+        assertFalse(manager(UUID.randomUUID().toString()).blocksRetry(flow.copy(toolCallId = "new")))
+    }
+
     @Test fun onlyApprovedExecutedReceiptsSupplyPrivateTools() {
         val task = manager()
         fun trial(id: String, approval: ToolApprovalState, output: String) {

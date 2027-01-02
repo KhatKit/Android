@@ -12,7 +12,7 @@ import heizige.kk.khatkit.app.core.data.ai.tools.deviceError
 import heizige.kk.khatkit.app.core.data.ai.tools.moonBitToolNames
 import kotlinx.serialization.json.*
 
-internal fun String.isAgentOperation() = startsWith("device_") || startsWith("local__") ||
+internal fun String.isAgentOperation() = startsWith("device_") || startsWith("local__") || startsWith("khatkit__") ||
     this == "save_as_tool" || this == "manage_local_tool" || this == "run_script" ||
     this == "verify_root_access" || this in moonBitToolNames
 

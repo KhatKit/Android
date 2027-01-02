@@ -7,19 +7,38 @@ import heizige.kk.khatkit.exec.CardRunContext
 import heizige.kk.khatkit.hub.LoadedCard
 import kotlinx.coroutines.withTimeoutOrNull
 import java.util.concurrent.atomic.AtomicInteger
+import kotlin.coroutines.AbstractCoroutineContextElement
+import kotlin.coroutines.CoroutineContext
+import kotlin.uuid.Uuid
+
+/** Propagated explicitly across engine threads. A script cannot set this via trigger or arguments. */
+class CardCallScope(
+    val conversationId: Uuid?,
+    val allowsCard: (String) -> Boolean,
+    val recordRun: (String) -> Unit,
+    val methodAllowed: ((String) -> Boolean)? = null,
+) : AbstractCoroutineContextElement(Key) {
+    companion object Key : CoroutineContext.Key<CardCallScope>
+
+    fun restrict(policy: ((String) -> Boolean)?) = CardCallScope(conversationId, allowsCard, recordRun) { method ->
+        methodAllowed?.invoke(method) != false && policy?.invoke(method) != false
+    }
+}
 
 /** Host-owned ancestry and budget. Script arguments cannot forge either. */
 class CardCallChain private constructor(
     internal val names: List<String>,
     internal val deadlineAt: Long,
     private val remaining: AtomicInteger,
+    val scope: CardCallScope?,
 ) {
     internal fun descend(name: String): CardCallChain? =
         if (remaining.getAndUpdate { (it - 1).coerceAtLeast(0) } == 0) null
-        else CardCallChain(names + name, deadlineAt, remaining)
+        else CardCallChain(names + name, deadlineAt, remaining, scope)
 
-    internal companion object {
-        fun root(name: String) = CardCallChain(listOf(name), System.currentTimeMillis() + 30_000, AtomicInteger(12))
+    companion object {
+        fun root(name: String, scope: CardCallScope? = null) =
+            CardCallChain(listOf(name), System.currentTimeMillis() + 30_000, AtomicInteger(12), scope)
     }
 }
 
@@ -38,6 +57,7 @@ class CardCallHost(
                 context.policy("card.call") in setOf("deny", "ask")
             ) return@ScopedCardCallBridge errorResult("CARD_CALL_NOT_DECLARED")
             if (name in lineage.names) return@ScopedCardCallBridge errorResult("CARD_CALL_CYCLE")
+            if (lineage.scope?.allowsCard(name) == false) return@ScopedCardCallBridge errorResult("CARD_CALL_DISABLED")
             if (lineage.names.size >= 4) return@ScopedCardCallBridge errorResult("CARD_CALL_DEPTH")
             val deadlineAt = minOf(context.deadline.at().takeIf { it > 0 } ?: Long.MAX_VALUE, lineage.deadlineAt)
             val remainingMs = deadlineAt - System.currentTimeMillis()
@@ -52,6 +72,7 @@ class CardCallHost(
                         return@withTimeoutOrNull errorResult("CARD_CALL_NOT_EXPORTED")
                     }
                     if (!child.isSafeEntry()) return@withTimeoutOrNull errorResult("CARD_CALL_CAPABILITIES")
+                    if (next.scope?.allowsCard(name) == false) return@withTimeoutOrNull errorResult("CARD_CALL_DISABLED")
                     when (val result = run(child, args.orEmpty().filterKeys { !it.startsWith("__khatkit_") },
                         context.interactionId, next, deadlineAt)) {
                         is EngineResult.Ok -> mapOf("ok" to true, "value" to result.value)

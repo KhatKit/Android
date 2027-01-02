@@ -22,6 +22,42 @@ import org.junit.Test
 import java.io.File
 
 class CardCallHostTest {
+    @Test fun callerScopeCannotExpandAfterDispatchOrAcrossDescendants() = inRun {
+        val chat = kotlin.uuid.Uuid.random()
+        var permitted = false
+        var revokeOnLookup = false
+        var lookups = 0
+        val runs = mutableListOf<String>()
+        val origin = CardCallScope(chat, { permitted && it == "child" }, { runs += it }) { it != "root.shell" }
+        val chain = CardCallChain.root("parent", origin.restrict { it != "system.launchApp" })
+        val parent = card("parent", targets = listOf("child"))
+        val child = card("child", callers = listOf("parent"))
+        val host = CardCallHost({
+            lookups++
+            if (revokeOnLookup) permitted = false
+            child
+        }) { _, _, _, next, _ ->
+            val scope = requireNotNull(next.scope)
+            assertEquals(chat, scope.conversationId)
+            assertEquals(false, scope.methodAllowed?.invoke("root.shell"))
+            assertEquals(false, scope.methodAllowed?.invoke("system.launchApp"))
+            assertEquals(false, scope.allowsCard("other"))
+            scope.recordRun("child-run")
+            EngineResult.Ok(emptyMap())
+        }
+        val bridge = host.bind(parent.manifest, context("parent"), chain)
+        assertEquals("CARD_CALL_DISABLED", bridge.code("child"))
+        assertEquals(0, lookups)
+        permitted = true
+        revokeOnLookup = true
+        assertEquals("CARD_CALL_DISABLED", bridge.code("child"))
+        assertTrue(runs.isEmpty())
+        permitted = true
+        revokeOnLookup = false
+        assertEquals(true, bridge.call("child", null)["ok"])
+        assertEquals(listOf("child-run"), runs)
+    }
+
     @Test
     fun childRunsWithOneComputePermitAndKeepsTheTrackedParent() = runBlocking {
         val child = card("child", callers = listOf("parent"))

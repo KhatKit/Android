@@ -34,6 +34,7 @@ internal data class AgentCall(
     val result: String? = null,
     val failed: Boolean = false,
     val evidence: AgentEvidence? = null,
+    val cardRuns: List<String> = emptyList(),
 )
 
 /** The directory owns assistant and conversation; AgentTask owns branch and task ID. */

@@ -154,7 +154,8 @@ class ChatToolFactory(
         val provider = khatKitToolProvider ?: return null
         return AgentEnvironment(context, assistant, workspaceRepository, provider, mcpManager) {
             settings.settingsFlow.value.assistants.any {
-                it.id == assistant.id && it.localTools == assistant.localTools && it.workspaceId == assistant.workspaceId
+                it.id == assistant.id && it.localTools == assistant.localTools && it.workspaceId == assistant.workspaceId &&
+                    it.enabledCardNames == assistant.enabledCardNames
             }
         }
     }

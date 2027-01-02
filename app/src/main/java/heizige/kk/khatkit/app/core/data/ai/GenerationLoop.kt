@@ -165,6 +165,7 @@ class GenerationLoop(
         onToolStarting: suspend (UIMessagePart.Tool) -> Boolean = { true },
         blocksRetry: (UIMessagePart.Tool) -> Boolean = { false },
         approvalIdentity: (() -> Pair<String, String>)? = null,
+        recordCardRun: (String, String) -> Unit = { _, _ -> },
         onToolFinished: suspend (UIMessagePart.Tool) -> Unit = {},
         savedResult: (UIMessagePart.Tool) -> UIMessagePart.Tool? = { null },
         onResultIndexed: (UIMessagePart.Tool) -> Unit = {},
@@ -441,7 +442,7 @@ class GenerationLoop(
                             output = listOf(UIMessagePart.Text("""{"not_started":true,"reason":"goal_updated"}"""))
                         )
                         if (waitingForReview) return@executeToolsInOrder null
-                        if (batchPaused || codingTask && repairStopped(tool)) {
+                        if (batchPaused || codingTask && repairStopped(tool) || personal && blocksRetry(tool)) {
                             batchPaused = true
                             return@executeToolsInOrder null
                         }
@@ -529,7 +530,19 @@ class GenerationLoop(
                                             JsonObject(error + ("not_started" to JsonPrimitive(true))).toString(),
                                         )))
                                     }
-                                    val result = toolDef.execute(review?.input ?: hookedArgs)
+                                    val effective = review?.input ?: hookedArgs
+                                    val result = if (environment != null && tool.toolName.startsWith("khatkit__")) {
+                                        val revision = environment.policy.revision()
+                                        val scope = heizige.kk.khatkit.bridge.CardCallScope(
+                                            conversationId,
+                                            allowsCard = { name ->
+                                                environment.active() && environment.policy.revision() == revision &&
+                                                    assistant.enabledCardNames?.contains(name) != false
+                                            },
+                                            recordRun = { id -> recordCardRun(tool.toolCallId, id) },
+                                        )
+                                        kotlinx.coroutines.withContext(scope) { toolDef.execute(effective) }
+                                    } else toolDef.execute(effective)
                                     tool.copy(
                                         output = result,
                                         startedAt = toolStartedAt,

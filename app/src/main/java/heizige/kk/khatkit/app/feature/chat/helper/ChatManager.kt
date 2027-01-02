@@ -1242,6 +1242,7 @@ class ChatManager(
                 },
                 blocksRetry = { task?.blocksRetry(it) == true },
                 approvalIdentity = task?.let { it::approvalIdentity },
+                recordCardRun = { callId, runId -> task?.attachCardRun(callId, runId) },
                 onToolStarting = { tool ->
                     val run = codingRun
                     if (task?.claim(tool) == false) false

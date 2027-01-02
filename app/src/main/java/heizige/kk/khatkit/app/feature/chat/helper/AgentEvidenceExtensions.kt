@@ -3,6 +3,7 @@ package heizige.kk.khatkit.app.feature.chat.helper
 import heizige.kk.khatkit.ai.ui.ToolApprovalState
 import heizige.kk.khatkit.ai.ui.UIMessagePart
 import heizige.kk.khatkit.app.core.data.ai.isAgentOperation
+import heizige.kk.khatkit.app.core.data.ai.tools.mustStopFlow
 import heizige.kk.khatkit.app.feature.chat.data.AgentCall
 import heizige.kk.khatkit.app.feature.chat.data.AgentEvidence
 import kotlinx.serialization.json.*
@@ -21,6 +22,11 @@ private val manualRecovery = setOf(
 /** A call with a new ID is still a retry. A new user request gets its own branch/journal. */
 internal fun List<AgentCall>.blocksAgentRetry(next: UIMessagePart.Tool): Boolean {
     if (!next.toolName.isAgentOperation() || any { it.id == next.toolCallId }) return false
+    // A rejected flow cannot be retried through a direct card or a different flow in the same task.
+    if (next.toolName.startsWith("khatkit__") && any {
+            it.evidence?.category == "card" &&
+                (it.evidence.outcome == "denied" || it.evidence.code?.let(::mustStopFlow) == true)
+        }) return true
     val targetKey = when {
         next.toolName == "device_apps" -> "target"
         next.toolName == "device_info" -> "field"
