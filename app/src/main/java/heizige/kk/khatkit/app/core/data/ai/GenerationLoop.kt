@@ -209,14 +209,17 @@ class GenerationLoop(
         val owner = environment?.localOwner ?: AgentDevicePolicy(context, assistant.id).localOwner()
         val outputs = AgentContextManager(File(context.filesDir, "agent-results/$owner/${conversationId ?: Uuid.random()}"))
         val personal = environment != null
-        fun scope(message: UIMessage): ApprovalScope? {
+        fun scope(message: UIMessage, call: UIMessagePart.Tool, definition: Tool): ApprovalScope? {
             val (branch, task) = approvalIdentity?.invoke() ?: return null
             if (environment == null || conversationId == null || !environment.active()) return null
             return ApprovalScope(assistant.id.toString(), conversationId.toString(), task, branch,
-                message.id.toString(), environment.policy.revision())
+                message.id.toString(), environment.policy.revision(),
+                definition.approvalTarget?.invoke(call.inputAsJson()))
         }
-        fun bind(message: UIMessage, pending: UIMessagePart.Tool) {
-            if (pending.toolName.requiresBoundApproval()) scope(message)?.let { AgentApprovals.pending.issue(it, pending) }
+        fun bind(message: UIMessage, pending: UIMessagePart.Tool, definition: Tool) {
+            if (pending.toolName.requiresBoundApproval()) {
+                scope(message, pending, definition)?.let { AgentApprovals.pending.issue(it, pending) }
+            }
         }
         var registry = AgentToolRegistry(if (tools.isEmpty()) emptyList() else tools + outputs.reader, personal) {
             environment?.discoveryIssue(it)
@@ -446,7 +449,7 @@ class GenerationLoop(
                 if (!pending) part else part.copy(
                     input = if (reviewedInput == input) part.input else reviewedInput.toString(),
                     approvalState = ToolApprovalState.Pending,
-                ).also { bind(lastMessage, it) }
+                ).also { bind(lastMessage, it, definition) }
             }
             if (updatedParts != lastMessage.parts) {
                 messages = messages.dropLast(1) + lastMessage.copy(parts = updatedParts)
@@ -517,11 +520,11 @@ class GenerationLoop(
                                 val review = if (codingTask && tool.approvalState is ToolApprovalState.Auto) {
                                     definition?.prepareReview?.invoke(tool.inputAsJson())
                                 } else null
-                                if (review?.requiresApproval == true) {
+                                if (definition != null && review?.requiresApproval == true) {
                                     waitingForReview = true
                                     return@executeToolsInOrder tool.copy(
                                         input = review.input.toString(), approvalState = ToolApprovalState.Pending,
-                                    ).also { bind(lastMessage, it) }
+                                    ).also { bind(lastMessage, it, definition) }
                                 }
                                 if (!onToolStarting(tool)) {
                                     return@executeToolsInOrder savedResult(tool) ?: tool.copy(
@@ -533,6 +536,17 @@ class GenerationLoop(
                                 // Auto or Approved - execute the tool.
                                 val toolStartedAt = clock.now()
                                 runCatching {
+                                    if (personal && tool.toolName.requiresBoundApproval() &&
+                                        tool.approvalState is ToolApprovalState.Approved &&
+                                        (definition == null || scope(lastMessage, tool, definition)
+                                            ?.let { AgentApprovals.pending.consume(it, tool) } != true)) {
+                                        batchPaused = true
+                                        conversationId?.let { AgentApprovals.pending.cancel(it.toString()) }
+                                        val error = heizige.kk.khatkit.app.core.data.ai.tools.deviceError("APPROVAL_EXPIRED")
+                                        return@runCatching tool.copy(output = listOf(UIMessagePart.Text(
+                                            JsonObject(error + ("not_started" to JsonPrimitive(true))).toString(),
+                                        )))
+                                    }
                                     val toolDef = definition ?: error("Tool ${tool.toolName} not found")
                                     val args = runCatching {
                                         json.parseToJsonElement(tool.input.ifBlank { "{}" })
@@ -553,15 +567,6 @@ class GenerationLoop(
                                     }
                                     if (tool.toolName == "device_apps" && tool.approvalState is ToolApprovalState.Auto) {
                                         check(hookedArgs == args && !toolDef.needsApproval(args)) { "APPROVAL_EXPIRED" }
-                                    }
-                                    if (personal && tool.toolName.requiresBoundApproval() &&
-                                        tool.approvalState is ToolApprovalState.Approved &&
-                                        scope(lastMessage)?.let { AgentApprovals.pending.consume(it, tool) } != true) {
-                                        batchPaused = true
-                                        val error = heizige.kk.khatkit.app.core.data.ai.tools.deviceError("APPROVAL_EXPIRED")
-                                        return@runCatching tool.copy(output = listOf(UIMessagePart.Text(
-                                            JsonObject(error + ("not_started" to JsonPrimitive(true))).toString(),
-                                        )))
                                     }
                                     val effective = review?.input ?: hookedArgs
                                     val result = if (environment != null && tool.toolName.startsWith("khatkit__")) {

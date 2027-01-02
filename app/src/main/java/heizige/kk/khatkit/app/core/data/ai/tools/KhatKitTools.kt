@@ -1215,6 +1215,7 @@ class KhatKitToolProvider(
         return Tool(
             name = "khatkit__$name",
             needsApproval = { device != null && card?.manifest?.needsDeviceReview() == true },
+            approvalTarget = if (device != null && card != null) ({ device.cardTarget(card) }) else null,
             description = descriptionText(),
             parameters = { inputSchema() },
             systemPrompt = { _, messages ->
@@ -1447,6 +1448,9 @@ class KhatKitToolProvider(
     ): Tool = Tool(
         name = "khatkit__run_flow",
         needsApproval = { device != null },
+        approvalTarget = device?.let { scope ->
+            { args -> scope.flowTarget(args, cards, json) }
+        },
         description = "把多个卡片/工具操作按顺序合成一个流（Flow），卡片内部敏感操作仍需单独确认。" +
             "steps 是 JSON 数组字符串，每步形如 {\"card\":\"卡片名\",\"args\":{...},\"continue_on_error\":false}；" +
             "args 里可用占位符引用前面步骤的输出：\${steps[0].outputs[0].path}（第 0 步 outputs 第 0 项的 path）、" +
@@ -1632,6 +1636,14 @@ class KhatKitToolProvider(
     private fun deviceActTool(device: DeviceCardScope?, actions: Set<String>): Tool = Tool(
         name = "khatkit__device_act",
         needsApproval = { args -> device != null && (args as? JsonObject)?.string("action") != "screen_state" },
+        approvalTarget = device?.let { scope ->
+            { args ->
+                when (jsonToMap(args).str("action")?.lowercase()) {
+                    "unlock", "background_start", "background_status", "background_stop" -> scope.backend ?: "unavailable"
+                    else -> "host"
+                }
+            }
+        },
         description = "仅允许 ${actions.joinToString()}。设备动作需确认。动作说明：\n" +
             "overlay_hide（临时隐藏自动化悬浮看板，duration_ms 默认 5000、范围 1000..30000，到时自动恢复；" +
             "用户授权请求会强制重新显示看板）、overlay_show（立即恢复看板显示）、" +
@@ -2770,6 +2782,13 @@ private const val VISION_CACHE_MAX_FILES = 40
 
 /** 流（Flow）步骤数上限：避免模型拼出超长流程拖垮会话。 */
 private const val FLOW_MAX_STEPS = 20
+
+internal fun DeviceCardScope.flowTarget(args: JsonElement, cards: Map<String, CardToolSpec>, json: Json): String {
+    val steps = jsonToMap(args).str("steps")?.let { parseFlowSpec(it, json = json) }?.steps
+        ?.takeIf { it.size in 1..FLOW_MAX_STEPS } ?: return "invalid"
+    val names = steps.map { it.card.removePrefix("khatkit__").trim() }.distinct()
+    return names.joinToString(":") { name -> cards[name]?.card?.let(::cardTarget) ?: "missing" }
+}
 
 /**
  * 递归扫描/编码的最大深度：卡片结果理论上来自 JSON 是树状的，但桥对象或异常数据

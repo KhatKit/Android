@@ -8,6 +8,8 @@ import heizige.kk.khatkit.bridge.impl.*
 import heizige.kk.khatkit.card.CardManifest
 import heizige.kk.khatkit.exec.CommandRunner
 import heizige.kk.khatkit.engine.EngineResult
+import heizige.kk.khatkit.hub.LoadedCard
+import kotlinx.serialization.json.Json
 import kotlin.uuid.Uuid
 
 enum class DeviceGrant(val title: Int) {
@@ -191,9 +193,28 @@ internal class DeviceCardScope(
         else -> allowed(key.substringBefore('.'))
     }
 
+    private fun commandBackend(manifest: CardManifest) =
+        manifest.requiredBridges.singleOrNull { it == "root" || it == "shizuku" } ?: backend
+
+    /** Catalogue snapshots can differ when chat resumes. Bind exactly what this snapshot will run. */
+    fun cardTarget(card: LoadedCard): String {
+        val manifest = card.manifest
+        val selected = when {
+            manifest.isCommand -> commandBackend(manifest)
+            manifest.privilege == "elevated" -> backend
+            else -> null
+        }
+        return Json.encodeToString(listOf(
+            Json.encodeToString(manifest), card.engineKind.name, selected,
+            card.scriptText.encodeToByteArray().agentDigest(), card.wasmBytes?.agentDigest(),
+            card.wasmManifestJson?.encodeToByteArray()?.agentDigest(),
+            card.bridgeSubset?.let { Json.encodeToString(it.sorted()) }, card.widgetExecution.toString(),
+        )).encodeToByteArray().agentDigest()
+    }
+
     fun command(manifest: CardManifest): CommandRunner? {
         if (!manifest.isCommand) return null
-        val selected = manifest.requiredBridges.singleOrNull { it == "root" || it == "shizuku" } ?: backend
+        val selected = commandBackend(manifest)
         return CommandRunner { input ->
             check(selected != null && allowed(selected)) { "CAPABILITY_DISABLED" }
             if (selected == "shizuku") ShizukuBridgeImpl().runCommand(input)

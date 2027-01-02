@@ -22,6 +22,8 @@ data class Tool(
     val parallelSafe: Boolean = false,
     /** Bind state-dependent approval to the exact input persisted before execution. */
     @Transient val prepareReview: (suspend (JsonElement) -> ToolReview)? = null,
+    /** Host-only execution identity. Never part of the model schema or guest arguments. */
+    @Transient val approvalTarget: ((JsonElement) -> String)? = null,
     val execute: suspend (JsonElement) -> List<UIMessagePart>
 )
 

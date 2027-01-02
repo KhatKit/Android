@@ -6,6 +6,7 @@ import heizige.kk.khatkit.app.core.data.ai.tools.agentDigest
 internal data class ApprovalScope(
     val assistant: String, val chat: String, val task: String, val branch: String,
     val message: String, val revision: String,
+    val target: String? = null,
 )
 
 /** Transient host state, never exported with messages. Restart or eviction requires a fresh user request. */

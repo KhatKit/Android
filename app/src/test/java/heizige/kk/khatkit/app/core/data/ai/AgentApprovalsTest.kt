@@ -12,7 +12,8 @@ class AgentApprovalsTest {
 
     @Test fun everyDimensionMustMatchAndConsumptionIsSingleUse() {
         for (other in listOf(scope.copy(assistant = "b"), scope.copy(chat = "other"), scope.copy(task = "other"),
-            scope.copy(branch = "other"), scope.copy(message = "other"), scope.copy(revision = "changed"))) {
+            scope.copy(branch = "other"), scope.copy(message = "other"), scope.copy(revision = "changed"),
+            scope.copy(target = "different-backend"))) {
             approvals.issue(scope, call)
             assertFalse(approvals.consume(other, call))
         }

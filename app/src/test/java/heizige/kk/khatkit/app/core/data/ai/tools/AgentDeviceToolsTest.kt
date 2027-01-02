@@ -10,12 +10,45 @@ import heizige.kk.khatkit.bridge.SystemBridge
 import heizige.kk.khatkit.bridge.impl.RootCheck
 import heizige.kk.khatkit.bridge.impl.RootStatus
 import heizige.kk.khatkit.card.CardManifest
+import heizige.kk.khatkit.engine.EngineKind
+import heizige.kk.khatkit.hub.LoadedCard
+import java.io.File
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.*
 import org.junit.Assert.*
 import org.junit.Test
 
 class AgentDeviceToolsTest {
+    @Test fun approvalFollowsExecutableAndEffectiveCommandBackendNotJustName() {
+        fun scope(shizuku: Boolean) = DeviceCardScope({ setOf(DeviceGrant.ROOT, DeviceGrant.SHIZUKU) },
+            { it == "root" || shizuku }) { false }
+        val original = scope(true)
+        val changed = scope(false)
+        val manifest = CardManifest("test", engine = "command")
+        val command = LoadedCard(manifest, File("unused"), "test", EngineKind.COMMAND)
+        assertNotEquals(original.cardTarget(command), changed.cardTarget(command))
+        val pinned = command.copy(manifest = manifest.copy(requires = CardManifest.Requires(bridges = listOf("root"))))
+        assertEquals(original.cardTarget(pinned), changed.cardTarget(pinned))
+        for (replacement in listOf(command.copy(scriptText = "replacement"),
+            command.copy(manifest = manifest.copy(version = "2.0.0")), pinned,
+            command.copy(engineKind = EngineKind.JS), command.copy(wasmBytes = byteArrayOf(1)),
+            command.copy(wasmManifestJson = "{}"))) {
+            assertNotEquals(original.cardTarget(command), original.cardTarget(replacement))
+        }
+    }
+
+    @Test fun flowApprovalTracksOnlyReferencedCardsAndDetectsPreviouslyUnavailableSteps() {
+        val scope = DeviceCardScope({ emptySet() }, { false }) { false }
+        val args = buildJsonObject { put("steps", """[{"card":"khatkit__first"},{"card":"second"}]""") }
+        fun spec(name: String, script: String = "original") = AiCardSpec(name, null,
+            LoadedCard(CardManifest(name), File("unused"), script, EngineKind.JS))
+        fun target(vararg cards: AiCardSpec) = scope.flowTarget(args, cards.associateBy { it.name }, Json)
+        val bound = target(spec("first"), spec("second"))
+        assertEquals(bound, target(spec("second"), spec("first"), spec("extra")))
+        assertNotEquals(bound, target(spec("first", "edited"), spec("second")))
+        assertNotEquals(bound, target(spec("first")))
+    }
+
     @Test fun appLaunchBoundToInstalledTargetBeforeAndAfterApproval() {
         val args = buildJsonObject { put("action", "launch"); put("target", "test.app") }
         val identity = "test.app:1:2:test.app.Main"
