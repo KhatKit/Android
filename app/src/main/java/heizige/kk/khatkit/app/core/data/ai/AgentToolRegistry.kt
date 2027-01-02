@@ -29,13 +29,14 @@ internal class AgentToolRegistry(tools: List<Tool>) {
         "tool_search", "read_tool_result", "agent_update_plan", "coding_update_plan", "coding_task_status",
         "workspace_read_file", "workspace_list_files", "workspace_search", "workspace_edit_file",
         DEVICE_FILE_LIST, DEVICE_FILE_READ,
+        "device_capabilities", "device_info", "runtime_status", "eval_javascript", "workspace_shell",
         "workspace_start_command", "workspace_read_command", "khatkit__vibe_apply_patch",
         "khatkit__search_cloud_cards", "memory_search", "web_search", "ask_user", "draft_file",
     )
     private val loaded = linkedSetOf<String>()
     private val search = Tool(
         name = "tool_search",
-        description = "Find enabled tools (cards, MCP, plugins, workspace, skills and built-ins) by exact name or keywords. Matching schemas become available next step. Search cloud cards separately with khatkit__search_cloud_cards.",
+        description = "Your initial tool list is partial. Search enabled tools by exact name, purpose or keywords before reporting a capability missing. Matching schemas become available next step. Search cloud cards separately with khatkit__search_cloud_cards if enabled.",
         parameters = { InputSchema.Obj(buildJsonObject { putJsonObject("query") { put("type", "string") } }, listOf("query")) },
         execute = { input ->
             val key = input.jsonObject.getValue("query").jsonPrimitive.content.trim().lowercase()
@@ -45,6 +46,7 @@ internal class AgentToolRegistry(tools: List<Tool>) {
                 val score = when {
                     key.isEmpty() -> 0
                     name == key || name == "khatkit__$key" -> 100
+                    aliases[name]?.any { it in key } == true -> 60
                     key in name -> 50
                     key in tool.description.lowercase() -> 40
                     else -> terms.count { it in name || tool.description.contains(it, true) }
@@ -56,6 +58,19 @@ internal class AgentToolRegistry(tools: List<Tool>) {
                 matches.forEach { tool -> addJsonObject { put("name", tool.name); put("description", tool.description.take(240)) } }
             }.toString()))
         },
+    )
+    private val aliases = mapOf(
+        "device_capabilities" to listOf("权限", "授权", "root", "shizuku", "无障碍"),
+        "verify_root_access" to listOf("root", "超级用户"),
+        "device_info" to listOf("电量", "网络", "存储", "手机信息"),
+        "device_apps" to listOf("应用", "软件", "启动"),
+        "device_action" to listOf("操作手机", "返回桌面", "无障碍"),
+        "runtime_status" to listOf("环境", "运行时", "编译", "终端"),
+        "run_script" to listOf("运行代码", "脚本", "lua", "javascript"),
+        "eval_javascript" to listOf("计算", "统计", "数据处理"),
+        "workspace_shell" to listOf("命令", "终端"),
+        DEVICE_FILE_LIST to listOf("文件夹", "目录"),
+        DEVICE_FILE_READ to listOf("读取文件", "文件内容"),
     )
     private val catalogue: Map<String, Tool> = tools.mapTo(hashSetOf()) { it.name }.let { names ->
         tools.filter { AgentToolPolicy.available(it, names) && it.name != search.name }

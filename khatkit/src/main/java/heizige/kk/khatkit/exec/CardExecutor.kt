@@ -51,6 +51,8 @@ data class CardExecutionOptions(
     val approvalMode: CardApprovalMode = CardApprovalMode.DEFAULT,
     val cardCallChain: CardCallChain? = null,
     val projectFs: FsBridge? = null,
+    val methodAllowed: ((String) -> Boolean)? = null,
+    val scopedCommand: CommandRunner? = null,
 )
 
 enum class CardApprovalMode {
@@ -96,7 +98,8 @@ class CardExecutor(
                 val resolved = mutableMapOf<CardManifest.DependencyReq, Any>()
                 ensureDependencies(card.manifest, card.bridgeSubset, resolved)?.let { return@runCatching it }
                 when (card.engineKind) {
-                    EngineKind.COMMAND -> executeCommand(card.manifest, args)
+                    EngineKind.COMMAND -> executeCommand(card.manifest, args,
+                        if (options.methodAllowed == null) commandRunner else options.scopedCommand)
                     EngineKind.LUA, EngineKind.JS, EngineKind.WASM -> executeScript(card, args, options, resolved)
                 }
             }.getOrElse { error ->
@@ -200,6 +203,7 @@ class CardExecutor(
                     cardCallChain = options.cardCallChain,
                     projectFs = options.projectFs,
                     resolved = resolved,
+                    methodAllowed = options.methodAllowed,
                 )
             ) {
                 EngineResult.Err("BRIDGE_INJECT_FAILED", messageResolver(RuntimeText(RuntimeText.Code.RUNTIME_BRIDGE_INJECTION)))
@@ -218,7 +222,7 @@ class CardExecutor(
         }
     }
 
-    private fun executeCommand(manifest: CardManifest, args: Map<String, Any?>): EngineResult {
+    private fun executeCommand(manifest: CardManifest, args: Map<String, Any?>, commandRunner: CommandRunner?): EngineResult {
         val template = manifest.command
             ?: return EngineResult.Err("COMMAND_MISSING", messageResolver(RuntimeText(RuntimeText.Code.RUNTIME_COMMAND_MISSING)))
         val runner = commandRunner

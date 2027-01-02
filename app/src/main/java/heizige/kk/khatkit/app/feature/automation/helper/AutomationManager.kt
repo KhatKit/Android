@@ -220,8 +220,8 @@ object AutomationManager {
 
     /**
      * 请求一次自动化授权。判定顺序：
-     * 1. 放手模式开启 → 直接放行（覆盖一切）；
-     * 2. 类别策略 allow / deny → 直接放行 / 拒绝；
+     * 1. 类别策略 allow / deny → 直接放行 / 拒绝；
+     * 2. 放手模式仅跳过 ALWAYS_ASK；
      * 3. 本次运行已授权（看板 ✓）或类别处于 10 分钟记住期内 → 直接放行；
      * 4. 无障碍悬浮窗或 SYSTEM_ALERT_WINDOW 可用 → 看板展示「✗ / ✓」，长按 ✓ 可记住 10 分钟；
      * 5. 两者都不可用 → 高优先级通知「允许 / 拒绝」，通知权限也没有时直接拒绝。
@@ -233,22 +233,20 @@ object AutomationManager {
         category: ApprovalCategory,
         grantSession: Boolean = true,
     ): Boolean {
-        if (isHandsOff()) return true
         when (policyOf(category)) {
             ApprovalPolicy.ALLOW -> return true
             ApprovalPolicy.DENY -> return false
             ApprovalPolicy.ALWAYS_ASK -> Unit
         }
-        if (sessionApproved || isRemembered(category)) return true
+        if (isHandsOff() || sessionApproved || isRemembered(category)) return true
         val context = appContext ?: return false
         return approvalMutex.withLock {
-            if (isHandsOff()) return@withLock true
             when (policyOf(category)) {
                 ApprovalPolicy.ALLOW -> return@withLock true
                 ApprovalPolicy.DENY -> return@withLock false
                 ApprovalPolicy.ALWAYS_ASK -> Unit
             }
-            if (sessionApproved || isRemembered(category)) return@withLock true
+            if (isHandsOff() || sessionApproved || isRemembered(category)) return@withLock true
             val deferred = CompletableDeferred<ApprovalOutcome>()
             val request = ApprovalRequest(
                 id = UUID.randomUUID().toString(),

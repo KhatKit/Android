@@ -1,0 +1,144 @@
+package heizige.kk.khatkit.app.core.data.ai.tools
+
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
+import heizige.kk.khatkit.ai.core.InputSchema
+import heizige.kk.khatkit.ai.core.Tool
+import heizige.kk.khatkit.ai.ui.UIMessagePart
+import heizige.kk.khatkit.app.core.data.automation.ApprovalCategory
+import heizige.kk.khatkit.app.core.data.automation.ApprovalPolicy
+import heizige.kk.khatkit.app.feature.automation.helper.AutomationManager
+import heizige.kk.khatkit.bridge.impl.*
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.*
+
+internal fun denied(category: ApprovalCategory) = AutomationManager.policyOf(category) == ApprovalPolicy.DENY
+internal fun deviceError(code: String) = buildJsonObject { put("error", code) }
+
+internal fun agentTool(
+    name: String,
+    description: String,
+    properties: JsonObject = buildJsonObject {},
+    required: List<String> = emptyList(),
+    confirm: Boolean = false,
+    execute: suspend (JsonObject) -> JsonElement,
+) = Tool(
+    name = name,
+    description = description,
+    parameters = { InputSchema.Obj(properties, required) },
+    needsApproval = { confirm },
+    execute = { input ->
+        val result = withContext(Dispatchers.IO) {
+            try {
+                execute(input.jsonObject)
+            } catch (_: IllegalArgumentException) {
+                deviceError("INVALID_ARGUMENT")
+            } catch (_: SecurityException) {
+                deviceError("PERMISSION_REQUIRED")
+            }
+        }
+        listOf(UIMessagePart.Text(result.toString()))
+    },
+)
+
+internal val infoFields = setOf("battery", "storage", "network", "screen", "android")
+
+internal class DeviceActionManager(private val context: Context, private val env: AgentEnvironment) {
+    private val system = SystemBridgeImpl(context)
+    private val blocked = AppOperationBlocklistRepository(context)
+
+    fun info(field: String): Any {
+        if (DeviceGrant.INFO !in env.grants()) return deviceError("CAPABILITY_DISABLED")
+        return when (field) {
+            "battery" -> system.battery()
+            "storage" -> system.storage()
+            "network" -> system.connectivity()
+            "screen" -> system.screenState()
+            "android" -> mapOf("release" to Build.VERSION.RELEASE, "sdk" to Build.VERSION.SDK_INT)
+            else -> deviceError("INVALID_FIELD")
+        }
+    }
+
+    fun tools() = buildList {
+        val grants = env.grants()
+        if (DeviceGrant.AWARENESS in grants) {
+            add(agentTool("device_capabilities", "查询手机权限、授权、Root、Shizuku、无障碍和运行环境。Read-only; never prompts for root.") {
+                env.snapshot(true)
+            })
+            if (env.provider.enableRoot) add(agentTool("verify_root_access", "Recheck KhatKit Root UID after explicit confirmation. May prompt for system permission. Does not grant this assistant root actions.", confirm = true) {
+                if (denied(ApprovalCategory.SHELL_ROOT)) return@agentTool deviceError("POLICY_DENIED")
+                RootBridgeImpl.verify { env.provider.enableRoot && DeviceGrant.AWARENESS in env.grants() && !denied(ApprovalCategory.SHELL_ROOT) }
+                env.snapshot(true)
+            })
+        }
+        if (DeviceGrant.AWARENESS in grants || env.javascript || DeviceGrant.LUA in grants || env.assistant.workspaceId != null) {
+            add(agentTool("runtime_status", "Check JS, Lua, WASM, MoonBit and Linux workspace terminal (终端) status without installing anything.") {
+                if (!env.active()) deviceError("CAPABILITY_DISABLED") else env.runtime()
+            })
+        }
+        if (DeviceGrant.INFO in grants) {
+            add(agentTool("device_info", "Query phone 电量/存储/网络/屏幕/系统版本; use one field.", buildJsonObject {
+                put("field", workspaceStringProperty(infoFields.joinToString()))
+            }, listOf("field")) { args -> toElement(info(args.string("field").orEmpty())) })
+        }
+        if (DeviceGrant.APPS in grants) {
+            add(agentTool("device_apps", "查询或打开应用。Find visible launcher apps, check package visibility, or launch an exact package. No installation or settings changes.", buildJsonObject {
+                put("action", workspaceStringProperty("find, check or launch"))
+                put("target", workspaceStringProperty("Non-empty app label or package query; launch requires exact package name"))
+            }, listOf("action", "target"), confirm = true) { args ->
+                if (DeviceGrant.APPS !in env.grants() || denied(ApprovalCategory.APP_MANAGE)) return@agentTool deviceError("CAPABILITY_DISABLED")
+                val target = args.string("target")?.trim().orEmpty()
+                require(target.length in 1..256)
+                if (blocked.isBlocked(target)) return@agentTool deviceError("APP_BLOCKED")
+                when (args.string("action")) {
+                    "check" -> buildJsonObject {
+                        put("package", target)
+                        put("status", try {
+                            context.packageManager.getApplicationInfo(target, 0)
+                            "installed"
+                        } catch (_: PackageManager.NameNotFoundException) {
+                            "missing_or_not_visible"
+                        })
+                    }
+                    "launch" -> buildJsonObject { put("launch_requested", system.launchApp(target)) }
+                    "find" -> {
+                        val pm = context.packageManager
+                        val query = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+                        val matches = pm.queryIntentActivities(query, 0).asSequence()
+                            .distinctBy { it.activityInfo.packageName }
+                            .filterNot { blocked.isBlocked(it.activityInfo.packageName) }
+                            .map { it.activityInfo.packageName to it.loadLabel(pm).toString() }
+                            .filter { (pkg, label) -> pkg.contains(target, true) || label.contains(target, true) }
+                            .take(30).map { (pkg, label) -> mapOf("package" to pkg, "label" to label) }.toList()
+                        toElement(mapOf("visible_matches" to matches))
+                    }
+                    else -> deviceError("INVALID_ACTION")
+                }
+            })
+        }
+        val actions = buildList {
+            if (DeviceGrant.INFO in grants) add("screen_state")
+            if (DeviceGrant.ACCESSIBILITY in grants && AccessibilityBridgeHolder.current() != null && !denied(ApprovalCategory.UI_ACTION))
+                addAll(listOf("back", "home", "recents", "notifications"))
+        }
+        if (actions.isNotEmpty()) {
+            add(agentTool("device_action", "手机操作: ${actions.joinToString()}. Navigation requires accessibility and confirmation.", buildJsonObject {
+                putJsonObject("action") {
+                    put("type", "string")
+                    put("enum", JsonArray(actions.map(::JsonPrimitive)))
+                }
+            }, listOf("action"), confirm = true) { args ->
+                val action = args.string("action").orEmpty()
+                if (action !in actions) return@agentTool deviceError("INVALID_ACTION")
+                if (action == "screen_state") return@agentTool toElement(info("screen"))
+                if (DeviceGrant.ACCESSIBILITY !in env.grants() || denied(ApprovalCategory.UI_ACTION)) return@agentTool deviceError("CAPABILITY_DISABLED")
+                val bridge = AccessibilityBridgeHolder.current() ?: return@agentTool deviceError("ACCESSIBILITY_DISCONNECTED")
+                buildJsonObject { put("accepted", bridge.globalAction(action)) }
+            })
+        }
+        if (env.javascript || DeviceGrant.LUA in grants) add(scriptTool(env, ::info))
+    }
+}

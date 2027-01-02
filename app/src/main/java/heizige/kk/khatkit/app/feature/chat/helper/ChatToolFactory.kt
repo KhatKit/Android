@@ -1,6 +1,8 @@
 package heizige.kk.khatkit.app.feature.chat.helper
 
 import heizige.kk.khatkit.app.core.data.ai.tools.CardWorkspace
+import heizige.kk.khatkit.app.core.data.ai.tools.AgentEnvironment
+import heizige.kk.khatkit.app.core.data.ai.tools.DeviceActionManager
 import heizige.kk.khatkit.app.core.data.ai.tools.createDeviceFileTools
 import heizige.kk.khatkit.app.core.data.ai.tools.createWorkspaceTools
 import heizige.kk.khatkit.app.core.data.ai.tools.createCodingTaskTools
@@ -134,6 +136,14 @@ class ChatToolFactory(
     private val codingChangeRepository: CodingChangeRepository? = null,
     private val codingSubagentManager: CodingSubagentManager? = null,
 ) {
+    internal fun environment(assistant: Assistant): AgentEnvironment? {
+        val settings = settingsRepository ?: return null
+        val provider = khatKitToolProvider ?: return null
+        return AgentEnvironment(context, assistant, workspaceRepository, provider) {
+            settings.settingsFlow.value.assistants.any { it.id == assistant.id && it.localTools == assistant.localTools }
+        }
+    }
+
     suspend fun createTools(
         settings: Settings,
         assistant: Assistant,
@@ -231,7 +241,9 @@ class ChatToolFactory(
             addAll(createSearchTools(settings))
         }
         addAll(localTools.getTools(assistant.localTools))
+        val device = if (!isGroupScope && conversationId != null) environment(assistant) else null
         if (!isGroupScope && conversationId != null && ModelAbility.TOOL in model.abilities) {
+            device?.let { addAll(DeviceActionManager(context, it).tools()) }
             @Suppress("DEPRECATION")
             val storage = Environment.getExternalStorageDirectory()
             addAll(createDeviceFileTools(
@@ -270,6 +282,7 @@ class ChatToolFactory(
                 conversationId,
                 cloudDiscovery = assistant.enableCloudCardDiscovery,
                 enabledCards = assistant.enabledCardNames,
+                deviceGrants = { device?.grants().orEmpty() },
                 workspace = assistant.workspaceId?.let {
                     CardWorkspace(
                         it.toString(), workspaceCwd, codingRunId, workspaceRepository, codingChangeRepository,

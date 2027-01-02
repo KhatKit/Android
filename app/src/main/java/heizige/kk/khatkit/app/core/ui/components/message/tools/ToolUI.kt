@@ -84,6 +84,12 @@ interface ToolUIRenderer {
 /** 未注册工具使用的默认渲染器, 全部行为来自 [ToolUIRenderer] 的默认实现 */
 private object DefaultToolUIRenderer : ToolUIRenderer {
     override val toolName: String get() = ""
+    @Composable
+    override fun title(context: ToolUIContext): String = when {
+        context.tool.isPending && context.tool.toolName == "verify_root_access" -> stringResource(R.string.agent_root_confirm)
+        context.tool.isPending && context.tool.toolName == "run_script" -> stringResource(R.string.agent_script_confirm)
+        else -> super.title(context)
+    }
 }
 
 private class DeviceFileToolUI(override val toolName: String) : ToolUIRenderer {

@@ -59,6 +59,7 @@ import heizige.kk.khatkit.app.core.data.model.Lorebook
 import heizige.kk.khatkit.app.core.data.model.PromptInjection
 import heizige.kk.khatkit.app.core.data.model.QuickMessage
 import heizige.kk.khatkit.app.core.data.model.RoleTemplates
+import heizige.kk.khatkit.app.core.data.ai.tools.AgentDevicePolicy
 import heizige.kk.khatkit.app.core.data.model.Tag
 import heizige.kk.khatkit.app.core.data.sync.s3.S3Config
 import heizige.kk.khatkit.app.core.ui.theme.CustomTheme
@@ -216,6 +217,7 @@ class SettingsRepository @Inject constructor(
         // Uses the same DataStore singleton without starting settings flows or requiring Koin.
         internal suspend fun restoreBeforeInitialization(context: Context, settings: Settings) {
             require(!settings.init) { "Cannot restore uninitialized settings" }
+            settings.assistants.forEach { AgentDevicePolicy(context, it.id).revoke() }
             persistSettings(context.settingsStore, settings.copy(conversationTeams = emptyMap()), writeTeams = true)
         }
 
@@ -299,6 +301,7 @@ class SettingsRepository @Inject constructor(
         context.getSharedPreferences("rikkahub.preferences", Context.MODE_PRIVATE).getBoolean("amoledDark", false)
     }
 
+    private val deviceContext = context
     val settingsFlowRaw = dataStore.data
         .retryWhen { cause, attempt ->
             val shouldRetry = cause is IOException && cause !is CorruptionException && attempt < READ_MAX_RETRIES
@@ -308,6 +311,9 @@ class SettingsRepository @Inject constructor(
             }
             shouldRetry
         }.map { preferences ->
+            if (preferences[ASSISTANTS] == null) {
+                AgentDevicePolicy(context, DEFAULT_ASSISTANT_ID).initialize(personal = true)
+            }
             Settings(
                 favoriteModels = preferences[FAVORITE_MODELS]?.let {
                     JsonInstant.decodeFromString(it)
@@ -540,6 +546,11 @@ class SettingsRepository @Inject constructor(
             assistants = normalizeAssistants(settings.assistants).map(::migrateLegacyDefaultRole),
         ).forTeam(null).withRoleModels()
         val previous = settingsFlow.value
+        // Only the local personal creation UI opts a new id into awareness.
+        updated.assistants.filter { next -> previous.assistants.none { it.id == next.id } }
+            .forEach { AgentDevicePolicy(deviceContext, it.id).initialize(personal = false) }
+        previous.assistants.filter { old -> updated.assistants.none { it.id == old.id } }
+            .forEach { AgentDevicePolicy(deviceContext, it.id).revoke() }
         settingsFlow.value = updated
         try {
             persistSettings(dataStore, updated, writeTeams = updated.conversationTeams != previous.conversationTeams)

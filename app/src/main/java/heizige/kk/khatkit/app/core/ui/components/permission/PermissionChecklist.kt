@@ -59,6 +59,9 @@ import heizige.kk.khatkit.app.core.util.hasUsageStatsPermission
 import heizige.kk.khatkit.bridge.impl.AllFilesAccess
 import heizige.kk.khatkit.bridge.impl.ClipboardAccess
 import heizige.kk.khatkit.bridge.impl.RootBridgeImpl
+import heizige.kk.khatkit.bridge.impl.RootStatus
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 import heizige.kk.khatkit.bridge.impl.ShizukuPermission
 import heizige.kk.khatkit.app.core.di.rememberAppEntryPoint
 import kotlinx.collections.immutable.toImmutableList
@@ -99,7 +102,9 @@ fun PermissionChecklist(
 
     var clipboardEnabled by remember { mutableStateOf(ClipboardAccess.isEnabled(context)) }
     var rootEnabled by remember { mutableStateOf(provider.enableRoot) }
-    var rootAvailable by remember { mutableStateOf(RootBridgeImpl.isAvailable()) }
+    val scope = rememberCoroutineScope()
+    var rootStatus by remember { mutableStateOf(RootBridgeImpl.current().status) }
+    var checkingRoot by remember { mutableStateOf(false) }
     var shizukuAvailable by remember { mutableStateOf(ShizukuPermission.isAvailable()) }
     var shizukuGranted by remember { mutableStateOf(ShizukuPermission.isGranted()) }
 
@@ -132,7 +137,7 @@ fun PermissionChecklist(
 
     fun refresh() {
         rootEnabled = provider.enableRoot
-        rootAvailable = RootBridgeImpl.isAvailable()
+        rootStatus = RootBridgeImpl.current().status
         shizukuAvailable = ShizukuPermission.isAvailable()
         shizukuGranted = ShizukuPermission.isGranted()
         notificationsGranted = checkNotifications(context)
@@ -464,20 +469,40 @@ fun PermissionChecklist(
                 )
                 PermissionDangerRow(
                     title = stringResource(R.string.greeting_permission_root_title),
-                    subtitle = if (rootAvailable) {
-                        stringResource(R.string.greeting_permission_root_desc)
-                    } else {
-                        stringResource(R.string.greeting_permission_root_desc) + stringResource(R.string.permission_root_not_detected)
-                    },
-                    selected = rootAvailable && rootEnabled,
-                    enabled = rootAvailable,
+                    subtitle = stringResource(R.string.greeting_permission_root_desc),
+                    selected = rootEnabled,
                     onClick = {
                         val next = !rootEnabled
                         provider.enableRoot = next
-                        provider.applySettings()
                         rootEnabled = next
+                        rootStatus = RootBridgeImpl.current().status
                     },
                 )
+                if (rootEnabled) {
+                    MochiListRow(
+                        title = stringResource(R.string.agent_root_verify),
+                        subtitle = stringResource(when {
+                            checkingRoot -> R.string.agent_root_checking
+                            rootStatus == RootStatus.READY -> R.string.agent_root_ready
+                            rootStatus == RootStatus.STALE -> R.string.agent_root_stale
+                            rootStatus == RootStatus.UNKNOWN -> R.string.agent_root_notice
+                            rootStatus == RootStatus.TIMEOUT -> R.string.agent_root_timeout
+                            rootStatus == RootStatus.NOT_GRANTED -> R.string.agent_root_denied
+                            rootStatus == RootStatus.UNAVAILABLE -> R.string.agent_root_unavailable
+                            else -> R.string.agent_root_failed
+                        }),
+                        onClick = {
+                            if (!checkingRoot) scope.launch {
+                                checkingRoot = true
+                                try {
+                                    rootStatus = RootBridgeImpl.verify { provider.enableRoot }.status
+                                } finally {
+                                    checkingRoot = false
+                                }
+                            }
+                        },
+                    )
+                }
                 PermissionDangerRow(
                     title = stringResource(R.string.greeting_permission_shizuku_title),
                     subtitle = if (shizukuAvailable) {

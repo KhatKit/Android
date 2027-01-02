@@ -18,6 +18,12 @@ class LuaRuntimeManager(
     private val context = context.applicationContext
     private val packages = LuaRuntimePackage(File(this.context.filesDir, "runtimes/lua"))
 
+    fun status(): String = when {
+        LuaRuntime.isAvailable -> "ready"
+        !File(context.filesDir, "runtimes/lua/installed.json").isFile -> "not_installed"
+        else -> "cached_unverified"
+    }
+
     suspend fun ensure(): EngineResult.Err? = mutex.withLock {
         if (LuaRuntime.isAvailable) return null
         try {

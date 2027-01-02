@@ -1,40 +1,110 @@
 package heizige.kk.khatkit.bridge.impl
 
 import heizige.kk.khatkit.bridge.RootBridge
-import java.io.BufferedReader
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.runInterruptible
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import java.io.ByteArrayOutputStream
+import java.io.IOException
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicReference
+import kotlin.concurrent.thread
 
-/**
- * root bridge（L2）。桌面端映射为 sudo，默认禁用；Android 上只有显式开启才注入。
- */
-class RootBridgeImpl : RootBridge {
+enum class RootStatus { UNKNOWN, DISABLED, READY, STALE, NOT_GRANTED, UNAVAILABLE, TIMEOUT, ERROR }
 
-    override fun shell(cmd: String): String {
-        val process = ProcessBuilder("su", "-c", cmd)
-            .redirectErrorStream(true)
-            .start()
-        val output = process.inputStream.bufferedReader().use(BufferedReader::readText)
-        val finished = process.waitFor(ROOT_TIMEOUT_SECONDS, TimeUnit.SECONDS)
-        if (!finished) {
-            process.destroyForcibly()
-            return "[timeout] 命令超时"
+data class RootCheck(val status: RootStatus, val checkedAt: Long? = null)
+
+internal class RootChecks(private val now: () -> Long, private val probe: () -> RootStatus) {
+    private data class Entry(val result: RootCheck, val time: Long)
+    private val entry = AtomicReference(Entry(RootCheck(RootStatus.UNKNOWN), 0L))
+    private val mutex = Mutex()
+
+    fun invalidate() { entry.set(Entry(RootCheck(RootStatus.UNKNOWN), 0L)) }
+
+    fun current(): RootCheck {
+        val snapshot = entry.get()
+        return if (snapshot.result.checkedAt != null && now() - snapshot.time >= 300_000L)
+            snapshot.result.copy(status = RootStatus.STALE) else snapshot.result
+    }
+
+    suspend fun check(enabled: () -> Boolean): RootCheck {
+        val before = entry.get()
+        return mutex.withLock {
+            if (!enabled()) return@withLock RootCheck(RootStatus.DISABLED)
+            if (entry.get() !== before) return@withLock current()
+            val result = runInterruptible(Dispatchers.IO) { probe() }
+            if (!enabled()) return@withLock RootCheck(RootStatus.DISABLED)
+            entry.compareAndSet(before, Entry(RootCheck(result, System.currentTimeMillis()), now()))
+            current()
         }
-        return if (process.exitValue() == 0) output else "[exit ${process.exitValue()}]\n$output"
+    }
+}
+
+internal fun rootIdentity(exit: Int, uid: String): RootStatus = when {
+    exit != 0 && uid.contains("denied", ignoreCase = true) -> RootStatus.NOT_GRANTED
+    exit != 0 -> RootStatus.ERROR
+    uid.trim() == "0" -> RootStatus.READY
+    uid.trim().toIntOrNull() != null -> RootStatus.NOT_GRANTED
+    else -> RootStatus.ERROR
+}
+
+/** Passive status reads never start su. Only an explicit user check may populate the cache. */
+class RootBridgeImpl(private val enabled: () -> Boolean = { true }) : RootBridge {
+    override fun shell(cmd: String): String {
+        check(enabled() && current().status == RootStatus.READY) { "ROOT_CHECK_REQUIRED" }
+        val result = try {
+            runRoot(cmd, 30)
+        } catch (e: Exception) {
+            invalidate()
+            throw e
+        }
+        if (result == null || result.first != 0) invalidate()
+        if (result == null) return "[timeout] ROOT_TIMEOUT"
+        return if (result.first == 0) result.second else "[exit ${result.first}]\n${result.second}"
     }
 
     companion object {
-        private const val ROOT_TIMEOUT_SECONDS = 30L
-
-        /** 主动探测 su；会阻塞，必须在 IO 线程调用。 */
-        fun isAvailable(): Boolean = runCatching {
-            val process = ProcessBuilder("su", "-c", "id").redirectErrorStream(true).start()
-            val finished = process.waitFor(5, TimeUnit.SECONDS)
-            if (!finished) {
-                process.destroyForcibly()
-                false
-            } else {
-                process.exitValue() == 0
+        private val checks = RootChecks(android.os.SystemClock::elapsedRealtime) {
+            try {
+                val result = runRoot("id -u", 5)
+                if (result == null) RootStatus.TIMEOUT else rootIdentity(result.first, result.second)
+            } catch (e: IOException) {
+                RootStatus.UNAVAILABLE
+            } catch (e: SecurityException) {
+                RootStatus.NOT_GRANTED
             }
-        }.getOrDefault(false)
+        }
+
+        fun current() = checks.current()
+        fun invalidate() = checks.invalidate()
+        suspend fun verify(enabled: () -> Boolean) = checks.check(enabled)
+
+        private fun runRoot(command: String, seconds: Long): Pair<Int, String>? {
+            val process = ProcessBuilder("su", "-c", command).redirectErrorStream(true).start()
+            try {
+                process.outputStream.close()
+                val output = ByteArrayOutputStream()
+                val reader = thread(isDaemon = true, name = "root-output") {
+                    runCatching {
+                        process.inputStream.use { stream ->
+                            val buffer = ByteArray(8192)
+                            while (true) {
+                                val count = stream.read(buffer)
+                                if (count < 0) break
+                                output.write(buffer, 0, minOf(count, 256 * 1024 - output.size()))
+                            }
+                        }
+                    }
+                }
+                if (!process.waitFor(seconds, TimeUnit.SECONDS)) return null
+                reader.join(500)
+                if (reader.isAlive) return null
+                return process.exitValue() to output.toString("UTF-8")
+            } finally {
+                if (process.isAlive) process.destroyForcibly()
+                runCatching { process.inputStream.close() }
+            }
+        }
     }
 }

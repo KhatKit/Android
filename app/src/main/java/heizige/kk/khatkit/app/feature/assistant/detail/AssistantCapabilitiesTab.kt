@@ -6,6 +6,12 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
+import heizige.kk.khatkit.app.core.data.ai.tools.AgentDevicePolicy
+import heizige.kk.khatkit.app.core.data.ai.tools.DeviceGrant
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.LifecycleResumeEffect
@@ -25,7 +31,11 @@ internal fun AssistantCapabilitiesTab(vm: AssistantDetailViewModel, id: String) 
     val assistant by vm.assistant.collectAsStateWithLifecycle()
     val cards by vm.cardCapabilities.collectAsStateWithLifecycle()
     val nav = LocalNavController.current
+    val context = LocalContext.current
+    val policy = remember(assistant.id) { AgentDevicePolicy(context, assistant.id) }
+    var grants by remember(policy) { mutableStateOf(policy.read()) }
     LifecycleResumeEffect(vm) {
+        grants = policy.read()
         vm.refreshCapabilities()
         onPauseOrDispose { }
     }
@@ -59,6 +69,24 @@ internal fun AssistantCapabilitiesTab(vm: AssistantDetailViewModel, id: String) 
                         )
                     },
                 )
+            }
+        }
+        item("device_grants") {
+            MochiListSection(
+                header = stringResource(R.string.agent_devices),
+                footer = stringResource(R.string.agent_device_notice),
+            ) {
+                DeviceGrant.entries.forEach { grant ->
+                    MochiListRow(
+                        title = stringResource(grant.title),
+                        trailing = {
+                            KkSwitch(checked = grant in grants, onCheckedChange = { enabled ->
+                                grants = if (enabled) grants + grant else grants - grant
+                                policy.save(grants)
+                            })
+                        },
+                    )
+                }
             }
         }
         item {

@@ -1181,12 +1181,16 @@ class ChatManager(
                         )
                     }
                     addAll(inputTransformers)
+                    if (groupConfig == null) chatToolFactory.environment(assistant)?.let { add(it) }
                     if (run != null && codingRunManager != null) {
                         add(codingRunManager.transformer(run.id))
                     }
                 },
                 outputTransformers = outputTransformers,
                 tools = createdTools,
+                refreshDeviceTools = if (groupConfig == null && step == null) {
+                    suspend { withContext(Dispatchers.IO) { toolsFor(codingRun?.id) } }
+                } else null,
                 codingTask = run != null,
                 activateCoding = if (run == null && binding != null && codingRunManager != null && task != null) {
                     suspend {

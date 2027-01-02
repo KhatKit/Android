@@ -20,6 +20,7 @@ data class BridgeContext(
     /** 运行硬超时（epoch ms）；0 = 不限。 */
     val deadlineAt: Long = 0L,
     val interactionId: String = cardName,
+    val methodAllowed: ((String) -> Boolean)? = null,
 ) {
     /**
      * 运行超时的可变句柄：初始值取 [deadlineAt]，脚本调 `host.setTimeout(ms)` 后改写它。
@@ -31,7 +32,8 @@ data class BridgeContext(
     val grants: RunGrants = RunGrants()
 
     /** 方法级策略：`permissions.methods[key]` 的值（`allow` / `ask` / `deny`），未声明返回空串。 */
-    fun policy(method: String): String = permissions[method].orEmpty()
+    fun policy(method: String): String =
+        if (methodAllowed?.invoke(method) == false) "deny" else permissions[method].orEmpty()
 }
 
 /** 同步审批闸门。实现可以阻塞等待宿主的审批结果。 */

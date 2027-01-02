@@ -16,7 +16,9 @@ internal object ReflectiveInvoker {
             .toList()
 
     fun invoke(target: Any, methodName: String, args: List<Any?>): Any? {
-        val method = target.javaClass.methods.firstOrNull { it.name == methodName }
+        val method = target.javaClass.methods.firstOrNull {
+            it.name == methodName && it.declaringClass != Any::class.java && !it.name.contains('$')
+        }
             ?: error("unknown method: $methodName")
         val params = method.parameterTypes
         val converted = Array<Any?>(params.size) { index -> convert(args.getOrNull(index), params[index]) }

@@ -53,6 +53,7 @@ import heizige.kk.khatkit.app.core.data.datastore.Settings
 import heizige.kk.khatkit.app.core.data.datastore.getCurrentChatModel
 import heizige.kk.khatkit.app.core.data.datastore.findModelProviderName
 import heizige.kk.khatkit.app.core.data.model.RoleTemplates
+import heizige.kk.khatkit.app.core.data.ai.tools.AgentDevicePolicy
 import heizige.kk.khatkit.ai.provider.ModelType
 import heizige.kk.khatkit.app.core.ui.components.ai.ModelSelector
 import heizige.kk.khatkit.app.core.ui.components.ui.Select
@@ -88,7 +89,10 @@ import heizige.kk.khatkit.uikit.mochi.rememberKkReduceMotion
 @Composable
 fun AssistantPage(vm: AssistantViewModel = hiltViewModel()) {
     val settings by vm.settings.collectAsStateWithLifecycle()
+    val app = androidx.compose.ui.platform.LocalContext.current.applicationContext
+    var personalId by remember { mutableStateOf<Uuid?>(null) }
     val createState = useEditState<Assistant> {
+        AgentDevicePolicy(app, it.id).initialize(personal = it.id == personalId)
         vm.addAssistant(it)
     }
     val navController = LocalNavController.current
@@ -239,7 +243,7 @@ fun AssistantPage(vm: AssistantViewModel = hiltViewModel()) {
                                 enableMemory = true,
                                 autoExtractMemory = true,
                                 enableRecentChatsReference = true,
-                            )
+                            ).also { personalId = it.id }
                         )
                     },
                     navId = "assistant.add",
@@ -299,7 +303,7 @@ fun AssistantPage(vm: AssistantViewModel = hiltViewModel()) {
         }
     }
 
-    AssistantCreationSheet(createState, settings)
+    AssistantCreationSheet(createState, settings) { personalId = null }
 
     RikkaConfirmDialog(
         show = deleteTarget != null,
@@ -373,7 +377,7 @@ private fun AssistantTagsFilterRow(
 }
 
 @Composable
-private fun AssistantCreationSheet(state: EditState<Assistant>, settings: Settings) {
+private fun AssistantCreationSheet(state: EditState<Assistant>, settings: Settings, onImport: () -> Unit) {
     PrimaryBottomSheet(
         visible = state.isEditing,
         title = stringResource(R.string.assistant_page_new),
@@ -461,6 +465,7 @@ private fun AssistantCreationSheet(state: EditState<Assistant>, settings: Settin
                         AssistantImporter(
                             assistant = assistant,
                             onUpdate = {
+                                onImport()
                                 update(it)
                                 state.confirm()
                             },

@@ -67,14 +67,16 @@ object BridgeFactory {
         cardCallHost: CardCallHost? = null,
         onToast: ((String) -> Unit)? = null,
         messageResolver: (RuntimeText) -> String = RuntimeText::diagnosticMessage,
+        rootEnabled: () -> Boolean = { enableRoot },
     ): CardExecutor = withContext(Dispatchers.IO) {
         val appContext = context.applicationContext
         val http = HttpClient(CIO.create())
         val root = File(appContext.filesDir, "khatkit")
 
-        val shizukuBridge = if (ShizukuBridgeImpl.isAvailable()) ShizukuBridgeImpl() else null
-        val rootBridge = if (enableRoot && RootBridgeImpl.isAvailable()) RootBridgeImpl() else null
-        val accessibilityBridge = AccessibilityBridgeHolder.current()
+        val shizukuBridge = ShizukuBridgeImpl()
+        val rootBridge = RootBridgeImpl(rootEnabled)
+        fun shizuku() = shizukuBridge.takeIf { ShizukuBridgeImpl.isAvailable() }
+        fun verifiedRoot() = rootBridge.takeIf { rootEnabled() && RootBridgeImpl.current().status == RootStatus.READY }
 
         // 原生依赖包：随云端卡片下载，校验 sha256 + ECDSA 签名后 DexClassLoader 加载为动态 bridge。
         // 固定公钥在 PinnedDependencyKey（构建时写入），另在线核对服务端 pubkey 指纹（best-effort）。
@@ -142,9 +144,9 @@ object BridgeFactory {
                     request = request,
                 )
             },
-            shizuku = shizukuBridge,
-            root = rootBridge,
-            accessibility = accessibilityBridge,
+            currentShizuku = ::shizuku,
+            currentRoot = ::verifiedRoot,
+            currentAccessibility = AccessibilityBridgeHolder::current,
             schedule = schedule ?: UnavailableScheduleBridge(),
             browserProvider = browserProvider,
             lanShare = lanShare,
@@ -155,10 +157,8 @@ object BridgeFactory {
             },
         )
 
-        val commandRunner = when {
-            shizukuBridge != null -> CommandRunner { command -> shizukuBridge.runCommand(command) }
-            rootBridge != null -> CommandRunner { command -> rootBridge.shell(command) }
-            else -> null
+        val commandRunner = CommandRunner { command ->
+            shizuku()?.runCommand(command) ?: verifiedRoot()?.shell(command) ?: error("COMMAND_UNAVAILABLE")
         }
 
         val luaRuntime = LuaRuntimeManager(appContext, hubBaseUrl) { onDependencyStatus?.invoke(it) }

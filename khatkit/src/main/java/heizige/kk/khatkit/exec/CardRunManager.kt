@@ -30,7 +30,10 @@ class CardRunManager(
         card: LoadedCard,
         args: Map<String, Any?>,
         execution: suspend (LoadedCard, Map<String, Any?>) -> EngineResult = execute,
-    ): EngineResult {
+    ): EngineResult = runTransient { execution(card, args) }
+
+    /** Ephemeral scripts share the same cancellation context and compute permits as installed cards. */
+    suspend fun runTransient(execution: suspend () -> EngineResult): EngineResult {
         val completion = CompletableDeferred<EngineResult>()
         val job = scope.launch(Dispatchers.Default) {
             val lease = ExecutionLease(semaphore, currentCoroutineContext().job)
@@ -40,7 +43,7 @@ class CardRunManager(
                     CardRunContext(currentCoroutineContext().job, lease),
                 )) {
                     val result = try {
-                        execution(card, args)
+                        execution()
                     } catch (e: CancellationException) {
                         throw e
                     } catch (e: Throwable) {

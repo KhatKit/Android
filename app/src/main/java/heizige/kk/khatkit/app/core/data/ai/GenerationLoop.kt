@@ -168,6 +168,7 @@ class GenerationLoop(
         repairStopped: suspend (UIMessagePart.Tool?) -> Boolean = { false },
         chargeRequest: (suspend (tokens: Long?, complete: Boolean) -> Boolean)? = null,
         onStepStarted: () -> Unit = {},
+        refreshDeviceTools: (suspend () -> List<Tool>)? = null,
         onCheckpoint: suspend (List<UIMessage>) -> Unit = {},
     ): Flow<GenerationChunk> = flow {
         val provider = model.findProvider(settings.providers) ?: error("Provider not found")
@@ -536,6 +537,11 @@ class GenerationLoop(
             if (executedTools.isEmpty()) {
                 onStopped(GenerationStopReason.WAITING_APPROVAL)
                 break
+            }
+            if (refreshDeviceTools != null && executedTools.any {
+                    it.toolName in setOf("verify_root_access", "device_capabilities", "khatkit__install_card")
+                }) {
+                registry = registry.rebind(refreshDeviceTools() + outputs.reader)
             }
 
             // 工具执行后通常会继续下一次模型请求；如果这一轮已经达到上下文阈值，

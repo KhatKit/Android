@@ -409,6 +409,10 @@ internal fun ChatScaffold(
     val taskHidden = hiddenTaskBranch != null && hiddenTaskBranch == conversation.messageNodes
         .lastOrNull { it.role == MessageRole.USER }?.currentMessage?.id?.toString()
     val assistant = if (cli != null) setting.getCurrentAssistant() else setting.getAssistantById(conversation.assistantId) ?: setting.getCurrentAssistant()
+    if (vm != null && !setting.init && cli == null && !archived && conversation.groupConfig == null &&
+        assistant.id == conversation.assistantId && setting.assistants.any { it.id == assistant.id }) {
+        DeviceAwarenessPrompt(assistant.id)
+    }
     val messageSelection = remember(conversation.id) { ChatMessageSelectionManager() }
     val chatScrollAnchor = rememberChatScrollAnchor(conversation, setting)
     LaunchedEffect(previewMode, sidebarState.isOpen) { messageSelection.hide() }

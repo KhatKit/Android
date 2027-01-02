@@ -1,0 +1,107 @@
+package heizige.kk.khatkit.app.core.data.ai.tools
+
+import android.content.Context
+import heizige.kk.khatkit.app.R
+import heizige.kk.khatkit.app.core.data.automation.ApprovalCategory
+import heizige.kk.khatkit.bridge.impl.*
+import heizige.kk.khatkit.card.CardManifest
+import heizige.kk.khatkit.exec.CommandRunner
+import kotlin.uuid.Uuid
+
+enum class DeviceGrant(val title: Int) {
+    AWARENESS(R.string.agent_awareness),
+    INFO(R.string.agent_device_info),
+    APPS(R.string.agent_apps),
+    ACCESSIBILITY(R.string.greeting_permission_accessibility_title),
+    SHIZUKU(R.string.greeting_permission_shizuku_title),
+    ROOT(R.string.greeting_permission_root_title),
+    LUA(R.string.agent_lua),
+    SCRIPT_DEVICE(R.string.agent_script_device),
+}
+
+/** Device-local only. Never accept grants from serialized Assistant, model tools or imported roles. */
+class AgentDevicePolicy(context: Context, id: Uuid) {
+    private val key = id.toString()
+    private val store = context.getSharedPreferences("agent_device_policy", Context.MODE_PRIVATE)
+    val configured get() = store.contains(key)
+    fun read(): Set<DeviceGrant> {
+        val flags = store.getStringSet(key, emptySet()).orEmpty()
+        return DeviceGrant.entries.filterTo(mutableSetOf()) { it.name in flags }
+    }
+    fun save(grants: Set<DeviceGrant>) {
+        store.edit().putStringSet(key, grants.mapTo(mutableSetOf()) { it.name }).apply()
+    }
+    fun initialize(personal: Boolean) {
+        if (!configured) save(if (personal) PERSONAL_DEFAULTS else emptySet())
+    }
+    fun revoke() = save(emptySet())
+
+    companion object {
+        val PERSONAL_DEFAULTS = setOf(DeviceGrant.AWARENESS, DeviceGrant.INFO)
+    }
+}
+
+internal val protectedBridges = setOf("root", "shizuku", "accessibility")
+
+internal fun Set<DeviceGrant>.allowsBridge(name: String) = when (name) {
+    "root" -> DeviceGrant.ROOT in this
+    "shizuku" -> DeviceGrant.SHIZUKU in this
+    "accessibility" -> DeviceGrant.ACCESSIBILITY in this
+    else -> true
+}
+
+internal fun CardManifest.needsDeviceReview() = isCommand || privilege == "elevated" ||
+    requiredBridges.any { it in protectedBridges || it == "system" || it == "tool" }
+
+/** Scope captured by the host, never from card arguments. Never switch backend after selection. */
+internal class DeviceCardScope(
+    private val grants: () -> Set<DeviceGrant>,
+    private val ready: (String) -> Boolean,
+    private val deniedByPolicy: (ApprovalCategory) -> Boolean = ::denied,
+) {
+    private val initial = grants()
+    fun allowed(name: String): Boolean {
+        if (name !in protectedBridges) return true
+        val category = if (name == "accessibility") ApprovalCategory.UI_ACTION else ApprovalCategory.SHELL_ROOT
+        return initial.allowsBridge(name) && grants().allowsBridge(name) && !deniedByPolicy(category) && ready(name)
+    }
+    val backend = listOf("shizuku", "root").firstOrNull(::allowed)
+    fun has(grant: DeviceGrant) = grant in initial && grant in grants()
+    fun hostActions(session: Boolean): Set<String> = buildSet {
+        if (has(DeviceGrant.INFO)) add("screen_state")
+        if (deniedByPolicy(ApprovalCategory.UI_ACTION)) return@buildSet
+        if (session && has(DeviceGrant.ACCESSIBILITY)) {
+            add("overlay_show")
+            add("overlay_hide")
+        }
+        if (backend?.let(::allowed) == true) {
+            add("unlock")
+            if (has(DeviceGrant.APPS) && !deniedByPolicy(ApprovalCategory.APP_MANAGE) && allowed("accessibility")) {
+                add("background_start")
+                add("background_stop")
+                add("background_status")
+            }
+        }
+    }
+    fun accepts(manifest: CardManifest) = manifest.requiredBridges.all(::allowed) &&
+        (!(manifest.isCommand || manifest.privilege == "elevated") || backend?.let(::allowed) == true)
+
+    fun methodAllowed(key: String): Boolean = when (key) {
+        "system.launchApp", "system.openUrl", "system.share" ->
+            has(DeviceGrant.APPS) && !deniedByPolicy(ApprovalCategory.APP_MANAGE)
+        "system.screenState", "system.battery", "system.storage", "system.connectivity" -> has(DeviceGrant.INFO)
+        "host.health", "host.capabilities" -> has(DeviceGrant.AWARENESS)
+        "tool.wakeScreen" -> allowed("accessibility")
+        else -> allowed(key.substringBefore('.'))
+    }
+
+    fun command(manifest: CardManifest): CommandRunner? {
+        if (!manifest.isCommand) return null
+        val selected = manifest.requiredBridges.singleOrNull { it == "root" || it == "shizuku" } ?: backend
+        return CommandRunner { input ->
+            check(selected != null && allowed(selected)) { "CAPABILITY_DISABLED" }
+            if (selected == "shizuku") ShizukuBridgeImpl().runCommand(input)
+            else RootBridgeImpl { allowed("root") }.shell(input)
+        }
+    }
+}

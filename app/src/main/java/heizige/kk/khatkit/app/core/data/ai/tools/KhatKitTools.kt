@@ -59,6 +59,9 @@ import heizige.kk.khatkit.app.core.data.terminal.TerminalPluginRepository
 import heizige.kk.khatkit.record.UiBBox
 import heizige.kk.khatkit.record.VisualGrounding
 import heizige.kk.khatkit.card.CardManifest
+import heizige.kk.khatkit.bridge.impl.RootBridgeImpl
+import heizige.kk.khatkit.bridge.impl.RootStatus
+import heizige.kk.khatkit.bridge.impl.ShizukuBridgeImpl
 import heizige.kk.khatkit.card.CardStrings
 import heizige.kk.khatkit.ai.provider.ProviderManager
 import heizige.kk.khatkit.card.CardParser
@@ -348,7 +351,10 @@ class KhatKitToolProvider(
     /** 是否注入 root bridge（默认关，L2 高风险）。 */
     override var enableRoot: Boolean
         get() = settings.getBoolean(KEY_ENABLE_ROOT, false)
-        set(value) = settings.edit().putBoolean(KEY_ENABLE_ROOT, value).apply()
+        set(value) {
+            if (value != enableRoot) RootBridgeImpl.invalidate()
+            settings.edit().putBoolean(KEY_ENABLE_ROOT, value).apply()
+        }
 
     /** 下载并发上限（策略层，脚本不能覆盖）。 */
     override var downloadConcurrency: Int
@@ -452,7 +458,7 @@ class KhatKitToolProvider(
                 context = appContext,
                 scope = scope,
                 ui = uiHost,
-                enableRoot = enableRoot,
+                rootEnabled = { enableRoot },
                 policy = DownloadPolicy(maxConcurrent = downloadConcurrency),
                 libResolver = LibResolver(
                     listOf(
@@ -814,7 +820,7 @@ class KhatKitToolProvider(
             val scriptArgs = arguments.filterKeys { !it.startsWith("__khatkit_ui") } + mapOf("__khatkit_trigger" to trigger)
             val executionOptions = options.copy(
                 interactionId = runId,
-                approvalMode = if (trigger == "AI" || options.cardCallChain != null) {
+                approvalMode = if (trigger == "AI" || options.cardCallChain != null || options.methodAllowed != null) {
                     CardApprovalMode.DEFAULT
                 } else {
                     CardApprovalMode.BYPASS
@@ -1076,7 +1082,18 @@ class KhatKitToolProvider(
         cloudDiscovery: Boolean = true,
         enabledCards: Set<String>? = null,
         workspace: CardWorkspace? = null,
+        deviceGrants: (() -> Set<DeviceGrant>)? = null,
     ): List<Tool> = withContext(Dispatchers.IO) {
+        val device = deviceGrants?.let { grants ->
+            DeviceCardScope(grants, ready = { name ->
+                when (name) {
+                    "root" -> enableRoot && RootBridgeImpl.current().status == RootStatus.READY
+                    "shizuku" -> ShizukuBridgeImpl.isAvailable()
+                    "accessibility" -> AccessibilityBridgeHolder.current() != null
+                    else -> false
+                }
+            })
+        }
         // 内置卡片先落地（已存在的跳过），保证随版本新增的示例卡片可见
         if (!builtinsInstalled) {
             runCatching { BuiltinCards.install(appContext, cache) }
@@ -1088,23 +1105,20 @@ class KhatKitToolProvider(
         val installed = specs
             .filter {
                 it.supportsAi() && !(isVflowCard(it.name) && !vflowReady) &&
-                    it.card != null && (workspace != null || !it.card.manifest.usesCardWorkspace())
+                    it.card != null && (workspace != null || !it.card.manifest.usesCardWorkspace()) &&
+                    device?.accepts(it.card.manifest) != false
             }
         val cardTools = installed
-            .map { spec -> spec.toTool(conversationId, workspace) } +
+            .map { spec -> spec.toTool(conversationId, workspace, device) } +
             (if (cloudDiscovery && conversationId != null) listOf(installTool(enabledCards)) else emptyList()) +
             (if (cloudDiscovery || specs.isNotEmpty()) {
-                listOf(cloudScriptsTool(conversationId, enabledCards, cloudDiscovery, workspace))
+                listOf(cloudScriptsTool(conversationId, enabledCards, cloudDiscovery, workspace, device))
             } else emptyList()) +
-            runFlowTool(installed.associateBy { it.name }, conversationId) +
+            runFlowTool(installed.associateBy { it.name }, conversationId, device) +
             buildGenerativeUiTool(appContext)
-        // 无障碍可用时挂宿主专用内置工具（overlay/screen_state/unlock）；
-        // 看屏幕与基本动作已外置为 a11y_screen / a11y_act / a11y_visual_act 卡片
-        if (AccessibilityBridgeHolder.current() == null) {
-            cardTools
-        } else {
-            cardTools + listOf(deviceActTool())
-        }
+        val actions = device?.hostActions(AutomationManager.status.value != null)
+            ?: if (AccessibilityBridgeHolder.current() != null) HOST_DEVICE_ACTIONS else emptySet()
+        if (actions.isEmpty()) cardTools else cardTools + deviceActTool(device, actions)
     }
 
     /** vFlow 联动是可选能力：名字以 vflow_ 开头的卡片默认对 AI 隐藏。 */
@@ -1171,10 +1185,10 @@ class KhatKitToolProvider(
         },
     )
 
-    private fun CardToolSpec.toTool(conversationId: kotlin.uuid.Uuid?, workspace: CardWorkspace?): Tool {
-        // 审批已统一移到自动化悬浮看板（runCardWithStatus），这里不再走会话内审批
+    private fun CardToolSpec.toTool(conversationId: kotlin.uuid.Uuid?, workspace: CardWorkspace?, device: DeviceCardScope? = null): Tool {
         return Tool(
             name = "khatkit__$name",
+            needsApproval = { device != null && card?.manifest?.needsDeviceReview() == true },
             description = descriptionText(),
             parameters = { inputSchema() },
             systemPrompt = { _, messages ->
@@ -1192,6 +1206,7 @@ class KhatKitToolProvider(
                 // 任何异常都收敛成 error 文本，不能让卡片问题打断整轮生成。
                 val result = try {
                     val card = card
+                    if (card != null && device?.accepts(card.manifest) == false) return@execute flowErrorParts("CAPABILITY_DISABLED")
                     val projectFs = if (card != null && card.manifest.usesCardWorkspace()) {
                         if (workspace == null) return@execute flowErrorParts("WORKSPACE_REQUIRED")
                         val prepared = workspace.prepare(card.manifest, args as JsonObject, requestedUi != UiMode.HEADLESS)
@@ -1211,6 +1226,8 @@ class KhatKitToolProvider(
                             uiSchema = entry?.uiSchema,
                             uiMode = requestedUi,
                             options = CardExecutionOptions(
+                                methodAllowed = device?.let { it::methodAllowed },
+                                scopedCommand = device?.command(card.manifest),
                                 projectFs = projectFs,
                                 ui = projectFs?.confirmationUi(
                                     uiHost,
@@ -1261,6 +1278,7 @@ class KhatKitToolProvider(
         enabledCards: Set<String>?,
         cloudDiscovery: Boolean,
         workspace: CardWorkspace?,
+        device: DeviceCardScope?,
     ): Tool = Tool(
         name = "khatkit__search_cloud_cards",
         description = "用 query 按名称、描述或标签搜索本地已安装的卡片。" +
@@ -1320,8 +1338,13 @@ class KhatKitToolProvider(
                         json.parseToJsonElement(params.str("args") ?: "{}") as? JsonObject
                     }.getOrNull()
                     if (runArgs == null) flowErrorParts("INVALID_CARD_ARGUMENTS") else {
-                        search(runName, true).firstOrNull { it.card != null }?.toTool(conversationId, workspace)?.execute(runArgs)
-                            ?: flowErrorParts("CARD_NOT_FOUND: $runName")
+                        val selected = search(runName, true).firstOrNull { it.card != null }
+                        when {
+                            selected == null -> flowErrorParts("CARD_NOT_FOUND: $runName")
+                            device != null && selected.card?.manifest?.needsDeviceReview() == true ->
+                                flowErrorParts("USE_DIRECT_TOOL_FOR_APPROVAL")
+                            else -> selected.toTool(conversationId, workspace, device).execute(runArgs)
+                        }
                     }
                 }
             } else {
@@ -1377,7 +1400,7 @@ class KhatKitToolProvider(
      * 内置工具：流（Flow）——把多个卡片/内置工具操作按顺序合成一个流。
      *
      * steps 是 JSON 数组字符串，每步 `{"card":"<名称>","args":{...},"continue_on_error":false}`；
-     * card 支持已安装卡片、云端卡片（按需自动安装）以及内置工具 `device_screen` / `device_act`。
+     * 聊天仅支持已安装且已授权的普通卡片，敏感工具须直接调用。
      * args 支持 `${steps[i].xxx}` 占位符引用前面步骤的输出（见 [resolveFlowArgs]）。
      * 整段流只请求一次授权（`运行流：N 步`，类别 card_run）；每一步仍走
      * [runCardWithStatus] 中央路径，自动化看板 / 套餐计量 / 取消 / 放手模式全部生效；
@@ -1387,6 +1410,7 @@ class KhatKitToolProvider(
     private fun runFlowTool(
         cards: Map<String, CardToolSpec>,
         conversationId: kotlin.uuid.Uuid?,
+        device: DeviceCardScope?,
     ): Tool = Tool(
         name = "khatkit__run_flow",
         description = "把多个卡片/工具操作按顺序合成一个流（Flow），只需授权一次，适合「截图→OCR→抠图→水印」等多步任务。" +
@@ -1394,7 +1418,7 @@ class KhatKitToolProvider(
             "args 里可用占位符引用前面步骤的输出：\${steps[0].outputs[0].path}（第 0 步 outputs 第 0 项的 path）、" +
             "\${steps[0].result.path}（result 可省略，等价于 \${steps[0].path}）、\${steps[0].字段名}；" +
             "单值占位符保留原始类型，字符串内嵌时 map/list 会序列化成 JSON。" +
-            "card 支持已安装卡片、云端卡片（自动安装）与内置工具 device_screen / device_act。" +
+            "使用已启用的已安装卡片。聊天中的设备动作和敏感卡片须直接调用，单独确认。" +
             "stop_on_error 默认 true（任一步失败即停止）；某步设 continue_on_error=true 可失败后继续。" +
             "每一步都会显示在自动化看板上，最终返回中文摘要与每步结果 JSON。",
         parameters = {
@@ -1417,13 +1441,14 @@ class KhatKitToolProvider(
                 required = listOf("steps"),
             )
         },
-        execute = { args -> runFlow(jsonToMap(args), cards, conversationId) },
+        execute = { args -> runFlow(jsonToMap(args), cards, conversationId, device) },
     )
 
     private suspend fun runFlow(
         params: Map<String, Any?>,
         cards: Map<String, CardToolSpec>,
         conversationId: kotlin.uuid.Uuid?,
+        device: DeviceCardScope?,
     ): List<UIMessagePart> {
         val stepsRaw = params.str("steps")
             ?: return flowErrorParts("缺少参数：steps（JSON 数组字符串）")
@@ -1456,7 +1481,7 @@ class KhatKitToolProvider(
             AutomationManager.update("流步骤 ${index + 1}/${spec.steps.size}：${step.card}")
             val resolvedArgs = resolveFlowArgs(step.args, stepOutputs)
             val result = try {
-                runFlowStep(step.card, resolvedArgs, cards, conversationId)
+                runFlowStep(step.card, resolvedArgs, cards, conversationId, device)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Throwable) {
@@ -1504,8 +1529,13 @@ class KhatKitToolProvider(
         args: Map<String, Any?>,
         cards: Map<String, CardToolSpec>,
         conversationId: kotlin.uuid.Uuid?,
+        device: DeviceCardScope?,
     ): EngineResult {
         val normalized = name.removePrefix("khatkit__").trim()
+        if (device != null && (normalized in setOf("device_screen", "device_act") ||
+                cards[normalized]?.card?.manifest?.needsDeviceReview() == true)) {
+            return EngineResult.Err("USE_DIRECT_TOOL_FOR_APPROVAL", normalized)
+        }
         when (normalized) {
             "device_screen" -> {
                 val capture = withContext(Dispatchers.IO) {
@@ -1531,7 +1561,8 @@ class KhatKitToolProvider(
         if (isVflowCard(card.manifest.name) && !vflowConfigured()) {
             return EngineResult.Err("VFLOW_NOT_CONFIGURED", VFLOW_NOT_CONFIGURED_HINT)
         }
-        return runCardWithStatus(card, args, trigger = "flow", conversationId = conversationId)
+        return runCardWithStatus(card, args, trigger = "flow", conversationId = conversationId,
+            options = CardExecutionOptions(methodAllowed = device?.let { it::methodAllowed }))
     }
 
     /** 内置工具输出：JSON 对象直接采用（含 error 视为失败），纯文本包成 `{"result": ...}`。 */
@@ -1559,15 +1590,15 @@ class KhatKitToolProvider(
      * 看屏幕与基本动作（click/tap/swipe/setText/global/open_app/wait/wake/ui_snapshot）
      * 已外置为 a11y_screen / a11y_act / a11y_visual_act 卡片，由卡片经 accessibility 桥调用。
      */
-    private fun deviceActTool(): Tool = Tool(
+    private fun deviceActTool(device: DeviceCardScope?, actions: Set<String>): Tool = Tool(
         name = "khatkit__device_act",
-        description = "宿主专用自动化会话动作（需要 AutomationManager 审批 + 看板）：\n" +
+        needsApproval = { args -> device != null && (args as? JsonObject)?.string("action") != "screen_state" },
+        description = "仅允许 ${actions.joinToString()}。设备动作需确认。动作说明：\n" +
             "overlay_hide（临时隐藏自动化悬浮看板，duration_ms 默认 5000、范围 1000..30000，到时自动恢复；" +
             "用户授权请求会强制重新显示看板）、overlay_show（立即恢复看板显示）、" +
             "screen_state（返回物理屏幕状态）、background_start（实验功能，package_name 必填；仅支持明确提供创建/销毁虚拟屏命令的系统，原生 Android 暂不支持）、background_stop / background_status（关闭或查询会话）、" +
             "unlock（root/Shizuku 下执行 KEYCODE_WAKEUP + 上滑解锁；安全锁屏无法绕过，会返回中文说明）。\n" +
-            "点击/输入/滑动/打开应用/等待/截图/节点快照等基本操作请改用 a11y_act / a11y_screen / a11y_visual_act 卡片。" +
-            "overlay_hide / overlay_show 不操作屏幕，无需用户授权；screen_state 只读同理；unlock / background_start 需要用户授权（ui_action）。",
+            "点击/输入/滑动/打开应用/等待/截图/节点快照等基本操作请改用 a11y_act / a11y_screen / a11y_visual_act 卡片。",
         parameters = {
             InputSchema.Obj(
                 properties = buildJsonObject {
@@ -1576,8 +1607,7 @@ class KhatKitToolProvider(
                         put(
                             "enum",
                             JsonArray(
-                                listOf("overlay_hide", "overlay_show", "screen_state", "unlock", "background_start", "background_stop", "background_status")
-                                    .map { JsonPrimitive(it) }
+                                actions.map { JsonPrimitive(it) }
                             )
                         )
                         put("description", "要执行的宿主动作。")
@@ -1603,8 +1633,10 @@ class KhatKitToolProvider(
                         "a11y_act（基本动作）、a11y_screen（截图+节点）、a11y_visual_act（视觉定位+动作）卡片；" +
                         "本工具还支持 background_start / background_stop / background_status。"
                 ))
+            } else if (action !in actions || (device != null && action !in device.hostActions(AutomationManager.status.value != null))) {
+                flowErrorParts("CAPABILITY_DISABLED")
             } else {
-                listOf(UIMessagePart.Text(withContext(Dispatchers.IO) { deviceAct(params) }))
+                listOf(UIMessagePart.Text(withContext(Dispatchers.IO) { deviceAct(params, device) }))
             }
         },
     )
@@ -1722,7 +1754,7 @@ class KhatKitToolProvider(
     /** device_screen 结果：给模型的文本 + 可选的多模态图片路径。 */
     private data class ScreenCapture(val text: String, val imagePath: String? = null)
 
-    private suspend fun deviceAct(params: Map<String, Any?>): String {
+    private suspend fun deviceAct(params: Map<String, Any?>, device: DeviceCardScope? = null): String {
         val action = params.str("action")?.lowercase()
             ?: return "缺少参数：action"
         // Cancellation must not prevent read-only status or resource cleanup.
@@ -1759,7 +1791,7 @@ class KhatKitToolProvider(
             if (!AutomationManager.requestApproval("操作手机屏幕", deviceActApprovalDetail(action, params), ApprovalCategory.UI_ACTION)) {
                 return "用户拒绝授权，已取消操作：$action"
             }
-            return if (action == "wake") wakeScreenAction() else unlockScreenAction()
+            return if (action == "wake") wakeScreenAction() else unlockScreenAction(device)
         }
         val bridge = AccessibilityBridgeHolder.current()
             ?: return "无障碍服务未开启，请在系统设置中开启 KhatKit 的无障碍服务后再试"
@@ -1786,7 +1818,7 @@ class KhatKitToolProvider(
                 )) {
                 return appContext.getString(R.string.automation_background_approval_denied)
             }
-            return startBackgroundAppSession(packageName)
+            return startBackgroundAppSession(packageName, device)
         }
         AutomationManager.update(deviceActLabel(action, params))
         val category = if (action == "open_app") {
@@ -1996,8 +2028,8 @@ class KhatKitToolProvider(
         ).orEmpty()
     }
 
-    private suspend fun startBackgroundAppSession(packageName: String): String {
-        val runShell = backgroundDisplayShellRunner()
+    private suspend fun startBackgroundAppSession(packageName: String, device: DeviceCardScope?): String {
+        val runShell = backgroundDisplayShellRunner(device, "background_start")
             ?: return buildJsonObject {
                 put("ok", false)
                 put("error", appContext.getString(R.string.automation_background_shell_required))
@@ -2013,8 +2045,16 @@ class KhatKitToolProvider(
         }
     }
 
-    private suspend fun backgroundDisplayShellRunner(): ((String) -> String)? {
+    private suspend fun backgroundDisplayShellRunner(device: DeviceCardScope?, action: String): ((String) -> String)? {
         val bridges = executor().bridges
+        if (device != null) return { command ->
+            check(action in device.hostActions(AutomationManager.status.value != null)) { "CAPABILITY_DISABLED" }
+            when (device.backend) {
+                "root" -> checkNotNull(bridges.rootBridge()).shell(command)
+                "shizuku" -> checkNotNull(bridges.shizukuBridge()).shell(command)
+                else -> error("CAPABILITY_DISABLED")
+            }
+        }
         bridges.rootBridge()?.let { root -> return { command -> root.shell(command) } }
         bridges.shizukuBridge()?.let { shizuku -> return { command -> shizuku.shell(command) } }
         return null
@@ -2033,18 +2073,13 @@ class KhatKitToolProvider(
      * KEYCODE_WAKEUP + 上滑（`input swipe 540 1800 540 600`）解除普通锁屏；
      * 安全锁屏（PIN / 密码 / 图案）无法用 input 绕过，返回中文说明。
      */
-    private suspend fun unlockScreenAction(): String {
+    private suspend fun unlockScreenAction(device: DeviceCardScope?): String {
         if (!keyguardLocked()) return "设备当前未锁定，无需解锁；${screenStateJson()}"
-        val root = executor().bridges.rootBridge()
-        val shizuku = executor().bridges.shizukuBridge()
-        val runner = when {
-            root != null -> "root" to { cmd: String -> root.shell(cmd) }
-            shizuku != null -> "shizuku" to { cmd: String -> shizuku.shell(cmd) }
-            else -> null
-        } ?: return "设备已锁定，但未开启 root / Shizuku，无法通过 shell 唤醒并上滑解锁。" +
+        val shell = backgroundDisplayShellRunner(device, "unlock")
+            ?: return "设备已锁定，但未开启 root / Shizuku，无法通过 shell 唤醒并上滑解锁。" +
             "请在 KhatKit 设置中开启 Shizuku 或 root 后重试，或手动解锁屏幕。"
-        val (name, shell) = runner
-        runCatching { shell("input keyevent KEYCODE_WAKEUP") }
+        val name = device?.backend ?: "root / Shizuku"
+        runCatching { shell("input keyevent KEYCODE_WAKEUP") }.getOrElse { return "DEVICE_ACTION_FAILED" }
         delay(UNLOCK_STEP_DELAY_MS)
         val swipe = runCatching { shell("input swipe 540 1800 540 600") }
         delay(UNLOCK_STEP_DELAY_MS)
@@ -3108,7 +3143,7 @@ private val REUSABLE_STRING_KEYS = setOf(
     "format", "mode", "language", "operation", "direction", "orientation", "unit", "output_type",
 )
 
-private fun toElement(value: Any?, depth: Int = 0): JsonElement = when (value) {
+internal fun toElement(value: Any?, depth: Int = 0): JsonElement = when (value) {
     null -> JsonNull
     is JsonElement -> value
     is String -> JsonPrimitive(value)

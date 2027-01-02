@@ -34,12 +34,12 @@ class HostBridgeImpl(
     }
 
     override fun health(): Map<String, Any?> = mapOf(
-        "root" to RootBridgeImpl.isAvailable(),
+        "root" to (registry()?.rootBridge() != null),
         "shizuku" to ShizukuBridgeImpl.isAvailable(),
         "accessibility" to (AccessibilityBridgeHolder.current() != null),
         "allFiles" to AllFilesAccess.isGranted(),
-        "overlay" to true,
-        "notifications" to true,
+        "overlay" to android.provider.Settings.canDrawOverlays(context),
+        "notifications" to (context.getSystemService(android.app.NotificationManager::class.java)?.areNotificationsEnabled() == true),
         // store.sql 的全文检索能力：平台 SQLite 不带 FTS5 时卡片应退化为 LIKE
         "fts5" to CardSqlRepository.fts5Supported(context),
     )

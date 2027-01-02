@@ -44,6 +44,9 @@ class BridgeRegistry(
     private val lanShare: LanShareBridge? = null,
     private val localeTags: () -> List<String> = { listOf(java.util.Locale.getDefault().toLanguageTag()) },
     private val cardCallHost: CardCallHost? = null,
+    private val currentRoot: () -> RootBridge? = { root },
+    private val currentShizuku: () -> ShizukuBridge? = { shizuku },
+    private val currentAccessibility: () -> AccessibilityBridge? = { accessibility },
 ) {
     /**
      * 运行期动态注册的 bridge（原生依赖包加载后注册，如 imageToolbox）。
@@ -63,10 +66,10 @@ class BridgeRegistry(
     fun dynamicBridge(name: String): Any? = dynamicBridges[name]
 
     /** 宿主侧 AI 设备工具：解锁屏幕时用 root shell（优先）或 Shizuku shell。 */
-    fun rootBridge(): RootBridge? = root
+    fun rootBridge(): RootBridge? = currentRoot()
 
     /** 宿主侧 AI 设备工具：无 root 时回退 Shizuku shell。 */
-    fun shizukuBridge(): ShizukuBridge? = shizuku
+    fun shizukuBridge(): ShizukuBridge? = currentShizuku()
 
     /**
      * 当前设备具备的能力集合。
@@ -92,9 +95,9 @@ class BridgeRegistry(
         if (web != null) add("web")
         if (download != null) add("download")
         if (storeProvider != null) add("store")
-        if (shizuku != null) add("shizuku")
-        if (root != null) add("root")
-        if (accessibility != null) add("accessibility")
+        if (currentShizuku() != null) add("shizuku")
+        if (currentRoot() != null) add("root")
+        if (currentAccessibility() != null) add("accessibility")
         if (schedule != null) add("schedule")
         if (browserProvider != null) add("browser")
         if (lanShare != null) add("lanshare")
@@ -146,6 +149,7 @@ class BridgeRegistry(
         cardCallChain: CardCallChain? = null,
         projectFs: FsBridge? = null,
         resolved: Map<CardManifest.DependencyReq, Any> = emptyMap(),
+        methodAllowed: ((String) -> Boolean)? = null,
     ): Boolean {
         val required = requiredOverride ?: manifest.requiredBridges
         require(manifest.requiredBridges.containsAll(required))
@@ -163,6 +167,7 @@ class BridgeRegistry(
             approvalGate = approvalGate,
             deadlineAt = deadlineAt,
             interactionId = interactionId ?: manifest.name,
+            methodAllowed = methodAllowed,
         )
         val strings = CardStrings(manifest, locales ?: localeTags())
         engine.define("i18n", scopedBridge(context, "i18n", CardI18nBridge(strings)))
@@ -229,9 +234,9 @@ class BridgeRegistry(
                         grants = context.grants,
                     ),
                 )
-                "shizuku" -> shizuku
-                "root" -> root
-                "accessibility" -> accessibility
+                "shizuku" -> currentShizuku()
+                "root" -> currentRoot()
+                "accessibility" -> currentAccessibility()
                 "schedule" -> when (val s = schedule) {
                     is CardBindable -> s.bindCard(manifest.name)
                     else -> s

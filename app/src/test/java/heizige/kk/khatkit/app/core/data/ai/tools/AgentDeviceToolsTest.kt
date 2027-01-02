@@ -1,0 +1,87 @@
+package heizige.kk.khatkit.app.core.data.ai.tools
+
+import heizige.kk.khatkit.app.core.data.ai.AgentToolRegistry
+import heizige.kk.khatkit.app.core.data.automation.ApprovalCategory
+import heizige.kk.khatkit.bridge.BridgeContext
+import heizige.kk.khatkit.bridge.impl.RootCheck
+import heizige.kk.khatkit.bridge.impl.RootStatus
+import heizige.kk.khatkit.card.CardManifest
+import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.*
+import org.junit.Assert.*
+import org.junit.Test
+
+class AgentDeviceToolsTest {
+    @Test fun appRootDoesNotGrantAssistantRoot() {
+        val ready = RootCheck(RootStatus.READY, 123)
+        val disabled = rootReport(false, ready, true)
+        assertEquals("disabled", disabled.string("verification"))
+        assertFalse("last_check_ms" in disabled)
+        val report = rootReport(true, ready, false)
+        assertEquals("ready", report.string("verification"))
+        assertEquals(JsonPrimitive(false), report["assistant_enabled"])
+        assertEquals(JsonPrimitive(true), report["approval_required"])
+        assertEquals("unknown", rootReport(true, RootCheck(RootStatus.UNKNOWN), true).string("verification"))
+    }
+
+    @Test fun approvalBoundariesAndRevocation() {
+        var grants = setOf(DeviceGrant.ROOT, DeviceGrant.INFO)
+        var deny = false
+        val scope = DeviceCardScope({ grants }, { true }) { deny && it == ApprovalCategory.SHELL_ROOT }
+        val manifest = CardManifest("test", requires = CardManifest.Requires(bridges = listOf("root")))
+        val context = BridgeContext("test", "js", 0, permissions = mapOf("root.shell" to "allow"),
+            methodAllowed = scope::methodAllowed)
+        assertTrue(manifest.needsDeviceReview())
+        assertTrue(scope.accepts(manifest))
+        assertEquals("allow", context.policy("root.shell"))
+        assertEquals("deny", context.policy("system.launchApp"))
+        assertEquals(setOf("screen_state", "unlock"), scope.hostActions(false))
+        deny = true
+        assertFalse(scope.accepts(manifest))
+        assertEquals("deny", context.policy("root.shell"))
+        deny = false
+        grants = setOf(DeviceGrant.SHIZUKU)
+        assertFalse(scope.accepts(manifest))
+        assertFalse(scope.allowed("shizuku"))
+        assertEquals("deny", context.policy("root.shell"))
+        assertTrue(scope.hostActions(true).isEmpty())
+    }
+
+    @Test fun noAccessibilityNeededForScreenState() {
+        val scope = DeviceCardScope({ AgentDevicePolicy.PERSONAL_DEFAULTS }, { false }) { false }
+        assertEquals(setOf("screen_state"), scope.hostActions(false))
+        assertFalse(scope.accepts(CardManifest("test", engine = "command")))
+        assertFalse(scope.accepts(CardManifest("test", privilege = "elevated")))
+    }
+
+    @Test fun scriptLanguageAndDeclaredFieldsAreIndependentGrants() {
+        val args = buildJsonObject {
+            put("language", "lua")
+            put("code", "return args.x")
+        }
+        val pure = scriptRequest(args)
+        assertFalse(pure.allowed(true, emptySet()))
+        assertTrue(pure.allowed(false, setOf(DeviceGrant.LUA)))
+        val request = scriptRequest(JsonObject(args + ("capabilities" to JsonArray(listOf(JsonPrimitive("battery"))))))
+        assertFalse(request.allowed(true, setOf(DeviceGrant.INFO, DeviceGrant.LUA)))
+        assertTrue(request.allowed(false, setOf(DeviceGrant.INFO, DeviceGrant.SCRIPT_DEVICE, DeviceGrant.LUA)))
+        val bridge = ScriptDeviceInfo(request.fields) { it }
+        assertEquals("battery", bridge.info("battery"))
+        assertEquals(mapOf("error" to "NOT_DECLARED"), bridge.info("storage"))
+        for (invalid in listOf("language" to JsonPrimitive("shell"), "code" to JsonPrimitive("甲".repeat(22000)),
+            "timeout_ms" to JsonPrimitive(120001), "capabilities" to JsonArray(listOf(JsonPrimitive("root"))))) {
+            assertThrows(IllegalArgumentException::class.java) { scriptRequest(JsonObject(args + invalid)) }
+        }
+    }
+
+    @Test fun searchBindsSchemaAndRevocationRemovesIt() = runBlocking {
+        val script = agentTool("run_script", "script", confirm = true) { JsonNull }
+        val info = agentTool("device_info", "info") { JsonNull }
+        val registry = AgentToolRegistry(listOf(script, info))
+        assertEquals(listOf("tool_search", "device_info"), registry.visible().map { it.name })
+        registry.visible().first().execute(buildJsonObject { put("query", "运行脚本") })
+        assertTrue(script in registry.visible())
+        assertTrue(script.needsApproval(buildJsonObject {}))
+        assertFalse(script in registry.rebind(listOf(info)).visible())
+    }
+}
