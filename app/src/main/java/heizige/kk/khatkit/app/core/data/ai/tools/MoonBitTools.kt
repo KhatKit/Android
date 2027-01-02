@@ -43,7 +43,8 @@ internal class MoonBitTools(
             if (name == "wasm_run") {
                 putJsonObject("input") { put("type", "object") }
                 putJsonObject("expected") { put("type", "object") }
-                if (device != null) putJsonObject("device_inputs") {
+                if (device?.navigation != null) putScriptAction()
+                if (device?.canRead == true) putJsonObject("device_inputs") {
                     put("type", "array")
                     put("description", "Only for manifests declaring matching device_inputs. Approved fields arrive in payload.device, not as host imports.")
                     putJsonObject("items") {
@@ -53,7 +54,7 @@ internal class MoonBitTools(
                 }
             }
         }
-        val required = schema.keys.filterNot { it == "instruction_versions" || it == "device_inputs" }
+        val required = schema.keys.filterNot { it in setOf("instruction_versions", "device_inputs", "device_action") }
         agentTool(name, description, schema, required, confirm = true) {
             try {
                 execute(name, it, requireNotNull(runId)).jsonObject.withAgentFailure()
@@ -103,15 +104,19 @@ internal class MoonBitTools(
         if (validate) return buildJsonObject {
             put("snapshot", ref)
             put("status", "abi_validated_not_run")
-            val fields = wasmDeclaredInputs(manifest)
+            val (fields, action) = wasmDeclaration(manifest)
             if (fields.isNotEmpty()) put("device_inputs", JsonArray(fields.map(::JsonPrimitive)))
+            if (action != null) put("device_action", action)
         }
         val expected = args.getValue("expected").jsonObject
         require(expected.isNotEmpty())
         currentCoroutineContext().ensureActive()
-        return withWasmInputs(manifest, args, device) { input ->
+        val result = withWasmInputs(manifest, args, device) { input ->
             evaluate(ref, bytes, input, expected)
         }
+        if (args.scriptAction() == null || result["status"] != JsonPrimitive("assertion_passed")) return result
+        val receipt = requireNotNull(device?.navigation).dispatch("wasm_run", args, result.getValue("actual").jsonObject)
+        return JsonObject(receipt + ("snapshot" to JsonPrimitive(ref)))
     }
 
     private fun evaluate(ref: String, bytes: ByteArray, input: JsonObject, expected: JsonObject): JsonObject {

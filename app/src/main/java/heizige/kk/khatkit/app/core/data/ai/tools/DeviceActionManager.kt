@@ -128,10 +128,28 @@ internal class DeviceActionManager(private val context: Context, private val env
     private val system = SystemBridgeImpl(context)
     private val blocked = AppOperationBlocklistRepository(context)
 
+    private fun navigation(): ScriptNavigation? {
+        if (!BuildConfig.KHATKIT_AGENT_DEVICE || !BuildConfig.KHATKIT_AGENT_SCRIPTS) return null
+        val bridge = AccessibilityBridgeHolder.current() ?: return null
+        val revision = env.policy.revision()
+        fun issue(): String? {
+            val grants = env.grants()
+            return when {
+                !env.active() || env.policy.revision() != revision ||
+                    DeviceGrant.ACCESSIBILITY !in grants || DeviceGrant.SCRIPT_NAVIGATION !in grants -> "PERMISSION_REVOKED"
+                denied(ApprovalCategory.UI_ACTION) -> "POLICY_DENIED"
+                AccessibilityBridgeHolder.current() !== bridge -> "ACCESSIBILITY_DISCONNECTED"
+                else -> null
+            }
+        }
+        return if (issue() == null) ScriptNavigation(::issue, bridge::globalAction) else null
+    }
+
     fun wasmInputs(): WasmDeviceInputs? {
         fun allowed() = env.grants().let { DeviceGrant.SCRIPT_DEVICE in it && DeviceGrant.INFO in it }
-        if (!BuildConfig.KHATKIT_AGENT_SCRIPTS || !allowed()) return null
-        return WasmDeviceInputs(env.policy::revision, ::allowed, ::info)
+        val navigation = navigation()
+        if (!BuildConfig.KHATKIT_AGENT_SCRIPTS || (!allowed() && navigation == null)) return null
+        return WasmDeviceInputs(env.policy::revision, ::allowed, navigation, ::info)
     }
 
     private fun info(field: String): Any = DeviceReadScope(env.policy::revision) {
@@ -267,6 +285,7 @@ internal class DeviceActionManager(private val context: Context, private val env
                 buildJsonObject { put("accepted", bridge.globalAction(action)) }
             })
         }
-        if (BuildConfig.KHATKIT_AGENT_SCRIPTS && (env.javascript || DeviceGrant.LUA in grants)) add(scriptTool(env, grants, ::info))
+        if (BuildConfig.KHATKIT_AGENT_SCRIPTS && (env.javascript || DeviceGrant.LUA in grants))
+            add(scriptTool(env, grants, ::info, navigation = navigation()))
     }
 }

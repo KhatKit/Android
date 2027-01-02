@@ -93,6 +93,11 @@ private object DefaultToolUIRenderer : ToolUIRenderer {
     override fun title(context: ToolUIContext): String = when {
         context.tool.toolName == REQUEST_PROJECT_SETUP -> stringResource(R.string.agent_setup_requested)
         context.tool.isPending && context.tool.toolName == "verify_root_access" -> stringResource(R.string.agent_root_confirm)
+        context.tool.isPending && context.tool.toolName in setOf("run_script", "wasm_run") &&
+            context.arguments.jsonObjectOrNull?.get("device_action") != null -> stringResource(
+                R.string.agent_script_navigation_confirm,
+                context.arguments.jsonObjectOrNull?.get("device_action")?.jsonPrimitiveOrNull?.content.orEmpty().take(24),
+            )
         context.tool.isPending && context.tool.toolName == "run_script" -> stringResource(R.string.agent_script_confirm)
         context.tool.isPending && context.tool.toolName == "save_as_tool" -> stringResource(R.string.agent_local_save_confirm)
         context.tool.isPending && context.tool.toolName == "manage_local_tool" -> stringResource(R.string.agent_local_manage_confirm)

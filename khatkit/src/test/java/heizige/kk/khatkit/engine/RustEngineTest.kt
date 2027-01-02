@@ -14,6 +14,21 @@ import java.io.File
  */
 class RustEngineTest {
 
+    @Test fun navigationRequestsAreDataInBothEngines() {
+        assumeTrue(NativeLib.available && NativeLib.luaAvailable)
+        for ((kind, code) in mapOf(
+            RustScriptEngine.KIND_JS to "return {device_action:'home'};",
+            RustScriptEngine.KIND_LUA to "return {device_action='home'}",
+        )) {
+            val engine = RustScriptEngine.create(kind)
+            try {
+                assertEquals(mapOf("device_action" to "home"), engine.eval(code, emptyMap()).getOrThrow())
+            } finally {
+                engine.close()
+            }
+        }
+    }
+
     class FakeTool {
         fun readText(path: String): String = "native:$path"
         fun add(a: Int, b: Int): Int = a + b

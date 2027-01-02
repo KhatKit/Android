@@ -89,6 +89,8 @@
     <string name="agent_apps">查询和打开应用</string>
     <string name="agent_lua">Lua 即时脚本</string>
     <string name="agent_script_device">脚本读取基础设备信息</string>
+    <string name="agent_script_navigation">允许脚本经逐次确认执行一次导航</string>
+    <string name="agent_script_navigation_confirm">运行代码并请求一次导航（%1$s）？首次使用 Lua 可能下载运行库。</string>
     <string name="agent_device_notice">环境感知会把权限与运行时状态发给当前模型。脚本读取还需启用基础设备信息。设备操作需确认，开关不授予系统权限。</string>
     <string name="agent_root_verify">检查 Root 授权</string>
     <string name="agent_root_app_off">KhatKit 的 Root 开关已关闭，未检查系统授权。</string>

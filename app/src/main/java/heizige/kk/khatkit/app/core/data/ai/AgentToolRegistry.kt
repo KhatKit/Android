@@ -21,7 +21,12 @@ internal fun String.isAgentOperation() = startsWith("device_") || startsWith("lo
     this == "verify_root_access" || this in moonBitToolNames
 
 private fun UIMessagePart.Tool.deviceOrCardFailure(): String? {
-    if (!toolName.startsWith("device_") && !toolName.startsWith("khatkit__")) return null
+    // Only the navigation path replaces guest output with a host receipt.
+    if (!toolName.startsWith("device_") && !toolName.startsWith("khatkit__")) {
+        if (toolName != "run_script" && toolName != "wasm_run") return null
+        val args = runCatching { inputAsJson().jsonObject }.getOrNull() ?: return null
+        if ("device_action" !in args) return null
+    }
     val text = output.filterIsInstance<UIMessagePart.Text>().singleOrNull()?.text ?: return null
     if (text.length > 256 * 1024) return null
     val error = runCatching { Json.parseToJsonElement(text).jsonObject }.getOrNull() ?: return null
@@ -34,7 +39,7 @@ internal fun UIMessagePart.Tool.stopsAgentBatch(): Boolean {
     val code = deviceOrCardFailure() ?: return false
     return if (toolName.startsWith("khatkit__")) mustStopCardTask(code)
     else code in setOf("USER_DENIED", "POLICY_DENIED", "APPROVAL_EXPIRED", "EXECUTION_TIMEOUT",
-        "PERMISSION_REVOKED", "ACCESSIBILITY_DISCONNECTED")
+        "PERMISSION_REVOKED", "ACCESSIBILITY_DISCONNECTED", "DEVICE_ACTION_REJECTED", "DEVICE_ACTION_MISMATCH")
 }
 
 internal fun UIMessagePart.Tool.needsCatalogueRefresh(): Boolean {

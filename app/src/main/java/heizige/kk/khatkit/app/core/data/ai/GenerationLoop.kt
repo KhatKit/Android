@@ -628,6 +628,11 @@ class GenerationLoop(
                                             approvedTool = tool.toolName.takeIf { tool.approvalState is ToolApprovalState.Approved },
                                         )
                                         kotlinx.coroutines.withContext(scope) { toolDef.execute(effective) }
+                                    } else if (personal && tool.toolName in setOf("run_script", "wasm_run") &&
+                                        tool.approvalState is ToolApprovalState.Approved &&
+                                        effective is JsonObject && "device_action" in effective) {
+                                        val permit = heizige.kk.khatkit.app.core.data.ai.tools.ScriptActionApproval(tool.toolName, effective)
+                                        kotlinx.coroutines.withContext(permit) { toolDef.execute(effective) }
                                     } else toolDef.execute(effective)
                                     tool.copy(
                                         output = result,

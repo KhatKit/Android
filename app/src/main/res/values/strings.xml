@@ -89,6 +89,8 @@
     <string name="agent_apps">Find and launch apps</string>
     <string name="agent_lua">Run Lua scripts</string>
     <string name="agent_script_device">Read basic device information from scripts</string>
+    <string name="agent_script_navigation">Allow one approved navigation action per script</string>
+    <string name="agent_script_navigation_confirm">Run code and request navigation once: %1$s? First use may download Lua.</string>
     <string name="agent_device_notice">Device awareness sends permission and runtime status to the model. Scripts also need basic information access. Actions require confirmation. These switches do not grant system permissions.</string>
     <string name="agent_root_verify">Check root access</string>
     <string name="agent_root_app_off">Root is off in KhatKit. System access has not been checked.</string>

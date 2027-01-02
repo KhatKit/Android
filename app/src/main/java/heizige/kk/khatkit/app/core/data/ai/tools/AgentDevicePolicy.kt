@@ -23,6 +23,7 @@ enum class DeviceGrant(val title: Int) {
     ROOT(R.string.greeting_permission_root_title),
     LUA(R.string.agent_lua),
     SCRIPT_DEVICE(R.string.agent_script_device),
+    SCRIPT_NAVIGATION(R.string.agent_script_navigation),
 }
 
 /** Local creation path, not a property of the downloadable or shareable assistant. */

@@ -44,7 +44,7 @@ internal fun scriptLanguages(javascript: Boolean, grants: Set<DeviceGrant>) = bu
     if (DeviceGrant.LUA in grants) add("lua")
 }
 
-internal fun scriptProperties(languages: List<String>, device: Boolean) = buildJsonObject {
+internal fun scriptProperties(languages: List<String>, device: Boolean, navigation: Boolean = false) = buildJsonObject {
     putJsonObject("language") {
         put("type", "string")
         put("enum", JsonArray(languages.map(::JsonPrimitive)))
@@ -58,12 +58,15 @@ internal fun scriptProperties(languages: List<String>, device: Boolean) = buildJ
             put("enum", JsonArray(infoFields.map(::JsonPrimitive)))
         }
     }
+    if (navigation) putScriptAction()
     put("timeout_ms", workspaceIntegerProperty("Computation timeout in milliseconds; default 10000", 1, 120000))
 }
 
-private fun scriptDescription(languages: List<String>, device: Boolean) = buildString {
+private fun scriptDescription(languages: List<String>, device: Boolean, navigation: Boolean) = buildString {
     append("即时脚本 ${languages.joinToString()}, no workspace. Use global args for input and return a JSON result. ")
-    if (device) append("Declare fields in capabilities for device.info(field). ") else append("Pure computation only. ")
+    if (device) append("Declare fields in capabilities for device.info(field). ")
+    if (navigation) append("Optional device_action requires separate per-call consent. ")
+    if (!device && !navigation) append("Pure computation only. ")
     if ("lua" in languages) append("First Lua use may download the runtime after approval. ")
     append("No shell, file or network access. Use read_tool_result for paged output.")
 }
@@ -74,14 +77,17 @@ internal fun scriptTool(
     info: (String) -> Any,
     languages: List<String> = scriptLanguages(env.javascript, grants),
     device: Boolean = DeviceGrant.SCRIPT_DEVICE in grants && DeviceGrant.INFO in grants,
+    navigation: ScriptNavigation? = null,
 ) = agentTool(
     "run_script",
-    scriptDescription(languages, device),
-    scriptProperties(languages, device),
+    scriptDescription(languages, device, navigation != null),
+    scriptProperties(languages, device, navigation != null),
     listOf("language", "code"),
     confirm = true,
 ) { args ->
     val request = scriptRequest(args)
+    val action = args.scriptAction()
+    if (action != null && navigation == null) return@agentTool deviceError("CAPABILITY_DISABLED")
     if (!request.allowed(env.javascript, grants)) return@agentTool deviceError("CAPABILITY_DISABLED")
     val access = DeviceReadScope(env.policy::revision) { env.active() && request.allowed(env.javascript, env.grants()) }
     if (!access.valid()) return@agentTool deviceError("PERMISSION_REVOKED")
@@ -107,6 +113,7 @@ internal fun scriptTool(
     when (result) {
         is EngineResult.Err -> deviceError(result.code, result.message)
         // GenerationLoop pages the original result before recording script receipts.
-        is EngineResult.Ok -> toElement(result.value)
+        is EngineResult.Ok -> if (action == null) toElement(result.value) else
+            requireNotNull(navigation).dispatch("run_script", args, toElement(result.value).jsonObject)
     }
 }

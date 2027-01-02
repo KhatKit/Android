@@ -21,13 +21,27 @@ private val manualRecovery = setOf(
     "WORKSPACE_REQUIRED", "TOOLCHAIN_MISSING", "RUNTIME_MISSING", "EXECUTION_TIMEOUT",
     "ACCESSIBILITY_DISCONNECTED", "RESTORE_REQUIRED", "COPIED_SOURCE_RETAINED", "APP_TARGET_CHANGED",
     "FOLDER_REQUIRED", "FOLDER_REVOKED", "SHARED_STORAGE_UNAVAILABLE",
+    "DEVICE_ACTION_REJECTED", "DEVICE_ACTION_MISMATCH", "APPROVAL_EXPIRED",
 )
+
+private fun navigationTarget(name: String, args: JsonObject?) = when (name) {
+    "device_action" -> args.value("action")
+    "run_script", "wasm_run" -> args.value("device_action")
+    else -> null
+}?.takeIf { it in heizige.kk.khatkit.app.core.data.ai.tools.scriptActions }
 
 /** A call with a new ID is still a retry. A new user request gets its own branch/journal. */
 internal fun List<AgentCall>.blocksAgentRetry(next: UIMessagePart.Tool): Boolean {
     if (!next.toolName.isAgentOperation() || any { it.id == next.toolCallId }) return false
     // A returned denial, timeout or successful observation must not start a second su prompt.
     if (next.toolName == "verify_root_access" && any { it.name == next.toolName }) return true
+    val navigation = navigationTarget(next.toolName, next.inputAsJson() as? JsonObject)
+    if (navigation != null && any { previous ->
+            val stopped = previous.evidence?.let { it.outcome == "denied" || it.code in manualRecovery } == true
+            stopped && navigationTarget(previous.name, runCatching {
+                Json.parseToJsonElement(previous.input) as? JsonObject
+            }.getOrNull()) == navigation
+        }) return true
     // A rejected flow cannot be retried through a direct card or a different flow in the same task.
     if (next.toolName.startsWith("khatkit__") && any {
             it.evidence?.category == "card" &&
@@ -89,7 +103,10 @@ internal fun UIMessagePart.Tool.evidence(payload: JsonObject? = null, failed: Bo
         is ToolApprovalState.Answered -> "answered"
         is ToolApprovalState.Denied -> "denied"
     }
+    val args = inputAsJson() as? JsonObject
+    val navigation = navigationTarget(toolName, args)
     val category = when {
+        navigation != null -> "device"
         toolName.startsWith("device_file_") -> "files"
         toolName == "verify_root_access" -> "root_check"
         toolName.startsWith("device_") -> "device"
@@ -99,7 +116,6 @@ internal fun UIMessagePart.Tool.evidence(payload: JsonObject? = null, failed: Bo
         toolName.startsWith("khatkit__") -> "card"
         else -> "tool"
     }
-    val args = inputAsJson() as? JsonObject
     val code = if (failed) payload.value("code")?.takeIf(safeCode::matches) else searchHint()
     val outcome = when {
         approval == "denied" -> "denied"
@@ -118,6 +134,7 @@ internal fun UIMessagePart.Tool.evidence(payload: JsonObject? = null, failed: Bo
     }
     val backend = when {
         startedAt == null || outcome == "failed" -> null
+        navigation != null -> "accessibility"
         toolName == "run_script" -> args.value("language")?.takeIf { it == "javascript" || it == "lua" }
         toolName == "verify_root_access" && outcome in setOf("root_verified", "root_not_granted") -> "su"
         toolName == "wasm_run" || toolName == "wasm_validate" -> "wasmi"
