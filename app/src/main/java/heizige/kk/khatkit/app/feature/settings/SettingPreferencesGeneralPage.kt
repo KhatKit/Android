@@ -148,13 +148,14 @@ fun SettingPreferencesGeneralPage(vm: SettingViewModel = hiltViewModel()) {
                     )
                     item(
                         headlineContent = { Text(stringResource(R.string.setting_display_page_enable_auto_scroll_title)) },
-                        trailingContent = {
+                        supportingContent = {
                             Select(
                                 options = ChatScrollMode.entries,
                                 selectedOption = displaySetting.chatScrollMode,
                                 onOptionSelected = {
                                     updateDisplaySetting(displaySetting.copy(chatScrollMode = it))
                                 },
+                                modifier = Modifier.padding(top = 4.dp).fillMaxWidth(),
                                 optionToString = {
                                     when (it) {
                                         ChatScrollMode.PIN_MESSAGE -> stringResource(R.string.setting_chat_scroll_pin_message)
