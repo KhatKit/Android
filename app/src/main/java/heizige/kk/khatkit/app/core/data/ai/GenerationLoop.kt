@@ -35,6 +35,7 @@ import heizige.kk.khatkit.ai.ui.UIMessagePart
 import heizige.kk.khatkit.ai.ui.ToolApprovalState
 import heizige.kk.khatkit.app.core.data.ai.tools.REQUEST_PROJECT_SETUP
 import heizige.kk.khatkit.app.core.data.ai.tools.discoveryIssue
+import heizige.kk.khatkit.app.core.data.ai.tools.AgentDevicePolicy
 import heizige.kk.khatkit.app.core.data.ai.tools.requestsProjectSetup
 import heizige.kk.khatkit.ai.ui.StreamChunkHandler
 import heizige.kk.khatkit.ai.ui.StreamChunk
@@ -187,9 +188,9 @@ class GenerationLoop(
         val failoverChain = ProviderFailover.buildChain(settings, provider, model)
 
         var messages: List<UIMessage> = messages
-        val outputs = AgentContextManager(File(context.filesDir,
-            "agent-results/${assistant.id}/${conversationId ?: Uuid.random()}"))
         val environment = inputTransformers.filterIsInstance<heizige.kk.khatkit.app.core.data.ai.tools.AgentEnvironment>().singleOrNull()
+        val owner = environment?.localOwner ?: AgentDevicePolicy(context, assistant.id).localOwner()
+        val outputs = AgentContextManager(File(context.filesDir, "agent-results/$owner/${conversationId ?: Uuid.random()}"))
         val personal = environment != null
         fun scope(message: UIMessage): ApprovalScope? {
             val (branch, task) = approvalIdentity?.invoke() ?: return null

@@ -56,16 +56,17 @@ internal class AgentEnvironment(
     private val stillActive: () -> Boolean,
 ) : InputMessageTransformer {
     val policy = AgentDevicePolicy(context, assistant.id)
+    val localOwner = policy.localOwner()
     val lua = LuaRuntimeManager(context, { provider.hubBaseUrl })
     val javascript = LocalToolOption.JavascriptEngine in assistant.localTools
-    fun grants() = if (stillActive()) policy.read().filterTo(mutableSetOf()) {
+    fun grants() = if (active()) policy.read().filterTo(mutableSetOf()) {
         when (it) {
             DeviceGrant.AWARENESS -> BuildConfig.KHATKIT_AGENT_ENVIRONMENT
             DeviceGrant.LUA -> BuildConfig.KHATKIT_AGENT_SCRIPTS || BuildConfig.KHATKIT_AGENT_PRIVATE_TOOLS
             else -> BuildConfig.KHATKIT_AGENT_DEVICE
         }
     } else emptySet()
-    fun active() = stillActive()
+    fun active() = stillActive() && policy.localOwner() == localOwner
     fun hasFolderSelection() = AgentFolder(context, assistant.id).grant() != null
 
     suspend fun runtime(verifyCache: Boolean = false): JsonObject = withContext(Dispatchers.IO) {

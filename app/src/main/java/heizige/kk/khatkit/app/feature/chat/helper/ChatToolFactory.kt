@@ -163,7 +163,7 @@ class ChatToolFactory(
     internal fun privateTools(assistant: Assistant, cwd: String?, latest: (String?) -> LocalTrial?): List<Tool> {
         if (!BuildConfig.KHATKIT_AGENT_PRIVATE_TOOLS) return emptyList()
         val env = environment(assistant) ?: return emptyList()
-        val repository = GeneratedCardRepository(context.noBackupFilesDir.resolve("agent-local/${assistant.id}"))
+        val repository = GeneratedCardRepository(context.noBackupFilesDir.resolve("agent-local/${env.localOwner}"))
         return GeneratedCardTools(env, repository, latest) { trial ->
             val workspace = requireNotNull(assistant.workspaceId).toString()
             val args = trial.tool.inputAsJson().jsonObject

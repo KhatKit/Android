@@ -28,6 +28,10 @@ class AgentDevicePolicy(context: Context, id: Uuid) {
     private val store = context.getSharedPreferences("agent_device_policy", Context.MODE_PRIVATE)
     private val revisionKey = "revision:$key"
     private val launchKey = "android_launch:$key"
+    private val ownerKey = "local_owner:$key"
+    // Preserve existing installations until the role is deleted or restored. A reused assistant
+    // UUID alone must never reopen prior tools, trial receipts or paged output.
+    internal fun localOwner() = store.getString(ownerKey, null)?.let { "$key-${Uuid.parse(it)}" } ?: key
     internal fun revision() = store.getString(revisionKey, null).orEmpty()
     private fun update() = store.edit().putString(revisionKey, java.util.UUID.randomUUID().toString())
     val configured get() = store.contains(key)
@@ -61,14 +65,21 @@ class AgentDevicePolicy(context: Context, id: Uuid) {
         update().putString(projectKey, workspace.projectIdentity()).apply()
     }
     fun revokeProject() = update().remove(projectKey).apply()
-    fun revoke() {
+    internal suspend fun revoke() = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
         folder.revoke()
-        revokeProject()
-        save(emptySet())
+        check(update().remove(projectKey).remove(launchKey).putStringSet(key, emptySet())
+            .putString(ownerKey, Uuid.random().toString()).commit()) { "agent_grant_reset_failed" }
     }
 
     companion object {
         val PERSONAL_DEFAULTS = setOf(DeviceGrant.AWARENESS, DeviceGrant.INFO)
+
+        internal suspend fun resetForRestore(context: Context, incoming: Set<Uuid>) {
+            // Restoring replaces the entire assistant list, including roles absent from the backup.
+            val known = context.getSharedPreferences("agent_device_policy", Context.MODE_PRIVATE).all.keys
+                .mapNotNull { key -> Uuid.parseOrNull(key.substringAfter(':').substringBefore(':')) }
+            for (id in incoming + known) AgentDevicePolicy(context, id).revoke()
+        }
     }
 }
 

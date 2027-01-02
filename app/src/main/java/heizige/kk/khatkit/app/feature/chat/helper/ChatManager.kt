@@ -456,8 +456,10 @@ class ChatManager(
             manager.amend(branch, text)
         }
     }
-    private fun journal(id: Uuid, assistant: Uuid) =
-        AgentExecutionJournal(context.filesDir.resolve("agent-tasks/$id/$assistant"))
+    private fun journal(id: Uuid, assistant: Uuid): AgentExecutionJournal {
+        val owner = heizige.kk.khatkit.app.core.data.ai.tools.AgentDevicePolicy(context, assistant).localOwner()
+        return AgentExecutionJournal(context.filesDir.resolve("agent-tasks/$id/$owner"))
+    }
 
     internal fun observeTask(id: Uuid): Flow<AgentTask?> = getConversationFlow(id).map { chat ->
         chat.assistantId to chat.currentMessages.lastOrNull { it.role == MessageRole.USER }?.id

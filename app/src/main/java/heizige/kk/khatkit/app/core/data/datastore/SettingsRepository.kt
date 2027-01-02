@@ -217,7 +217,7 @@ class SettingsRepository @Inject constructor(
         // Uses the same DataStore singleton without starting settings flows or requiring Koin.
         internal suspend fun restoreBeforeInitialization(context: Context, settings: Settings) {
             require(!settings.init) { "Cannot restore uninitialized settings" }
-            settings.assistants.forEach { AgentDevicePolicy(context, it.id).revoke() }
+            AgentDevicePolicy.resetForRestore(context, settings.assistants.mapTo(mutableSetOf()) { it.id })
             persistSettings(context.settingsStore, settings.copy(conversationTeams = emptyMap()), writeTeams = true)
         }
 

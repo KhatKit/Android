@@ -31,6 +31,7 @@ internal class AgentFolder(context: Context, id: Uuid) {
     private val resolver = context.contentResolver
     private val store = context.getSharedPreferences("agent_device_policy", Context.MODE_PRIVATE)
     private val key = "tree:$id"
+    private val revisionKey = "revision:$id"
     private val flags = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
     private val uri get() = store.getString(key, null)?.let(Uri::parse)
 
@@ -53,13 +54,14 @@ internal class AgentFolder(context: Context, id: Uuid) {
         require(validTreeRoot(DocumentsContract.getTreeDocumentId(selected)))
         val old = uri
         resolver.takePersistableUriPermission(selected, flags)
-        store.edit().putString(key, selected.toString()).putString("$key:token", UUID.randomUUID().toString()).apply()
+        store.edit().putString(key, selected.toString()).putString("$key:token", UUID.randomUUID().toString())
+            .putString(revisionKey, UUID.randomUUID().toString()).apply()
         if (old != null && old != selected) releaseUnused(old)
     }
 
     fun revoke() {
         val old = uri ?: return
-        store.edit().remove(key).remove("$key:token").apply()
+        store.edit().remove(key).remove("$key:token").putString(revisionKey, UUID.randomUUID().toString()).apply()
         releaseUnused(old)
     }
 

@@ -6,12 +6,12 @@
 <data-extraction-rules>
   <cloud-backup>
     <exclude domain="sharedpref" path="agent_device_policy.xml" />
-    <!-- TODO: Use <include> and <exclude> to control what is backed up.
-    <include .../>
-    <exclude .../>
-    -->
+    <exclude domain="file" path="agent-tasks/" />
+    <exclude domain="file" path="agent-results/" />
   </cloud-backup>
   <device-transfer>
     <exclude domain="sharedpref" path="agent_device_policy.xml" />
+    <exclude domain="file" path="agent-tasks/" />
+    <exclude domain="file" path="agent-results/" />
   </device-transfer>
 </data-extraction-rules>
