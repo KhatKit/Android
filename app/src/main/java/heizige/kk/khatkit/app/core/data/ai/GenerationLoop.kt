@@ -202,11 +202,11 @@ class GenerationLoop(
         onStopped: suspend (GenerationStopReason) -> Unit = {},
         onContextOverflow: (suspend (List<UIMessage>) -> List<UIMessage>)? = null,
         codingTask: Boolean = false,
-        activateCoding: (suspend () -> CodingActivation)? = null,
+        activateCoding: (suspend (Model) -> CodingActivation)? = null,
         repairStopped: suspend (UIMessagePart.Tool?) -> Boolean = { false },
         chargeRequest: (suspend (tokens: Long?, complete: Boolean) -> Boolean)? = null,
         onStepStarted: () -> Unit = {},
-        refreshDeviceTools: (suspend () -> List<Tool>)? = null,
+        refreshDeviceTools: (suspend (Model) -> List<Tool>)? = null,
         onCheckpoint: suspend (List<UIMessage>) -> Unit = {},
     ): Flow<GenerationChunk> = flow {
         val provider = model.findProvider(settings.providers) ?: error("Provider not found")
@@ -232,6 +232,11 @@ class GenerationLoop(
         }
         var registry = AgentToolRegistry(if (tools.isEmpty()) emptyList() else tools + outputs.reader, personal) {
             environment?.discoveryIssue(it)
+        }
+        var catalogueModel = model.id
+        fun rebindCatalogue(candidate: Model, definitions: List<Tool>) {
+            registry = registry.rebind(if (definitions.isEmpty()) emptyList() else definitions + outputs.reader)
+            catalogueModel = candidate.id
         }
         var codingTask = codingTask
         var transformers = inputTransformers
@@ -279,6 +284,12 @@ class GenerationLoop(
                 val updates = amendments()
                 for ((chainIndex, candidate) in failoverChain.withIndex()) {
                     val (candidateProvider, candidateModel) = candidate
+                    // A text-only primary may not have built any Android tools. Rebuild on a
+                    // tool-capable switch, including the return to the primary on the next step.
+                    if (refreshDeviceTools != null && candidateModel.id != catalogueModel &&
+                        ModelAbility.TOOL in candidateModel.abilities) {
+                        rebindCatalogue(candidateModel, refreshDeviceTools(candidateModel))
+                    }
                     // 视觉模型仍保留原图 part，同时也需要可供本地图片工具使用的路径。
                     val messagesForCandidate = if (ModelAbility.TOOL !in candidateModel.abilities) messages else messages.withLocalImagePathHints(
                         uploadDirectory = File(context.filesDir, FileFolders.UPLOAD),
@@ -457,8 +468,8 @@ class GenerationLoop(
                 break
             }
             if (!codingTask && activateCoding != null && registry.needsProject(lastMessage.getTools())) {
-                val activation = activateCoding()
-                registry = registry.rebind(activation.tools + outputs.reader)
+                val activation = activateCoding(respondingModel)
+                rebindCatalogue(respondingModel, activation.tools)
                 transformers = transformers + activation.transformer
                 codingTask = true
             }
@@ -699,7 +710,7 @@ class GenerationLoop(
                 break
             }
             if (refreshDeviceTools != null && executedTools.any { it.needsCatalogueRefresh() }) {
-                registry = registry.rebind(refreshDeviceTools() + outputs.reader)
+                rebindCatalogue(respondingModel, refreshDeviceTools(respondingModel))
             }
 
             // 工具执行后通常会继续下一次模型请求；如果这一轮已经达到上下文阈值，

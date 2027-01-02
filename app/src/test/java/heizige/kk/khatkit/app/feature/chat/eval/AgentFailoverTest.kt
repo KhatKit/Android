@@ -74,13 +74,18 @@ class AgentFailoverTest {
             var executed = 0
             val results = mutableListOf<UIMessagePart.Tool>()
             var stop: GenerationStopReason? = null
+            val catalogues = mutableListOf<String>()
+            fun toolsFor(candidate: Model) = if (ModelAbility.TOOL !in candidate.abilities) emptyList()
+                else listOf(agentTool("device_info", "offline fixture") { executed++; JsonObject(emptyMap()) })
             GenerationLoop(context, manager, UsageRecorder(db.usageRecordDao()), JsonInstant).generateText(
                 settings, primary, listOf(UIMessage.user("test")), assistant = assistant, maxSteps = 1,
-                tools = listOf(agentTool("device_info", "offline fixture") { executed++; JsonObject(emptyMap()) }),
+                tools = toolsFor(primary),
+                refreshDeviceTools = { candidate -> catalogues += candidate.modelId; toolsFor(candidate) },
                 outputTransformers = listOf(transformer),
                 onToolStarting = { started++; true }, onResultIndexed = { results += it }, onStopped = { stop = it },
             ).collect()
             assertEquals(listOf("primary" to !supportsTools, "fallback" to supportsTools), requests)
+            assertEquals(if (supportsTools) listOf("fallback") else emptyList<String>(), catalogues)
             assertEquals(setOf("transform:fallback", "visual:fallback", "finish:fallback"), output.toSet())
             assertEquals(if (supportsTools) 1 else 0, started)
             assertEquals(started, executed)

@@ -40,7 +40,7 @@
 | AG15 | M8 | `3bfebfc34` 新工具结构化错误、[任务配置入口](android-agent-capability-upgrade.md#ag15-任务配置入口手测)、拒绝停批及后续跨轮重试限制；`3c4732e04` Root 去重，卡片断连停止换卡并刷新目录；`3390cb3cc` [混合审批恢复](android-agent-capability-upgrade.md#ag15-混合审批恢复手测)，子卡片拒绝时关闭剩余操作；待验嵌套调用 | 部分完成 | AgentToolRegistryTest 11/11、AgentTaskManagerTest 22/22、ChatTaskVisibilityTest 3/3、AgentApprovalsTest 3/3、CodingApprovalTest 18/18 | 未验 | T02、T15、T16、T22 |
 | AG16 | M8 | `e2f35eb47` 分支调用索引、审批与验证证据；已关联流和子卡片运行记录，[任务面板区分本次断言、Root 检查与未验证结果](android-agent-capability-upgrade.md#ag15ag16-实施与验证)，Room 重开复核未开始及失败状态，待矩阵验收 | 部分完成 | AgentTaskManagerTest 19/19、CardCallHostTest 7/7、CodingApprovalTest 18/18 | 未验 | T01–T24 |
 
-2027-01-02 任务配置入口（`628c04e50`）和供应商双向切换修复后，Linux JVM，使用本机 MoonBit、工具台 WASM 与 Rust JS/Lua 动态库，`:app:compileDebugKotlin` 及五模块测试退出码 0。当前工作区 app 1790 项跳过 4、khatkit 334 项跳过 5，workspace 51、ai 264、card-validator 94 无跳过，共 2533 项，2524 通过，零失败。未加载 Lua 的独立进程此前补跑 `OptionalLuaExecutionTest` 3/3，覆盖其中两个跳过项。另七项未执行：浏览器样例 3、内置卡片样例 1、daily_note WASM 夹具 2、需显式授权的在线模型对比 1。此前以五项[发布开关](android-agent-capability-upgrade.md#发布回退)全关编译通过，并核对全关和默认配置生成值。该结果不代替手机 T01–T24。
+2027-01-02 撤权复核（`d583f8786`）和供应商双向切换重建目录后，Linux JVM，使用本机 MoonBit、工具台 WASM 与 Rust JS/Lua 动态库，`:app:compileDebugKotlin` 及五模块测试退出码 0。当前工作区 app 1791 项跳过 4、khatkit 334 项跳过 5，workspace 51、ai 264、card-validator 94 无跳过，共 2534 项，2525 通过，零失败。未加载 Lua 的独立进程此前补跑 `OptionalLuaExecutionTest` 3/3，覆盖其中两个跳过项。另七项未执行：浏览器样例 3、内置卡片样例 1、daily_note WASM 夹具 2、需显式授权的在线模型对比 1。此前以五项[发布开关](android-agent-capability-upgrade.md#发布回退)全关编译通过，并核对全关和默认配置生成值。该结果不代替手机 T01–T24。
 
 ## 聊天、账号与代理
 

@@ -104,7 +104,7 @@ internal suspend fun Replay.runIn(
     onCall: (UIMessagePart.Tool) -> Unit = {},
     onResult: (UIMessagePart.Tool) -> Unit = {},
     codingTask: Boolean = true,
-    activateCoding: (suspend () -> CodingActivation)? = null,
+    activateCoding: (suspend (Model) -> CodingActivation)? = null,
     repairStopped: suspend (UIMessagePart.Tool?) -> Boolean = { false },
     stream: Boolean = false,
     autoRetry: Boolean = false,

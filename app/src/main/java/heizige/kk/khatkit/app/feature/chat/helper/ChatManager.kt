@@ -1098,18 +1098,18 @@ class ChatManager(
                     .filter { it.role == MessageRole.USER }
                     .joinToString("\n") { it.toText() }
                     .takeLast(4_000)
-            suspend fun toolsFor(runId: String?): List<Tool> {
+            suspend fun toolsFor(runId: String?, candidate: Model): List<Tool> {
                 val base = chatToolFactory.createTools(
                     settings = settings,
                     assistant = assistant,
-                    model = model,
+                    model = candidate,
                     workspaceCwd = conversation.workspaceCwd,
                     conversationId = conversationId,
                     groupMemory = step?.let { GroupMemoryScope(conversationId.toString(), it.role.id) },
                     codingRunId = runId,
                 )
                 if (task == null) return base
-                val tools = if (step == null && groupConfig == null && ModelAbility.TOOL in model.abilities) {
+                val tools = if (step == null && groupConfig == null && ModelAbility.TOOL in candidate.abilities) {
                     base + chatToolFactory.privateTools(assistant, conversation.workspaceCwd) {
                         task.latestTrial(generationMessages, it)
                     }
@@ -1125,7 +1125,7 @@ class ChatManager(
             }
             val toolsAndMemories = coroutineScope {
                 val toolsDeferred = async(Dispatchers.IO) {
-                    runCatching { toolsFor(run?.id) }
+                    runCatching { toolsFor(run?.id, model) }
                 }
                 val memoriesDeferred = async(Dispatchers.IO) {
                     if (roleMemoryRepository != null) emptyList()
@@ -1217,17 +1217,17 @@ class ChatManager(
                 outputTransformers = outputTransformers,
                 tools = createdTools,
                 refreshDeviceTools = if (groupConfig == null && step == null) {
-                    suspend { withContext(Dispatchers.IO) { toolsFor(codingRun?.id) } }
+                    { candidate -> withContext(Dispatchers.IO) { toolsFor(codingRun?.id, candidate) } }
                 } else null,
                 codingTask = run != null,
                 activateCoding = if (run == null && binding != null && codingRunManager != null && task != null) {
-                    suspend {
+                    { candidate ->
                         val project = prepareProject()
                         withContext(Dispatchers.IO) {
                             task.bindCodingRun(project.id)
                             val steps = task.codingSteps()
                             if (steps.isNotEmpty()) codingRunManager.repository.updatePlan(project.id, steps)
-                            CodingActivation(toolsFor(project.id), codingRunManager.transformer(project.id))
+                            CodingActivation(toolsFor(project.id, candidate), codingRunManager.transformer(project.id))
                         }
                     }
                 } else null,
