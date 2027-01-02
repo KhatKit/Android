@@ -29,6 +29,7 @@ internal fun WorkspaceMoonBitPanel(
     val footer = when {
         state.error != null -> stringResource(state.error)
         linkError -> stringResource(R.string.moon_setup_link_error)
+        installed?.incomplete == true -> stringResource(R.string.moon_setup_interrupted)
         installed != null -> stringResource(R.string.moon_setup_scope)
         image == null -> stringResource(R.string.agent_linux_unsupported)
         else -> stringResource(R.string.moon_setup_help, image.machine)
@@ -42,6 +43,8 @@ internal fun WorkspaceMoonBitPanel(
                 MoonBitStage.VALIDATE -> R.string.moon_setup_validate
             }))
             MochiListRow(title = stringResource(R.string.cancel), onClick = { vm.cancelSetup() })
+        } else if (installed?.incomplete == true) {
+            MochiListRow(title = stringResource(R.string.moon_setup_cleanup), onClick = { prompt = MoonBitOperation.REMOVE })
         } else if (installed != null) {
             MochiListRow(
                 title = stringResource(if (installed.enabled) R.string.moon_setup_disable else R.string.moon_setup_enable),
@@ -64,7 +67,8 @@ internal fun WorkspaceMoonBitPanel(
         visible = prompt != null,
         title = stringResource(R.string.moon_setup_title, MoonBitPackage.VERSION),
         message = stringResource(when (prompt) {
-            MoonBitOperation.REMOVE -> R.string.moon_setup_remove_confirm
+            MoonBitOperation.REMOVE -> if (installed?.incomplete == true) R.string.moon_setup_cleanup_confirm
+                else R.string.moon_setup_remove_confirm
             MoonBitOperation.DISABLE -> R.string.moon_setup_disable_confirm
             else -> R.string.moon_setup_verify_confirm
         }, workspace.name),

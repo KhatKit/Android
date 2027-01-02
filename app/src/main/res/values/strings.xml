@@ -62,6 +62,9 @@
     <string name="moon_setup_disable">Disable managed toolchain</string>
     <string name="moon_setup_enable">Verify and enable again</string>
     <string name="moon_setup_remove">Uninstall managed toolchain</string>
+    <string name="moon_setup_interrupted">Installation or removal was interrupted. Clean up the remaining files before reinstalling.</string>
+    <string name="moon_setup_cleanup">Clean up incomplete installation</string>
+    <string name="moon_setup_cleanup_confirm">Remove the incomplete managed MoonBit installation in “%1$s”? Original packages, projects and manual installations are unaffected.</string>
     <string name="moon_setup_scope">Only new commands in this workspace are affected. Reopen the terminal. Manual installations are unchanged.</string>
     <string name="moon_setup_verify_confirm">Run the compiler in “%1$s”, test offline, build twice and verify both WASM files in the app. On success, prefer this version without replacing manual installations.</string>
     <string name="moon_setup_disable_confirm">Disable the managed version in “%1$s”. New commands will use the previous environment.</string>

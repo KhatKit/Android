@@ -7,6 +7,7 @@ import heizige.kk.khatkit.workspace.WorkspaceCommandResult
 import heizige.kk.khatkit.workspace.WorkspaceManager
 import heizige.kk.khatkit.workspace.WorkspaceMoonBit
 import java.io.File
+import java.nio.file.Files
 import org.junit.Assert.*
 import org.junit.Assume.assumeNotNull
 import org.junit.Rule
@@ -15,6 +16,45 @@ import org.junit.rules.TemporaryFolder
 
 class MoonBitSetupTest {
     @get:Rule val temp = TemporaryFolder()
+
+    @Test fun interruptedInstallCanOnlyBeCleanedUpAndDoesNotFollowLinks() {
+        val linux = temp.newFolder("original", "linux")
+        val restored = temp.newFolder("reopened", "linux")
+        val manager = WorkspaceMoonBit(linux)
+        val extractor = RootfsInstaller(WorkspaceManager(temp.newFolder()))
+        // Snapshot the on-disk state before cancellation runs the usual finally block.
+        assertThrows(InterruptedException::class.java) {
+            manager.install(MoonBitPackage.AMD64, List(2) { { error("not opened") } }, extractor, {
+                assertEquals(MoonBitStage.CHECKSUM, it)
+                linux.parentFile!!.copyRecursively(restored.parentFile!!, overwrite = true)
+                throw InterruptedException()
+            }) { error("not verified") }
+        }
+        assertNull(manager.installation())
+        assertTrue(linux.list()!!.isEmpty())
+        val fresh = WorkspaceMoonBit(restored)
+        val pending = requireNotNull(fresh.installation())
+        assertTrue(pending.incomplete)
+        assertFalse(pending.enabled)
+        val partial = restored.resolve(".khatkit-moonbit-${pending.id}")
+        assertTrue(partial.isDirectory)
+        partial.resolve("bin/moon").apply { parentFile!!.mkdirs(); writeText("unverified") }
+        partial.resolve("lib/core").mkdirs()
+        val other = restored.resolve(".khatkit-moonbit-${java.util.UUID.randomUUID()}").apply { mkdir() }
+        val user = other.resolve("keep").apply { writeText("kept") }
+        Files.createSymbolicLink(partial.resolve("link").toPath(), other.toPath())
+        assertEquals(pending, fresh.installation())
+        var ran = false
+        for (enabled in listOf(true, false)) {
+            assertThrows(IllegalStateException::class.java) { fresh.setEnabled(pending, enabled) { ran = true } }
+        }
+        assertFalse(ran)
+        assertThrows(IllegalStateException::class.java) { fresh.uninstall(pending.copy(incomplete = false)) }
+        fresh.uninstall(pending)
+        assertFalse(partial.exists())
+        assertEquals("kept", user.readText())
+        assertNull(fresh.installation())
+    }
 
     @Test fun mismatchedPackagesCannotActivateOrTouchAnExistingUserToolchain() {
         val linux = temp.newFolder("linux")

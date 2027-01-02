@@ -30,15 +30,16 @@ class WorkspaceMoonBit(linuxDir: File) {
     private val parent = requireNotNull(linuxDir.parentFile).canonicalFile
     private val linux = parent.resolve(linuxDir.name)
     private val selector = parent.resolve("managed-moonbit")
-    private val pattern = Regex("(enabled|disabled):([a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12})")
+    private val pattern = Regex("(enabled|disabled|staging):([a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12})")
     private fun folder(id: String) = linux.resolve(".khatkit-moonbit-$id")
 
-    data class Installation(val id: String, val enabled: Boolean)
+    data class Installation(val id: String, val enabled: Boolean, val incomplete: Boolean = false)
 
     fun installation(): Installation? {
         if (!Files.isRegularFile(selector.toPath(), LinkOption.NOFOLLOW_LINKS) || selector.length() > 64) return null
         val match = pattern.matchEntire(selector.readText()) ?: return null
         val id = match.groupValues[2]
+        if (match.groupValues[1] == "staging") return Installation(id, enabled = false, incomplete = true)
         val home = folder(id)
         return Installation(id, match.groupValues[1] == "enabled" && home.canonicalFile == home &&
             home.resolve("bin/moon").isFile && home.resolve("lib/core").isDirectory)
@@ -52,7 +53,12 @@ class WorkspaceMoonBit(linuxDir: File) {
     private fun select(current: Installation) {
         val next = File.createTempFile("moonbit-", ".tmp", selector.parentFile)
         try {
-            next.writeText((if (current.enabled) "enabled:" else "disabled:") + current.id)
+            val status = when {
+                current.incomplete -> "staging"
+                current.enabled -> "enabled"
+                else -> "disabled"
+            }
+            next.writeText("$status:${current.id}")
             Files.move(next.toPath(), selector.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
         } finally {
             next.delete()
@@ -60,7 +66,7 @@ class WorkspaceMoonBit(linuxDir: File) {
     }
 
     fun setEnabled(expected: Installation, enabled: Boolean, verify: (File) -> Unit) {
-        check(installation() == expected)
+        check(!expected.incomplete && installation() == expected)
         val home = folder(expected.id)
         if (enabled) {
             check(home.canonicalFile == home.absoluteFile && home.resolve("bin/moon").isFile)
@@ -74,6 +80,7 @@ class WorkspaceMoonBit(linuxDir: File) {
         check(installation() == expected && !expected.enabled)
         check(linux.canonicalFile == linux.absoluteFile)
         val home = folder(expected.id)
+        if (!expected.incomplete) select(expected.copy(incomplete = true))
         if (Files.exists(home.toPath(), LinkOption.NOFOLLOW_LINKS)) check(home.deleteRecursivelyNoFollow())
         check(selector.delete())
     }
@@ -88,8 +95,12 @@ class WorkspaceMoonBit(linuxDir: File) {
         val id = UUID.randomUUID().toString()
         val home = folder(id)
         check(home.mkdir())
+        val staging = Installation(id, enabled = false, incomplete = true)
         var selected = false
         try {
+            // Persist the exact folder before copying anything. On process death never infer
+            // ownership by scanning guest names, or activate a partially verified compiler.
+            select(staging)
             progress(MoonBitStage.CHECKSUM)
             val packages = archives.mapIndexed { index, open ->
                 val archive = home.resolve("$index.tar.gz")
@@ -104,10 +115,12 @@ class WorkspaceMoonBit(linuxDir: File) {
             check(home.resolve("bin/moonc").isFile && home.resolve("lib/core").isDirectory)
             verify(home)
             checkInterrupted()
+            check(installation() == staging)
             select(Installation(id, true))
             selected = true
         } finally {
-            if (!selected) home.deleteRecursivelyNoFollow()
+            if (!selected && linux.canonicalFile == linux && home.deleteRecursivelyNoFollow() &&
+                installation() == staging) selector.delete()
         }
     }
 

@@ -62,6 +62,9 @@
     <string name="moon_setup_disable">停用托管工具链</string>
     <string name="moon_setup_enable">重新验证并启用</string>
     <string name="moon_setup_remove">卸载托管工具链</string>
+    <string name="moon_setup_interrupted">安装或卸载已中断。清理残留文件后可重新安装。</string>
+    <string name="moon_setup_cleanup">清理未完成的安装</string>
+    <string name="moon_setup_cleanup_confirm">删除“%1$s”中未完成的 MoonBit 托管安装文件？原始安装包、项目和手动安装的工具链不受影响。</string>
     <string name="moon_setup_scope">只影响本工作区新启动的命令。请重新打开终端；手动安装的工具链保留不变。</string>
     <string name="moon_setup_verify_confirm">在“%1$s”中运行编译器，离线测试并构建两次，再由应用验证 WASM。通过后优先使用此版本，不覆盖手动安装。</string>
     <string name="moon_setup_disable_confirm">停用“%1$s”的托管版本。新命令会使用工作区原来的环境。</string>
