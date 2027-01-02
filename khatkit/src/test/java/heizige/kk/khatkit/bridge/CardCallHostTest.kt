@@ -45,8 +45,6 @@ class CardCallHostTest {
         var revokeOnLookup = false
         var lookups = 0
         val runs = mutableListOf<String>()
-        val origin = CardCallScope(chat, { permitted && it == "child" }, { runs += it }) { it != "root.shell" }
-        val chain = CardCallChain.root("parent", origin.restrict { it != "system.launchApp" })
         val parent = card("parent", targets = listOf("child"))
         val child = card("child", callers = listOf("parent"))
         val host = CardCallHost({
@@ -62,17 +60,91 @@ class CardCallHostTest {
             scope.recordRun("child-run")
             EngineResult.Ok(emptyMap())
         }
-        val bridge = host.bind(parent.manifest, context("parent"), chain)
+        fun dispatch(): CardCallBridge {
+            val origin = CardCallScope(chat, { permitted && it == "child" }, { runs += it }) { it != "root.shell" }
+            val chain = CardCallChain.root("parent", origin.restrict { it != "system.launchApp" })
+            return host.bind(parent.manifest, context("parent"), chain)
+        }
+        val bridge = dispatch()
         assertEquals("CARD_CALL_DISABLED", bridge.code("child"))
         assertEquals(0, lookups)
         permitted = true
         revokeOnLookup = true
         assertEquals("CARD_CALL_DISABLED", bridge.code("child"))
+        assertEquals(0, lookups)
+        val revoked = dispatch()
+        assertEquals("CARD_CALL_DISABLED", revoked.code("child"))
+        assertEquals(1, lookups)
         assertTrue(runs.isEmpty())
         permitted = true
         revokeOnLookup = false
-        assertEquals(true, bridge.call("child", null)["ok"])
+        assertEquals("CARD_CALL_DISABLED", revoked.code("child"))
+        assertEquals(true, dispatch().call("child", null)["ok"])
         assertEquals(listOf("child-run"), runs)
+    }
+
+    @Test fun ignoredGrandchildFailureStopsParentAndSiblingsWithOriginalCode() = inRun {
+        val parent = card("parent", targets = listOf("child"))
+        val child = card("child", targets = listOf("leaf"), callers = listOf("parent"))
+        val leaf = card("leaf", callers = listOf("child"))
+        for ((code, response) in listOf(
+            "USER_DENIED" to EngineResult.Err("USER_DENIED", "private"),
+            "PERMISSION_REVOKED" to EngineResult.Ok(mapOf("ok" to false, "code" to "PERMISSION_REVOKED")),
+            "UI_CONTEXT_EXPIRED" to EngineResult.Ok(mapOf("ui_pending" to true)),
+        )) {
+            val scope = CardCallScope(null, { true }, {})
+            var runs = 0
+            lateinit var host: CardCallHost
+            host = CardCallHost({ if (it == "child") child else leaf }) { target, _, _, next, _ ->
+                runs++
+                if (target == leaf) response else {
+                    host.bind(child.manifest, context("child"), next).call("leaf", null)
+                    EngineResult.Ok(mapOf("ok" to true))
+                }
+            }
+            val bridge = host.bind(parent.manifest, context("parent"), CardCallChain.root("parent", scope.restrict(null)))
+            assertEquals(code, bridge.code("child"))
+            assertFalse(scope.guard("parent") { _, _, _ -> error("cannot ask again") }.request("", "", ""))
+            assertEquals(code, bridge.code("child"))
+            assertEquals(code, scope.stopFailure?.code)
+            assertFalse(scope.stopFailure!!.message.contains("private"))
+            assertEquals(2, runs)
+        }
+    }
+
+    @Test fun expiredAndSuspendedChildCallsStopTheWholeChatInvocation() = inRun {
+        val parent = card("parent", targets = listOf("child"))
+        val child = card("child", callers = listOf("parent"))
+        var runs = 0
+        val host = CardCallHost({ child }) { _, _, _, _, _ -> runs++; awaitCancellation() }
+        for (expired in listOf(true, false)) {
+            val scope = CardCallScope(null, { true }, {})
+            val deadline = if (expired) 1L else System.currentTimeMillis() + 500L
+            val bridge = host.bind(parent.manifest, context("parent").copy(deadlineAt = deadline),
+                CardCallChain.root("parent", scope.restrict(null)))
+            assertEquals("CARD_CALL_TIMEOUT", bridge.code("child"))
+            assertEquals("CARD_CALL_TIMEOUT", scope.stopFailure?.code)
+            assertFalse(scope.allowsCard("parent"))
+            assertEquals(if (expired) 0 else 1, runs)
+        }
+    }
+
+    @Test fun recoverableErrorsAndUnscopedCallsDoNotLatch() = inRun {
+        val parent = card("parent", targets = listOf("child"))
+        val child = card("child", callers = listOf("parent"))
+        val scope = CardCallScope(null, { true }, {})
+        var response: EngineResult = EngineResult.Err("BAD_INPUT", "change input")
+        val host = CardCallHost({ child }) { _, _, _, _, _ -> response }
+        val bridge = host.bind(parent.manifest, context("parent"), CardCallChain.root("parent", scope))
+        assertEquals("BAD_INPUT", bridge.code("child"))
+        response = EngineResult.Ok(mapOf("code" to "TIMEOUT", "ok" to true))
+        assertEquals(true, bridge.call("child", null)["ok"])
+        assertFalse(scope.stopped)
+        val local = host.bind(parent.manifest, context("parent"), null)
+        response = EngineResult.Err("TIMEOUT", "timeout")
+        assertEquals("TIMEOUT", local.code("child"))
+        response = EngineResult.Ok(emptyMap())
+        assertEquals(true, local.call("child", null)["ok"])
     }
 
     @Test

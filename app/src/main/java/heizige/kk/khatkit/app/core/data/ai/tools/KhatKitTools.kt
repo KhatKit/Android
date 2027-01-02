@@ -852,8 +852,7 @@ class KhatKitToolProvider(
                     return@run EngineResult.Err("CARD_CALL_DISABLED", "Card authorization changed while queued")
                 }
                 val value = executor().execute(loaded, input, executionOptions)
-                if (caller?.stopped == true) EngineResult.Err("CARD_DENIED", "Card approval refused or expired")
-                else value
+                caller?.stopFailure ?: value
             }
             val uiTimedOut = uiHost.hasPendingInteraction(runId)
             if (!uiTimedOut) pendingInteractions.remove(runId)

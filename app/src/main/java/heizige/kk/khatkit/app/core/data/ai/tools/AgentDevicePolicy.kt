@@ -4,6 +4,8 @@ import android.content.Context
 import heizige.kk.khatkit.app.R
 import heizige.kk.khatkit.app.core.data.automation.ApprovalCategory
 import heizige.kk.khatkit.app.core.data.db.entity.WorkspaceEntity
+import heizige.kk.khatkit.bridge.CardCallScope
+import heizige.kk.khatkit.bridge.cardFailure
 import heizige.kk.khatkit.bridge.impl.*
 import heizige.kk.khatkit.card.CardManifest
 import heizige.kk.khatkit.exec.CommandRunner
@@ -136,28 +138,14 @@ internal fun CardManifest.needsDeviceReview() = isCommand || privilege == "eleva
     requiredBridges.any { it in protectedBridges || it == "system" || it == "tool" }
 
 /** A flow's continue_on_error never overrides consent, cancellation, or an uncertain timeout. */
-internal fun EngineResult.flowFailure(): EngineResult.Err? = when (this) {
-    is EngineResult.Err -> this
-    is EngineResult.Ok -> when {
-        value["ui_pending"] != null -> EngineResult.Err("UI_CONTEXT_EXPIRED", "Interaction expired")
-        value["ok"] == false || value["error"]?.toString()?.isNotBlank() == true ->
-            EngineResult.Err(value["code"] as? String ?: "CARD_FAILED", value["error"]?.toString().orEmpty())
-        else -> null
-    }
-}
+internal fun EngineResult.flowFailure(): EngineResult.Err? = cardFailure()
 
 internal fun mustStopFlow(code: String) = mustStopCardTask(code) || code in setOf(
     "USE_DIRECT_TOOL_FOR_APPROVAL", "EXTENSION_NOT_ENABLED", "CARD_CALL_CAPABILITIES",
     "CARD_CALL_NOT_DECLARED", "CARD_CALL_NOT_EXPORTED", "WORKSPACE_REQUIRED", "ROOT_CHECK_REQUIRED",
 )
 
-internal fun mustStopCardTask(code: String): Boolean {
-    return code.endsWith("_DENIED") || code.endsWith("_TIMEOUT") || code.endsWith("_CANCELLED") ||
-        code.endsWith("_DISABLED") || code in setOf(
-            "UI_CONTEXT_EXPIRED", "CARD_QUOTA", "FLOW_STEP", "TIMEOUT", "CANCELLED",
-            "PERMISSION_REVOKED", "PERMISSION_REQUIRED", "APPROVAL_EXPIRED",
-            "ACCESSIBILITY_DISCONNECTED", "SHIZUKU_UNAVAILABLE", "BACKEND_UNAVAILABLE")
-}
+internal fun mustStopCardTask(code: String) = CardCallScope.mustStop(code)
 
 /** Scope captured by the host, never from card arguments. Never switch backend after selection. */
 internal class DeviceCardScope(

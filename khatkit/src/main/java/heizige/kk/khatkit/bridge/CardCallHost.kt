@@ -7,6 +7,7 @@ import heizige.kk.khatkit.exec.CardRunContext
 import heizige.kk.khatkit.hub.LoadedCard
 import kotlinx.coroutines.withTimeoutOrNull
 import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicReference
 import kotlin.coroutines.AbstractCoroutineContextElement
 import kotlin.coroutines.CoroutineContext
 import kotlin.uuid.Uuid
@@ -17,22 +18,52 @@ class CardCallScope(
     allowsCard: (String) -> Boolean,
     val recordRun: (String) -> Unit,
     val approvedTool: String? = null,
-    private val refused: java.util.concurrent.atomic.AtomicBoolean = java.util.concurrent.atomic.AtomicBoolean(),
+    private val firstStop: AtomicReference<EngineResult.Err?> = AtomicReference(),
     val methodAllowed: ((String) -> Boolean)? = null,
 ) : AbstractCoroutineContextElement(Key) {
-    companion object Key : CoroutineContext.Key<CardCallScope>
+    companion object Key : CoroutineContext.Key<CardCallScope> {
+        private val stopCodes = setOf(
+            "UI_CONTEXT_EXPIRED", "CARD_QUOTA", "FLOW_STEP", "TIMEOUT", "CANCELLED",
+            "PERMISSION_REVOKED", "PERMISSION_REQUIRED", "APPROVAL_EXPIRED",
+            "ACCESSIBILITY_DISCONNECTED", "SHIZUKU_UNAVAILABLE", "BACKEND_UNAVAILABLE",
+        )
+        private val codePattern = Regex("[A-Z0-9_]{1,64}")
 
-    val allowsCard: (String) -> Boolean = { name -> !refused.get() && allowsCard(name) }
-    val stopped get() = refused.get()
+        fun mustStop(code: String) = code.endsWith("_DENIED") || code.endsWith("_TIMEOUT") ||
+            code.endsWith("_CANCELLED") || code.endsWith("_DISABLED") || code in stopCodes
+    }
+
+    val allowsCard: (String) -> Boolean = { name -> !stopped && allowsCard(name) }
+    val stopFailure get() = firstStop.get()
+    val stopped get() = stopFailure != null
+
+    /** Only propagate the code, never a child's private payload or an arbitrary guest message. */
+    internal fun stop(code: String) {
+        if (mustStop(code)) {
+            val safeCode = code.takeIf(codePattern::matches) ?: "CARD_CANCELLED"
+            firstStop.compareAndSet(null, EngineResult.Err(safeCode, "Card call stopped: $safeCode"))
+        }
+    }
 
     fun guard(name: String, gate: ApprovalGate) = ApprovalGate { title, detail, category ->
         val approved = allowsCard(name) && gate.request(title, detail, category) && allowsCard(name)
-        if (!approved) refused.set(true)
+        if (!approved) stop("CARD_DENIED")
         approved
     }
 
-    fun restrict(policy: ((String) -> Boolean)?) = CardCallScope(conversationId, allowsCard, recordRun, refused = refused) { method ->
+    fun restrict(policy: ((String) -> Boolean)?) = CardCallScope(conversationId, allowsCard, recordRun, firstStop = firstStop) { method ->
         !stopped && methodAllowed?.invoke(method) != false && policy?.invoke(method) != false
+    }
+}
+
+/** A successful engine invocation may still carry a failed card response. */
+fun EngineResult.cardFailure(): EngineResult.Err? = when (this) {
+    is EngineResult.Err -> this
+    is EngineResult.Ok -> when {
+        value["ui_pending"] != null -> EngineResult.Err("UI_CONTEXT_EXPIRED", "Interaction expired")
+        value["ok"] == false || value["error"]?.toString()?.isNotBlank() == true ->
+            EngineResult.Err(value["code"] as? String ?: "CARD_FAILED", value["error"]?.toString().orEmpty())
+        else -> null
     }
 }
 
@@ -60,7 +91,12 @@ class CardCallHost(
 ) {
     internal fun bind(manifest: CardManifest, context: BridgeContext, chain: CardCallChain?): CardCallBridge {
         val lineage by lazy { chain ?: CardCallChain.root(manifest.name) }
+        fun failure(code: String): Map<String, Any?> {
+            lineage.scope?.stop(code)
+            return errorResult(lineage.scope?.stopFailure?.code ?: code)
+        }
         return ScopedCardCallBridge(context) { name, args ->
+            lineage.scope?.stopFailure?.let { return@ScopedCardCallBridge errorResult(it.code) }
             if (name == null || !CardManifest.CardCalls.NAME_PATTERN.matches(name)) {
                 return@ScopedCardCallBridge errorResult("CARD_CALL_NAME")
             }
@@ -68,11 +104,11 @@ class CardCallHost(
                 context.policy("card.call") in setOf("deny", "ask")
             ) return@ScopedCardCallBridge errorResult("CARD_CALL_NOT_DECLARED")
             if (name in lineage.names) return@ScopedCardCallBridge errorResult("CARD_CALL_CYCLE")
-            if (lineage.scope?.allowsCard(name) == false) return@ScopedCardCallBridge errorResult("CARD_CALL_DISABLED")
+            if (lineage.scope?.allowsCard(name) == false) return@ScopedCardCallBridge failure("CARD_CALL_DISABLED")
             if (lineage.names.size >= 4) return@ScopedCardCallBridge errorResult("CARD_CALL_DEPTH")
             val deadlineAt = minOf(context.deadline.at().takeIf { it > 0 } ?: Long.MAX_VALUE, lineage.deadlineAt)
             val remainingMs = deadlineAt - System.currentTimeMillis()
-            if (remainingMs <= 0) return@ScopedCardCallBridge errorResult("CARD_CALL_TIMEOUT")
+            if (remainingMs <= 0) return@ScopedCardCallBridge failure("CARD_CALL_TIMEOUT")
             val parent = CardRunContext.current.get() ?: return@ScopedCardCallBridge errorResult("CARD_CALL_NO_RUN")
             val next = lineage.descend(name) ?: return@ScopedCardCallBridge errorResult("CARD_CALL_LIMIT")
             // The child runs on a separate engine thread and may use the parent's compute slot.
@@ -83,13 +119,18 @@ class CardCallHost(
                         return@withTimeoutOrNull errorResult("CARD_CALL_NOT_EXPORTED")
                     }
                     if (!child.isSafeEntry()) return@withTimeoutOrNull errorResult("CARD_CALL_CAPABILITIES")
-                    if (next.scope?.allowsCard(name) == false) return@withTimeoutOrNull errorResult("CARD_CALL_DISABLED")
-                    when (val result = run(child, args.orEmpty().filterKeys { !it.startsWith("__khatkit_") },
-                        context.interactionId, next, deadlineAt)) {
+                    if (next.scope?.allowsCard(name) == false) return@withTimeoutOrNull failure("CARD_CALL_DISABLED")
+                    val result = run(child, args.orEmpty().filterKeys { !it.startsWith("__khatkit_") },
+                        context.interactionId, next, deadlineAt)
+                    next.scope?.let { scope ->
+                        result.cardFailure()?.let { scope.stop(it.code) }
+                        scope.stopFailure?.let { return@withTimeoutOrNull errorResult(it.code) }
+                    }
+                    when (result) {
                         is EngineResult.Ok -> mapOf("ok" to true, "value" to result.value)
                         is EngineResult.Err -> errorResult(result.code, result.message)
                     }
-                } ?: errorResult("CARD_CALL_TIMEOUT")
+                } ?: failure("CARD_CALL_TIMEOUT")
             }
         }
     }
