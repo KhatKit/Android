@@ -1093,7 +1093,7 @@ class ChatManager(
                     .joinToString("\n") { it.toText() }
                     .takeLast(4_000)
             suspend fun toolsFor(runId: String?): List<Tool> {
-                val tools = chatToolFactory.createTools(
+                val base = chatToolFactory.createTools(
                     settings = settings,
                     assistant = assistant,
                     model = model,
@@ -1102,7 +1102,12 @@ class ChatManager(
                     groupMemory = step?.let { GroupMemoryScope(conversationId.toString(), it.role.id) },
                     codingRunId = runId,
                 )
-                if (task == null) return tools
+                if (task == null) return base
+                val tools = if (step == null && groupConfig == null && ModelAbility.TOOL in model.abilities) {
+                    base + chatToolFactory.privateTools(assistant, conversation.workspaceCwd) {
+                        task.latestTrial(generationMessages, it)
+                    }
+                } else base
                 if (runId == null || codingRunManager == null) return tools + task.planTool
                 // A checklist and the first file operation can arrive in one batch, even across
                 // an approval pause. Accept that checklist but advertise only coding_update_plan.

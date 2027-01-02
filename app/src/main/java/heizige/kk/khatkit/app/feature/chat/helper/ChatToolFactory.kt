@@ -39,6 +39,14 @@ import heizige.kk.khatkit.ai.core.Tool
 import heizige.kk.khatkit.ai.provider.BuiltInTools
 import heizige.kk.khatkit.ai.provider.Model
 import heizige.kk.khatkit.ai.provider.ModelAbility
+import heizige.kk.khatkit.app.core.data.ai.tools.GeneratedCardRepository
+import heizige.kk.khatkit.app.core.data.ai.tools.GeneratedCardTools
+import heizige.kk.khatkit.app.core.data.ai.tools.LocalProgram
+import heizige.kk.khatkit.app.core.data.ai.tools.LocalTrial
+import heizige.kk.khatkit.app.core.data.ai.tools.MoonBitSnapshot
+import heizige.kk.khatkit.app.core.data.ai.tools.moonSources
+import heizige.kk.khatkit.app.core.data.ai.tools.requiredString
+import heizige.kk.khatkit.app.core.data.ai.transformers.normalizeWorkspaceDirectory
 import heizige.kk.khatkit.bridge.impl.AllFilesAccess
 import heizige.kk.khatkit.app.core.data.ai.mcp.McpManager
 import heizige.kk.khatkit.app.core.data.ai.tools.local.LocalTools
@@ -148,6 +156,29 @@ class ChatToolFactory(
                 it.id == assistant.id && it.localTools == assistant.localTools && it.workspaceId == assistant.workspaceId
             }
         }
+    }
+
+    internal fun privateTools(assistant: Assistant, cwd: String?, latest: (String?) -> LocalTrial?): List<Tool> {
+        val env = environment(assistant) ?: return emptyList()
+        val repository = GeneratedCardRepository(context.noBackupFilesDir.resolve("agent-local/${assistant.id}"))
+        return GeneratedCardTools(env, repository, latest) { trial ->
+            val workspace = requireNotNull(assistant.workspaceId).toString()
+            val args = trial.tool.inputAsJson().jsonObject
+            val project = args.requiredString("project")
+            require(project.matches(Regex("[a-zA-Z0-9][a-zA-Z0-9_-]{0,63}")))
+            val path = "${normalizeWorkspaceDirectory(cwd).trimEnd('/')}/$project"
+            val sources = workspaceRepository.withProjectMutation(workspace) {
+                moonSources(workspaceRepository.resolveProjectPath(workspace, path))
+            }
+            val snapshots = MoonBitSnapshot(filesManager.moonBitCache(), workspace, requireNotNull(trial.run))
+            val (wasm, _) = snapshots.load(args.requiredString("snapshot"), sources, validate = false)
+            val source = kotlinx.serialization.json.buildJsonObject {
+                sources.forEach { (name, bytes) ->
+                    put(name, kotlinx.serialization.json.JsonPrimitive(bytes.decodeToString(throwOnInvalidSequence = true)))
+                }
+            }
+            LocalProgram("wasm", source.toString(), wasm)
+        }.tools()
     }
 
     suspend fun createTools(

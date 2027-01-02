@@ -63,6 +63,9 @@
     <string name="agent_root_unavailable">Could not start su. Root is unavailable.</string>
     <string name="agent_root_confirm">Recheck root? A system prompt may appear</string>
     <string name="agent_script_confirm">Run script? First use may download Lua</string>
+    <string name="agent_local_save_confirm">Save a private tool for this assistant? Review the source and test result first.</string>
+    <string name="agent_local_manage_confirm">Change this assistant’s private tool? Check the action and version.</string>
+    <string name="agent_local_run_confirm">Run a saved tool with this input? Computation only.</string>
     <string name="assistant_capability_installed">Installed: %1$s</string>
     <string name="assistant_capability_ready">Base capabilities available; execution checks configuration and approval.</string>
     <string name="assistant_capability_check_failed">Readiness could not be checked. Reopen this page to check again.</string>

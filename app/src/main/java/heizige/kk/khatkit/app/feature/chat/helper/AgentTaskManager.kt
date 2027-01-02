@@ -2,6 +2,10 @@ package heizige.kk.khatkit.app.feature.chat.helper
 
 import heizige.kk.khatkit.ai.core.InputSchema
 import heizige.kk.khatkit.ai.core.Tool
+import heizige.kk.khatkit.ai.core.MessageRole
+import heizige.kk.khatkit.ai.ui.UIMessage
+import heizige.kk.khatkit.ai.ui.ToolApprovalState
+import heizige.kk.khatkit.app.core.data.ai.tools.LocalTrial
 import heizige.kk.khatkit.ai.provider.ModelAbility
 import heizige.kk.khatkit.ai.ui.UIMessagePart
 import heizige.kk.khatkit.app.feature.chat.data.AgentCall
@@ -78,6 +82,32 @@ internal class AgentTaskManager(
     }
 
     fun blocksRetry(call: UIMessagePart.Tool) = current.calls.blocksAgentRetry(call)
+
+    /** Only host receipts on the active message path can supply executable code. */
+    fun latestTrial(history: List<UIMessage>, id: String?): LocalTrial? {
+        val task = current
+        val visible = history.flatMap { it.getTools() }.filter { it.isExecuted }.associateBy { it.toolCallId }
+        val candidates = sequence {
+            yield(task)
+            for (message in history.asReversed()) {
+                if (message.role != MessageRole.USER || message.id.toString() == task.branch) continue
+                journal.read(message.id.toString())?.let { yield(it) }
+            }
+        }
+        for (candidate in candidates) {
+            val call = candidate.calls.lastOrNull {
+                it.name in setOf("run_script", "wasm_run") && (id == null || it.id == id) &&
+                    (candidate === task || visible[it.id]?.input == it.input)
+            } ?: continue
+            val result = journal.result(call) ?: return null
+            if (result.approvalState != ToolApprovalState.Approved || call.failed || result.startedAt == null) return null
+            val expected = if (call.name == "wasm_run") "assertion_passed" else "returned_unverified"
+            if (call.evidence?.outcome != expected) return null
+            if (call.name == "wasm_run" && candidate.project != task.project) return null
+            return LocalTrial(result, candidate.codingRun, candidate.id)
+        }
+        return null
+    }
 
     @Synchronized fun finish(call: UIMessagePart.Tool) {
         val record = current.calls.singleOrNull { it.id == call.toolCallId }

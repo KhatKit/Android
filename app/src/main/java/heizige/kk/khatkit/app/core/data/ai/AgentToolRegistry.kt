@@ -12,7 +12,8 @@ import heizige.kk.khatkit.app.core.data.ai.tools.deviceError
 import heizige.kk.khatkit.app.core.data.ai.tools.moonBitToolNames
 import kotlinx.serialization.json.*
 
-internal fun String.isAgentOperation() = startsWith("device_") || this == "run_script" ||
+internal fun String.isAgentOperation() = startsWith("device_") || startsWith("local__") ||
+    this == "save_as_tool" || this == "manage_local_tool" || this == "run_script" ||
     this == "verify_root_access" || this in moonBitToolNames
 
 internal object AgentToolPolicy {
@@ -89,6 +90,8 @@ internal class AgentToolRegistry(tools: List<Tool>, private val personal: Boolea
         "wasm_validate" to listOf("moonbit", "wasm", "校验卡片"),
         "wasm_run" to listOf("moonbit", "wasm", "试运行卡片"),
         "run_script" to listOf("运行代码", "脚本", "lua", "javascript"),
+        "save_as_tool" to listOf("保存成工具", "保存为工具", "保存脚本", "保存卡片"),
+        "manage_local_tool" to listOf("卸载工具", "回退工具", "本地工具", "撤销工具"),
         "eval_javascript" to listOf("计算", "统计", "数据处理", "处理数据"),
         "workspace_shell" to listOf("命令", "终端"),
         REQUEST_PROJECT_SETUP to listOf("绑定工作区", "启用终端", "设置工作区"),

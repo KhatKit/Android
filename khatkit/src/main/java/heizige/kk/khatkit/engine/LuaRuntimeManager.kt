@@ -23,13 +23,16 @@ class LuaRuntimeManager(
         else -> packages.status(Build.SUPPORTED_ABIS.toList(), verifyCache)
     }
 
-    suspend fun ensure(): EngineResult.Err? = mutex.withLock {
+    suspend fun ensure(): EngineResult.Err? = ensure(allowDownload = true)
+
+    suspend fun ensure(allowDownload: Boolean): EngineResult.Err? = mutex.withLock {
         if (LuaRuntime.isAvailable) return null
         try {
             packages.cached(Build.SUPPORTED_ABIS.toList())?.let { library ->
                 LuaRuntime.load(library.file, library.sha256)
                 return null
             }
+            if (!allowDownload) return EngineResult.Err("RUNTIME_MISSING", "Lua runtime is not cached")
             val base = hubBaseUrl().trim().trimEnd('/')
             if (base.isEmpty()) return EngineResult.Err(
                 "LUA_RUNTIME_REQUIRED", context.getString(R.string.khatkit_lua_runtime_required),

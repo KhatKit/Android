@@ -574,7 +574,8 @@ class GenerationLoop(
                 break
             }
             if (refreshDeviceTools != null && executedTools.any {
-                    it.toolName in setOf("verify_root_access", "device_capabilities", "khatkit__install_card")
+                    it.toolName in setOf("verify_root_access", "device_capabilities", "khatkit__install_card",
+                        "save_as_tool", "manage_local_tool")
                 }) {
                 registry = registry.rebind(refreshDeviceTools() + outputs.reader)
             }

@@ -27,6 +27,25 @@ class AgentTaskManagerTest {
     private fun call(id: String) = UIMessagePart.Tool(id, "read", "{}")
     private fun done(id: String) = call(id).copy(output = listOf(UIMessagePart.Text("result $id")))
 
+    @Test fun onlyApprovedExecutedReceiptsSupplyPrivateTools() {
+        val task = manager()
+        fun trial(id: String, approval: ToolApprovalState, output: String) {
+            val request = UIMessagePart.Tool(id, "run_script", """{"language":"javascript","code":"return args.x"}""",
+                approvalState = approval)
+            task.claim(request)
+            task.finish(request.copy(startedAt = kotlin.time.Clock.System.now(), output = listOf(UIMessagePart.Text(output))))
+        }
+        assertNull(task.latestTrial(emptyList(), "missing"))
+        trial("one", ToolApprovalState.Auto, "1")
+        assertNull(task.latestTrial(emptyList(), null))
+        trial("two", ToolApprovalState.Approved, "2")
+        assertEquals("two", manager().latestTrial(emptyList(), null)?.tool?.toolCallId)
+        trial("three", ToolApprovalState.Approved, """{"error":"FAILED"}""")
+        assertNull(task.latestTrial(emptyList(), null))
+        assertEquals("two", task.latestTrial(emptyList(), "two")?.tool?.toolCallId)
+        assertNull(manager(UUID.randomUUID().toString()).latestTrial(emptyList(), "two"))
+    }
+
     @Test fun refusalStopsFreshIdsAcrossRestartWithoutClaimingAnExecution() {
         val task = manager()
         val denied = UIMessagePart.Tool("one", "verify_root_access", "{}",

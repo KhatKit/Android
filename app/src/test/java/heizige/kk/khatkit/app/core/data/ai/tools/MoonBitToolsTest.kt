@@ -60,7 +60,11 @@ class MoonBitToolsTest {
         val ref = cache.store(sources, file.readBytes(), "moon").requiredString("snapshot")
         cache.load(ref, sources, true)
         val (bytes, manifest) = cache.load(ref, sources, false)
-        val engine = WasmScriptEngine.create(bytes, manifest)
+        val repo = GeneratedCardRepository(temp.root.resolve("_build/local"))
+        val program = LocalProgram("wasm", sources.getValue("card/stats.mbt").decodeToString(), bytes)
+        val version = LocalVersion("stats", "1.0.0", "Count unicode characters", "wasm", program.digest)
+        repo.install(version, null, program)
+        val engine = WasmScriptEngine.create(requireNotNull(repo.resolve(version).wasm), manifest)
         try {
             for ((input, expected) in mapOf("中文🌱" to 3, "" to 0, "test" to 4)) {
                 val value = engine.eval("", mapOf("text" to input)).getOrThrow()
