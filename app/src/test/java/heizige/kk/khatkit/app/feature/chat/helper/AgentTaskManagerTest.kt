@@ -1,6 +1,8 @@
 package heizige.kk.khatkit.app.feature.chat.helper
 
 import heizige.kk.khatkit.ai.ui.UIMessagePart
+import heizige.kk.khatkit.ai.ui.UIMessage
+import heizige.kk.khatkit.app.core.data.ai.limitRootChecks
 import heizige.kk.khatkit.ai.ui.ToolApprovalState
 import heizige.kk.khatkit.app.feature.chat.data.AgentExecutionJournal
 import heizige.kk.khatkit.app.feature.chat.data.CodingRun
@@ -26,6 +28,24 @@ class AgentTaskManagerTest {
         AgentTaskManager(journal, id, "goal", project, null)
     private fun call(id: String) = UIMessagePart.Tool(id, "read", "{}")
     private fun done(id: String) = call(id).copy(output = listOf(UIMessagePart.Text("result $id")))
+
+    @Test fun oneRootReviewPerBatchAndOneProbePerUserRequestEvenAfterRestart() {
+        val first = call("first").copy(toolName = "verify_root_access")
+        val next = first.copy(toolCallId = "second")
+        val unrelated = call("info").copy(toolName = "device_info")
+        val batch = UIMessage.assistant("").copy(parts = listOf(first, unrelated, next)).limitRootChecks()
+        assertEquals(listOf(first, unrelated), batch.getTools().filterNot { it.isExecuted })
+        assertTrue((batch.getTools().last().output.single() as UIMessagePart.Text).text.contains("ROOT_CHECK_DUPLICATE"))
+        for (state in listOf("ready", "not_granted", "timeout", "error", "stale")) {
+            val id = UUID.randomUUID().toString()
+            val task = manager(id)
+            task.claim(first)
+            task.finish(first.copy(output = listOf(UIMessagePart.Text("""{"root":{"verification":"$state"}}"""))))
+            assertTrue(manager(id).blocksRetry(next))
+            assertFalse(manager(id).blocksRetry(unrelated))
+            assertFalse(manager().blocksRetry(next))
+        }
+    }
 
     @Test fun rootReceiptsDescribeOnlyTheObservedCheckAndIgnoreScriptClaims() {
         val task = manager()

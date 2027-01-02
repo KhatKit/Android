@@ -22,6 +22,8 @@ private val manualRecovery = setOf(
 /** A call with a new ID is still a retry. A new user request gets its own branch/journal. */
 internal fun List<AgentCall>.blocksAgentRetry(next: UIMessagePart.Tool): Boolean {
     if (!next.toolName.isAgentOperation() || any { it.id == next.toolCallId }) return false
+    // A returned denial, timeout or successful observation must not start a second su prompt.
+    if (next.toolName == "verify_root_access" && any { it.name == next.toolName }) return true
     // A rejected flow cannot be retried through a direct card or a different flow in the same task.
     if (next.toolName.startsWith("khatkit__") && any {
             it.evidence?.category == "card" &&

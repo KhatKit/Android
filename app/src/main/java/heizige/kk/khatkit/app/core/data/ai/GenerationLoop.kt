@@ -141,6 +141,22 @@ internal fun UIMessage.hasPartialCodingBatch(): Boolean {
         calls.all { it.toolCallId.isNotBlank() } && calls.distinctBy { it.toolCallId }.size == calls.size
 }
 
+/** A model may emit several probes in one response. Only the first can enter approval. */
+internal fun UIMessage.limitRootChecks(): UIMessage {
+    if (getTools().count { it.toolName == "verify_root_access" } < 2) return this
+    var seen = false
+    return copy(parts = parts.map { part ->
+        if (part !is UIMessagePart.Tool || part.toolName != "verify_root_access") return@map part
+        if (!seen || part.isExecuted) {
+            seen = true
+            return@map part
+        }
+        part.copy(output = listOf(UIMessagePart.Text(
+            """{"ok":false,"code":"ROOT_CHECK_DUPLICATE","not_started":true,"retry":false}"""
+        )))
+    })
+}
+
 class GenerationLoop(
     private val context: Context,
     private val providerManager: ProviderManager,
@@ -385,7 +401,12 @@ class GenerationLoop(
 
             // Approval pauses the entire batch. Recheck Auto calls against today's policy
             // and keep reads on the correct side of each write, including after a restart.
-            val lastMessage = messages.last()
+            val original = messages.last()
+            val lastMessage = if (personal && !resuming) original.limitRootChecks() else original
+            if (lastMessage !== original) {
+                messages = messages.dropLast(1) + lastMessage
+                emit(GenerationChunk.Messages(messages))
+            }
             val unsupported = ModelAbility.TOOL !in respondingModel.abilities
             if (lastMessage.getTools().any { !it.isExecuted && (unsupported || blocksRetry(it)) }) {
                 if (unsupported) conversationId?.let { AgentApprovals.pending.cancel(it.toString()) }
