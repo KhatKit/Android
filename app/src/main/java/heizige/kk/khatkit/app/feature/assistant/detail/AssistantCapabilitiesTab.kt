@@ -18,6 +18,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import heizige.kk.khatkit.app.core.data.ai.tools.AgentDevicePolicy
+import heizige.kk.khatkit.app.core.data.ai.tools.AgentLibraries
+import heizige.kk.khatkit.app.core.data.ai.tools.inspectLibraries
 import heizige.kk.khatkit.app.core.data.ai.tools.DeviceGrant
 import heizige.kk.khatkit.app.core.data.ai.tools.GeneratedCardRepository
 import heizige.kk.khatkit.app.core.data.ai.tools.LocalInstallation
@@ -41,6 +43,7 @@ import heizige.kk.khatkit.bridge.impl.RootBridgeImpl
 import heizige.kk.khatkit.bridge.impl.RootCheck
 import heizige.kk.khatkit.bridge.impl.ShizukuPermission
 import heizige.kk.khatkit.card.CardStrings
+import heizige.kk.khatkit.engine.LuaRuntimeManager
 import heizige.kk.khatkit.uikit.mochi.KkSwitch
 import ui.feice.mochi.effect.overscroll.MochiScrollDefaults
 import ui.feice.mochi.list.MochiListDefaults
@@ -61,6 +64,8 @@ internal fun AssistantCapabilitiesTab(vm: AssistantDetailViewModel, id: String) 
     var launchPackage by remember(policy) { mutableStateOf("") }
     var launchError by remember(policy) { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
+    var libraries by remember(id) { mutableStateOf(AgentLibraries("unknown", "unknown")) }
+    val provider = rememberAppEntryPoint().khatKitToolProvider()
     val localOwner = policy.localOwner()
     val repository = remember(localOwner, context) {
         GeneratedCardRepository(context.noBackupFilesDir.resolve("agent-local/$localOwner"))
@@ -89,7 +94,12 @@ internal fun AssistantCapabilitiesTab(vm: AssistantDetailViewModel, id: String) 
         grants = policy.read()
         savedLaunch = policy.launchException()
         vm.refreshCapabilities()
-        onPauseOrDispose { }
+        val inspection = scope.launch {
+            libraries = withContext(Dispatchers.IO) {
+                inspectLibraries(LuaRuntimeManager(context, { provider.hubBaseUrl }), verifyCache = true)
+            }
+        }
+        onPauseOrDispose { inspection.cancel() }
     }
     CapabilitiesList {
         item {
@@ -103,10 +113,6 @@ internal fun AssistantCapabilitiesTab(vm: AssistantDetailViewModel, id: String) 
                     onClick = { nav.navigate(Screen.AssistantMcp(id)) }, chevron = true,
                 )
                 MochiListRow(
-                    title = stringResource(R.string.extensions_page_workspace),
-                    onClick = { nav.navigate(Screen.AssistantBasic(id)) }, chevron = true,
-                )
-                MochiListRow(
                     title = stringResource(R.string.assistant_cloud_discovery),
                     subtitle = stringResource(R.string.assistant_cloud_discovery_desc),
                     trailing = {
@@ -118,7 +124,10 @@ internal fun AssistantCapabilitiesTab(vm: AssistantDetailViewModel, id: String) 
                 )
             }
         }
-        item("phone_folder") {
+        if (assistant.id.toString() == id) item("runtime") {
+            AssistantRuntimeSection(vm, assistant, libraries)
+        }
+        if (assistant.id.toString() == id) item("phone_folder") {
             MochiListSection(footer = stringResource(if (failed) R.string.agent_folder_failed else R.string.agent_folder_note)) {
                 MochiListRow(
                     title = stringResource(R.string.agent_folder_pick),
@@ -147,6 +156,7 @@ internal fun AssistantCapabilitiesTab(vm: AssistantDetailViewModel, id: String) 
                         title = stringResource(grant.title),
                         subtitle = when (grant) {
                             DeviceGrant.ROOT -> rootStatusDescription(status.root)
+                            DeviceGrant.LUA -> stringResource(luaStatusResource(libraries.lua))
                             DeviceGrant.ACCESSIBILITY -> stringResource(if (status.accessibility)
                                 R.string.agent_service_connected else R.string.agent_service_offline)
                             DeviceGrant.SHIZUKU -> status.shizuku?.let { stringResource(it) }

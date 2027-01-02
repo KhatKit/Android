@@ -16,11 +16,13 @@ import heizige.kk.khatkit.ai.ui.UIMessage
 import heizige.kk.khatkit.app.core.data.ai.tools.local.LocalToolOption
 import heizige.kk.khatkit.app.core.data.ai.transformers.InputMessageTransformer
 import heizige.kk.khatkit.app.core.data.ai.transformers.TransformerContext
+import heizige.kk.khatkit.app.core.data.db.entity.WorkspaceEntity
 import heizige.kk.khatkit.app.core.data.model.Assistant
 import heizige.kk.khatkit.app.core.data.repository.WorkspaceRepository
 import heizige.kk.khatkit.bridge.impl.*
 import heizige.kk.khatkit.engine.LuaRuntimeManager
 import heizige.kk.khatkit.engine.RustScriptEngine
+import heizige.kk.khatkit.workspace.WorkspaceShellStatus
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -45,6 +47,25 @@ internal fun serviceReport(online: Boolean, authorization: String, assistantEnab
         authorization == "not_granted" -> "not_granted"
         else -> "unknown"
     })
+}
+
+/** Match the exact persisted status required by createWorkspaceToolsIfReady. */
+internal fun workspaceState(bound: Boolean, workspace: WorkspaceEntity?): String = when {
+    !bound -> "unbound"
+    workspace == null -> "missing"
+    else -> WorkspaceShellStatus.entries.firstOrNull { it.name == workspace.shellStatus }?.name?.lowercase() ?: "unknown"
+}
+
+internal data class AgentLibraries(val nativeEngine: String, val lua: String)
+
+/** Local inspection only. Never install a runtime or execute guest code here. */
+internal fun inspectLibraries(lua: LuaRuntimeManager, verifyCache: Boolean): AgentLibraries {
+    val nativeEngine = when (passiveStatus { RustScriptEngine.isAvailable }) {
+        true -> "available"
+        false -> "unavailable"
+        null -> "unknown"
+    }
+    return AgentLibraries(nativeEngine, passiveStatus { lua.status(verifyCache) } ?: "unknown")
 }
 
 internal class AgentEnvironment(
@@ -72,27 +93,19 @@ internal class AgentEnvironment(
     suspend fun runtime(verifyCache: Boolean = false): JsonObject = withContext(Dispatchers.IO) {
         val lookup = assistant.workspaceId?.let { id -> passiveStatus { Result.success(workspaces.getById(id.toString())) } }
         val workspace = lookup?.getOrNull()
-        val status = when {
-            assistant.workspaceId == null -> "unbound"
-            lookup == null -> "unknown"
-            workspace == null -> "missing"
-            else -> workspace.shellStatus.lowercase().takeIf { it in setOf("disabled", "installing", "ready", "broken") } ?: "unknown"
-        }
-        val engine = when (passiveStatus { RustScriptEngine.isAvailable }) {
-            true -> "available"
-            false -> "unavailable"
-            null -> "unknown"
-        }
+        val status = if (assistant.workspaceId != null && lookup == null) "unknown"
+            else workspaceState(assistant.workspaceId != null, workspace)
+        val libraries = inspectLibraries(lua, verifyCache)
         buildJsonObject {
             put("eval_javascript_enabled", javascript)
-            put("lua", passiveStatus { lua.status(verifyCache) } ?: "unknown")
+            put("lua", libraries.lua)
             put("lua_enabled", DeviceGrant.LUA in grants())
-            put("wasm_engine", engine)
+            put("wasm_engine", libraries.nativeEngine)
             put("moonbit_compiler", "unknown")
             if (status == "ready" && BuildConfig.KHATKIT_AGENT_MOONBIT) put("moonbit_check_tool", "moonbit_status")
             put("instant_scripts_enabled", BuildConfig.KHATKIT_AGENT_SCRIPTS &&
                 (javascript || DeviceGrant.LUA in grants()))
-            put("js_engine", engine)
+            put("js_engine", libraries.nativeEngine)
             put("linux_workspace", status)
             put("project_autonomy", status == "ready" && workspace != null && active() && policy.projectEnabled(workspace))
             if (status != "ready") put("workspace_next", when (status) {
