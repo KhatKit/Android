@@ -105,6 +105,7 @@ internal class AgentToolRegistry(tools: List<Tool>, private val personal: Boolea
         "device_file_write" to listOf("写入文件", "新建文件", "覆盖文件"),
         "device_file_move" to listOf("整理文件", "复制文件", "移动文件", "重命名"),
         "device_file_delete" to listOf("删除文件", "回收文件"),
+        "device_file_batch" to listOf("批量修改", "批量整理", "批量移动", "批量删除"),
     )
     private val catalogue: Map<String, Tool> = tools.mapTo(hashSetOf()) { it.name }.let { names ->
         tools.filter { AgentToolPolicy.available(it, names) && it.name != search.name }
@@ -127,7 +128,7 @@ internal class AgentToolRegistry(tools: List<Tool>, private val personal: Boolea
         return when {
             REQUEST_PROJECT_SETUP in catalogue && (missing("workspace_shell") || moonBitToolNames.keys.any(::missing)) ->
                 deviceError("WORKSPACE_REQUIRED")
-            listOf("device_file_write", "device_file_move", "device_file_search", "device_file_delete").any(::missing) ->
+            listOf("device_file_write", "device_file_move", "device_file_search", "device_file_delete", "device_file_batch").any(::missing) ->
                 deviceError("FOLDER_REQUIRED")
             listOf("device_capabilities", "device_info", "device_apps", "run_script", "device_action",
                 "eval_javascript").any(::missing) -> deviceError("CAPABILITY_DISABLED")

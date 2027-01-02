@@ -17,7 +17,8 @@ internal const val DEVICE_FILE_SEARCH = "device_file_search"
 internal const val DEVICE_FILE_WRITE = "device_file_write"
 internal const val DEVICE_FILE_MOVE = "device_file_move"
 internal const val DEVICE_FILE_DELETE = "device_file_delete"
-internal val folderTools = setOf(DEVICE_FILE_SEARCH, DEVICE_FILE_WRITE, DEVICE_FILE_MOVE, DEVICE_FILE_DELETE)
+internal const val DEVICE_FILE_BATCH = "device_file_batch"
+internal val folderTools = setOf(DEVICE_FILE_SEARCH, DEVICE_FILE_WRITE, DEVICE_FILE_MOVE, DEVICE_FILE_DELETE, DEVICE_FILE_BATCH)
 internal class TreeFailure(val code: String) : Exception(code)
 private val treeLock = Mutex()
 private const val PREFIX = "folder:/"
@@ -113,7 +114,7 @@ private fun AgentFileTree.readPage(path: String, args: JsonObject): JsonObject {
 }
 
 private suspend fun AgentFileTree.modify(
-    name: String, path: String, args: JsonObject, verify: () -> Unit,
+    name: String, path: String, args: JsonObject, verify: () -> Unit, preview: Boolean = false,
 ): JsonObject {
     val parts = path.segments()
     require(parts.isNotEmpty())
@@ -152,6 +153,25 @@ private suspend fun AgentFileTree.modify(
         return rename(requireNotNull(original), backupName)
     }
     currentCoroutineContext().ensureActive()
+    if (preview) {
+        verify()
+        if (name == DEVICE_FILE_MOVE) requireAbsent()
+        return buildJsonObject {
+            put("action", when {
+                deleting -> "recoverable_delete"
+                writing && original == null -> "create"
+                writing -> "replace_with_backup"
+                copying -> "copy"
+                else -> "move"
+            })
+            put("path", path)
+            if (path != destination) put("destination", destination)
+            put("bytes", change.size)
+            put("content_sha256", change.digest())
+            put("binding", JsonArray(listOf(parent.id, original?.id, target.id).map(::JsonPrimitive))
+                .toString().encodeToByteArray().digest())
+        }
+    }
     if (deleting) {
         backup()
         return buildJsonObject { put("ok", true); put("recovery_path", recovery); put("sha256", expected) }
@@ -202,6 +222,74 @@ private suspend fun AgentFileTree.modify(
     }
 }
 
+private fun batchTool() = Tool(
+    DEVICE_FILE_BATCH,
+    "批量整理文件。Preview and approve 1–12 independent folder:/ changes. Read hashes first. " +
+        "All paths must be distinct. Recoverable deletion only. On partial failure inspect completed before retrying.",
+    parameters = { InputSchema.Obj(buildJsonObject {
+        putJsonObject("operations") {
+            put("type", "array")
+            put("minItems", 1)
+            put("maxItems", 12)
+            putJsonObject("items") {
+                put("type", "object")
+                putJsonObject("properties") {
+                    put("action", workspaceStringProperty("write, move, copy or delete"))
+                    put("path", workspaceStringProperty("File under folder:/"))
+                    put("expected_sha256", workspaceStringProperty("sha256 or absent for create"))
+                    put("destination", workspaceStringProperty("New path for copy or move"))
+                    put("text", workspaceStringProperty("UTF-8 content for write"))
+                }
+                putJsonArray("required") { add("action"); add("path"); add("expected_sha256") }
+            }
+        }
+    }, listOf("operations")) },
+    needsApproval = { true }, execute = { error("missing folder scope") },
+)
+
+private suspend fun AgentFileTree.batch(
+    args: JsonObject, preview: Boolean, verify: (String, JsonObject) -> Unit,
+): JsonObject {
+    val entries = args["operations"] as? JsonArray ?: throw TreeFailure("INVALID_ARGUMENT")
+    require(entries.size in 1..12 && entries.toString().encodeToByteArray().size <= 256 * 1024)
+    val paths = sortedSetOf(String.CASE_INSENSITIVE_ORDER)
+    val edits = entries.map { entry ->
+        val item = entry.jsonObject
+        val action = item.requiredString("action")
+        val name = when (action) {
+            "write" -> DEVICE_FILE_WRITE
+            "move", "copy" -> DEVICE_FILE_MOVE
+            "delete" -> DEVICE_FILE_DELETE
+            else -> throw TreeFailure("INVALID_ACTION")
+        }
+        require(paths.add(item.requiredString("path")))
+        if (name == DEVICE_FILE_MOVE) require(paths.add(item.requiredString("destination")))
+        name to JsonObject(item + ("copy" to JsonPrimitive(action == "copy")))
+    }
+    val plan = JsonArray(edits.map { (name, item) ->
+        verify(name, item)
+        modify(name, item.requiredString("path"), item, { verify(name, item) }, preview = true)
+    })
+    if (preview) return buildJsonObject { put("preview", plan) }
+    if (args["preview"] != plan) throw TreeFailure("VERSION_CONFLICT")
+    val completed = mutableListOf<JsonObject>()
+    for ((name, item) in edits) {
+        currentCoroutineContext().ensureActive()
+        val result = try {
+            verify(name, item)
+            modify(name, item.requiredString("path"), item, { verify(name, item) })
+        } catch (e: CancellationException) { throw e }
+        catch (e: TreeFailure) { deviceError(e.code) }
+        catch (_: SecurityException) { deviceError("PERMISSION_REVOKED") }
+        catch (_: Exception) { deviceError("FILE_OPERATION_FAILED") }
+        if ("error" in result) return JsonObject(result.withAgentFailure() + mapOf(
+            "completed" to JsonArray(completed), "stopped_at" to JsonPrimitive(completed.size),
+        ))
+        completed += result
+    }
+    return buildJsonObject { put("ok", true); put("completed", JsonArray(completed)) }
+}
+
 internal fun createFolderTools(
     originals: List<Tool>,
     grant: FolderGrant?,
@@ -211,6 +299,7 @@ internal fun createFolderTools(
 ): List<Tool> {
     if (grant == null) return originals
     val extra = folderTools.map { name ->
+        if (name == DEVICE_FILE_BATCH) return@map batchTool()
         val search = name == DEVICE_FILE_SEARCH
         Tool(name, when (name) {
             DEVICE_FILE_SEARCH -> "Search filenames recursively in the selected phone folder (搜索文件). Page via offset and limit."
@@ -243,11 +332,30 @@ internal fun createFolderTools(
         fun scoped(input: JsonElement) = name in folderTools ||
             ((input as? JsonObject)?.get("path") as? JsonPrimitive)?.content?.startsWith(PREFIX) == true
         val stamp = buildJsonObject { put("directory", grant.label); put("grant", grant.token) }
+        fun verify(action: String, item: JsonObject, approved: JsonObject) {
+            if (!active() || approved["selected_folder"] != stamp) throw SecurityException()
+            if (denyDelete() && (action == DEVICE_FILE_DELETE ||
+                    action == DEVICE_FILE_MOVE && item["copy"] != JsonPrimitive(true) ||
+                    action == DEVICE_FILE_WRITE && item.string("expected_sha256") != "absent"))
+                throw TreeFailure("POLICY_DENIED")
+        }
         tool.copy(
             description = tool.description + " For the selected phone folder, use folder:/ paths. Read returns sha256 for files up to 8 MiB.",
             prepareReview = { input ->
                 val stamped = if (scoped(input) && input is JsonObject) JsonObject(input + ("selected_folder" to stamp)) else input
-                ToolReview(stamped, true)
+                if (name != DEVICE_FILE_BATCH || stamped !is JsonObject) ToolReview(stamped, true)
+                else withContext(Dispatchers.IO) {
+                    treeLock.withLock {
+                        val plan = try {
+                            verify(name, stamped, stamped)
+                            open(grant).batch(stamped, true) { action, item -> verify(action, item, stamped) }
+                        } catch (e: CancellationException) { throw e }
+                        catch (e: TreeFailure) { deviceError(e.code) }
+                        catch (_: SecurityException) { deviceError("PERMISSION_REVOKED") }
+                        catch (_: Exception) { deviceError("INVALID_ARGUMENT") }
+                        ToolReview(JsonObject(stamped - "preview" + plan), true)
+                    }
+                }
             },
             execute = execute@{ input ->
                 if (!scoped(input)) return@execute tool.execute(input)
@@ -255,21 +363,17 @@ internal fun createFolderTools(
                     treeLock.withLock {
                         try {
                             val args = input.jsonObject
-                            val path = args.requiredString("path")
-                            fun verify() {
-                                if (!active() || args["selected_folder"] != stamp) throw SecurityException()
-                                if (denyDelete() && (name == DEVICE_FILE_DELETE ||
-                                        name == DEVICE_FILE_MOVE && args["copy"] != JsonPrimitive(true) ||
-                                        name == DEVICE_FILE_WRITE && args.string("expected_sha256") != "absent"))
-                                    throw TreeFailure("POLICY_DENIED")
-                            }
-                            verify()
+                            verify(name, args, args)
                             val tree = open(grant)
+                            if (name == DEVICE_FILE_BATCH) return@withLock tree.batch(args, false) { action, item ->
+                                verify(action, item, args)
+                            }
+                            val path = args.requiredString("path")
                             when (name) {
                                 DEVICE_FILE_LIST, DEVICE_FILE_SEARCH -> tree.listPage(path, args, name == DEVICE_FILE_SEARCH)
                                 DEVICE_FILE_READ -> tree.readPage(path, args)
-                                else -> tree.modify(name, path, args, ::verify)
-                            }.also { verify() }
+                                else -> tree.modify(name, path, args, { verify(name, args, args) }).withAgentFailure()
+                            }.also { verify(name, args, args) }
                         } catch (e: CancellationException) { throw e }
                         catch (e: TreeFailure) { deviceError(e.code) }
                         catch (_: SecurityException) { deviceError("PERMISSION_REVOKED") }

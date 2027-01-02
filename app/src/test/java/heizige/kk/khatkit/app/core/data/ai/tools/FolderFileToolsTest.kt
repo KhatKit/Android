@@ -42,6 +42,54 @@ class FolderFileToolsTest {
     private fun tools(token: String = "grant") =
         createFolderTools(original, FolderGrant(token, "primary:Demo"), { tree }, { allowed }, { deny })
     private fun tool(name: String) = tools().single { it.name == name }
+
+    private suspend fun batchReview(): JsonElement {
+        val hash = call(DEVICE_FILE_READ, "folder:/a.txt").requiredString("sha256")
+        val input = buildJsonObject {
+            putJsonArray("operations") {
+                addJsonObject {
+                    put("path", "folder:/new.txt"); put("action", "write")
+                    put("expected_sha256", "absent"); put("text", "new")
+                }
+                addJsonObject {
+                    put("path", "folder:/a.txt"); put("action", "delete"); put("expected_sha256", hash)
+                }
+            }
+        }
+        val review = requireNotNull(tool(DEVICE_FILE_BATCH).prepareReview).invoke(input)
+        assertTrue(review.requiresApproval)
+        assertEquals(2, review.input.jsonObject.getValue("preview").jsonArray.size)
+        return review.input
+    }
+
+    private suspend fun batchExecute(input: JsonElement): JsonObject {
+        val result = tool(DEVICE_FILE_BATCH).execute(input).single() as UIMessagePart.Text
+        return Json.parseToJsonElement(result.text).jsonObject
+    }
+
+    @Test fun preflightRechecksEntireBatchBeforeFirstWrite() = runBlocking {
+        val before = files.toMap()
+        val review = batchReview()
+        assertEquals(before, files)
+        deny = true
+        assertEquals("POLICY_DENIED", batchExecute(review).string("error"))
+        assertEquals(before, files)
+        deny = false
+        files["a.txt"] = "changed"
+        assertEquals("VERSION_CONFLICT", batchExecute(review).string("error"))
+        assertFalse("new.txt" in files)
+    }
+
+    @Test fun onlyReviewedBatchPublishesAndReportsRecovery() = runBlocking {
+        val review = batchReview()
+        val edited = review.toString().replace("\"new\"", "\"changed\"")
+        assertEquals("VERSION_CONFLICT", batchExecute(Json.parseToJsonElement(edited)).string("error"))
+        assertFalse("new.txt" in files)
+        val results = batchExecute(review).getValue("completed").jsonArray
+        assertEquals("new", files["new.txt"])
+        assertFalse("a.txt" in files)
+        assertEquals("猫😀", files[results[1].jsonObject.requiredString("recovery_path").removePrefix("folder:/")])
+    }
     @Test fun acceptsLocalSubtreesOnly() {
         assertTrue(validTreeRoot("primary:Download/演示"))
         for (id in listOf("primary:", "primary:Android/data", "primary:../folder", "volume", ":dir", "primary:x//y")) {
