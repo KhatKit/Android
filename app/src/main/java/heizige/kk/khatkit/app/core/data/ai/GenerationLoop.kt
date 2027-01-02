@@ -517,7 +517,8 @@ class GenerationLoop(
                                 // Earlier calls can change this file. Bind automatic edits to the latest
                                 // snapshot, but never refresh a hash the user already approved.
                                 val definition = tools.find { it.name == tool.toolName }
-                                val review = if (codingTask && tool.approvalState is ToolApprovalState.Auto) {
+                                val review = if ((codingTask || personal && tool.toolName.isAgentOperation()) &&
+                                    tool.approvalState is ToolApprovalState.Auto) {
                                     definition?.prepareReview?.invoke(tool.inputAsJson())
                                 } else null
                                 if (definition != null && review?.requiresApproval == true) {
@@ -559,7 +560,7 @@ class GenerationLoop(
                                         toolName = tool.toolName,
                                         args = args,
                                     )
-                                    if (codingTask && toolDef.prepareReview != null || tool.approvalState is ToolApprovalState.Approved) {
+                                    if (review != null || tool.approvalState is ToolApprovalState.Approved) {
                                         check(hookedArgs == args) { "file_arguments_changed_after_review" }
                                     }
                                     if (hookedArgs != args) {

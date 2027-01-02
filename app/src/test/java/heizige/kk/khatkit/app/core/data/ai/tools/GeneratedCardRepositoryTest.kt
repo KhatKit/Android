@@ -1,6 +1,9 @@
 package heizige.kk.khatkit.app.core.data.ai.tools
 
+import heizige.kk.khatkit.ai.ui.UIMessagePart
 import heizige.kk.khatkit.engine.RustScriptEngine
+import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.*
 import org.junit.Assert.*
 import org.junit.Assume.assumeNotNull
 import org.junit.Rule
@@ -11,6 +14,43 @@ class GeneratedCardRepositoryTest {
     @get:Rule val temp = TemporaryFolder()
     private val js = LocalProgram("javascript", "return {value: args.x + 1};")
     private val first = LocalVersion("increment", "1.0.0", "Increment x", js.language, js.digest)
+
+    @Test fun saveReviewUsesOnlyHostTrialAndRejectsChangedOrMissingSource() = runBlocking {
+        val repo = GeneratedCardRepository(temp.newFolder())
+        var trial: LocalTrial? = null
+        val tool = GeneratedCardSave("Owner", "id", { true }, repo, { trial }) { error("not WASM") }.tool()
+        val input = buildJsonObject {
+            put("name", first.name); put("version", first.version); put("purpose", first.purpose)
+            put("source", "untrusted")
+        }
+        val review = requireNotNull(tool.prepareReview)
+        suspend fun execute(args: JsonElement): JsonObject {
+            val text = (tool.execute(args).single() as UIMessagePart.Text).text
+            return Json.parseToJsonElement(text).jsonObject
+        }
+        val missing = review(input)
+        assertFalse(missing.requiresApproval || tool.needsApproval(missing.input))
+        assertEquals(deviceError("VERIFIED_TRIAL_REQUIRED"), execute(missing.input))
+        fun receipt(code: String) = LocalTrial(UIMessagePart.Tool("trial", "run_script", buildJsonObject {
+            put("language", "javascript"); put("code", code)
+            putJsonObject("input") { put("x", "private-input") }
+        }.toString(), output = listOf(UIMessagePart.Text("""{"value":2}"""))), null, "task")
+        trial = receipt(js.source)
+        val pending = review(input)
+        assertTrue(pending.requiresApproval && tool.needsApproval(pending.input))
+        assertEquals(js.source, pending.input.jsonObject.string("source"))
+        assertFalse(pending.input.toString().contains("private-input"))
+        assertEquals("TRIAL_OR_VERSION_CHANGED", execute(input).string("code"))
+        trial = receipt("return {};")
+        assertEquals("TRIAL_OR_VERSION_CHANGED", execute(pending.input).string("code"))
+        trial = null
+        assertEquals("TRIAL_OR_VERSION_CHANGED", execute(pending.input).string("code"))
+        assertTrue(repo.list().isEmpty())
+        trial = receipt(js.source)
+        assertEquals("local__increment", execute(pending.input).string("installed"))
+        assertEquals("TRIAL_OR_VERSION_CHANGED", execute(pending.input).string("code"))
+        assertEquals(js, repo.resolve(repo.list().single().current))
+    }
 
     @Test fun pausedToolStaysPrivateAcrossReopenRevertAndVersionChanges() {
         val directory = temp.newFolder()

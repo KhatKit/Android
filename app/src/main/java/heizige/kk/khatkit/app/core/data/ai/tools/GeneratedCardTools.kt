@@ -11,19 +11,14 @@ import kotlinx.serialization.json.*
 
 internal data class LocalTrial(val tool: UIMessagePart.Tool, val run: String?, val task: String)
 
-internal class GeneratedCardTools(
-    private val env: AgentEnvironment,
+internal class GeneratedCardSave(
+    private val assistantName: String,
+    private val assistantId: String,
+    private val permitted: (String) -> Boolean,
     private val repository: GeneratedCardRepository,
     private val latest: (String?) -> LocalTrial?,
     private val wasm: suspend (LocalTrial) -> LocalProgram,
 ) {
-    private fun permitted(language: String) = env.active() && when (language) {
-        "javascript" -> env.javascript
-        "lua" -> DeviceGrant.LUA in env.grants()
-        "wasm" -> true
-        else -> false
-    }
-
     private suspend fun review(args: JsonObject): Pair<JsonObject, LocalProgram> {
         val trial = requireNotNull(latest(args.string("trial_id")))
         val request = trial.tool.inputAsJson().jsonObject
@@ -45,8 +40,8 @@ internal class GeneratedCardTools(
             put("name", name)
             put("version", version.version)
             put("purpose", version.purpose)
-            put("assistant", env.assistant.name)
-            put("assistant_id", env.assistant.id.toString())
+            put("assistant", assistantName)
+            put("assistant_id", assistantId)
             put("scope", "Private to this assistant. Pure computation. No device, files, network or triggers.")
             put("language", program.language)
             put("trial_id", trial.tool.toolCallId)
@@ -62,7 +57,15 @@ internal class GeneratedCardTools(
         return reviewed to program
     }
 
-    private fun saveTool() = agentTool(
+    private suspend fun reviewed(input: JsonElement) = try {
+        review(input.jsonObject)
+    } catch (e: CancellationException) {
+        throw e
+    } catch (_: Exception) {
+        null
+    }
+
+    fun tool() = agentTool(
         "save_as_tool", "保存成工具。Save a previously approved, successful pure run_script or asserted wasm_run " +
             "for this assistant only. Review source first. Never include personal inputs in metadata.",
         buildJsonObject {
@@ -73,24 +76,36 @@ internal class GeneratedCardTools(
         }, listOf("name", "version", "purpose"), confirm = true,
     ) { args ->
         if (args.string("error") == "VERIFIED_TRIAL_REQUIRED") return@agentTool deviceError("VERIFIED_TRIAL_REQUIRED")
-        val (bound, program) = review(args)
+        val (bound, program) = reviewed(args) ?: return@agentTool deviceError("TRIAL_OR_VERSION_CHANGED")
         if (args != bound) return@agentTool deviceError("TRIAL_OR_VERSION_CHANGED")
         val version = LocalVersion(args.requiredString("name"), args.requiredString("version"),
             args.requiredString("purpose"), program.language, program.digest)
-        repository.install(version, args.string("replaces"), program)
+        try {
+            repository.install(version, args.string("replaces"), program)
+        } catch (_: IllegalArgumentException) {
+            return@agentTool deviceError("TRIAL_OR_VERSION_CHANGED")
+        }
         buildJsonObject { put("installed", "local__${version.name}"); put("version", version.version) }
     }.copy(prepareReview = { input ->
         withContext(Dispatchers.IO) {
-            val reviewed = try {
-                review(input.jsonObject).first
-            } catch (e: CancellationException) {
-                throw e
-            } catch (_: Exception) {
-                deviceError("VERIFIED_TRIAL_REQUIRED")
-            }
-            ToolReview(reviewed, "error" !in reviewed)
+            val result = reviewed(input)
+            ToolReview(result?.first ?: deviceError("VERIFIED_TRIAL_REQUIRED"), result != null)
         }
     }, needsApproval = { it.jsonObject["source"] != null })
+}
+
+internal class GeneratedCardTools(
+    private val env: AgentEnvironment,
+    private val repository: GeneratedCardRepository,
+    private val latest: (String?) -> LocalTrial?,
+    private val wasm: suspend (LocalTrial) -> LocalProgram,
+) {
+    private fun permitted(language: String) = env.active() && when (language) {
+        "javascript" -> env.javascript
+        "lua" -> DeviceGrant.LUA in env.grants()
+        "wasm" -> true
+        else -> false
+    }
 
     private fun manageTool() = agentTool(
         "manage_local_tool", "List, roll back or uninstall this assistant's private tools. Uninstall revokes all versions.",
@@ -164,7 +179,7 @@ internal class GeneratedCardTools(
 
     fun tools(): List<Tool> = buildList {
         if (!env.active()) return@buildList
-        add(saveTool())
+        add(GeneratedCardSave(env.assistant.name, env.assistant.id.toString(), ::permitted, repository, latest, wasm).tool())
         add(manageTool())
         repository.list().filter { it.enabled }.map { it.current }.filter { permitted(it.language) }.forEach { add(runTool(it)) }
     }

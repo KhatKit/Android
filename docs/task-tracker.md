@@ -36,11 +36,11 @@
 | AG11 | M4 | `e0f7490f8` [绝对路径只读](android-agent-capability-upgrade.md#ag11-只读实现与手测)、`6833efed5` [授权目录](android-agent-capability-upgrade.md#ag11-授权目录与手测)搜索、写入、移动/复制、回收、版本复核及 `318371dc4` 批量预览 | 已完成 | DeviceFileToolsTest 5/5、FolderFileToolsTest 9/9 | 未验 | T09、T14 |
 | AG12 | M4 | `82ab9a32f` 电量等设备信息、可见应用查找/检查/启动、导航动作 | 已完成 | 编译；系统 API 待验 | 未验 | T07、T08 |
 | AG13 | M6 | `23784db6d` [已有 MoonBit 工具链离线构建、纯计算 WASM 快照与宿主验证](android-agent-capability-upgrade.md#ag13-实施与验证)；未开放自动安装 | 部分完成 | MoonBitToolsTest 2/2，桌面 JNI | 未验 | T11、T20、T21 |
-| AG14 | M7 | `544d2b629` [单助手私有工具保存、复用、回退和卸载](android-agent-capability-upgrade.md#ag14-私有工具与手测)；新增设置页单项停用/恢复及旧版本审批失效；仅保存不继承设备权限的纯计算工具 | 已完成 | GeneratedCardRepositoryTest 4/4、MoonBitToolsTest 2/2、AgentTaskManagerTest 15/15 | 未验 | T12、T13、T21 |
+| AG14 | M7 | `544d2b629` [单助手私有工具保存、复用、回退和卸载](android-agent-capability-upgrade.md#ag14-私有工具与手测)；新增设置页单项停用/恢复及旧版本审批失效；复核宿主试运行来源，仅保存不继承设备权限的纯计算工具 | 已完成 | GeneratedCardRepositoryTest 5/5、MoonBitToolsTest 2/2、AgentTaskManagerTest 17/17 | 未验 | T12、T13、T21 |
 | AG15 | M8 | `3bfebfc34` 新工具结构化错误、配置提示、拒绝停批及后续跨轮重试限制；`3c4732e04` Root 去重，卡片断连停止换卡并刷新目录；待验嵌套调用 | 部分完成 | AgentToolRegistryTest 10/10、AgentTaskManagerTest 17/17、CodingApprovalTest 17/17 | 未验 | T02、T15、T16、T22 |
 | AG16 | M8 | `e2f35eb47` 分支调用索引、审批与验证证据；已关联流和子卡片运行记录，[任务面板区分本次断言、Root 检查与未验证结果](android-agent-capability-upgrade.md#ag15ag16-实施与验证)，待矩阵验收 | 部分完成 | AgentTaskManagerTest 16/16、CardCallHostTest 7/7、CodingApprovalTest 17/17 | 未验 | T01–T24 |
 
-2027-01-02 应用启动身份复核（`603ba54ee`）及 Root 复查去重后，Linux JVM，使用本机 MoonBit、工具台 WASM 与 Rust JS/Lua 动态库，`:app:compileDebugKotlin` 及五模块测试退出码 0。app 1768 项跳过 4、khatkit 334 项跳过 5，workspace 51、ai 264、card-validator 94 无跳过，共 2511 项，2502 通过，零失败。未加载 Lua 的独立进程此前补跑 `OptionalLuaExecutionTest` 3/3，覆盖其中两个跳过项。另七项未执行：浏览器样例 3、内置卡片样例 1、daily_note WASM 夹具 2、需显式授权的在线模型对比 1。此前以五项[发布开关](android-agent-capability-upgrade.md#发布回退)全关编译通过，并核对全关和默认配置生成值。该结果不代替手机 T01–T24。
+2027-01-02 撤权结果过滤（`f64378173`）及私有工具保存复核后，Linux JVM，使用本机 MoonBit、工具台 WASM 与 Rust JS/Lua 动态库，`:app:compileDebugKotlin` 及五模块测试退出码 0。app 1772 项跳过 4、khatkit 334 项跳过 5，workspace 51、ai 264、card-validator 94 无跳过，共 2515 项，2506 通过，零失败。未加载 Lua 的独立进程此前补跑 `OptionalLuaExecutionTest` 3/3，覆盖其中两个跳过项。另七项未执行：浏览器样例 3、内置卡片样例 1、daily_note WASM 夹具 2、需显式授权的在线模型对比 1。此前以五项[发布开关](android-agent-capability-upgrade.md#发布回退)全关编译通过，并核对全关和默认配置生成值。该结果不代替手机 T01–T24。
 
 ## 聊天、账号与代理
 
