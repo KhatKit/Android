@@ -19,7 +19,7 @@ class AgentLocalOwnerTest {
     @Test fun deletingAndReusingAnIdDoesNotExposeOldPrograms() = runBlocking {
         val id = Uuid.random()
         val policy = AgentDevicePolicy(app, id)
-        policy.initialize(personal = true)
+        policy.initialize(AgentOrigin.PERSONAL)
         assertEquals(AgentDevicePolicy.PERSONAL_DEFAULTS, policy.read())
         val owner = policy.localOwner()
         assertEquals(id.toString(), owner)
@@ -34,7 +34,8 @@ class AgentLocalOwnerTest {
         val approved = policy.revision()
         policy.revoke()
         val reused = AgentDevicePolicy(app, id)
-        reused.initialize(personal = false)
+        reused.initialize(AgentOrigin.RESTRICTED)
+        assertEquals(AgentOrigin.RETIRED, reused.origin())
         assertNotEquals(approved, reused.revision())
         assertNotEquals(owner, reused.localOwner())
         assertTrue(reused.read().isEmpty())
@@ -51,6 +52,9 @@ class AgentLocalOwnerTest {
         AgentDevicePolicy.resetForRestore(app, setOf(restored, incoming))
         for (id in listOf(old, restored, incoming)) {
             val policy = AgentDevicePolicy(app, id)
+            assertEquals(if (id == old) AgentOrigin.RETIRED else AgentOrigin.RESTORED, policy.origin())
+            policy.decideLegacyAwareness(true)
+            policy.initialize(AgentOrigin.BUILTIN)
             assertTrue(policy.configured)
             assertTrue(policy.read().isEmpty())
             assertNotEquals(id.toString(), policy.localOwner())
@@ -60,7 +64,7 @@ class AgentLocalOwnerTest {
     @Test fun withdrawingFolderAlsoInvalidatesOutstandingApprovals() {
         val id = Uuid.random()
         val policy = AgentDevicePolicy(app, id)
-        policy.initialize(personal = false)
+        policy.initialize(AgentOrigin.RESTRICTED)
         val previous = policy.revision()
         app.getSharedPreferences("agent_device_policy", Context.MODE_PRIVATE).edit()
             .putString("tree:$id", "content://com.android.externalstorage.documents/tree/primary%3ATest")
@@ -68,5 +72,43 @@ class AgentLocalOwnerTest {
         AgentFolder(app, id).revoke()
         assertNotEquals(previous, policy.revision())
         assertNull(AgentFolder(app, id).grant())
+    }
+
+    @Test fun onlyNewLocalAndBuiltinRolesStartWithMinimalGrants() {
+        for (source in listOf(AgentOrigin.PERSONAL, AgentOrigin.BUILTIN, AgentOrigin.RESTRICTED)) {
+            val id = Uuid.random()
+            val policy = AgentDevicePolicy(app, id)
+            policy.initialize(source)
+            val reopened = AgentDevicePolicy(app, id)
+            reopened.initialize(AgentOrigin.RESTRICTED)
+            assertEquals(source, reopened.origin())
+            assertEquals(if (source == AgentOrigin.RESTRICTED) emptySet() else
+                setOf(DeviceGrant.INFO, DeviceGrant.AWARENESS), reopened.read())
+            reopened.save(emptySet())
+            policy.initialize(AgentOrigin.PERSONAL)
+            policy.decideLegacyAwareness(true)
+            assertTrue(policy.read().isEmpty())
+            assertEquals(source, policy.origin())
+        }
+    }
+
+    @Test fun legacyDecisionIsOnceOnlyAndDoesNotInventProvenance() {
+        for (allow in listOf(false, true)) {
+            val id = Uuid.random()
+            val policy = AgentDevicePolicy(app, id)
+            assertFalse(policy.configured)
+            assertTrue(policy.read().isEmpty())
+            policy.decideLegacyAwareness(allow)
+            val reopened = AgentDevicePolicy(app, id)
+            assertTrue(reopened.configured)
+            reopened.decideLegacyAwareness(!allow)
+            assertEquals(AgentOrigin.UNKNOWN, reopened.origin())
+            assertEquals(if (allow) AgentDevicePolicy.PERSONAL_DEFAULTS else emptySet(), reopened.read())
+        }
+        val prior = AgentDevicePolicy(app, Uuid.random())
+        prior.save(setOf(DeviceGrant.LUA))
+        prior.decideLegacyAwareness(true)
+        assertEquals(setOf(DeviceGrant.LUA), prior.read())
+        assertEquals(AgentOrigin.UNKNOWN, prior.origin())
     }
 }

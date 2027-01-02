@@ -23,6 +23,9 @@ enum class DeviceGrant(val title: Int) {
     SCRIPT_DEVICE(R.string.agent_script_device),
 }
 
+/** Local creation path, not a property of the downloadable or shareable assistant. */
+internal enum class AgentOrigin { PERSONAL, BUILTIN, RESTRICTED, UNKNOWN, RESTORED, RETIRED }
+
 /** Device-local only. Never accept grants from serialized Assistant, model tools or imported roles. */
 class AgentDevicePolicy(context: Context, id: Uuid) {
     private val folder = AgentFolder(context, id)
@@ -31,6 +34,11 @@ class AgentDevicePolicy(context: Context, id: Uuid) {
     private val revisionKey = "revision:$key"
     private val launchKey = "android_launch:$key"
     private val ownerKey = "local_owner:$key"
+    private val originKey = "origin:$key"
+    internal fun origin(): AgentOrigin {
+        val value = store.getString(originKey, null)
+        return AgentOrigin.entries.firstOrNull { it.name == value } ?: AgentOrigin.UNKNOWN
+    }
     // Preserve existing installations until the role is deleted or restored. A reused assistant
     // UUID alone must never reopen prior tools, trial receipts or paged output.
     internal fun localOwner() = store.getString(ownerKey, null)?.let { "$key-${Uuid.parse(it)}" } ?: key
@@ -41,7 +49,7 @@ class AgentDevicePolicy(context: Context, id: Uuid) {
         val flags = store.getStringSet(key, emptySet()).orEmpty()
         return DeviceGrant.entries.filterTo(mutableSetOf()) { it.name in flags }
     }
-    fun save(grants: Set<DeviceGrant>) {
+    fun save(grants: Set<DeviceGrant>) = synchronized(writeLock) {
         val editor = update().putStringSet(key, grants.mapTo(mutableSetOf()) { it.name })
         if (DeviceGrant.APPS !in grants) editor.remove(launchKey)
         editor.apply()
@@ -55,8 +63,19 @@ class AgentDevicePolicy(context: Context, id: Uuid) {
     }
 
     internal fun revokeLaunch() = update().remove(launchKey).apply()
-    fun initialize(personal: Boolean) {
-        if (!configured) save(if (personal) PERSONAL_DEFAULTS else emptySet())
+    internal fun initialize(origin: AgentOrigin) {
+        require(origin == AgentOrigin.PERSONAL || origin == AgentOrigin.BUILTIN || origin == AgentOrigin.RESTRICTED)
+        configureOnce(origin, origin != AgentOrigin.RESTRICTED)
+    }
+
+    internal fun decideLegacyAwareness(allow: Boolean) = configureOnce(AgentOrigin.UNKNOWN, allow)
+
+    private fun configureOnce(origin: AgentOrigin, awareness: Boolean) = synchronized(writeLock) {
+        // Do not let a delayed prompt or a duplicate creation event rewrite an explicit choice.
+        if (configured) return@synchronized
+        val grants = if (awareness) PERSONAL_DEFAULTS else emptySet()
+        update().putString(originKey, origin.name).remove(launchKey)
+            .putStringSet(key, grants.mapTo(mutableSetOf()) { it.name }).apply()
     }
     // Separate from device grants: switching workspace must not carry command consent along.
     private val projectKey = "project:$key"
@@ -67,20 +86,27 @@ class AgentDevicePolicy(context: Context, id: Uuid) {
         update().putString(projectKey, workspace.projectIdentity()).apply()
     }
     fun revokeProject() = update().remove(projectKey).apply()
-    internal suspend fun revoke() = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+    internal suspend fun revoke() = reset(AgentOrigin.RETIRED)
+    private suspend fun reset(origin: AgentOrigin) = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
         folder.revoke()
-        check(update().remove(projectKey).remove(launchKey).putStringSet(key, emptySet())
-            .putString(ownerKey, Uuid.random().toString()).commit()) { "agent_grant_reset_failed" }
+        synchronized(writeLock) {
+            check(update().remove(projectKey).remove(launchKey).putStringSet(key, emptySet())
+                .putString(originKey, origin.name).putString(ownerKey, Uuid.random().toString())
+                .commit()) { "agent_grant_reset_failed" }
+        }
     }
 
     companion object {
+        private val writeLock = Any()
         val PERSONAL_DEFAULTS = setOf(DeviceGrant.AWARENESS, DeviceGrant.INFO)
 
         internal suspend fun resetForRestore(context: Context, incoming: Set<Uuid>) {
             // Restoring replaces the entire assistant list, including roles absent from the backup.
             val known = context.getSharedPreferences("agent_device_policy", Context.MODE_PRIVATE).all.keys
                 .mapNotNull { key -> Uuid.parseOrNull(key.substringAfter(':').substringBefore(':')) }
-            for (id in incoming + known) AgentDevicePolicy(context, id).revoke()
+            for (id in incoming + known) AgentDevicePolicy(context, id).reset(
+                if (id in incoming) AgentOrigin.RESTORED else AgentOrigin.RETIRED
+            )
         }
     }
 }

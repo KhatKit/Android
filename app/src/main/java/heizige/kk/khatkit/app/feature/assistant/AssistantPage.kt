@@ -54,6 +54,7 @@ import heizige.kk.khatkit.app.core.data.datastore.getCurrentChatModel
 import heizige.kk.khatkit.app.core.data.datastore.findModelProviderName
 import heizige.kk.khatkit.app.core.data.model.RoleTemplates
 import heizige.kk.khatkit.app.core.data.ai.tools.AgentDevicePolicy
+import heizige.kk.khatkit.app.core.data.ai.tools.AgentOrigin
 import heizige.kk.khatkit.ai.provider.ModelType
 import heizige.kk.khatkit.app.core.ui.components.ai.ModelSelector
 import heizige.kk.khatkit.app.core.ui.components.ui.Select
@@ -92,7 +93,7 @@ fun AssistantPage(vm: AssistantViewModel = hiltViewModel()) {
     val app = androidx.compose.ui.platform.LocalContext.current.applicationContext
     var personalId by remember { mutableStateOf<Uuid?>(null) }
     val createState = useEditState<Assistant> {
-        AgentDevicePolicy(app, it.id).initialize(personal = it.id == personalId)
+        AgentDevicePolicy(app, it.id).initialize(if (it.id == personalId) AgentOrigin.PERSONAL else AgentOrigin.RESTRICTED)
         vm.addAssistant(it)
     }
     val navController = LocalNavController.current

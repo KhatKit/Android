@@ -17,7 +17,7 @@ internal fun DeviceAwarenessPrompt(id: Uuid) {
     val policy = remember(id) { AgentDevicePolicy(context, id) }
     var visible by remember(policy) { mutableStateOf(!policy.configured) }
     fun decide(allow: Boolean) {
-        if (allow) policy.save(AgentDevicePolicy.PERSONAL_DEFAULTS) else policy.initialize(personal = false)
+        policy.decideLegacyAwareness(allow)
         visible = false
     }
     MochiDialog(

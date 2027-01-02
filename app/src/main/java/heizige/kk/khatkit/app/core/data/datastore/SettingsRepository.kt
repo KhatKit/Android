@@ -60,6 +60,7 @@ import heizige.kk.khatkit.app.core.data.model.PromptInjection
 import heizige.kk.khatkit.app.core.data.model.QuickMessage
 import heizige.kk.khatkit.app.core.data.model.RoleTemplates
 import heizige.kk.khatkit.app.core.data.ai.tools.AgentDevicePolicy
+import heizige.kk.khatkit.app.core.data.ai.tools.AgentOrigin
 import heizige.kk.khatkit.app.core.data.model.Tag
 import heizige.kk.khatkit.app.core.data.sync.s3.S3Config
 import heizige.kk.khatkit.app.core.ui.theme.CustomTheme
@@ -312,7 +313,7 @@ class SettingsRepository @Inject constructor(
             shouldRetry
         }.map { preferences ->
             if (preferences[ASSISTANTS] == null) {
-                AgentDevicePolicy(context, DEFAULT_ASSISTANT_ID).initialize(personal = true)
+                AgentDevicePolicy(context, DEFAULT_ASSISTANT_ID).initialize(AgentOrigin.BUILTIN)
             }
             Settings(
                 favoriteModels = preferences[FAVORITE_MODELS]?.let {
@@ -548,7 +549,7 @@ class SettingsRepository @Inject constructor(
         val previous = settingsFlow.value
         // Only the local personal creation UI opts a new id into awareness.
         updated.assistants.filter { next -> previous.assistants.none { it.id == next.id } }
-            .forEach { AgentDevicePolicy(deviceContext, it.id).initialize(personal = false) }
+            .forEach { AgentDevicePolicy(deviceContext, it.id).initialize(AgentOrigin.RESTRICTED) }
         previous.assistants.forEach { old ->
             val current = updated.assistants.firstOrNull { it.id == old.id }
             if (current == null) AgentDevicePolicy(deviceContext, old.id).revoke()
